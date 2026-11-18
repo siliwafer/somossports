@@ -22,6 +22,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
@@ -73,6 +74,11 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
         if (Push.available(context) && !Push.canNotify(context)) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    // Coming back to the app: refresh, or show sign-in if the session ended elsewhere.
+    LifecycleResumeEffect(Unit) {
+        vm.checkSession()
+        onPauseOrDispose { }
     }
     // A tapped notification opens its event or conversation.
     LaunchedEffect(vm.pendingRoute) {

@@ -1,5 +1,8 @@
 import http2 from 'node:http2';
 import { createPrivateKey, sign, type KeyObject } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { all, run, tx } from './db.ts';
 
 /**
@@ -109,6 +112,7 @@ export function apnsBody(p: PushPayload) {
 
 async function sendApns(token: string, environment: string, p: PushPayload) {
 	if (!apnsConfigured()) {
+		if (localDelivery() && environment === 'sandbox' && (await simulatorPush(p))) return;
 		console.info(`[push:ios] (not configured) ${token.slice(0, 8)}… ${p.title}: ${p.body}`);
 		return;
 	}
@@ -223,6 +227,7 @@ export function fcmMessage(token: string, p: PushPayload) {
 async function sendFcm(token: string, p: PushPayload) {
 	const sa = fcmAccount();
 	if (!sa) {
+		if (localDelivery() && token.startsWith('dev:') && (await emulatorPush(p))) return;
 		console.info(`[push:android] (not configured) ${token.slice(0, 8)}… ${p.title}: ${p.body}`);
 		return;
 	}
@@ -248,6 +253,51 @@ async function sendFcm(token: string, p: PushPayload) {
 	const dead = code === 'UNREGISTERED' || res.status === 404;
 	const retry = res.status === 401 || res.status === 429 || res.status >= 500 || code === 'UNAVAILABLE' || code === 'INTERNAL';
 	throw new PushError(`FCM ${res.status} ${code} ${text.slice(0, 200)}`, retry, dead);
+}
+
+// ------------------------------------------------- local delivery (development)
+//
+// Without APNs or FCM credentials, development servers on a Mac hand pushes
+// straight to the booted iOS Simulator (`xcrun simctl push`) and to the
+// Android emulator (a broadcast that only debug builds listen for), so the
+// apps can be tested on this machine. TEAMLEDGER_LOCAL_PUSH=0 turns it off.
+
+const localDelivery = () => process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test' && process.env.TEAMLEDGER_LOCAL_PUSH !== '0';
+
+function exec(cmd: string, args: string[], input?: string) {
+	return new Promise<{ ok: boolean; stdout: string }>((resolve) => {
+		const child = execFile(cmd, args, { timeout: 10_000 }, (err, stdout) => resolve({ ok: !err, stdout: String(stdout) }));
+		if (input !== undefined) child.stdin?.end(input);
+	});
+}
+
+/** Every booted simulator gets it; ones without the app just refuse. */
+async function simulatorPush(p: PushPayload) {
+	if (process.platform !== 'darwin') return false;
+	const list = await exec('xcrun', ['simctl', 'list', 'devices', 'booted', '-j']);
+	if (!list.ok) return false;
+	const booted = Object.values(JSON.parse(list.stdout).devices as Record<string, { udid: string; name: string }[]>).flat();
+	const bundle = process.env.APNS_TOPIC || 'app.teamledger.ios';
+	const payload = JSON.stringify(apnsBody(p));
+	const results = await Promise.all(booted.map(async (d) => ((await exec('xcrun', ['simctl', 'push', d.udid, bundle, '-'], payload)).ok ? d.name : null)));
+	const reached = results.filter(Boolean);
+	if (reached.length) console.info(`[push:ios] delivered to ${reached.join(', ')}: ${p.title}`);
+	return reached.length > 0;
+}
+
+function adbPath() {
+	const sdks = [process.env.ANDROID_HOME, process.env.ANDROID_SDK_ROOT, `${homedir()}/Library/Android/sdk`, '/opt/homebrew/share/android-commandlinetools'];
+	for (const sdk of sdks) if (sdk && existsSync(`${sdk}/platform-tools/adb`)) return `${sdk}/platform-tools/adb`;
+	return 'adb';
+}
+
+async function emulatorPush(p: PushPayload) {
+	// adb shell joins its arguments into one remote command line, so quote each value.
+	const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+	const extras = Object.entries(fcmMessage('', p).message.data).flatMap(([k, v]) => ['--es', k, q(v)]);
+	const { ok } = await exec(adbPath(), ['-e', 'shell', 'am', 'broadcast', '-a', 'app.teamledger.DEV_PUSH', '-p', 'app.teamledger.android', ...extras]);
+	if (ok) console.info(`[push:android] delivered to the Android emulator: ${p.title}`);
+	return ok;
 }
 
 // -------------------------------------------------------------------- worker

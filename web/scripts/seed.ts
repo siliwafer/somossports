@@ -10,7 +10,7 @@
  */
 import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { resetDb, closeDb, run, now } from '../src/lib/server/db.ts';
+import { resetDb, closeDb, remigrate, run, now } from '../src/lib/server/db.ts';
 import { loadUser, findUserByEmail as listUserByEmail, type SessionUser } from '../src/lib/server/auth.ts';
 import { signup } from '../src/lib/server/accounts.ts';
 import { createTeam, acceptInvite, createClub, addClubRole } from '../src/lib/server/teams.ts';
@@ -22,7 +22,14 @@ import { createFeed } from '../src/lib/server/calendar.ts';
 export const DEMO_PASSWORD = 'teamledger-demo';
 const ORIGIN = 'http://localhost:5173';
 
-async function wipe(target: ':memory:' | 'default') {
+async function wipe(target: ':memory:' | 'default' | 'in-place') {
+	if (target === 'in-place') {
+		// From the running dev server (the /dev page): keep the connection open so live chat keeps working.
+		if (process.env.NODE_ENV === 'production') throw new Error('Refusing to reset in production');
+		await run('DROP SCHEMA public CASCADE');
+		await run('CREATE SCHEMA public');
+		return remigrate();
+	}
 	if (target === ':memory:' && !process.env.DATABASE_URL) return resetDb(':memory:');
 	if (process.env.DATABASE_URL) {
 		if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed in production');
@@ -38,7 +45,7 @@ async function wipe(target: ':memory:' | 'default') {
 	return resetDb('default');
 }
 
-export async function seed(target: ':memory:' | 'default' = 'default') {
+export async function seed(target: ':memory:' | 'default' | 'in-place' = 'default') {
 	await wipe(target);
 
 	const reload = async (u: SessionUser) => (await loadUser(u.id))!;

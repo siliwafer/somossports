@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: lets the development server deliver pushes to the emulator without Firebase. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".push.DevPushReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.teamledger.DEV_PUSH" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

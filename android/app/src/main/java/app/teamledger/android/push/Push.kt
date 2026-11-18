@@ -1,6 +1,9 @@
 package app.teamledger.android.push
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.provider.Settings
+import app.teamledger.android.BuildConfig
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -31,15 +34,25 @@ object Push {
     private const val CHANNEL_CHAT = "chat"
 
     /** False when the app was built without google-services.json. */
-    fun available(context: Context) = FirebaseApp.getApps(context).isNotEmpty()
+    fun firebase(context: Context) = FirebaseApp.getApps(context).isNotEmpty()
+
+    /**
+     * Whether this build can receive pushes: through Firebase, or in debug builds without it,
+     * through the development server's local delivery (see DevPushReceiver in src/debug).
+     */
+    fun available(context: Context) = firebase(context) || BuildConfig.DEBUG
 
     fun canNotify(context: Context) =
         Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     /** This install's FCM token, or null without Firebase or when offline. */
+    @SuppressLint("HardwareIds")
     suspend fun token(context: Context): String? {
-        if (!available(context)) return null
+        if (!firebase(context)) {
+            // The development server delivers "dev:" tokens to the emulator over adb.
+            return if (BuildConfig.DEBUG) "dev:android-" + Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) else null
+        }
         return suspendCancellableCoroutine { cont ->
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
                 cont.resume(if (task.isSuccessful) task.result else null)

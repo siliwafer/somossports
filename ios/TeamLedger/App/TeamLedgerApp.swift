@@ -25,7 +25,8 @@ struct TeamLedgerApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     guard phase == .active, model.isSignedIn else { return }
                     Task {
-                        await model.refreshBadges()
+                        // Also notices a session that ended elsewhere (password reset, sign-out) and shows sign-in.
+                        await model.restore()
                         await InstantSync.shared.sync(using: model.api)
                     }
                 }

@@ -51,6 +51,7 @@
 			<button class="small" type="button" onclick={() => demo('coach.dana')}>Coach Dana</button>
 			<button class="small" type="button" onclick={() => demo('director')}>Club director</button>
 		</div>
+		<p class="small muted"><a href="/dev">Test inbox, push log and data reset</a> (development only)</p>
 	</div>
 	{/if}
 </AuthFrame>

@@ -204,6 +204,11 @@ export async function listen(channel: string, fn: (payload: string) => void) {
 	await (await driver()).listen(channel, fn);
 }
 
+/** Apply any pending migrations on the open database (used after an in-place reset). */
+export async function remigrate() {
+	await migrate(await driver());
+}
+
 async function migrate(d: Driver) {
 	await d.transaction(async (q) => {
 		// Only one instance migrates at a time; the others wait, then see nothing to do.

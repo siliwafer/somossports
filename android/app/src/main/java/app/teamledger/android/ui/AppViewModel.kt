@@ -100,6 +100,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { api.call("POST", "/devices", body("token" to pushToken, "platform" to "android")) }
     }
 
+    /** On returning to the app: refresh, and go to sign-in if the session ended elsewhere. */
+    fun checkSession() = viewModelScope.launch {
+        if (token == null) return@launch
+        try { refreshMe() } catch (e: ApiException) { if (e.status == 401) signOutLocally() } catch (_: Exception) { }
+    }
+
     suspend fun refreshBadges() {
         runCatching { api.get<NotificationsResponse>("/notifications") }.onSuccess { unreadNotifications = it.unread }
         if (user?.canMessage == true) {

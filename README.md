@@ -12,8 +12,12 @@ calendar sync. Three clients share one API:
 | [`android/`](android) | Android app | Kotlin, Jetpack Compose, Material 3, CalendarContract |
 | [`docs/API.md`](docs/API.md) | REST API + rules | |
 | [`docs/DEPLOY.md`](docs/DEPLOY.md) | Deploying to Railway | |
+| [`docs/TESTING.md`](docs/TESTING.md) | Testing on this Mac: setup, demo accounts, what to try | |
 
 ## Run it
+
+To test everything on a Mac (web, iPhone simulator, Android emulator) in one go, run
+`scripts/test-on-mac.sh` and follow [`docs/TESTING.md`](docs/TESTING.md). For the web app only:
 
 ```bash
 cd web && npm install && npm run seed && npm run dev
