@@ -99,6 +99,10 @@ fun FamilyScreen(vm: AppViewModel) {
                                 if (p.hasLogin) {
                                     Text("Login: ${p.loginEmail}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
                                     TextButton(onClick = { act { vm.api.call("DELETE", "/household/players/${p.id}/login") } }) { Text("Remove login") }
+                                } else if (p.consentPending) {
+                                    Text("Waiting for your consent: check your email", style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
+                                    TextButton(onClick = { act { vm.api.call("DELETE", "/household/players/${p.id}/login") } }) { Text("Cancel") }
                                 } else {
                                     OutlinedButton(onClick = { loginFor = p }) { Text("Give ${p.firstName} a login") }
                                 }
@@ -151,7 +155,8 @@ fun FamilyScreen(vm: AppViewModel) {
             title = { Text("Login for ${p.firstName}") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (p.tier == "child") "Under 13: schedule and stats only, with no messaging. Needs your verifiable consent (COPPA)."
+                    Text(if (p.tier == "child") (if (vm.user?.emailVerified == false) "Confirm your own email address first (Settings): the consent request is sent there."
+                         else "Under 13: schedule only, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link, and create the login when you confirm.")
                          else "13–17: team chat and RSVPs. You can see their activity, and you're copied on any message from an adult.",
                         style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(email, { email = it }, label = { Text("Email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
@@ -163,10 +168,10 @@ fun FamilyScreen(vm: AppViewModel) {
                 }
             },
             confirmButton = {
-                TextButton(enabled = email.isNotBlank() && password.length >= 8 && (p.tier != "child" || consent), onClick = {
+                TextButton(enabled = email.isNotBlank() && password.length >= 8 && (p.tier != "child" || (consent && vm.user?.emailVerified != false)), onClick = {
                     loginFor = null
                     act { vm.api.call("POST", "/household/players/${p.id}/login", body("email" to email, "password" to password, "parentalConsent" to consent)) }
-                }) { Text("Create login") }
+                }) { Text(if (p.tier == "child") "Email me the consent request" else "Create login") }
             },
             dismissButton = { TextButton(onClick = { loginFor = null }) { Text("Cancel") } },
         )

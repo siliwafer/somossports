@@ -41,12 +41,13 @@
 	const createLogin = (e: SubmitEvent, p: Player) => {
 		e.preventDefault();
 		run(async () => {
-			await api.post(`/household/players/${p.id}/login`, login);
+			// Under 13, the player comes back with consentPending and the card shows "Waiting for your consent".
+			await api.post<Player>(`/household/players/${p.id}/login`, login);
 			loginFor = null;
 			login = { email: '', password: '', parentalConsent: false };
 		});
 	};
-	const removeLogin = (p: Player) => confirm(`Remove ${p.firstName}'s login? Their profile stays.`) && run(() => api.del(`/household/players/${p.id}/login`));
+	const removeLogin = (p: Player) => confirm(p.hasLogin ? `Remove ${p.firstName}'s login? Their profile stays.` : `Cancel the consent request for ${p.firstName}'s login?`) && run(() => api.del(`/household/players/${p.id}/login`));
 	async function showActivity(p: Player) {
 		if (activity?.id === p.id) return (activity = null);
 		activity = { id: p.id, data: await api.get(`/household/players/${p.id}/activity`) };
@@ -98,6 +99,10 @@
 							<span class="badge ok">Has a login · {p.loginEmail}</span>
 							{#if p.tier === 'teen'}<button class="small" onclick={() => showActivity(p)}>{activity?.id === p.id ? 'Hide activity' : 'View activity'}</button>{/if}
 							<button class="small ghost danger" onclick={() => removeLogin(p)}>Remove login</button>
+						{:else if p.consentPending}
+							<span class="badge warn">Waiting for your consent: check your email</span>
+							<button class="small" onclick={() => (loginFor = loginFor === p.id ? null : p.id)}>Send again</button>
+							<button class="small ghost danger" onclick={() => removeLogin(p)}>Cancel request</button>
 						{:else}
 							<button class="small" onclick={() => (loginFor = loginFor === p.id ? null : p.id)}>Give {p.firstName} a login</button>
 						{/if}
@@ -107,16 +112,16 @@
 				{#if loginFor === p.id}
 					<form class="stack sub" onsubmit={(e) => createLogin(e, p)}>
 						{#if p.tier === 'child'}
-							<p class="small badge warn" style="padding:8px 10px">{p.firstName} is under 13. Their login is restricted to the schedule and stats, with no messaging, and needs your verifiable consent (COPPA).</p>
+							<p class="small badge warn" style="padding:8px 10px">{p.firstName} is under 13. Their login is restricted to the schedule, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link to confirm, and the login is created only when you do.</p>
 						{/if}
 						<div class="grid-2">
 							<label class="field">{p.firstName}'s email <input type="email" bind:value={login.email} required /></label>
-							<label class="field">Password <input type="password" minlength="8" bind:value={login.password} required /></label>
+							<label class="field">Password <input type="password" minlength="8" maxlength="200" bind:value={login.password} required /></label>
 						</div>
 						{#if p.tier === 'child'}
 							<label class="row small"><input type="checkbox" bind:checked={login.parentalConsent} required /> I am {p.firstName}'s parent or legal guardian and I consent to this restricted account.</label>
 						{/if}
-						<div class="row"><button class="primary small">Create login</button></div>
+						<div class="row"><button class="primary small">{p.tier === 'child' ? 'Email me the consent request' : 'Create login'}</button></div>
 					</form>
 				{/if}
 				{#if activity?.id === p.id}

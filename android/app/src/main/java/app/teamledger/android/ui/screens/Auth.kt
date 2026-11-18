@@ -22,6 +22,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalUriHandler
+import app.teamledger.android.BuildConfig
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(vm: AppViewModel) {
+    val uriHandler = LocalUriHandler.current
     var signup by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -85,8 +88,20 @@ fun LoginScreen(vm: AppViewModel) {
         Button(onClick = { submit() }, enabled = !busy && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
             Text(if (busy) "Please wait…" else if (signup) "Create account" else "Sign in")
         }
+        if (signup) {
+            Text(
+                "By creating an account you confirm you're 18 or older and agree to the terms and privacy policy. We'll email you a link to confirm your address.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row {
+                TextButton(onClick = { uriHandler.openUri(vm.webUrl("terms")) }) { Text("Terms") }
+                TextButton(onClick = { uriHandler.openUri(vm.webUrl("privacy")) }) { Text("Privacy policy") }
+            }
+        } else {
+            TextButton(onClick = { uriHandler.openUri(vm.webUrl("forgot")) }) { Text("Forgot password?") }
+        }
         TextButton(onClick = { signup = !signup }) { Text(if (signup) "I already have an account" else "Create a family account") }
-        if (!signup) {
+        if (!signup && BuildConfig.DEBUG) {
             Text("Try a demo account", style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("Ana" to "ana", "Leo (14)" to "leo", "Coach Dana" to "coach.dana").forEach { (label, who) ->

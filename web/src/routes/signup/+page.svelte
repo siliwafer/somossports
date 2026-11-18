@@ -45,10 +45,11 @@
 		{#if error}<div class="error-box">{error}</div>{/if}
 		<label class="field">Your name <input bind:value={name} autocomplete="name" required /></label>
 		<label class="field">Email <input type="email" bind:value={email} autocomplete="email" required /></label>
-		<label class="field">Password <input type="password" bind:value={password} minlength="8" autocomplete="new-password" required /></label>
+		<label class="field">Password <input type="password" bind:value={password} minlength="8" maxlength="200" autocomplete="new-password" required /></label>
 		{#if preview?.kind !== 'household'}
 			<label class="field">Household name <input bind:value={householdName} placeholder="e.g. Rivera family" /></label>
 		{/if}
+		<p class="small muted">By creating an account you confirm you're 18 or older and agree to the <a href="/terms" target="_blank">terms</a> and <a href="/privacy" target="_blank">privacy policy</a>. We'll email you a link to confirm your address.</p>
 		<button class="primary" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
 		<p class="small muted">Already have an account? <a href="/login{page.url.search}">Sign in</a></p>
 	</form>

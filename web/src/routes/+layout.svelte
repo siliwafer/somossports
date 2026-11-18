@@ -7,6 +7,16 @@
 	let { data, children } = $props();
 
 	let unreadNotes = $state(0);
+	let verifySent = $state(false);
+
+	async function resendVerification() {
+		try {
+			await api.post('/auth/verification');
+			verifySent = true;
+		} catch (err) {
+			alert(err instanceof Error ? err.message : 'Could not send the email');
+		}
+	}
 	let unreadChat = $state(0);
 
 	const nav = $derived([
@@ -16,6 +26,9 @@
 		{ href: '/family', label: 'Family', icon: '🏠', hidden: !data.user?.householdId },
 		{ href: '/calendar', label: 'Calendar sync', icon: '🔗' }
 	].filter((n) => !n.hidden));
+
+	// Email-link pages are full-screen, signed in or not.
+	const standalone = $derived(['/verify/', '/reset/', '/consent/', '/forgot'].some((p) => page.url.pathname.startsWith(p)));
 
 	const active = (href: string) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
 
@@ -48,7 +61,7 @@
 
 <svelte:head><title>TeamLedger</title></svelte:head>
 
-{#if data.user}
+{#if data.user && !standalone}
 	<div class="shell">
 		<aside class="sidebar">
 			<a class="brand" href="/">
@@ -89,7 +102,15 @@
 			</div>
 		</header>
 
-		<main>{@render children()}</main>
+		<main>
+			{#if !data.user.emailVerified && !page.url.pathname.startsWith('/verify')}
+				<div class="verify-banner">
+					<span>Please confirm your email: we sent a link to <strong>{data.user.email}</strong>.</span>
+					{#if verifySent}<span class="small">Sent. Check your inbox.</span>{:else}<button class="small" onclick={resendVerification}>Resend</button>{/if}
+				</div>
+			{/if}
+			{@render children()}
+		</main>
 
 		<nav class="tabbar">
 			{#each nav as item (item.href)}
@@ -106,6 +127,7 @@
 {/if}
 
 <style>
+	.verify-banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--brand-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 18px; font-size: .9rem; }
 	.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
 	.sidebar {
 		position: sticky; top: 0; height: 100vh;

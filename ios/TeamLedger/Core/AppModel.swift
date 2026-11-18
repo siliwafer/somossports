@@ -87,6 +87,26 @@ final class AppModel {
         user = me.user
     }
 
+    /// A page on the web app, e.g. the password reset or privacy policy.
+    func webURL(_ path: String) -> URL {
+        serverURL.appending(path: path)
+    }
+
+    func resendVerification() async throws {
+        try await api.send("POST", "/auth/verification")
+    }
+
+    /// Signs out every other device; this one stays signed in.
+    func changePassword(current: String, new: String) async throws {
+        try await api.send("POST", "/me/password", body: ["current": current, "password": new])
+    }
+
+    /// Permanently deletes the account (App Store guideline 5.1.1(v)).
+    func deleteAccount(password: String) async throws {
+        try await api.send("POST", "/me/delete", body: ["password": password])
+        signOutLocally()
+    }
+
     func signOut() async {
         if let pushToken { try? await api.send("DELETE", "/devices?token=\(pushToken)") }
         try? await api.send("POST", "/auth/logout")

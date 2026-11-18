@@ -46,9 +46,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             token = session.token()
             if (token != null) {
                 try { refreshMe() } catch (e: ApiException) { if (e.status == 401) signOutLocally() } catch (_: Exception) { }
-                syncCalendar()
             }
             ready = true
+            // Phone-calendar sync can take a while; do it after the UI is up.
+            if (token != null) syncCalendar()
         }
     }
 
@@ -104,6 +105,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun setServer(url: String) {
         server = url.trim().trimEnd('/')
         session.saveServer(server)
+    }
+
+    /** A page on the web app, e.g. the password reset or privacy policy. */
+    fun webUrl(path: String) = server.trimEnd('/') + "/" + path
+
+    suspend fun resendVerification() { api.call("POST", "/auth/verification") }
+
+    /** Signs out every other device; this one stays signed in. */
+    suspend fun changePassword(current: String, new: String) {
+        api.call("POST", "/me/password", body("current" to current, "password" to new))
+    }
+
+    /** Permanently deletes the account (Google Play requires in-app deletion). */
+    suspend fun deleteAccount(password: String) {
+        api.call("POST", "/me/delete", body("password" to password))
+        signOutLocally()
     }
 
     fun signOut() = viewModelScope.launch {

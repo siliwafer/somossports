@@ -12,6 +12,8 @@ import kotlinx.serialization.Serializable
     val name: String,
     val householdId: String? = null,
     val playerId: String? = null,
+    /** False until the address is confirmed from the emailed link. */
+    val emailVerified: Boolean = false,
     val tier: String,
     val isGuardian: Boolean,
     val canMessage: Boolean,
@@ -36,6 +38,8 @@ import kotlinx.serialization.Serializable
     val hasLogin: Boolean,
     val loginEmail: String? = null,
     val consentVerified: Boolean,
+    /** An under-13 login is waiting for the guardian to confirm consent by email. */
+    val consentPending: Boolean = false,
     val teams: List<PlayerTeam>,
 )
 

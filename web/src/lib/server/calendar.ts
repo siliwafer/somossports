@@ -7,8 +7,8 @@
  * household, or only "my days". New teams and seasons show up in the same
  * feed automatically because the feed is computed on every fetch.
  */
-import { all, get, run, now, id, secretToken } from './db.ts';
-import { toSessionUser, type SessionUser } from './auth.ts';
+import { all, get, run, now, id, secretToken, inList } from './db.ts';
+import { loadUser, type SessionUser } from './auth.ts';
 import { badRequest, notFound } from './errors.ts';
 import { listEvents, type ListScope } from './events.ts';
 import { myPlayerIds, visibleTeamIds } from './policy.ts';
@@ -48,19 +48,19 @@ function toFeed(origin: string, f: FeedRow): CalendarFeed {
 	};
 }
 
-export function listFeeds(user: SessionUser, origin: string) {
-	return all<FeedRow>('SELECT * FROM calendar_feeds WHERE user_id = ? ORDER BY created_at', user.id).map((f) => toFeed(origin, f));
+export async function listFeeds(user: SessionUser, origin: string) {
+	return (await all<FeedRow>('SELECT * FROM calendar_feeds WHERE user_id = ? ORDER BY created_at', user.id)).map((f) => toFeed(origin, f));
 }
 
-function defaultName(user: SessionUser, scope: FeedScope, scopeId: string | null) {
-	if (scope === 'player') return `${get<{ first_name: string }>('SELECT first_name FROM players WHERE id = ?', scopeId!)?.first_name ?? 'Player'} – TeamLedger`;
-	if (scope === 'team') return `${get<{ name: string }>('SELECT name FROM teams WHERE id = ?', scopeId!)?.name ?? 'Team'} – TeamLedger`;
+async function defaultName(user: SessionUser, scope: FeedScope, scopeId: string | null) {
+	if (scope === 'player') return `${(await get<{ first_name: string }>('SELECT first_name FROM players WHERE id = ?', scopeId!))?.first_name ?? 'Player'} – TeamLedger`;
+	if (scope === 'team') return `${(await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', scopeId!))?.name ?? 'Team'} – TeamLedger`;
 	if (scope === 'mine') return `${user.name.split(' ')[0]}'s days – TeamLedger`;
-	const h = user.householdId ? get<{ name: string }>('SELECT name FROM households WHERE id = ?', user.householdId) : null;
+	const h = user.householdId ? await get<{ name: string }>('SELECT name FROM households WHERE id = ?', user.householdId) : null;
 	return `${h?.name ?? 'Family'} – TeamLedger`;
 }
 
-export function createFeed(
+export async function createFeed(
 	user: SessionUser,
 	origin: string,
 	input: { scope: FeedScope; scopeId?: string | null; name?: string; alarmMinutes?: number }
@@ -68,54 +68,58 @@ export function createFeed(
 	const scope = input.scope;
 	if (!['household', 'player', 'team', 'mine'].includes(scope)) throw badRequest('scope must be household, player, team or mine');
 	const scopeId = scope === 'player' || scope === 'team' ? (input.scopeId ?? null) : null;
-	if (scope === 'player' && (!scopeId || !myPlayerIds(user).includes(scopeId))) throw badRequest('Choose one of your players');
-	if (scope === 'team' && (!scopeId || !visibleTeamIds(user).includes(scopeId))) throw badRequest('Choose one of your teams');
+	if (scope === 'player' && (!scopeId || !(await myPlayerIds(user)).includes(scopeId))) throw badRequest('Choose one of your players');
+	if (scope === 'team' && (!scopeId || !(await visibleTeamIds(user)).includes(scopeId))) throw badRequest('Choose one of your teams');
 	const alarm = input.alarmMinutes ?? 60;
-	if (!(alarm >= 0 && alarm <= 2880)) throw badRequest('alarmMinutes must be 0–2880');
-	const existing = get<FeedRow>(
-		'SELECT * FROM calendar_feeds WHERE user_id = ? AND scope = ? AND scope_id IS ?',
+	if (!(Number.isInteger(alarm) && alarm >= 0 && alarm <= 2880)) throw badRequest('alarmMinutes must be a whole number 0–2880');
+	const existing = await get<FeedRow>(
+		'SELECT * FROM calendar_feeds WHERE user_id = ? AND scope = ? AND scope_id IS NOT DISTINCT FROM ?',
 		user.id,
 		scope,
 		scopeId
 	);
 	if (existing) return toFeed(origin, existing);
+	if ((await get<{ n: number }>('SELECT COUNT(*) n FROM calendar_feeds WHERE user_id = ?', user.id))!.n >= 50)
+		throw badRequest('You have too many calendar links. Delete some first.');
 	const fid = id('feed');
-	run(
+	await run(
 		'INSERT INTO calendar_feeds (id, user_id, token, name, scope, scope_id, alarm_minutes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
 		fid,
 		user.id,
 		secretToken(24),
-		input.name?.trim() || defaultName(user, scope, scopeId),
+		input.name?.trim().slice(0, 100) || (await defaultName(user, scope, scopeId)),
 		scope,
 		scopeId,
 		alarm,
 		now()
 	);
-	return toFeed(origin, get<FeedRow>('SELECT * FROM calendar_feeds WHERE id = ?', fid)!);
+	return toFeed(origin, (await get<FeedRow>('SELECT * FROM calendar_feeds WHERE id = ?', fid))!);
 }
 
-export function updateFeed(user: SessionUser, origin: string, feedId: string, input: { name?: string; alarmMinutes?: number }) {
-	const f = get<FeedRow>('SELECT * FROM calendar_feeds WHERE id = ? AND user_id = ?', feedId, user.id);
+export async function updateFeed(user: SessionUser, origin: string, feedId: string, input: { name?: string; alarmMinutes?: number }) {
+	const f = await get<FeedRow>('SELECT * FROM calendar_feeds WHERE id = ? AND user_id = ?', feedId, user.id);
 	if (!f) throw notFound('Feed not found');
-	if (input.name?.trim()) run('UPDATE calendar_feeds SET name = ? WHERE id = ?', input.name.trim(), feedId);
-	if (input.alarmMinutes !== undefined) run('UPDATE calendar_feeds SET alarm_minutes = ? WHERE id = ?', input.alarmMinutes, feedId);
-	return toFeed(origin, get<FeedRow>('SELECT * FROM calendar_feeds WHERE id = ?', feedId)!);
+	if (input.alarmMinutes !== undefined && !(Number.isInteger(input.alarmMinutes) && input.alarmMinutes >= 0 && input.alarmMinutes <= 2880))
+		throw badRequest('alarmMinutes must be a whole number 0–2880');
+	if (input.name?.trim()) await run('UPDATE calendar_feeds SET name = ? WHERE id = ?', input.name.trim().slice(0, 100), feedId);
+	if (input.alarmMinutes !== undefined) await run('UPDATE calendar_feeds SET alarm_minutes = ? WHERE id = ?', input.alarmMinutes, feedId);
+	return toFeed(origin, (await get<FeedRow>('SELECT * FROM calendar_feeds WHERE id = ?', feedId))!);
 }
 
 /** Stop a link working (e.g. it was shared by mistake) and issue a new one. */
-export function rotateFeed(user: SessionUser, origin: string, feedId: string) {
-	const f = get<FeedRow>('SELECT * FROM calendar_feeds WHERE id = ? AND user_id = ?', feedId, user.id);
+export async function rotateFeed(user: SessionUser, origin: string, feedId: string) {
+	const f = await get<FeedRow>('SELECT * FROM calendar_feeds WHERE id = ? AND user_id = ?', feedId, user.id);
 	if (!f) throw notFound('Feed not found');
-	run('UPDATE calendar_feeds SET token = ? WHERE id = ?', secretToken(24), feedId);
-	return toFeed(origin, get<FeedRow>('SELECT * FROM calendar_feeds WHERE id = ?', feedId)!);
+	await run('UPDATE calendar_feeds SET token = ? WHERE id = ?', secretToken(24), feedId);
+	return toFeed(origin, (await get<FeedRow>('SELECT * FROM calendar_feeds WHERE id = ?', feedId))!);
 }
 
-export function deleteFeed(user: SessionUser, feedId: string) {
-	run('DELETE FROM calendar_feeds WHERE id = ? AND user_id = ?', feedId, user.id);
+export async function deleteFeed(user: SessionUser, feedId: string) {
+	await run('DELETE FROM calendar_feeds WHERE id = ? AND user_id = ?', feedId, user.id);
 }
 
 /** Events for a feed owner and scope, past 60 days to a year ahead (cancelled ones included). */
-export function feedEvents(user: SessionUser, scope: FeedScope, scopeId: string | null) {
+export async function feedEvents(user: SessionUser, scope: FeedScope, scopeId: string | null) {
 	return listEvents(user, {
 		scope: scope as ListScope,
 		scopeId,
@@ -125,24 +129,25 @@ export function feedEvents(user: SessionUser, scope: FeedScope, scopeId: string 
 	});
 }
 
-export function renderFeed(token: string): { name: string; ics: string } | null {
-	const f = get<FeedRow>('SELECT * FROM calendar_feeds WHERE token = ?', token);
+export async function renderFeed(token: string): Promise<{ name: string; ics: string } | null> {
+	if (!token || token.length > 100) return null;
+	const f = await get<FeedRow>('SELECT * FROM calendar_feeds WHERE token = ?', token);
 	if (!f) return null;
-	const row = get<{ id: string; email: string; name: string; household_id: string | null; player_id: string | null }>(
-		'SELECT id, email, name, household_id, player_id FROM users WHERE id = ?',
-		f.user_id
-	);
-	if (!row) return null;
-	const user = toSessionUser(row);
-	run('UPDATE calendar_feeds SET last_fetched_at = ? WHERE id = ?', now(), f.id);
+	const user = await loadUser(f.user_id);
+	if (!user) return null;
+	await run('UPDATE calendar_feeds SET last_fetched_at = ? WHERE id = ?', now(), f.id);
 	let events: TeamEvent[] = [];
 	try {
-		events = feedEvents(user, f.scope, f.scope_id);
+		events = await feedEvents(user, f.scope, f.scope_id);
 	} catch {
 		// The kid or team this feed was for is gone: serve an empty calendar rather than an error,
 		// so calendar apps don't keep retrying or show a broken subscription.
 	}
-	return { name: f.name, ics: buildIcs(f.name, events, f.alarm_minutes) };
+	const teamIds = [...new Set(events.map((e) => e.teamId))];
+	const tz = new Map(
+		(await all<{ id: string; timezone: string }>(`SELECT id, timezone FROM teams WHERE id IN (${inList(teamIds)})`, ...teamIds)).map((t) => [t.id, t.timezone])
+	);
+	return { name: f.name, ics: buildIcs(f.name, events, f.alarm_minutes, tz) };
 }
 
 // ---------- iCalendar (RFC 5545) ----------
@@ -179,10 +184,7 @@ function timeIn(iso: string, tz: string) {
 	return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz });
 }
 
-export function buildIcs(name: string, events: TeamEvent[], alarmMinutes: number) {
-	const tzByTeam = new Map(
-		all<{ id: string; timezone: string }>('SELECT id, timezone FROM teams').map((t) => [t.id, t.timezone])
-	);
+export function buildIcs(name: string, events: TeamEvent[], alarmMinutes: number, tzByTeam = new Map<string, string>()) {
 	const lines = [
 		'BEGIN:VCALENDAR',
 		'VERSION:2.0',

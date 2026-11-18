@@ -2,7 +2,11 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
     @State private var showNotifications = false
+    @State private var verificationSent = false
+    @State private var showDelete = false
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
@@ -12,6 +16,15 @@ struct SettingsView: View {
                         VStack(alignment: .leading) {
                             Text(u.name).font(.headline)
                             Text(u.email).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        if u.emailVerified == false {
+                            Label("Email not confirmed", systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+                            Button(verificationSent ? "Sent: check your inbox" : "Resend confirmation email") {
+                                Task {
+                                    do { try await model.resendVerification(); verificationSent = true } catch { self.error = error.localizedDescription }
+                                }
+                            }
+                            .disabled(verificationSent)
                         }
                         Button {
                             showNotifications = true
@@ -39,6 +52,16 @@ struct SettingsView: View {
                         Toggle("RSVP reminders", isOn: binding(\.notifyReminders, key: "notifyReminders"))
                     }
                     Section(footer: Text("Cancellations and weather alerts are always sent.")) {}
+                    Section("Account") {
+                        NavigationLink("Change password") { ChangePasswordView() }
+                        Button("Download my data") { openURL(model.webURL("settings")) }
+                        Button("Delete account…", role: .destructive) { showDelete = true }
+                    }
+                    Section {
+                        Button("Privacy policy") { openURL(model.webURL("privacy")) }
+                        Button("Terms of service") { openURL(model.webURL("terms")) }
+                    }
+                    ErrorBanner(message: error)
                 }
                 Section {
                     LabeledContent("Server", value: model.serverURL.host() ?? model.serverURL.absoluteString)
@@ -47,6 +70,7 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .sheet(isPresented: $showNotifications) { NotificationsView() }
+            .sheet(isPresented: $showDelete) { DeleteAccountView() }
         }
     }
 
@@ -107,6 +131,82 @@ struct NotificationsView: View {
         case "ride": "car"
         case "rsvp_reminder": "alarm"
         default: "calendar.badge.plus"
+        }
+    }
+}
+
+struct ChangePasswordView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var current = ""
+    @State private var new = ""
+    @State private var confirm = ""
+    @State private var error: String?
+    @State private var busy = false
+
+    var body: some View {
+        Form {
+            Section {
+                SecureField("Current password", text: $current).textContentType(.password)
+                SecureField("New password (8+ characters)", text: $new).textContentType(.newPassword)
+                SecureField("Confirm new password", text: $confirm).textContentType(.newPassword)
+            } footer: {
+                Text("Your other devices will be signed out.")
+            }
+            ErrorBanner(message: error)
+            Button("Change password") {
+                Task {
+                    busy = true
+                    defer { busy = false }
+                    do {
+                        try await model.changePassword(current: current, new: new)
+                        dismiss()
+                    } catch { self.error = error.localizedDescription }
+                }
+            }
+            .disabled(busy || current.isEmpty || new.count < 8 || new != confirm)
+        }
+        .navigationTitle("Change password")
+    }
+}
+
+struct DeleteAccountView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+    @State private var error: String?
+    @State private var busy = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("This can't be undone. Your account is deleted straight away.")
+                    if model.user?.isGuardian == true {
+                        Text("If you're the last guardian in your household, your children's profiles and logins are deleted too.")
+                    }
+                    Text("Messages you posted in team chats stay, without your name.")
+                }
+                .font(.subheadline)
+                Section("Enter your password to confirm") {
+                    SecureField("Password", text: $password).textContentType(.password)
+                }
+                ErrorBanner(message: error)
+                Button("Delete my account", role: .destructive) {
+                    Task {
+                        busy = true
+                        defer { busy = false }
+                        do {
+                            try await model.deleteAccount(password: password)
+                            dismiss()
+                        } catch { self.error = error.localizedDescription }
+                    }
+                }
+                .disabled(busy || password.isEmpty)
+            }
+            .navigationTitle("Delete account")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 }

@@ -1,5 +1,5 @@
-import { all, get, run, now, id, tx, inviteCode } from './db.ts';
-import { hashPassword, findUserByEmail, toSessionUser, type SessionUser } from './auth.ts';
+import { all, get, run, now, id, tx, inviteCode, inList } from './db.ts';
+import { findUserByEmail, type SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import {
 	ageOn,
@@ -13,7 +13,6 @@ import {
 	visibleTeamIds,
 	type ClubRole
 } from './policy.ts';
-import { createHousehold } from './households.ts';
 import { postSystemMessage } from './chat.ts';
 import type { Team, TeamSummary } from '../types.ts';
 
@@ -35,13 +34,25 @@ const TEAM_SELECT = `SELECT t.*, c.name club_name, (SELECT COUNT(*) FROM roster 
 
 const TEAM_COLORS = ['#0f766e', '#1d4ed8', '#b91c1c', '#7e22ce', '#c2410c', '#15803d', '#be185d', '#0369a1'];
 
-function summary(user: SessionUser, t: TeamRow): TeamSummary {
-	const mine = myPlayerIds(user);
+const clean = (s: string, max = 100) => s.trim().slice(0, max);
+
+function validTimezone(tz: string) {
+	try {
+		new Intl.DateTimeFormat('en-US', { timeZone: tz });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+async function summary(user: SessionUser, t: TeamRow, mine: string[]): Promise<TeamSummary> {
 	const onTeam = mine.length
-		? all<{ player_id: string }>(
-				`SELECT player_id FROM roster WHERE team_id = ? AND player_id IN (${mine.map(() => '?').join(',')})`,
-				t.id,
-				...mine
+		? (
+				await all<{ player_id: string }>(
+					`SELECT player_id FROM roster WHERE team_id = ? AND player_id IN (${inList(mine)})`,
+					t.id,
+					...mine
+				)
 			).map((r) => r.player_id)
 		: [];
 	return {
@@ -53,66 +64,69 @@ function summary(user: SessionUser, t: TeamRow): TeamSummary {
 		color: t.color,
 		clubId: t.club_id,
 		clubName: t.club_name,
-		access: teamAccess(user, t.id)!,
-		canManage: canManageSchedule(user, t.id),
+		access: (await teamAccess(user, t.id))!,
+		canManage: await canManageSchedule(user, t.id),
 		myPlayerIds: onTeam,
 		rosterCount: t.roster_count
 	};
 }
 
-export function listTeams(user: SessionUser): TeamSummary[] {
-	const ids = visibleTeamIds(user);
+export async function listTeams(user: SessionUser): Promise<TeamSummary[]> {
+	const ids = await visibleTeamIds(user);
 	if (!ids.length) return [];
-	return all<TeamRow>(
-		`${TEAM_SELECT} WHERE t.id IN (${ids.map(() => '?').join(',')}) AND t.archived = 0 ORDER BY t.name`,
-		...ids
-	).map((t) => summary(user, t));
+	const mine = await myPlayerIds(user);
+	const rows = await all<TeamRow>(`${TEAM_SELECT} WHERE t.id IN (${inList(ids)}) AND t.archived = 0 ORDER BY t.name`, ...ids);
+	return Promise.all(rows.map((t) => summary(user, t, mine)));
 }
 
-function currentInvite(teamId: string, kind: 'team_family' | 'team_staff') {
-	return get<{ code: string }>(
-		'SELECT code FROM invites WHERE team_id = ? AND kind = ? ORDER BY created_at DESC LIMIT 1',
-		teamId,
-		kind
-	)?.code ?? null;
+async function currentInvite(teamId: string, kind: 'team_family' | 'team_staff') {
+	return (
+		(await get<{ code: string }>('SELECT code FROM invites WHERE team_id = ? AND kind = ? ORDER BY created_at DESC LIMIT 1', teamId, kind))
+			?.code ?? null
+	);
 }
 
-export function getTeam(user: SessionUser, teamId: string): Team {
-	requireTeamAccess(user, teamId);
-	const t = get<TeamRow>(`${TEAM_SELECT} WHERE t.id = ?`, teamId)!;
-	const manage = canManageRoster(user, teamId);
-	const isStaff = canManageSchedule(user, teamId);
+export async function getTeam(user: SessionUser, teamId: string): Promise<Team> {
+	await requireTeamAccess(user, teamId);
+	const t = (await get<TeamRow>(`${TEAM_SELECT} WHERE t.id = ?`, teamId))!;
+	const manage = await canManageRoster(user, teamId);
+	const isStaff = await canManageSchedule(user, teamId);
+	const roster = await all<{ player_id: string; first_name: string; last_name: string; jersey: string | null; position: string | null; birthdate: string; household_id: string }>(
+		`SELECT p.id player_id, p.first_name, p.last_name, r.jersey, r.position, p.birthdate, p.household_id
+		 FROM roster r JOIN players p ON p.id = r.player_id WHERE r.team_id = ? ORDER BY p.first_name`,
+		teamId
+	);
+	const households = [...new Set(roster.map((r) => r.household_id))];
+	const guardianRows = await all<{ id: string; name: string; household_id: string }>(
+		`SELECT id, name, household_id FROM users WHERE household_id IN (${inList(households)}) AND player_id IS NULL ORDER BY name`,
+		...households
+	);
 	return {
-		...summary(user, t),
+		...(await summary(user, t, await myPlayerIds(user))),
 		timezone: t.timezone,
-		roster: all<{ player_id: string; first_name: string; last_name: string; jersey: string | null; position: string | null; birthdate: string; household_id: string }>(
-			`SELECT p.id player_id, p.first_name, p.last_name, r.jersey, r.position, p.birthdate, p.household_id
-			 FROM roster r JOIN players p ON p.id = r.player_id WHERE r.team_id = ? ORDER BY p.first_name`,
-			teamId
-		).map((r) => ({
+		roster: roster.map((r) => ({
 			playerId: r.player_id,
 			firstName: r.first_name,
 			lastName: isStaff ? r.last_name : r.last_name.charAt(0) + '.',
 			jersey: r.jersey,
 			position: r.position,
 			age: isStaff ? ageOn(r.birthdate) : 0,
-			guardians: all<{ id: string; name: string }>(
-				'SELECT id, name FROM users WHERE household_id = ? AND player_id IS NULL',
-				r.household_id
-			)
+			guardians: guardianRows.filter((g) => g.household_id === r.household_id).map((g) => ({ id: g.id, name: g.name }))
 		})),
-		staff: all<{ user_id: string; name: string; role: 'coach' | 'manager' }>(
-			'SELECT s.user_id, u.name, s.role FROM team_staff s JOIN users u ON u.id = s.user_id WHERE s.team_id = ? ORDER BY s.role, u.name',
-			teamId
+		staff: (
+			await all<{ user_id: string; name: string; role: 'coach' | 'manager' }>(
+				'SELECT s.user_id, u.name, s.role FROM team_staff s JOIN users u ON u.id = s.user_id WHERE s.team_id = ? ORDER BY s.role, u.name',
+				teamId
+			)
 		).map((s) => ({ userId: s.user_id, name: s.name, role: s.role })),
-		familyInviteCode: manage ? currentInvite(teamId, 'team_family') : null,
-		staffInviteCode: manage ? currentInvite(teamId, 'team_staff') : null
+		familyInviteCode: manage ? await currentInvite(teamId, 'team_family') : null,
+		staffInviteCode: manage ? await currentInvite(teamId, 'team_staff') : null
 	};
 }
 
-function createInvite(user: SessionUser, teamId: string, kind: 'team_family' | 'team_staff', role: string | null = null) {
+async function createInvite(user: SessionUser, teamId: string, kind: 'team_family' | 'team_staff', role: string | null = null) {
 	const code = inviteCode();
-	run(
+	await run(
 		'INSERT INTO invites (code, kind, team_id, role, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)',
 		code,
 		kind,
@@ -124,79 +138,85 @@ function createInvite(user: SessionUser, teamId: string, kind: 'team_family' | '
 	return code;
 }
 
-export function createTeam(
+export async function createTeam(
 	user: SessionUser,
 	input: { name: string; sport: string; season: string; ageGroup?: string | null; color?: string; timezone?: string; clubId?: string | null; role?: 'coach' | 'manager' }
 ) {
 	if (!input.name?.trim() || !input.sport?.trim() || !input.season?.trim()) throw badRequest('name, sport and season are required');
-	if (input.clubId && !clubRoles(user.id, input.clubId).some((r) => r === 'owner' || r === 'director'))
+	if (input.clubId && !(await clubRoles(user.id, input.clubId)).some((r) => r === 'owner' || r === 'director'))
 		throw forbidden('Only club owners and directors can add teams to a club');
 	if (user.playerId && !isGuardian(user)) throw forbidden('Players cannot create teams');
+	if (input.color !== undefined && !/^#[0-9a-f]{6}$/i.test(input.color)) throw badRequest('color must be #rrggbb');
+	if (input.timezone !== undefined && !validTimezone(input.timezone)) throw badRequest('Unknown timezone');
+	if (input.role !== undefined && !['coach', 'manager'].includes(input.role)) throw badRequest('role must be coach or manager');
 	const teamId = id('team');
-	const count = get<{ n: number }>('SELECT COUNT(*) n FROM teams')!.n;
-	tx(() => {
-		run(
+	const count = (await get<{ n: number }>('SELECT COUNT(*) n FROM teams'))!.n;
+	await tx(async () => {
+		await run(
 			`INSERT INTO teams (id, club_id, name, sport, season, age_group, color, timezone, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			teamId,
 			input.clubId ?? null,
-			input.name.trim(),
-			input.sport.trim().toLowerCase(),
-			input.season.trim(),
-			input.ageGroup ?? null,
+			clean(input.name),
+			clean(input.sport, 40).toLowerCase(),
+			clean(input.season, 40),
+			input.ageGroup ? clean(input.ageGroup, 40) : null,
 			input.color ?? TEAM_COLORS[count % TEAM_COLORS.length],
 			input.timezone ?? 'America/Los_Angeles',
 			now()
 		);
-		run('INSERT INTO team_staff (team_id, user_id, role) VALUES (?, ?, ?)', teamId, user.id, input.role ?? 'coach');
+		await run('INSERT INTO team_staff (team_id, user_id, role) VALUES (?, ?, ?)', teamId, user.id, input.role ?? 'coach');
 		for (const [kind, name] of [
 			['team', 'Team chat'],
 			['parents', 'Parents'],
 			['announcements', 'Announcements']
 		])
-			run('INSERT INTO channels (id, team_id, kind, name, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)', id('chn'), teamId, kind, name, user.id, now());
-		createInvite(user, teamId, 'team_family');
-		createInvite(user, teamId, 'team_staff', 'coach');
+			await run('INSERT INTO channels (id, team_id, kind, name, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)', id('chn'), teamId, kind, name, user.id, now());
+		await createInvite(user, teamId, 'team_family');
+		await createInvite(user, teamId, 'team_staff', 'coach');
 	});
 	return getTeam(user, teamId);
 }
 
-export function updateTeam(user: SessionUser, teamId: string, input: { name?: string; season?: string; ageGroup?: string | null; color?: string; archived?: boolean }) {
-	if (!canManageRoster(user, teamId)) throw forbidden();
+export async function updateTeam(user: SessionUser, teamId: string, input: { name?: string; season?: string; ageGroup?: string | null; color?: string; archived?: boolean }) {
+	if (!(await canManageRoster(user, teamId))) throw forbidden();
+	if (input.color !== undefined && !/^#[0-9a-f]{6}$/i.test(input.color)) throw badRequest('color must be #rrggbb');
 	const cols: Record<string, string> = { name: 'name', season: 'season', ageGroup: 'age_group', color: 'color' };
 	for (const [k, col] of Object.entries(cols)) {
 		const v = (input as Record<string, string | null | undefined>)[k];
-		if (v !== undefined) run(`UPDATE teams SET ${col} = ? WHERE id = ?`, v, teamId);
+		if (v !== undefined) await run(`UPDATE teams SET ${col} = ? WHERE id = ?`, v === null ? null : clean(v), teamId);
 	}
-	if (input.archived !== undefined) run('UPDATE teams SET archived = ? WHERE id = ?', input.archived ? 1 : 0, teamId);
+	if (input.archived !== undefined) await run('UPDATE teams SET archived = ? WHERE id = ?', input.archived ? 1 : 0, teamId);
 	return getTeam(user, teamId);
 }
 
-export function rotateInvite(user: SessionUser, teamId: string, kind: 'family' | 'staff') {
-	if (!canManageRoster(user, teamId)) throw forbidden();
+export async function rotateInvite(user: SessionUser, teamId: string, kind: 'family' | 'staff') {
+	if (!(await canManageRoster(user, teamId))) throw forbidden();
 	const k = kind === 'staff' ? 'team_staff' : 'team_family';
-	run('DELETE FROM invites WHERE team_id = ? AND kind = ?', teamId, k);
-	createInvite(user, teamId, k, kind === 'staff' ? 'coach' : null);
+	await run('DELETE FROM invites WHERE team_id = ? AND kind = ?', teamId, k);
+	await createInvite(user, teamId, k, kind === 'staff' ? 'coach' : null);
 	return getTeam(user, teamId);
 }
 
-export function updateRosterEntry(user: SessionUser, teamId: string, playerId: string, input: { jersey?: string | null; position?: string | null }) {
-	if (!canManageRoster(user, teamId)) throw forbidden();
-	if (input.jersey !== undefined) run('UPDATE roster SET jersey = ? WHERE team_id = ? AND player_id = ?', input.jersey, teamId, playerId);
-	if (input.position !== undefined) run('UPDATE roster SET position = ? WHERE team_id = ? AND player_id = ?', input.position, teamId, playerId);
+export async function updateRosterEntry(user: SessionUser, teamId: string, playerId: string, input: { jersey?: string | null; position?: string | null }) {
+	if (!(await canManageRoster(user, teamId))) throw forbidden();
+	if (input.jersey !== undefined)
+		await run('UPDATE roster SET jersey = ? WHERE team_id = ? AND player_id = ?', input.jersey ? clean(input.jersey, 10) : null, teamId, playerId);
+	if (input.position !== undefined)
+		await run('UPDATE roster SET position = ? WHERE team_id = ? AND player_id = ?', input.position ? clean(input.position, 40) : null, teamId, playerId);
 	return getTeam(user, teamId);
 }
 
-export function removeFromRoster(user: SessionUser, teamId: string, playerId: string) {
-	const isFamily = myPlayerIds(user).includes(playerId) && isGuardian(user);
-	if (!canManageRoster(user, teamId) && !isFamily) throw forbidden();
-	run('DELETE FROM roster WHERE team_id = ? AND player_id = ?', teamId, playerId);
+export async function removeFromRoster(user: SessionUser, teamId: string, playerId: string) {
+	const isFamily = (await myPlayerIds(user)).includes(playerId) && isGuardian(user);
+	if (!(await canManageRoster(user, teamId)) && !isFamily) throw forbidden();
+	await run('DELETE FROM roster WHERE team_id = ? AND player_id = ?', teamId, playerId);
 }
 
-export function removeStaff(user: SessionUser, teamId: string, staffUserId: string) {
-	if (!canManageRoster(user, teamId)) throw forbidden();
-	const remaining = get<{ n: number }>('SELECT COUNT(*) n FROM team_staff WHERE team_id = ? AND user_id != ?', teamId, staffUserId)!.n;
+export async function removeStaff(user: SessionUser, teamId: string, staffUserId: string) {
+	if (!(await canManageRoster(user, teamId))) throw forbidden();
+	const remaining = (await get<{ n: number }>('SELECT COUNT(*) n FROM team_staff WHERE team_id = ? AND user_id != ?', teamId, staffUserId))!.n;
 	if (remaining === 0) throw badRequest('A team needs at least one coach or manager');
-	run('DELETE FROM team_staff WHERE team_id = ? AND user_id = ?', teamId, staffUserId);
+	await run('DELETE FROM team_staff WHERE team_id = ? AND user_id = ?', teamId, staffUserId);
 }
 
 // ---------- Invites ----------
@@ -210,19 +230,19 @@ interface InviteRow {
 	expires_at: string | null;
 }
 
-function findInvite(code: string) {
-	const inv = get<InviteRow>('SELECT * FROM invites WHERE code = ?', code.trim().toUpperCase());
+export async function findInvite(code: string) {
+	const inv = typeof code === 'string' && code.length < 20 ? await get<InviteRow>('SELECT * FROM invites WHERE code = ?', code.trim().toUpperCase()) : undefined;
 	if (!inv || (inv.expires_at && inv.expires_at < now())) throw notFound('That invite code is not valid');
 	return inv;
 }
 
-export function previewInvite(code: string) {
-	const inv = findInvite(code);
+export async function previewInvite(code: string) {
+	const inv = await findInvite(code);
 	if (inv.kind === 'household') {
-		const h = get<{ name: string }>('SELECT name FROM households WHERE id = ?', inv.household_id!)!;
+		const h = (await get<{ name: string }>('SELECT name FROM households WHERE id = ?', inv.household_id!))!;
 		return { kind: inv.kind, name: h.name };
 	}
-	const t = get<{ name: string; sport: string; season: string }>('SELECT name, sport, season FROM teams WHERE id = ?', inv.team_id!)!;
+	const t = (await get<{ name: string; sport: string; season: string }>('SELECT name, sport, season FROM teams WHERE id = ?', inv.team_id!))!;
 	return { kind: inv.kind, name: t.name, sport: t.sport, season: t.season, teamId: inv.team_id };
 }
 
@@ -232,123 +252,91 @@ export function previewInvite(code: string) {
  *  - team_staff: become a coach/manager.
  *  - household: join as a co-guardian (only if you aren't already in one with kids).
  */
-export function acceptInvite(user: SessionUser, code: string, playerIds: string[] = []) {
-	const inv = findInvite(code);
+export async function acceptInvite(user: SessionUser, code: string, playerIds: string[] = []) {
+	const inv = await findInvite(code);
 	if (inv.kind === 'team_staff') {
 		if (user.playerId && !isGuardian(user)) throw forbidden('Players cannot join as staff');
-		run('INSERT OR IGNORE INTO team_staff (team_id, user_id, role) VALUES (?, ?, ?)', inv.team_id!, user.id, inv.role ?? 'coach');
-		postSystemMessage(inv.team_id!, `${user.name} joined as ${inv.role ?? 'coach'}`);
+		const res = await run('INSERT INTO team_staff (team_id, user_id, role) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', inv.team_id!, user.id, inv.role ?? 'coach');
+		if (res.changes) await postSystemMessage(inv.team_id!, `${user.name} joined as ${inv.role ?? 'coach'}`);
 		return { teamId: inv.team_id };
 	}
 	if (inv.kind === 'team_family') {
 		if (!isGuardian(user)) throw forbidden('Ask a guardian to add you to the team');
-		const mine = new Set(myPlayerIds(user));
-		if (!playerIds.length) throw badRequest('Choose which players are joining the team');
+		const mine = new Set(await myPlayerIds(user));
+		if (!Array.isArray(playerIds) || !playerIds.length) throw badRequest('Choose which players are joining the team');
 		const names: string[] = [];
-		tx(() => {
+		await tx(async () => {
 			for (const pid of playerIds) {
 				if (!mine.has(pid)) throw forbidden('You can only add players from your household');
-				const res = run('INSERT OR IGNORE INTO roster (team_id, player_id, joined_at) VALUES (?, ?, ?)', inv.team_id!, pid, now());
-				if (res.changes) names.push(get<{ first_name: string }>('SELECT first_name FROM players WHERE id = ?', pid)!.first_name);
+				const res = await run('INSERT INTO roster (team_id, player_id, joined_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', inv.team_id!, pid, now());
+				if (res.changes) names.push((await get<{ first_name: string }>('SELECT first_name FROM players WHERE id = ?', pid))!.first_name);
 			}
 		});
-		if (names.length) postSystemMessage(inv.team_id!, `${names.join(' & ')} joined the team`);
+		if (names.length) await postSystemMessage(inv.team_id!, `${names.join(' & ')} joined the team`);
 		return { teamId: inv.team_id };
 	}
 	// household
 	if (user.playerId) throw forbidden('Players cannot join another household');
 	if (user.householdId === inv.household_id) return { householdId: inv.household_id };
 	if (user.householdId) {
-		const kids = get<{ n: number }>('SELECT COUNT(*) n FROM players WHERE household_id = ?', user.householdId)!.n;
+		const kids = (await get<{ n: number }>('SELECT COUNT(*) n FROM players WHERE household_id = ?', user.householdId))!.n;
 		if (kids > 0) throw badRequest('You already belong to a household with players. Remove them first or ask a guardian to merge households.');
-		const others = get<{ n: number }>('SELECT COUNT(*) n FROM users WHERE household_id = ? AND id != ?', user.householdId, user.id)!.n;
+		const others = (await get<{ n: number }>('SELECT COUNT(*) n FROM users WHERE household_id = ? AND id != ?', user.householdId, user.id))!.n;
 		const old = user.householdId;
-		run('UPDATE users SET household_id = ? WHERE id = ?', inv.household_id!, user.id);
-		if (others === 0) run('DELETE FROM households WHERE id = ?', old);
+		await run('UPDATE users SET household_id = ? WHERE id = ?', inv.household_id!, user.id);
+		if (others === 0) await run('DELETE FROM households WHERE id = ?', old);
 	} else {
-		run('UPDATE users SET household_id = ? WHERE id = ?', inv.household_id!, user.id);
+		await run('UPDATE users SET household_id = ? WHERE id = ?', inv.household_id!, user.id);
 	}
 	return { householdId: inv.household_id };
 }
 
-// ---------- Accounts ----------
-
-export function signup(input: { name: string; email: string; password: string; householdName?: string; inviteCode?: string }) {
-	if (!input.name?.trim()) throw badRequest('Name is required');
-	if (!input.email?.includes('@')) throw badRequest('A valid email is required');
-	if (!input.password || input.password.length < 8) throw badRequest('Password must be at least 8 characters');
-	if (findUserByEmail(input.email)) throw badRequest('An account with that email already exists');
-	const invite = input.inviteCode ? findInvite(input.inviteCode) : null;
-	const userId = id('usr');
-	tx(() => {
-		const householdId =
-			invite?.kind === 'household'
-				? invite.household_id!
-				: createHousehold(input.householdName?.trim() || `${input.name.trim().split(' ').slice(-1)[0]} family`);
-		run(
-			'INSERT INTO users (id, email, password_hash, name, household_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-			userId,
-			input.email.trim(),
-			hashPassword(input.password),
-			input.name.trim(),
-			householdId,
-			now()
-		);
-	});
-	const row = get<{ id: string; email: string; name: string; household_id: string | null; player_id: string | null }>(
-		'SELECT id, email, name, household_id, player_id FROM users WHERE id = ?',
-		userId
-	)!;
-	const user = toSessionUser(row);
-	// Staff invites can be redeemed at signup; family invites need players first.
-	if (invite?.kind === 'team_staff') acceptInvite(user, input.inviteCode!);
-	return user;
-}
-
 // ---------- Clubs ----------
 
-export function createClub(user: SessionUser, name: string) {
+export async function createClub(user: SessionUser, name: string) {
 	if (!name?.trim()) throw badRequest('Club name is required');
 	if (user.playerId && !isGuardian(user)) throw forbidden();
 	const clubId = id('club');
-	tx(() => {
-		run('INSERT INTO clubs (id, name, created_at) VALUES (?, ?, ?)', clubId, name.trim(), now());
-		run("INSERT INTO club_roles (club_id, user_id, role) VALUES (?, ?, 'owner')", clubId, user.id);
+	await tx(async () => {
+		await run('INSERT INTO clubs (id, name, created_at) VALUES (?, ?, ?)', clubId, clean(name), now());
+		await run("INSERT INTO club_roles (club_id, user_id, role) VALUES (?, ?, 'owner')", clubId, user.id);
 	});
 	return clubOverview(user, clubId);
 }
 
-export function myClubs(user: SessionUser) {
-	return all<{ id: string; name: string; roles: string }>(
-		`SELECT c.id, c.name, GROUP_CONCAT(cr.role) roles FROM clubs c JOIN club_roles cr ON cr.club_id = c.id
-		 WHERE cr.user_id = ? GROUP BY c.id ORDER BY c.name`,
-		user.id
+export async function myClubs(user: SessionUser) {
+	return (
+		await all<{ id: string; name: string; roles: string }>(
+			`SELECT c.id, c.name, string_agg(cr.role, ',') roles FROM clubs c JOIN club_roles cr ON cr.club_id = c.id
+			 WHERE cr.user_id = ? GROUP BY c.id, c.name ORDER BY c.name`,
+			user.id
+		)
 	).map((c) => ({ id: c.id, name: c.name, roles: c.roles.split(',') as ClubRole[] }));
 }
 
-export function clubOverview(user: SessionUser, clubId: string) {
-	const roles = clubRoles(user.id, clubId);
+export async function clubOverview(user: SessionUser, clubId: string) {
+	const roles = await clubRoles(user.id, clubId);
 	if (!roles.length) throw notFound('Club not found');
-	const club = get<{ id: string; name: string; rankings_enabled: number }>('SELECT * FROM clubs WHERE id = ?', clubId)!;
-	const teams = all<TeamRow & { staff_names: string | null; upcoming: number }>(
-		`${TEAM_SELECT.replace(
-			'FROM teams t',
-			`, (SELECT GROUP_CONCAT(u.name, ', ') FROM team_staff s JOIN users u ON u.id = s.user_id WHERE s.team_id = t.id) staff_names,
-			 (SELECT COUNT(*) FROM events e WHERE e.team_id = t.id AND e.starts_at >= ? AND e.status = 'scheduled') upcoming
-			 FROM teams t`
-		)} WHERE t.club_id = ? AND t.archived = 0 ORDER BY t.name`,
-		now(),
+	const club = (await get<{ id: string; name: string; rankings_enabled: number }>('SELECT * FROM clubs WHERE id = ?', clubId))!;
+	const ts = now();
+	const teams = await all<TeamRow & { staff_names: string | null; upcoming: number }>(
+		`SELECT t.*, c.name club_name, (SELECT COUNT(*) FROM roster r WHERE r.team_id = t.id) roster_count,
+		   (SELECT string_agg(u.name, ', ') FROM team_staff s JOIN users u ON u.id = s.user_id WHERE s.team_id = t.id) staff_names,
+		   (SELECT COUNT(*) FROM events e WHERE e.team_id = t.id AND e.starts_at >= ? AND e.status = 'scheduled') upcoming
+		 FROM teams t LEFT JOIN clubs c ON c.id = t.club_id
+		 WHERE t.club_id = ? AND t.archived = 0 ORDER BY t.name`,
+		ts,
 		clubId
 	);
-	const totals = get<{ players: number; coaches: number; events: number }>(
+	const totals = (await get<{ players: number; coaches: number; events: number }>(
 		`SELECT (SELECT COUNT(DISTINCT r.player_id) FROM roster r JOIN teams t ON t.id = r.team_id WHERE t.club_id = ?) players,
 		        (SELECT COUNT(DISTINCT s.user_id) FROM team_staff s JOIN teams t ON t.id = s.team_id WHERE t.club_id = ?) coaches,
 		        (SELECT COUNT(*) FROM events e JOIN teams t ON t.id = e.team_id WHERE t.club_id = ? AND e.starts_at >= ? AND e.status = 'scheduled') events`,
 		clubId,
 		clubId,
 		clubId,
-		now()
-	)!;
+		ts
+	))!;
 	return {
 		id: club.id,
 		name: club.name,
@@ -366,21 +354,21 @@ export function clubOverview(user: SessionUser, clubId: string) {
 			staff: t.staff_names,
 			upcomingEvents: t.upcoming
 		})),
-		staff: all<{ user_id: string; name: string; email: string; role: string }>(
-			`SELECT cr.user_id, u.name, u.email, cr.role FROM club_roles cr JOIN users u ON u.id = cr.user_id WHERE cr.club_id = ? ORDER BY cr.role`,
-			clubId
+		staff: (
+			await all<{ user_id: string; name: string; email: string; role: string }>(
+				`SELECT cr.user_id, u.name, u.email, cr.role FROM club_roles cr JOIN users u ON u.id = cr.user_id WHERE cr.club_id = ? ORDER BY cr.role`,
+				clubId
+			)
 		).map((s) => ({ userId: s.user_id, name: s.name, email: s.email, role: s.role }))
 	};
 }
 
-export function addClubRole(user: SessionUser, clubId: string, email: string, role: ClubRole) {
-	if (!clubRoles(user.id, clubId).includes('owner')) throw forbidden('Only the club owner can assign club roles');
+export async function addClubRole(user: SessionUser, clubId: string, email: string, role: ClubRole) {
+	if (!(await clubRoles(user.id, clubId)).includes('owner')) throw forbidden('Only the club owner can assign club roles');
 	if (!['owner', 'director', 'registrar', 'treasurer', 'scheduler'].includes(role)) throw badRequest('Unknown role');
-	const target = findUserByEmail(email);
+	const target = typeof email === 'string' ? await findUserByEmail(email) : undefined;
 	if (!target) throw notFound('No account with that email. Ask them to sign up first.');
 	if (target.player_id) throw badRequest('Players cannot hold club roles');
-	run('INSERT OR IGNORE INTO club_roles (club_id, user_id, role) VALUES (?, ?, ?)', clubId, target.id, role);
+	await run('INSERT INTO club_roles (club_id, user_id, role) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', clubId, target.id, role);
 	return clubOverview(user, clubId);
 }
-
-export { hashPassword };

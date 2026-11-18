@@ -128,6 +128,18 @@ struct PlayerDetailView: View {
                                 Task { await act { try await model.api.send("DELETE", "/household/players/\(p.id)/login") } }
                             }
                         }
+                    } else if p.consentPending == true {
+                        Section {
+                            Label("Waiting for your consent: check your email", systemImage: "envelope.badge")
+                                .foregroundStyle(.orange)
+                            Button("Cancel request", role: .destructive) {
+                                Task { await act { try await model.api.send("DELETE", "/household/players/\(p.id)/login") } }
+                            }
+                        } header: {
+                            Text("\(p.firstName)'s login")
+                        } footer: {
+                            Text("We emailed \(model.user?.email ?? "you") a notice and a consent link. The login is created when you confirm.")
+                        }
                     } else {
                         Section {
                             TextField("\(p.firstName)'s email", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
@@ -136,21 +148,26 @@ struct PlayerDetailView: View {
                                 Toggle("I'm \(p.firstName)'s parent or legal guardian and consent to a restricted account", isOn: $consent)
                                     .font(.footnote)
                             }
-                            Button("Create login") {
+                            Button(p.tier == .child ? "Email me the consent request" : "Create login") {
                                 Task {
                                     await act {
                                         let body: JSONBody = ["email": .string(email), "password": .string(password), "parentalConsent": .bool(consent)]
                                         let _: Player = try await model.api.send("POST", "/household/players/\(p.id)/login", body: body)
+                                        email = ""; password = ""; consent = false
                                     }
                                 }
                             }
-                            .disabled(email.isEmpty || password.count < 8 || (p.tier == .child && !consent))
+                            .disabled(email.isEmpty || password.count < 8 || (p.tier == .child && !consent) || (p.tier == .child && model.user?.emailVerified == false))
                         } header: {
                             Text("Give \(p.firstName) a login")
                         } footer: {
-                            Text(p.tier == .child
-                                 ? "Under 13: schedule and stats only, with no messaging. Requires your verifiable consent (COPPA)."
-                                 : "13–17: team chat and RSVPs. You can see their activity, and you're copied on any message from an adult.")
+                            if p.tier == .child && model.user?.emailVerified == false {
+                                Text("Confirm your own email address first (Settings): the consent request is sent there.")
+                            } else {
+                                Text(p.tier == .child
+                                     ? "Under 13: schedule only, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link, and create the login when you confirm."
+                                     : "13–17: team chat and RSVPs. You can see their activity, and you're copied on any message from an adult.")
+                            }
                         }
                     }
                     if let activity {

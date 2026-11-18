@@ -1,10 +1,11 @@
-import { all, get, run, now, id, tx } from './db.ts';
+import { all, get, run, now, id, tx, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import {
 	canDrive,
 	canManageSchedule,
 	canRsvpFor,
+	canRsvpForPlayerIn,
 	isGuardian,
 	myPlayerIds,
 	playerRow,
@@ -78,16 +79,17 @@ interface PlayerLite {
 	id: string;
 	first_name: string;
 	color: string;
+	household_id: string;
 }
 
 /** Which of the user's players are on each team, keyed by team id. */
-function myPlayersByTeam(user: SessionUser) {
-	const ids = myPlayerIds(user);
+async function myPlayersByTeam(user: SessionUser) {
+	const ids = await myPlayerIds(user);
 	const map = new Map<string, PlayerLite[]>();
 	if (!ids.length) return map;
-	const rows = all<PlayerLite & { team_id: string }>(
-		`SELECT p.id, p.first_name, p.color, r.team_id FROM roster r JOIN players p ON p.id = r.player_id
-		 WHERE p.id IN (${ids.map(() => '?').join(',')}) ORDER BY p.birthdate`,
+	const rows = await all<PlayerLite & { team_id: string }>(
+		`SELECT p.id, p.first_name, p.color, p.household_id, r.team_id FROM roster r JOIN players p ON p.id = r.player_id
+		 WHERE p.id IN (${inList(ids)}) ORDER BY p.birthdate`,
 		...ids
 	);
 	for (const r of rows) {
@@ -98,12 +100,19 @@ function myPlayersByTeam(user: SessionUser) {
 	return map;
 }
 
-function staffTeamIds(userId: string) {
-	return new Set(all<{ team_id: string }>('SELECT team_id FROM team_staff WHERE user_id = ?', userId).map((r) => r.team_id));
+async function staffTeamIds(userId: string) {
+	return new Set((await all<{ team_id: string }>('SELECT team_id FROM team_staff WHERE user_id = ?', userId)).map((r) => r.team_id));
 }
 
-function drivingEventIds(userId: string) {
-	return new Set(all<{ event_id: string }>('SELECT event_id FROM rides WHERE driver_id = ?', userId).map((r) => r.event_id));
+async function drivingEventIds(userId: string) {
+	return new Set((await all<{ event_id: string }>('SELECT event_id FROM rides WHERE driver_id = ?', userId)).map((r) => r.event_id));
+}
+
+/** Which of these teams the user can manage the schedule of. */
+async function manageableTeams(user: SessionUser, teamIds: Iterable<string>) {
+	const out = new Set<string>();
+	for (const t of new Set(teamIds)) if (await canManageSchedule(user, t)) out.add(t);
+	return out;
 }
 
 /** Event start used for overlaps: arrival time if there is one. */
@@ -121,14 +130,14 @@ export interface ListOptions {
  * Events for a user, each with the user's kids on it, their RSVPs, and
  * overlaps with the rest of the family's schedule flagged.
  */
-export function listEvents(user: SessionUser, opts: ListOptions = {}): TeamEvent[] {
+export async function listEvents(user: SessionUser, opts: ListOptions = {}): Promise<TeamEvent[]> {
 	const from = opts.from ?? new Date(Date.now() - 86400_000).toISOString();
 	const to = opts.to ?? new Date(Date.now() + 120 * 86400_000).toISOString();
 	const scope = opts.scope ?? 'all';
 
-	const byTeam = myPlayersByTeam(user);
-	const staffTeams = staffTeamIds(user.id);
-	const visible = new Set(visibleTeamIds(user));
+	const byTeam = await myPlayersByTeam(user);
+	const staffTeams = await staffTeamIds(user.id);
+	const visible = new Set(await visibleTeamIds(user));
 
 	// The family + coaching schedule: used for the "all" view and for conflicts.
 	const familyTeams = new Set([...byTeam.keys(), ...staffTeams]);
@@ -137,7 +146,7 @@ export function listEvents(user: SessionUser, opts: ListOptions = {}): TeamEvent
 		if (!opts.scopeId || !visible.has(opts.scopeId)) throw notFound('Team not found');
 		teamIds = [opts.scopeId];
 	} else if (scope === 'player') {
-		if (!opts.scopeId || !myPlayerIds(user).includes(opts.scopeId)) throw notFound('Player not found');
+		if (!opts.scopeId || !(await myPlayerIds(user)).includes(opts.scopeId)) throw notFound('Player not found');
 		teamIds = [...byTeam.entries()].filter(([, ps]) => ps.some((p) => p.id === opts.scopeId)).map(([t]) => t);
 	} else if (scope === 'household') {
 		teamIds = [...byTeam.keys()];
@@ -147,33 +156,34 @@ export function listEvents(user: SessionUser, opts: ListOptions = {}): TeamEvent
 
 	const queryTeams = [...new Set([...teamIds, ...familyTeams])];
 	if (!queryTeams.length) return [];
-	const rows = all<EventRow>(
-		`${EVENT_SELECT} WHERE e.team_id IN (${queryTeams.map(() => '?').join(',')})
+	const rows = await all<EventRow>(
+		`${EVENT_SELECT} WHERE e.team_id IN (${inList(queryTeams)})
 		 AND e.ends_at >= ? AND e.starts_at <= ? ORDER BY e.starts_at`,
 		...queryTeams,
 		from,
 		to
 	);
 
-	const driving = drivingEventIds(user.id);
+	const driving = await drivingEventIds(user.id);
 	const eventIds = rows.map((r) => r.id);
 	const rsvps = new Map<string, RsvpStatus>();
 	const drivers = new Map<string, string[]>();
 	if (eventIds.length) {
-		const ph = eventIds.map(() => '?').join(',');
-		for (const r of all<{ event_id: string; player_id: string; status: RsvpStatus }>(
+		const ph = inList(eventIds);
+		for (const r of await all<{ event_id: string; player_id: string; status: RsvpStatus }>(
 			`SELECT event_id, player_id, status FROM rsvps WHERE event_id IN (${ph})`,
 			...eventIds
 		))
 			rsvps.set(`${r.event_id}:${r.player_id}`, r.status);
-		for (const r of all<{ event_id: string; name: string }>(
+		for (const r of await all<{ event_id: string; name: string }>(
 			`SELECT r.event_id, u.name FROM rides r JOIN users u ON u.id = r.driver_id WHERE r.event_id IN (${ph})`,
 			...eventIds
 		))
 			drivers.set(r.event_id, [...(drivers.get(r.event_id) ?? []), r.name]);
 	}
 
-	const dtos = rows.map((e) => toDto(user, e, byTeam.get(e.team_id) ?? [], rsvps, drivers.get(e.id) ?? []));
+	const manageable = await manageableTeams(user, rows.map((r) => r.team_id));
+	const dtos = rows.map((e) => toDto(user, e, byTeam.get(e.team_id) ?? [], rsvps, drivers.get(e.id) ?? [], manageable.has(e.team_id)));
 
 	// Overlaps across the family schedule (only scheduled events count).
 	const active = rows
@@ -219,7 +229,8 @@ function toDto(
 	e: EventRow,
 	players: PlayerLite[],
 	rsvps: Map<string, RsvpStatus>,
-	drivers: string[]
+	drivers: string[],
+	canManage: boolean
 ): TeamEvent {
 	return {
 		id: e.id,
@@ -246,11 +257,11 @@ function toDto(
 			firstName: p.first_name,
 			color: p.color,
 			rsvp: rsvps.get(`${e.id}:${p.id}`) ?? null,
-			canRsvp: canRsvpFor(user, p.id)
+			canRsvp: canRsvpForPlayerIn(user, p.id, p.household_id)
 		})),
 		conflicts: [],
 		drivers,
-		canManage: canManageSchedule(user, e.team_id),
+		canManage,
 		updatedAt: e.updated_at
 	};
 }
@@ -259,27 +270,28 @@ export function eventRow(eventId: string) {
 	return get<EventRow>(`${EVENT_SELECT} WHERE e.id = ?`, eventId);
 }
 
-function requireEvent(user: SessionUser, eventId: string) {
-	const e = eventRow(eventId);
+async function requireEvent(user: SessionUser, eventId: string) {
+	const e = typeof eventId === 'string' ? await eventRow(eventId) : undefined;
 	if (!e) throw notFound('Event not found');
-	requireTeamAccess(user, e.team_id);
+	await requireTeamAccess(user, e.team_id);
 	return e;
 }
 
-export function eventDetail(user: SessionUser, eventId: string): EventDetail {
-	const e = requireEvent(user, eventId);
+export async function eventDetail(user: SessionUser, eventId: string): Promise<EventDetail> {
+	const e = await requireEvent(user, eventId);
 	const day = 86400_000;
-	const list = listEvents(user, {
+	const list = await listEvents(user, {
 		scope: 'all',
 		from: new Date(Date.parse(e.starts_at) - day).toISOString(),
 		to: new Date(Date.parse(e.ends_at) + day).toISOString()
 	});
+	const isStaff = await canManageSchedule(user, e.team_id);
 	const base =
 		list.find((x) => x.id === eventId) ??
-		toDto(user, e, myPlayersByTeam(user).get(e.team_id) ?? [], new Map(), []);
-	const isStaff = canManageSchedule(user, e.team_id);
+		toDto(user, e, (await myPlayersByTeam(user)).get(e.team_id) ?? [], new Map(), [], isStaff);
+	const mine = new Set(await myPlayerIds(user));
 
-	const rsvps = all<{
+	const rsvps = (await all<{
 		player_id: string;
 		first_name: string;
 		last_name: string;
@@ -295,20 +307,20 @@ export function eventDetail(user: SessionUser, eventId: string): EventDetail {
 		eventId,
 		eventId,
 		e.team_id
-	).map<RsvpRow>((r) => ({
+	)).map<RsvpRow>((r) => ({
 		playerId: r.player_id,
 		firstName: r.first_name,
 		// Families see first names and last initials; staff see full names.
 		lastName: isStaff ? r.last_name : r.last_name.charAt(0) + '.',
 		status: r.status,
-		note: isStaff || myPlayerIds(user).includes(r.player_id) ? r.note : null,
+		note: isStaff || mine.has(r.player_id) ? r.note : null,
 		present: isStaff ? (r.present === null ? null : !!r.present) : null
 	}));
 
 	const counts = { yes: 0, no: 0, maybe: 0, none: 0 };
 	for (const r of rsvps) counts[r.status ?? 'none']++;
 
-	return { ...base, rsvps, counts, rides: ridesFor(user, eventId), canDrive: canDrive(user) };
+	return { ...base, rsvps, counts, rides: await ridesFor(user, eventId), canDrive: canDrive(user) };
 }
 
 // ---------- Schedule management (coaches, managers, club schedulers) ----------
@@ -339,16 +351,24 @@ function validate(input: Partial<EventInput>, partial = false) {
 	if (!partial && (!input.startsAt || !input.endsAt)) throw badRequest('startsAt and endsAt are required');
 	if (input.startsAt && input.endsAt && Date.parse(input.endsAt) <= Date.parse(input.startsAt))
 		throw badRequest('endsAt must be after startsAt');
+	if (input.startsAt && input.endsAt && Date.parse(input.endsAt) - Date.parse(input.startsAt) > 14 * 86400_000)
+		throw badRequest('An event can last at most 14 days');
+	if (input.homeAway != null && !['home', 'away', 'neutral'].includes(input.homeAway)) throw badRequest('homeAway must be home, away or neutral');
+	const limits: [keyof EventInput, number][] = [['title', 120], ['opponent', 120], ['locationName', 200], ['address', 300], ['notes', 2000]];
+	for (const [k, max] of limits) {
+		const v = input[k];
+		if (v != null && (typeof v !== 'string' || v.length > max)) throw badRequest(`${k} must be text up to ${max} characters`);
+	}
 }
 
 const iso = (v: string | null | undefined) => (v ? new Date(v).toISOString() : null);
 
-export function createEvent(user: SessionUser, teamId: string, input: EventInput) {
-	requireScheduleManager(user, teamId);
+export async function createEvent(user: SessionUser, teamId: string, input: EventInput) {
+	await requireScheduleManager(user, teamId);
 	validate(input);
 	const eventId = id('evt');
 	const ts = now();
-	run(
+	await run(
 		`INSERT INTO events (id, team_id, type, title, opponent, home_away, starts_at, ends_at, arrive_at,
 		  location_name, address, notes, created_by, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -368,18 +388,18 @@ export function createEvent(user: SessionUser, teamId: string, input: EventInput
 		ts,
 		ts
 	);
-	const e = eventRow(eventId)!;
-	notify(
-		teamAudience(teamId),
+	const e = (await eventRow(eventId))!;
+	await notify(
+		await teamAudience(teamId),
 		{ kind: 'event_created', title: `New on ${e.team_name}'s schedule`, body: `${displayTitle(e, [])} · ${whenText(e)}`, eventId },
 		{ except: user.id }
 	);
 	return eventDetail(user, eventId);
 }
 
-export function updateEvent(user: SessionUser, eventId: string, input: Partial<EventInput>) {
-	const before = requireEvent(user, eventId);
-	requireScheduleManager(user, before.team_id);
+export async function updateEvent(user: SessionUser, eventId: string, input: Partial<EventInput>) {
+	const before = await requireEvent(user, eventId);
+	await requireScheduleManager(user, before.team_id);
 	validate({ ...input, startsAt: input.startsAt ?? before.starts_at, endsAt: input.endsAt ?? before.ends_at }, true);
 
 	const map: Record<string, string> = {
@@ -404,17 +424,17 @@ export function updateEvent(user: SessionUser, eventId: string, input: Partial<E
 		}
 	}
 	if (!sets.length) return eventDetail(user, eventId);
-	run(
+	await run(
 		`UPDATE events SET ${sets.join(', ')}, sequence = sequence + 1, updated_at = ? WHERE id = ?`,
 		...values,
 		now(),
 		eventId
 	);
-	const after = eventRow(eventId)!;
+	const after = (await eventRow(eventId))!;
 	const changes = describeChanges(before, after);
 	if (changes) {
-		notify(
-			teamAudience(after.team_id),
+		await notify(
+			await teamAudience(after.team_id),
 			{ kind: 'event_changed', title: `Changed: ${displayTitle(after, [])}`, body: changes, eventId },
 			{ except: user.id }
 		);
@@ -422,17 +442,18 @@ export function updateEvent(user: SessionUser, eventId: string, input: Partial<E
 	return eventDetail(user, eventId);
 }
 
-export function cancelEvent(user: SessionUser, eventId: string, reason: string | null, weather = false) {
-	const e = requireEvent(user, eventId);
-	requireScheduleManager(user, e.team_id);
-	run(
+export async function cancelEvent(user: SessionUser, eventId: string, reason: string | null, weather = false) {
+	const e = await requireEvent(user, eventId);
+	await requireScheduleManager(user, e.team_id);
+	if (reason != null && (typeof reason !== 'string' || reason.length > 300)) throw badRequest('reason must be up to 300 characters');
+	await run(
 		`UPDATE events SET status = 'cancelled', cancel_reason = ?, sequence = sequence + 1, updated_at = ? WHERE id = ?`,
 		reason ?? (weather ? 'Weather' : null),
 		now(),
 		eventId
 	);
-	notify(
-		teamAudience(e.team_id),
+	await notify(
+		await teamAudience(e.team_id),
 		{
 			kind: weather ? 'weather' : 'event_cancelled',
 			title: weather ? `Weather cancellation: ${displayTitle(e, [])}` : `Cancelled: ${displayTitle(e, [])}`,
@@ -444,26 +465,26 @@ export function cancelEvent(user: SessionUser, eventId: string, reason: string |
 	return eventDetail(user, eventId);
 }
 
-export function restoreEvent(user: SessionUser, eventId: string) {
-	const e = requireEvent(user, eventId);
-	requireScheduleManager(user, e.team_id);
-	run(
+export async function restoreEvent(user: SessionUser, eventId: string) {
+	const e = await requireEvent(user, eventId);
+	await requireScheduleManager(user, e.team_id);
+	await run(
 		`UPDATE events SET status = 'scheduled', cancel_reason = NULL, sequence = sequence + 1, updated_at = ? WHERE id = ?`,
 		now(),
 		eventId
 	);
-	notify(
-		teamAudience(e.team_id),
+	await notify(
+		await teamAudience(e.team_id),
 		{ kind: 'event_changed', title: `Back on: ${displayTitle({ ...e, status: 'scheduled' }, [])}`, body: whenText(e), eventId },
 		{ except: user.id }
 	);
 	return eventDetail(user, eventId);
 }
 
-export function deleteEvent(user: SessionUser, eventId: string) {
-	const e = requireEvent(user, eventId);
-	requireScheduleManager(user, e.team_id);
-	run('DELETE FROM events WHERE id = ?', eventId);
+export async function deleteEvent(user: SessionUser, eventId: string) {
+	const e = await requireEvent(user, eventId);
+	await requireScheduleManager(user, e.team_id);
+	await run('DELETE FROM events WHERE id = ?', eventId);
 }
 
 function whenText(e: Pick<EventRow, 'starts_at'>) {
@@ -493,13 +514,14 @@ function describeChanges(a: EventRow, b: EventRow) {
 
 // ---------- RSVPs and attendance ----------
 
-export function setRsvp(user: SessionUser, eventId: string, playerId: string, status: RsvpStatus, note?: string | null) {
-	const e = requireEvent(user, eventId);
+export async function setRsvp(user: SessionUser, eventId: string, playerId: string, status: RsvpStatus, note?: string | null) {
+	const e = await requireEvent(user, eventId);
 	if (!['yes', 'no', 'maybe'].includes(status)) throw badRequest('status must be yes, no or maybe');
-	if (!canRsvpFor(user, playerId)) throw forbidden('You can only RSVP for your own household');
-	const onRoster = get('SELECT 1 FROM roster WHERE team_id = ? AND player_id = ?', e.team_id, playerId);
+	if (note != null && (typeof note !== 'string' || note.length > 500)) throw badRequest('note must be up to 500 characters');
+	if (!(await canRsvpFor(user, playerId))) throw forbidden('You can only RSVP for your own household');
+	const onRoster = await get('SELECT 1 FROM roster WHERE team_id = ? AND player_id = ?', e.team_id, playerId);
 	if (!onRoster) throw badRequest('That player is not on this team');
-	run(
+	await run(
 		`INSERT INTO rsvps (event_id, player_id, status, note, responded_by, updated_at) VALUES (?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (event_id, player_id) DO UPDATE SET status = excluded.status, note = excluded.note,
 		   responded_by = excluded.responded_by, updated_at = excluded.updated_at`,
@@ -513,12 +535,15 @@ export function setRsvp(user: SessionUser, eventId: string, playerId: string, st
 	return eventDetail(user, eventId);
 }
 
-export function setAttendance(user: SessionUser, eventId: string, marks: { playerId: string; present: boolean }[]) {
-	const e = requireEvent(user, eventId);
-	requireScheduleManager(user, e.team_id);
-	tx(() => {
+export async function setAttendance(user: SessionUser, eventId: string, marks: { playerId: string; present: boolean }[]) {
+	const e = await requireEvent(user, eventId);
+	await requireScheduleManager(user, e.team_id);
+	if (!Array.isArray(marks)) throw badRequest('marks must be a list');
+	const roster = new Set((await all<{ player_id: string }>('SELECT player_id FROM roster WHERE team_id = ?', e.team_id)).map((r) => r.player_id));
+	await tx(async () => {
 		for (const m of marks) {
-			run(
+			if (!roster.has(m?.playerId)) throw badRequest('That player is not on this team');
+			await run(
 				`INSERT INTO attendance (event_id, player_id, present, marked_by, updated_at) VALUES (?, ?, ?, ?, ?)
 				 ON CONFLICT (event_id, player_id) DO UPDATE SET present = excluded.present,
 				   marked_by = excluded.marked_by, updated_at = excluded.updated_at`,
@@ -535,17 +560,22 @@ export function setAttendance(user: SessionUser, eventId: string, marks: { playe
 
 // ---------- Rides ----------
 
-function ridesFor(user: SessionUser, eventId: string): Ride[] {
-	const rides = all<{ id: string; driver_id: string; name: string; direction: Ride['direction']; seats: number; note: string | null }>(
+async function ridesFor(user: SessionUser, eventId: string): Promise<Ride[]> {
+	const rides = await all<{ id: string; driver_id: string; name: string; direction: Ride['direction']; seats: number; note: string | null }>(
 		`SELECT r.id, r.driver_id, u.name, r.direction, r.seats, r.note FROM rides r JOIN users u ON u.id = r.driver_id
 		 WHERE r.event_id = ? ORDER BY r.created_at`,
 		eventId
 	);
+	const ids = rides.map((r) => r.id);
+	const allPassengers = await all<{ ride_id: string; player_id: string; first_name: string }>(
+		`SELECT rp.ride_id, rp.player_id, p.first_name FROM ride_passengers rp JOIN players p ON p.id = rp.player_id
+		 WHERE rp.ride_id IN (${inList(ids)}) ORDER BY p.first_name`,
+		...ids
+	);
 	return rides.map((r) => {
-		const passengers = all<{ player_id: string; first_name: string }>(
-			`SELECT rp.player_id, p.first_name FROM ride_passengers rp JOIN players p ON p.id = rp.player_id WHERE rp.ride_id = ?`,
-			r.id
-		).map((p) => ({ playerId: p.player_id, firstName: p.first_name }));
+		const passengers = allPassengers
+			.filter((p) => p.ride_id === r.id)
+			.map((p) => ({ playerId: p.player_id, firstName: p.first_name }));
 		return {
 			id: r.id,
 			driverId: r.driver_id,
@@ -560,19 +590,20 @@ function ridesFor(user: SessionUser, eventId: string): Ride[] {
 	});
 }
 
-export function offerRide(
+export async function offerRide(
 	user: SessionUser,
 	eventId: string,
 	input: { direction: Ride['direction']; seats: number; note?: string | null; playerIds?: string[] }
 ) {
-	const e = requireEvent(user, eventId);
+	const e = await requireEvent(user, eventId);
 	if (!canDrive(user)) throw forbidden('Only adults can offer rides');
+	if (input.note != null && (typeof input.note !== 'string' || input.note.length > 300)) throw badRequest('note must be up to 300 characters');
 	if (!['to', 'from', 'both'].includes(input.direction)) throw badRequest('direction must be to, from or both');
 	const seats = Math.floor(Number(input.seats));
 	if (!(seats >= 1 && seats <= 12)) throw badRequest('seats must be between 1 and 12');
 	const rideId = id('ride');
-	tx(() => {
-		run(
+	await tx(async () => {
+		await run(
 			'INSERT INTO rides (id, event_id, driver_id, direction, seats, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
 			rideId,
 			eventId,
@@ -582,34 +613,35 @@ export function offerRide(
 			input.note ?? null,
 			now()
 		);
-		for (const pid of input.playerIds ?? []) addPassenger(user, rideId, pid, e.team_id);
+		for (const pid of input.playerIds ?? []) await addPassenger(user, rideId, pid, e.team_id);
 	});
-	notify(
-		teamAudience(e.team_id).filter((u) => u !== user.id),
+	await notify(
+		(await teamAudience(e.team_id)).filter((u) => u !== user.id),
 		{ kind: 'ride', title: `${user.name} is driving`, body: `${displayTitle(e, [])} · ${seats} seat${seats === 1 ? '' : 's'}`, eventId }
 	);
 	return eventDetail(user, eventId);
 }
 
-function addPassenger(user: SessionUser, rideId: string, playerId: string, teamId: string) {
-	if (!canRsvpFor(user, playerId) || !isGuardian(user)) throw forbidden('Only a guardian can book a seat for a player');
-	if (!get('SELECT 1 FROM roster WHERE team_id = ? AND player_id = ?', teamId, playerId)) throw badRequest('Player is not on this team');
-	const ride = get<{ seats: number; taken: number }>(
-		'SELECT r.seats, (SELECT COUNT(*) FROM ride_passengers WHERE ride_id = r.id) taken FROM rides r WHERE r.id = ?',
-		rideId
-	);
-	if (!ride) throw notFound('Ride not found');
-	if (ride.taken >= ride.seats) throw badRequest('This ride is full');
-	run('INSERT OR IGNORE INTO ride_passengers (ride_id, player_id, added_by) VALUES (?, ?, ?)', rideId, playerId, user.id);
+async function addPassenger(user: SessionUser, rideId: string, playerId: string, teamId: string) {
+	if (!(await canRsvpFor(user, playerId)) || !isGuardian(user)) throw forbidden('Only a guardian can book a seat for a player');
+	if (!(await get('SELECT 1 FROM roster WHERE team_id = ? AND player_id = ?', teamId, playerId))) throw badRequest('Player is not on this team');
+	await tx(async () => {
+		// Lock the ride so two families can't take the last seat at once.
+		const ride = await get<{ seats: number }>('SELECT seats FROM rides WHERE id = ? FOR UPDATE', rideId);
+		if (!ride) throw notFound('Ride not found');
+		const taken = (await get<{ n: number }>('SELECT COUNT(*) n FROM ride_passengers WHERE ride_id = ?', rideId))!.n;
+		if (taken >= ride.seats) throw badRequest('This ride is full');
+		await run('INSERT INTO ride_passengers (ride_id, player_id, added_by) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', rideId, playerId, user.id);
+	});
 }
 
-export function joinRide(user: SessionUser, rideId: string, playerId: string) {
-	const ride = get<{ event_id: string; driver_id: string }>('SELECT event_id, driver_id FROM rides WHERE id = ?', rideId);
+export async function joinRide(user: SessionUser, rideId: string, playerId: string) {
+	const ride = await get<{ event_id: string; driver_id: string }>('SELECT event_id, driver_id FROM rides WHERE id = ?', rideId);
 	if (!ride) throw notFound('Ride not found');
-	const e = requireEvent(user, ride.event_id);
-	addPassenger(user, rideId, playerId, e.team_id);
-	const p = playerRow(playerId)!;
-	notify([ride.driver_id], {
+	const e = await requireEvent(user, ride.event_id);
+	await addPassenger(user, rideId, playerId, e.team_id);
+	const p = (await playerRow(playerId))!;
+	await notify([ride.driver_id], {
 		kind: 'ride',
 		title: `${p.first_name} is riding with you`,
 		body: `${displayTitle(e, [])} · booked by ${user.name}`,
@@ -618,26 +650,26 @@ export function joinRide(user: SessionUser, rideId: string, playerId: string) {
 	return eventDetail(user, ride.event_id);
 }
 
-export function leaveRide(user: SessionUser, rideId: string, playerId: string) {
-	const ride = get<{ event_id: string; driver_id: string }>('SELECT event_id, driver_id FROM rides WHERE id = ?', rideId);
+export async function leaveRide(user: SessionUser, rideId: string, playerId: string) {
+	const ride = await get<{ event_id: string; driver_id: string }>('SELECT event_id, driver_id FROM rides WHERE id = ?', rideId);
 	if (!ride) throw notFound('Ride not found');
-	requireEvent(user, ride.event_id);
-	if (ride.driver_id !== user.id && !canRsvpFor(user, playerId)) throw forbidden();
-	run('DELETE FROM ride_passengers WHERE ride_id = ? AND player_id = ?', rideId, playerId);
+	await requireEvent(user, ride.event_id);
+	if (ride.driver_id !== user.id && !(await canRsvpFor(user, playerId))) throw forbidden();
+	await run('DELETE FROM ride_passengers WHERE ride_id = ? AND player_id = ?', rideId, playerId);
 	return eventDetail(user, ride.event_id);
 }
 
-export function cancelRide(user: SessionUser, rideId: string) {
-	const ride = get<{ event_id: string; driver_id: string }>('SELECT event_id, driver_id FROM rides WHERE id = ?', rideId);
+export async function cancelRide(user: SessionUser, rideId: string) {
+	const ride = await get<{ event_id: string; driver_id: string }>('SELECT event_id, driver_id FROM rides WHERE id = ?', rideId);
 	if (!ride) throw notFound('Ride not found');
 	if (ride.driver_id !== user.id) throw forbidden('Only the driver can cancel this ride');
-	const e = eventRow(ride.event_id)!;
-	const families = all<{ id: string }>(
+	const e = (await eventRow(ride.event_id))!;
+	const families = (await all<{ id: string }>(
 		`SELECT DISTINCT u.id FROM ride_passengers rp JOIN players p ON p.id = rp.player_id
 		 JOIN users u ON u.household_id = p.household_id AND u.player_id IS NULL WHERE rp.ride_id = ?`,
 		rideId
-	).map((r) => r.id);
-	run('DELETE FROM rides WHERE id = ?', rideId);
-	notify(families, { kind: 'ride', title: `${user.name} can no longer drive`, body: `${displayTitle(e, [])} · find another ride`, eventId: e.id }, { except: user.id });
+	)).map((r) => r.id);
+	await run('DELETE FROM rides WHERE id = ?', rideId);
+	await notify(families, { kind: 'ride', title: `${user.name} can no longer drive`, body: `${displayTitle(e, [])} · find another ride`, eventId: e.id }, { except: user.id });
 	return eventDetail(user, ride.event_id);
 }

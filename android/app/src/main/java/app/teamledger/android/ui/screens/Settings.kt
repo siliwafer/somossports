@@ -32,6 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,11 +62,26 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsScreen(vm: AppViewModel, onCalendar: () -> Unit, onNotifications: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    var verificationSent by remember { mutableStateOf(false) }
+    var changingPassword by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
     val u = vm.user ?: return
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Settings", fontWeight = FontWeight.Bold) })
         Column(Modifier.verticalScroll(rememberScrollState())) {
             ListItem(headlineContent = { Text(u.name, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(u.email) })
+            if (!u.emailVerified) {
+                ListItem(
+                    headlineContent = { Text("Email not confirmed", color = MaterialTheme.colorScheme.tertiary) },
+                    trailingContent = {
+                        TextButton(enabled = !verificationSent, onClick = {
+                            scope.launch { runCatching { vm.resendVerification() }.onSuccess { verificationSent = true }.onFailure { error = it.message } }
+                        }) { Text(if (verificationSent) "Sent" else "Resend email") }
+                    },
+                )
+            }
             ListItem(modifier = Modifier.clickable(onClick = onNotifications), headlineContent = { Text("Notifications") },
                 trailingContent = { if (vm.unreadNotifications > 0) Text("${vm.unreadNotifications} new", color = MaterialTheme.colorScheme.primary) })
             ListItem(modifier = Modifier.clickable(onClick = onCalendar), headlineContent = { Text("Calendar sync") },
@@ -79,10 +97,74 @@ fun SettingsScreen(vm: AppViewModel, onCalendar: () -> Unit, onNotifications: ()
                 })
             }
             Text("Cancellations and weather alerts are always sent.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            SectionLabel("Account")
+            ListItem(modifier = Modifier.clickable { changingPassword = true }, headlineContent = { Text("Change password") })
+            ListItem(modifier = Modifier.clickable { uriHandler.openUri(vm.webUrl("settings")) }, headlineContent = { Text("Download my data") },
+                supportingContent = { Text("Opens TeamLedger on the web") })
+            ListItem(modifier = Modifier.clickable { deleting = true }, headlineContent = { Text("Delete account…", color = MaterialTheme.colorScheme.error) })
+            ListItem(modifier = Modifier.clickable { uriHandler.openUri(vm.webUrl("privacy")) }, headlineContent = { Text("Privacy policy") })
+            ListItem(modifier = Modifier.clickable { uriHandler.openUri(vm.webUrl("terms")) }, headlineContent = { Text("Terms of service") })
+            ErrorText(error)
             ListItem(headlineContent = { Text("Server") }, supportingContent = { Text(vm.server) })
             TextButton(onClick = { vm.signOut() }, modifier = Modifier.padding(8.dp)) { Text("Sign out", color = MaterialTheme.colorScheme.error) }
         }
     }
+    if (changingPassword) ChangePasswordDialog(vm) { changingPassword = false }
+    if (deleting) DeleteAccountDialog(vm) { deleting = false }
+}
+
+@Composable
+private fun ChangePasswordDialog(vm: AppViewModel, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var current by remember { mutableStateOf("") }
+    var new by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Change password") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(current, { current = it }, label = { Text("Current password") }, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(new, { new = it }, label = { Text("New password (8+)") }, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(confirm, { confirm = it }, label = { Text("Confirm new password") }, visualTransformation = PasswordVisualTransformation())
+                Text("Your other devices will be signed out.", style = MaterialTheme.typography.bodySmall)
+                ErrorText(error)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = current.isNotEmpty() && new.length >= 8 && new == confirm, onClick = {
+                scope.launch { runCatching { vm.changePassword(current, new) }.onSuccess { onClose() }.onFailure { error = it.message } }
+            }) { Text("Change") }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun DeleteAccountDialog(vm: AppViewModel, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Delete account") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("This can't be undone. Your account is deleted straight away." +
+                    (if (vm.user?.isGuardian == true) " If you're the last guardian in your household, your children's profiles and logins are deleted too." else "") +
+                    " Messages you posted in team chats stay, without your name.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(password, { password = it }, label = { Text("Your password") }, visualTransformation = PasswordVisualTransformation())
+                ErrorText(error)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = password.isNotEmpty(), onClick = {
+                scope.launch { runCatching { vm.deleteAccount(password) }.onSuccess { onClose() }.onFailure { error = it.message } }
+            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+    )
 }
 
 @Composable

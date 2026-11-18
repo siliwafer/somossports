@@ -13,13 +13,14 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.13 <25"
   },
   "devDependencies": {
     "@sveltejs/adapter-node": "^6.0.4",
     "@sveltejs/kit": "^3.3.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
     "svelte": "^5.57.3",
     "svelte-check": "^4.7.8",
     "typescript": "^6.0.3",
@@ -27,5 +28,9 @@
   },
   "imports": {
     "#lib/*": "./src/lib/*"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.5.16",
+    "pg": "^8.23.1"
   }
 }

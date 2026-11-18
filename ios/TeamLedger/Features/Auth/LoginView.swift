@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LoginView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
     @State private var email = ""
     @State private var password = ""
     @State private var error: String?
@@ -43,8 +44,10 @@ struct LoginView: View {
                         HStack { Spacer(); if busy { ProgressView() } else { Text("Sign in").bold() }; Spacer() }
                     }
                     .disabled(busy || email.isEmpty || password.isEmpty)
+                    Button("Forgot password?") { openURL(model.webURL("forgot")) }
                     Button("Create a family account") { showSignup = true }
                 }
+                #if DEBUG
                 Section("Try a demo account") {
                     ForEach([("Ana (parent)", "ana"), ("Leo (14, player)", "leo"), ("Coach Dana", "coach.dana")], id: \.1) { label, who in
                         Button(label) {
@@ -53,6 +56,7 @@ struct LoginView: View {
                         }
                     }
                 }
+                #endif
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -78,6 +82,7 @@ struct LoginView: View {
 
 struct SignupView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var email = ""
@@ -104,6 +109,12 @@ struct SignupView: View {
                         .textInputAutocapitalization(.characters)
                 }
                 if let error { Section { ErrorBanner(message: error) } }
+                Section {
+                    Text("By creating an account you confirm you're 18 or older and agree to the terms and privacy policy. We'll email you a link to confirm your address.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button("Terms of service") { openURL(model.webURL("terms")) }.font(.footnote)
+                    Button("Privacy policy") { openURL(model.webURL("privacy")) }.font(.footnote)
+                }
             }
             .navigationTitle("Create account")
             .toolbar {

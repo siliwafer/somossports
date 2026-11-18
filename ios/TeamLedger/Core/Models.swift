@@ -21,6 +21,8 @@ nonisolated struct User: Codable, Sendable, Hashable, Identifiable {
     var name: String
     let householdId: String?
     let playerId: String?
+    /// False until the address is confirmed from the emailed link.
+    let emailVerified: Bool?
     let tier: Tier
     let isGuardian: Bool
     let canMessage: Bool
@@ -55,6 +57,8 @@ nonisolated struct Player: Codable, Sendable, Hashable, Identifiable {
     let hasLogin: Bool
     let loginEmail: String?
     let consentVerified: Bool
+    /// An under-13 login is waiting for the guardian to confirm consent by email.
+    let consentPending: Bool?
     let teams: [PlayerTeam]
 }
 

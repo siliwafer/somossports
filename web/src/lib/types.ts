@@ -15,6 +15,7 @@ export interface User {
 	name: string;
 	householdId: string | null;
 	playerId: string | null;
+	emailVerified: boolean;
 	tier: Tier;
 	isGuardian: boolean;
 	canMessage: boolean;
@@ -33,6 +34,8 @@ export interface Player {
 	hasLogin: boolean;
 	loginEmail: string | null;
 	consentVerified: boolean;
+	/** A consent email for an under-13 login was sent and not yet answered. */
+	consentPending: boolean;
 	teams: { id: string; name: string; sport: string; jersey: string | null }[];
 }
 

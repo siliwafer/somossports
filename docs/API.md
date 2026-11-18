@@ -53,6 +53,30 @@ and mirrored in `ios/TeamLedger/Core/Models.swift` and `android/.../data/Models.
 | POST / DELETE | `/devices` | APNs/FCM token registration `{ token, platform }` |
 | GET / POST | `/clubs` · GET `/clubs/:id` · POST `/clubs/:id/roles` | club overview; owner assigns director / registrar / treasurer / scheduler |
 
+## Accounts and safety
+
+| Method | Path | Auth | Notes |
+|---|---|---|---|
+| POST | `/auth/verification` | user | Re-send the email-verification link. |
+| POST | `/auth/verify` | public | `{ token }` from the emailed link. |
+| POST | `/auth/forgot` | public | `{ email }`. Always `{ ok: true }`, whether or not the account exists. |
+| GET | `/auth/reset?token=` | public | `{ valid }`: is a reset link still usable? |
+| POST | `/auth/reset` | public | `{ token, password }`. Signs out every device. |
+| POST | `/me/password` | user | `{ current, password }`. Signs out other devices. |
+| GET | `/me/export` | user | JSON download of everything held about the account (and a guardian's children). |
+| POST | `/me/delete` | user | `{ password }`. Permanent. The last guardian takes the household with them. |
+| GET | `/consent/{token}` | public | What the parental-consent page shows. |
+| POST | `/consent/confirm` | public | `{ token }`: creates the under-13 login. |
+| POST | `/consent/revoke` | public | `{ token }` from the confirmation email: deletes the child's login. |
+| GET | `/health` | public | `{ ok, db }` for the load balancer. |
+
+`POST /household/players/{id}/login` for an under-13 player no longer creates the login: it
+emails the guardian (whose own email must be verified) and returns the player with
+`consentPending: true`. `User` now includes `emailVerified`.
+
+Rate-limited requests get `429 { error: { code: "rate_limited" } }` with a `Retry-After`
+header. A body over 64 KB gets `413`.
+
 ## Rules the server enforces
 
 - **Ages.** Under 13: parent-managed, or a restricted login after verifiable parental consent

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { dev } from '$app/env';
 	import { api, errorText } from '#lib/client/api.ts';
 	import AuthFrame from '#lib/components/AuthFrame.svelte';
 
@@ -36,9 +37,11 @@
 		{#if error}<div class="error-box">{error}</div>{/if}
 		<label class="field">Email <input type="email" bind:value={email} autocomplete="email" required /></label>
 		<label class="field">Password <input type="password" bind:value={password} autocomplete="current-password" required /></label>
+		<a class="small" href="/forgot" style="align-self:flex-end; margin-top:-6px">Forgot password?</a>
 		<button class="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
 		<p class="small muted">New here? <a href="/signup{page.url.search}">Create a family account</a></p>
 	</form>
+	{#if dev}
 	<div class="demo">
 		<p class="section-title">Try a demo account</p>
 		<div class="row wrap">
@@ -49,6 +52,7 @@
 			<button class="small" type="button" onclick={() => demo('director')}>Club director</button>
 		</div>
 	</div>
+	{/if}
 </AuthFrame>
 
 <style>
