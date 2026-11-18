@@ -16,25 +16,26 @@ struct MainTabs: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        TabView {
-            Tab("Schedule", systemImage: "calendar") {
+        @Bindable var model = model
+        TabView(selection: $model.selectedTab) {
+            Tab("Schedule", systemImage: "calendar", value: AppTab.schedule) {
                 ScheduleView()
             }
             if model.user?.canMessage == true {
-                Tab("Chat", systemImage: "bubble.left.and.bubble.right") {
+                Tab("Chat", systemImage: "bubble.left.and.bubble.right", value: AppTab.chat) {
                     ChatListView()
                 }
                 .badge(model.unreadChat)
             }
-            Tab("Teams", systemImage: "person.3") {
+            Tab("Teams", systemImage: "person.3", value: AppTab.teams) {
                 TeamsView()
             }
             if model.user?.householdId != nil {
-                Tab("Family", systemImage: "house") {
+                Tab("Family", systemImage: "house", value: AppTab.family) {
                     FamilyView()
                 }
             }
-            Tab("Settings", systemImage: "gearshape") {
+            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
                 SettingsView()
             }
             .badge(model.unreadNotifications)

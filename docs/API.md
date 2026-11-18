@@ -50,7 +50,7 @@ and mirrored in `ios/TeamLedger/Core/Models.swift` and `android/.../data/Models.
 | GET | `/calendar/events?scope&scopeId` | events for Instant sync (EventKit / CalendarContract) |
 | GET | `/cal/:token.ics` | **public** iCalendar feed (outside `/api/v1`) |
 | GET | `/notifications` · POST `/notifications/read` | `{ ids? }` |
-| POST / DELETE | `/devices` | APNs/FCM token registration `{ token, platform }` |
+| POST / DELETE | `/devices` | Push token registration `{ token, platform: "ios" \| "android", environment?: "production" \| "sandbox" }`. Tied to the current session: signing out stops pushes to that device. Apps re-register on every launch. |
 | GET / POST | `/clubs` · GET `/clubs/:id` · POST `/clubs/:id/roles` | club overview; owner assigns director / registrar / treasurer / scheduler |
 
 ## Accounts and safety

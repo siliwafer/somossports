@@ -1,5 +1,8 @@
 package app.teamledger.android.ui
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -18,7 +21,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -28,6 +33,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.teamledger.android.push.Push
 import app.teamledger.android.ui.screens.CalendarSyncScreen
 import app.teamledger.android.ui.screens.ChatListScreen
 import app.teamledger.android.ui.screens.ConversationScreen
@@ -61,6 +67,20 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route
+    val context = LocalContext.current
+
+    // Ask once for notification permission (Android 13+), then register for push.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        if (Push.available(context) && !Push.canNotify(context)) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    // A tapped notification opens its event or conversation.
+    LaunchedEffect(vm.pendingRoute) {
+        val route = vm.pendingRoute ?: return@LaunchedEffect
+        vm.pendingRoute = null
+        if (route.startsWith("chat/") && vm.user?.canMessage != true) return@LaunchedEffect
+        nav.navigate(route) { launchSingleTop = true }
+    }
     val tabs = buildList {
         add(TabItem("schedule", "Schedule", Icons.Filled.DateRange))
         if (vm.user?.canMessage == true) add(TabItem("chat", "Chat", Icons.Filled.Email))

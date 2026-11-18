@@ -16,6 +16,10 @@ final class AppModel {
     var unreadNotifications = 0
     var unreadChat = 0
     var pushToken: String?
+    /// The selected tab, and a screen to open there (from a tapped notification).
+    var selectedTab: AppTab = .schedule
+    var pendingEventId: String?
+    var pendingChannelId: String?
 
     var api: APIClient { APIClient(baseURL: serverURL, token: token) }
     var isSignedIn: Bool { token != nil && user != nil }
@@ -33,6 +37,7 @@ final class AppModel {
         guard token != nil else { return }
         do {
             try await refreshMe()
+            await registerPushIfNeeded()
         } catch let e as APIError where e.status == 401 {
             signOutLocally()
         } catch {
@@ -125,10 +130,32 @@ final class AppModel {
 
     // MARK: Push
 
+    /// Tells the server where to push. Called on every launch: the server ties the
+    /// registration to this session, so it ends when the session does.
     func registerPushIfNeeded() async {
         guard token != nil, let pushToken else { return }
-        try? await api.send("POST", "/devices", body: ["token": pushToken, "platform": "ios"])
+        #if DEBUG
+        let environment = "sandbox" // Builds run from Xcode get development APNs tokens.
+        #else
+        let environment = "production"
+        #endif
+        try? await api.send("POST", "/devices", body: ["token": pushToken, "platform": "ios", "environment": environment])
     }
+
+    /// A tapped notification: open the event or conversation it is about.
+    func open(pushUserInfo info: [AnyHashable: Any]) {
+        if let channelId = info["channelId"] as? String, !channelId.isEmpty, user?.canMessage == true {
+            selectedTab = .chat
+            pendingChannelId = channelId
+        } else if let eventId = info["eventId"] as? String, !eventId.isEmpty {
+            selectedTab = .schedule
+            pendingEventId = eventId
+        }
+    }
+}
+
+enum AppTab: Hashable {
+    case schedule, chat, teams, family, settings
 }
 
 /// Minimal Keychain wrapper for the session token.

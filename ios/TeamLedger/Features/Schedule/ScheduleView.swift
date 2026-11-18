@@ -13,6 +13,7 @@ struct ScheduleView: View {
     @State private var loaded = false
     @State private var showNewEvent = false
     @State private var showNotifications = false
+    @State private var path = NavigationPath()
 
     private var staffTeams: [TeamSummary] { model.teams.filter { $0.access == "staff" } }
 
@@ -37,7 +38,7 @@ struct ScheduleView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     filterBar
@@ -76,6 +77,11 @@ struct ScheduleView: View {
             }
             .navigationTitle(model.household.map { $0.name.replacingOccurrences(of: " family", with: "") } ?? "Schedule")
             .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id) }
+            .onChange(of: model.pendingEventId, initial: true) { _, id in
+                guard let id else { return }
+                model.pendingEventId = nil
+                path = NavigationPath([EventRoute(id: id)])
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showNotifications = true } label: {

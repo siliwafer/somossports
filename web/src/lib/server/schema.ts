@@ -285,5 +285,21 @@ CREATE TABLE push_outbox (
 );
 CREATE INDEX push_outbox_pending ON push_outbox(status, id)
 `
+	},
+	{
+		version: 2,
+		name: 'push delivery',
+		sql: /* sql */ `
+-- iOS builds from Xcode get sandbox APNs tokens; TestFlight and App Store builds get production ones.
+ALTER TABLE devices ADD COLUMN environment TEXT NOT NULL DEFAULT 'production';
+-- A device is tied to the session that registered it, so signing out (or a password
+-- reset that signs every device out) stops its pushes. Apps re-register on launch.
+DELETE FROM devices;
+ALTER TABLE devices ADD COLUMN session_hash TEXT NOT NULL REFERENCES sessions(token_hash) ON DELETE CASCADE;
+CREATE INDEX devices_session ON devices(session_hash);
+ALTER TABLE push_outbox ADD COLUMN environment TEXT NOT NULL DEFAULT 'production';
+-- Retry backoff: a failed push waits until this time before the next attempt.
+ALTER TABLE push_outbox ADD COLUMN not_before TEXT
+`
 	}
 ];

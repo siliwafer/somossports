@@ -60,14 +60,15 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 				ts
 			);
 		}
-		for (const device of await all<{ token: string; platform: string }>(
-			'SELECT token, platform FROM devices WHERE user_id = ?',
+		for (const device of await all<{ token: string; platform: string; environment: string }>(
+			'SELECT token, platform, environment FROM devices WHERE user_id = ?',
 			userId
 		)) {
 			await run(
-				'INSERT INTO push_outbox (device_token, platform, payload, created_at) VALUES (?, ?, ?, ?)',
+				'INSERT INTO push_outbox (device_token, platform, environment, payload, created_at) VALUES (?, ?, ?, ?, ?)',
 				device.token,
 				device.platform,
+				device.environment,
 				JSON.stringify({
 					title: notice.title,
 					body: notice.body,

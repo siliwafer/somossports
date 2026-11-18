@@ -66,6 +66,8 @@ Gradle downloads JDK 17 automatically if you don't have one (foojay toolchain re
 - **Chat.** Team chat, parents-only, announcements (staff post only) and direct messages.
   No private adult-to-minor messages: guardians are copied automatically.
 - **Clubs.** Owner/director view of every team, coach and upcoming game; assign club roles.
+- **Push notifications.** APNs and FCM, sent straight from the server. Tapping one opens the
+  event or conversation, and schedule changes also re-sync the phone calendar in the background.
 - **Accounts and safety.**
   - Email verification and password reset by one-time links. A reset or a password change signs out other devices.
   - Rate limits on sign-in, sign-up, emails, invites and messages.
@@ -77,9 +79,10 @@ Gradle downloads JDK 17 automatically if you don't have one (foojay toolchain re
 
 ## Not done yet
 
-- **Push delivery.** Notifications are recorded and queued per device
-  (`web/src/lib/server/push.ts`), but the APNs/FCM senders only log until credentials are
-  added. Android has no Firebase setup yet, so it doesn't register a push token.
+- **Push credentials.** Push works end to end through APNs and FCM
+  (`web/src/lib/server/push.ts`), but needs your Apple key, a Firebase project and
+  `android/app/google-services.json`: see [`docs/DEPLOY.md`](docs/DEPLOY.md). Until then pushes
+  are logged.
 - **Legal review.** `/privacy` and `/terms` are drafts with `[placeholders]`. Have counsel
   confirm the COPPA consent method fits, and write the information-security program and
   retention policy the amended COPPA Rule requires. See the checklist in

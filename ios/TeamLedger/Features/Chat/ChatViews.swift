@@ -31,6 +31,14 @@ struct ChatListView: View {
             }
             .navigationTitle("Chat")
             .navigationDestination(for: Channel.self) { ConversationView(channel: $0) }
+            .onChange(of: model.pendingChannelId, initial: true) { _, id in
+                guard let id else { return }
+                model.pendingChannelId = nil
+                Task {
+                    if !channels.contains(where: { $0.id == id }) { await load() }
+                    if let c = channels.first(where: { $0.id == id }) { path = NavigationPath([c]) }
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("New message", systemImage: "square.and.pencil") { composing = true }

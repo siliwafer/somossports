@@ -19,6 +19,7 @@ import app.teamledger.android.data.SessionStore
 import app.teamledger.android.data.TeamSummary
 import app.teamledger.android.data.User
 import app.teamledger.android.data.body
+import app.teamledger.android.push.Push
 import app.teamledger.android.sync.InstantSync
 import kotlinx.coroutines.launch
 
@@ -36,6 +37,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var teams by mutableStateOf<List<TeamSummary>>(emptyList()); private set
     var unreadNotifications by mutableIntStateOf(0)
     var unreadChat by mutableIntStateOf(0)
+    /** A screen to open, from a tapped notification: "event/ID" or "chat/ID". */
+    var pendingRoute by mutableStateOf<String?>(null)
 
     val api get() = Api(server, token)
     val signedIn get() = token != null && user != null
@@ -84,6 +87,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         teams = t
         user = me.user
         viewModelScope.launch { refreshBadges() }
+        viewModelScope.launch { registerPush() }
+    }
+
+    /**
+     * Tells the server where to push. Runs after every sign-in and launch: the server ties the
+     * registration to this session, so signing out (here or by a password reset) ends it.
+     */
+    suspend fun registerPush() {
+        if (token == null) return
+        val pushToken = Push.token(getApplication()) ?: return
+        runCatching { api.call("POST", "/devices", body("token" to pushToken, "platform" to "android")) }
     }
 
     suspend fun refreshBadges() {
