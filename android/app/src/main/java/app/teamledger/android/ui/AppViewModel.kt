@@ -1,0 +1,122 @@
+package app.teamledger.android.ui
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.teamledger.android.data.Api
+import app.teamledger.android.data.ApiException
+import app.teamledger.android.data.AuthResponse
+import app.teamledger.android.data.Channel
+import app.teamledger.android.data.ClubRef
+import app.teamledger.android.data.Household
+import app.teamledger.android.data.MeResponse
+import app.teamledger.android.data.NotificationsResponse
+import app.teamledger.android.data.SessionStore
+import app.teamledger.android.data.TeamSummary
+import app.teamledger.android.data.User
+import app.teamledger.android.data.body
+import app.teamledger.android.sync.InstantSync
+import kotlinx.coroutines.launch
+
+/** Signed-in state shared by every screen. */
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    private val session = SessionStore(app)
+    val instantSync = InstantSync(app)
+
+    var ready by mutableStateOf(false); private set
+    var server by mutableStateOf(""); private set
+    private var token by mutableStateOf<String?>(null)
+    var user by mutableStateOf<User?>(null); private set
+    var clubs by mutableStateOf<List<ClubRef>>(emptyList()); private set
+    var household by mutableStateOf<Household?>(null); private set
+    var teams by mutableStateOf<List<TeamSummary>>(emptyList()); private set
+    var unreadNotifications by mutableIntStateOf(0)
+    var unreadChat by mutableIntStateOf(0)
+
+    val api get() = Api(server, token)
+    val signedIn get() = token != null && user != null
+
+    init {
+        viewModelScope.launch {
+            server = session.server()
+            token = session.token()
+            if (token != null) {
+                try { refreshMe() } catch (e: ApiException) { if (e.status == 401) signOutLocally() } catch (_: Exception) { }
+                syncCalendar()
+            }
+            ready = true
+        }
+    }
+
+    suspend fun login(email: String, password: String) {
+        val res: AuthResponse = Api(server, null).send("POST", "/auth/login", body("email" to email.trim(), "password" to password))
+        finishAuth(res)
+    }
+
+    suspend fun signup(name: String, email: String, password: String, householdName: String, inviteCode: String) {
+        val res: AuthResponse = Api(server, null).send(
+            "POST", "/auth/signup",
+            body("name" to name, "email" to email.trim(), "password" to password, "householdName" to householdName, "inviteCode" to inviteCode),
+        )
+        finishAuth(res)
+    }
+
+    private suspend fun finishAuth(res: AuthResponse) {
+        token = res.token
+        session.saveToken(res.token)
+        // refreshMe sets `user` last: setting it swaps the login screen out and cancels its scope.
+        refreshMe()
+    }
+
+    suspend fun refreshMe() {
+        // Fetch everything first, then publish. Setting `user` can recompose away the caller
+        // (e.g. the login screen), cancelling this coroutine, so it goes last.
+        val me: MeResponse = api.get("/me")
+        val h = if (me.user.householdId != null) api.get<Household>("/household") else null
+        val t = api.get<List<TeamSummary>>("/teams")
+        clubs = me.clubs
+        household = h
+        teams = t
+        user = me.user
+        viewModelScope.launch { refreshBadges() }
+    }
+
+    suspend fun refreshBadges() {
+        runCatching { api.get<NotificationsResponse>("/notifications") }.onSuccess { unreadNotifications = it.unread }
+        if (user?.canMessage == true) {
+            runCatching { api.get<List<Channel>>("/channels") }.onSuccess { list -> unreadChat = list.sumOf { it.unread } }
+        }
+    }
+
+    suspend fun syncCalendar() {
+        if (token != null) instantSync.sync(api)
+    }
+
+    suspend fun updatePreferences(vararg pairs: Pair<String, Any?>) {
+        val me: MeResponse = api.send("PATCH", "/me", body(*pairs))
+        user = me.user
+    }
+
+    suspend fun setServer(url: String) {
+        server = url.trim().trimEnd('/')
+        session.saveServer(server)
+    }
+
+    fun signOut() = viewModelScope.launch {
+        runCatching { api.call("POST", "/auth/logout") }
+        signOutLocally()
+    }
+
+    private suspend fun signOutLocally() {
+        token = null
+        user = null
+        household = null
+        teams = emptyList()
+        session.saveToken(null)
+        instantSync.disable()
+    }
+}

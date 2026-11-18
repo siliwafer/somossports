@@ -1,0 +1,42 @@
+const dayKeyFmt = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** Local YYYY-MM-DD for grouping. */
+export const dayKey = (iso: string) => dayKeyFmt.format(new Date(iso));
+
+export function dayLabel(iso: string) {
+	const d = new Date(iso);
+	const today = dayKey(new Date().toISOString());
+	const tomorrow = dayKey(new Date(Date.now() + 86400_000).toISOString());
+	const k = dayKey(iso);
+	const rest = d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+	if (k === today) return `Today · ${rest}`;
+	if (k === tomorrow) return `Tomorrow · ${rest}`;
+	return rest;
+}
+
+export const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+export const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+export const dateTime = (iso: string) => `${shortDate(iso)}, ${time(iso)}`;
+
+export function ago(iso: string) {
+	const s = (Date.now() - Date.parse(iso)) / 1000;
+	if (s < 60) return 'just now';
+	if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+	if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+	if (s < 7 * 86400) return `${Math.floor(s / 86400)}d ago`;
+	return shortDate(iso);
+}
+
+/** Value for <input type="datetime-local"> in the viewer's timezone. */
+export function toLocalInput(iso: string | null) {
+	if (!iso) return '';
+	const d = new Date(iso);
+	const pad = (n: number) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
+
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+export const typeIcon: Record<string, string> = { game: '🏆', practice: '🎯', tournament: '🏟️', event: '🎉' };

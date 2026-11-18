@@ -1,0 +1,174 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package app.teamledger.android.ui.screens
+
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import app.teamledger.android.data.InviteCode
+import app.teamledger.android.data.Player
+import app.teamledger.android.data.body
+import app.teamledger.android.ui.AppViewModel
+import app.teamledger.android.ui.components.ErrorText
+import app.teamledger.android.ui.components.SectionLabel
+import app.teamledger.android.ui.hex
+import kotlinx.coroutines.launch
+
+private val swatches = listOf("#e11d48", "#2563eb", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#4d7c0f")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FamilyScreen(vm: AppViewModel) {
+    val h = vm.household
+    var error by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var loginFor by remember { mutableStateOf<Player?>(null) }
+    val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    val guardian = vm.user?.isGuardian == true
+
+    fun act(op: suspend () -> Unit) = scope.launch {
+        try { op(); vm.refreshMe(); error = null } catch (e: Exception) { error = e.message }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(title = { Text(h?.name ?: "Family", fontWeight = FontWeight.Bold) })
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ErrorText(error)
+            SectionLabel("Kids")
+            h?.players.orEmpty().forEach { p ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(36.dp).background(hex(p.color), CircleShape), contentAlignment = Alignment.Center) {
+                                Text(p.firstName.take(1), color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                                Text("${p.firstName} ${p.lastName} · age ${p.age}", fontWeight = FontWeight.SemiBold)
+                                Text(when (p.tier) { "child" -> "Under 13 · parent-managed"; "teen" -> "13–17 · own login allowed"; else -> "18+ · full account" },
+                                    style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        Text(p.teams.joinToString(" · ") { it.name }.ifEmpty { "Not on a team yet" }, style = MaterialTheme.typography.bodySmall)
+                        if (guardian) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                swatches.forEach { s ->
+                                    Box(Modifier.size(24.dp).background(hex(s), CircleShape)
+                                        .border(if (p.color.equals(s, true)) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                        .clickable { act { vm.api.call("PATCH", "/household/players/${p.id}", body("color" to s)) } })
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (p.hasLogin) {
+                                    Text("Login: ${p.loginEmail}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
+                                    TextButton(onClick = { act { vm.api.call("DELETE", "/household/players/${p.id}/login") } }) { Text("Remove login") }
+                                } else {
+                                    OutlinedButton(onClick = { loginFor = p }) { Text("Give ${p.firstName} a login") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (guardian) OutlinedButton(onClick = { adding = true }) { Text("+ Add a player") }
+
+            SectionLabel("Parents & guardians")
+            h?.guardians.orEmpty().forEach { g ->
+                Column { Text(g.name + if (g.id == vm.user?.id) " (you)" else "", fontWeight = FontWeight.SemiBold); Text(g.email, style = MaterialTheme.typography.bodySmall) }
+            }
+            if (guardian) OutlinedButton(onClick = {
+                act {
+                    val inv: InviteCode = vm.api.send("POST", "/household/invites")
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_TEXT, "Join our household on TeamLedger: ${vm.server}/signup?invite=${inv.code}")
+                    ctx.startActivity(Intent.createChooser(send, "Invite a guardian"))
+                }
+            }) { Text("Invite another guardian") }
+            Text("Each guardian gets their own login, notifications and calendar. Nobody shares a password.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+
+    if (adding) {
+        var first by remember { mutableStateOf("") }
+        var birthday by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { adding = false },
+            title = { Text("Add a player") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(first, { first = it }, label = { Text("First name") })
+                    OutlinedTextField(birthday, { birthday = it }, label = { Text("Birthday (YYYY-MM-DD)") })
+                }
+            },
+            confirmButton = { TextButton(onClick = { adding = false; act { vm.api.call("POST", "/household/players", body("firstName" to first, "birthdate" to birthday)) } }) { Text("Add") } },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } },
+        )
+    }
+    loginFor?.let { p ->
+        var email by remember { mutableStateOf("") }
+        var password by remember { mutableStateOf("") }
+        var consent by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { loginFor = null },
+            title = { Text("Login for ${p.firstName}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (p.tier == "child") "Under 13: schedule and stats only, with no messaging. Needs your verifiable consent (COPPA)."
+                         else "13–17: team chat and RSVPs. You can see their activity, and you're copied on any message from an adult.",
+                        style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(email, { email = it }, label = { Text("Email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    OutlinedTextField(password, { password = it }, label = { Text("Password (8+)") }, visualTransformation = PasswordVisualTransformation())
+                    if (p.tier == "child") Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(consent, { consent = it })
+                        Text("I'm ${p.firstName}'s parent or legal guardian and I consent.", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = email.isNotBlank() && password.length >= 8 && (p.tier != "child" || consent), onClick = {
+                    loginFor = null
+                    act { vm.api.call("POST", "/household/players/${p.id}/login", body("email" to email, "password" to password, "parentalConsent" to consent)) }
+                }) { Text("Create login") }
+            },
+            dismissButton = { TextButton(onClick = { loginFor = null }) { Text("Cancel") } },
+        )
+    }
+}

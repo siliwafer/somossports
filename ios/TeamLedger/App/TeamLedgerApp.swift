@@ -1,0 +1,66 @@
+import SwiftUI
+import UserNotifications
+
+@main
+struct TeamLedgerApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @State private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .task {
+                    delegate.model = model
+                    await model.restore()
+                    #if DEBUG
+                    // Dev convenience: `-demoLogin ana` signs in as a seeded demo account.
+                    if !model.isSignedIn, let i = CommandLine.arguments.firstIndex(of: "-demoLogin"), i + 1 < CommandLine.arguments.count {
+                        try? await model.login(email: "\(CommandLine.arguments[i + 1])@demo.teamledger.app", password: "teamledger-demo")
+                    }
+                    #endif
+                    await InstantSync.shared.sync(using: model.api)
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    guard phase == .active, model.isSignedIn else { return }
+                    Task {
+                        await model.refreshBadges()
+                        await InstantSync.shared.sync(using: model.api)
+                    }
+                }
+        }
+    }
+}
+
+/// Push notifications: registers the APNs token with the server and re-syncs
+/// the phone calendar when a schedule change arrives.
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    var model: AppModel?
+
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        Task {
+            let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])) ?? false
+            if granted { application.registerForRemoteNotifications() }
+        }
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        let token = deviceToken.map { String(format: "%02x", $0) }.joined()
+        model?.pushToken = token
+        Task { await model?.registerPushIfNeeded() }
+    }
+
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        guard let model else { return .noData }
+        await InstantSync.shared.sync(using: model.api)
+        await model.refreshBadges()
+        return .newData
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound, .list]
+    }
+}

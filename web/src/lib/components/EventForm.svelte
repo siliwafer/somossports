@@ -1,0 +1,93 @@
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { fromLocalInput, toLocalInput } from '#lib/format.ts';
+	import type { EventType, TeamEvent, TeamSummary } from '#lib/types.ts';
+
+	let {
+		teams,
+		initial = null,
+		teamId = '',
+		busy = false,
+		onsubmit
+	}: {
+		teams: TeamSummary[];
+		initial?: TeamEvent | null;
+		teamId?: string;
+		busy?: boolean;
+		onsubmit: (teamId: string, body: Record<string, unknown>) => void;
+	} = $props();
+
+	const defaultStart = () => {
+		const d = new Date(Date.now() + 86400_000);
+		d.setHours(17, 0, 0, 0);
+		return d.toISOString();
+	};
+
+	// The form edits its own copy; props only seed the initial values.
+	let f = $state(untrack(() => ({
+		teamId: initial?.teamId ?? (teamId || teams[0]?.id || ''),
+		type: (initial?.type ?? 'practice') as EventType,
+		title: initial?.title ?? '',
+		opponent: initial?.opponent ?? '',
+		homeAway: initial?.homeAway ?? 'home',
+		start: toLocalInput(initial?.startsAt ?? defaultStart()),
+		durationMin: initial ? Math.round((Date.parse(initial.endsAt) - Date.parse(initial.startsAt)) / 60000) : 90,
+		arriveMin: initial?.arriveAt ? Math.round((Date.parse(initial.startsAt) - Date.parse(initial.arriveAt)) / 60000) : 15,
+		locationName: initial?.locationName ?? '',
+		address: initial?.address ?? '',
+		notes: initial?.notes ?? ''
+	})));
+
+	function submit(e: SubmitEvent) {
+		e.preventDefault();
+		const startsAt = fromLocalInput(f.start)!;
+		const s = Date.parse(startsAt);
+		onsubmit(f.teamId, {
+			type: f.type,
+			title: f.title || null,
+			opponent: f.type === 'game' ? f.opponent || null : null,
+			homeAway: f.type === 'game' ? f.homeAway : null,
+			startsAt,
+			endsAt: new Date(s + f.durationMin * 60000).toISOString(),
+			arriveAt: f.arriveMin > 0 ? new Date(s - f.arriveMin * 60000).toISOString() : null,
+			locationName: f.locationName || null,
+			address: f.address || null,
+			notes: f.notes || null
+		});
+	}
+</script>
+
+<form class="card pad stack" onsubmit={submit}>
+	{#if !initial}
+		<label class="field">Team
+			<select bind:value={f.teamId} required>{#each teams as t (t.id)}<option value={t.id}>{t.name}</option>{/each}</select>
+		</label>
+	{/if}
+	<div class="segmented" role="radiogroup" aria-label="Event type">
+		{#each ['game', 'practice', 'tournament', 'event'] as t}
+			<button type="button" class:on={f.type === t} onclick={() => (f.type = t as EventType)}>{t[0].toUpperCase() + t.slice(1)}</button>
+		{/each}
+	</div>
+	{#if f.type === 'game'}
+		<div class="grid-2">
+			<label class="field">Opponent <input bind:value={f.opponent} placeholder="Eagles" /></label>
+			<label class="field">Home / away
+				<select bind:value={f.homeAway}><option value="home">Home</option><option value="away">Away</option><option value="neutral">Neutral</option></select>
+			</label>
+		</div>
+	{:else}
+		<label class="field">Title <input bind:value={f.title} placeholder={f.type === 'practice' ? 'Optional, e.g. Scrimmage' : 'e.g. Spring Cup'} /></label>
+	{/if}
+	<div class="grid-2">
+		<label class="field">Starts <input type="datetime-local" bind:value={f.start} required /></label>
+		<label class="field">Length (minutes) <input type="number" min="15" step="15" bind:value={f.durationMin} /></label>
+	</div>
+	<label class="field">Arrive how early (minutes) <input type="number" min="0" step="5" bind:value={f.arriveMin} /></label>
+	<div class="grid-2">
+		<label class="field">Location <input bind:value={f.locationName} placeholder="Bayside Park Field 3" /></label>
+		<label class="field">Address <input bind:value={f.address} placeholder="Street, city" /></label>
+	</div>
+	<label class="field">Notes for families <input bind:value={f.notes} placeholder="White jersey, bring water" /></label>
+	<div class="row"><button class="primary" disabled={busy}>{initial ? 'Save changes' : 'Add to schedule'}</button>
+		<span class="small muted">Families are notified{initial ? ' of what changed' : ''}.</span></div>
+</form>

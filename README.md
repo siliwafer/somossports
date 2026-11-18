@@ -1,0 +1,72 @@
+# TeamLedger
+
+Youth-sports app built around the family household, from *Team App: Proposal & Build Plan*
+(Nov 17, 2026). This repo is the **Phase 1 MVP**: households with several guardians and
+players, team schedules, RSVPs, rides, attendance, team chat with safeguarding, and one-tap
+calendar sync. Three clients share one API:
+
+| Folder | What | Stack |
+|---|---|---|
+| [`web/`](web) | API server + web app | SvelteKit 3 / Svelte 5 (runes), Node 22+, SQLite (`node:sqlite`) |
+| [`ios/`](ios) | iPhone / iPad app | SwiftUI, iOS 26+, Swift 6, EventKit |
+| [`android/`](android) | Android app | Kotlin, Jetpack Compose, Material 3, CalendarContract |
+| [`docs/API.md`](docs/API.md) | REST API + rules | |
+
+## Run it
+
+```bash
+cd web && npm install && npm run seed && npm run dev
+```
+
+Open http://localhost:5173. Every demo account uses the password `teamledger-demo`:
+`ana@` and `marco@` (parents of Mia 11, Leo 14, Sofia 8), `leo@` (14-year-old with his own
+login), `coach.dana@`, `coach.sam@`, `director@` (club director), `wei@`, `ngozi@`, all
+`…@demo.teamledger.app`.
+
+```bash
+cd web && npm test          # safeguarding, age rules, iCal feed, overlaps
+cd web && npm run check     # svelte-check / TypeScript
+```
+
+**iOS.** `cd ios && xcodegen generate && open TeamLedger.xcodeproj`, then run on an iOS 26+
+simulator. It talks to `http://localhost:5173` (change it from the login screen). In Debug,
+the launch argument `-demoLogin ana` signs in automatically.
+
+**Android.** Open `android/` in Android Studio (it sets up the SDK) and run. The emulator
+reaches the dev server at `http://10.0.2.2:5173`. From the command line, with the Android SDK
+installed and `sdk.dir` set in `android/local.properties`:
+
+```bash
+cd android && ./gradlew assembleDebug   # → app/build/outputs/apk/debug/app-debug.apk
+```
+
+Gradle downloads JDK 17 automatically if you don't have one (foojay toolchain resolver).
+
+## What's in the MVP
+
+- **Households.** Each guardian has their own login; invite a co-parent, step-parent or
+  grandparent with a code. Kids are added once and join any number of teams. Players get
+  logins by age: under 13 only with verifiable parental consent (restricted), 13–17 linked to
+  the household, 18+ full.
+- **Schedule.** Games, practices, tournaments, events with arrival time, location and notes.
+  A merged family calendar, colour-coded by kid, with overlaps flagged. Per-kid RSVPs,
+  coach attendance, who's driving with seat booking. Coaches edit, cancel or weather-cancel,
+  and families are notified.
+- **Calendar sync.** Private `webcal://` feeds per household, kid, team or "my days": one
+  tap for Apple Calendar, with links for Google and Outlook. Titles look like
+  `Mia – Soccer vs. Eagles (Away)`, with address, arrival time and a reminder. Instant sync
+  writes straight into the phone calendar (EventKit on iOS, CalendarContract on Android).
+- **Chat.** Team chat, parents-only, announcements (staff post only) and direct messages.
+  No private adult-to-minor messages: guardians are copied automatically.
+- **Clubs.** Owner/director view of every team, coach and upcoming game; assign club roles.
+
+## Not done yet
+
+- **Push delivery.** Notifications are recorded and queued per device
+  (`web/src/lib/server/push.ts`), but the APNs/FCM senders only log until credentials are
+  added. Android has no Firebase setup yet, so it doesn't register a push token.
+- **Production hardening.** SQLite → Postgres, rate limiting, email verification and password
+  reset, a real COPPA consent flow (the MVP records a guardian attestation), and Keystore
+  storage for the Android token.
+- **Phase 2+ from the proposal.** Registration, payments (Stripe Connect, split payments),
+  stats and rankings, game video. The club roles for registrar and treasurer already exist.

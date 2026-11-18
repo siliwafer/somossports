@@ -1,0 +1,44 @@
+name: TeamLedger
+options:
+  bundleIdPrefix: app.teamledger
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEVELOPMENT_TEAM: ""
+targets:
+  TeamLedger:
+    type: application
+    platform: iOS
+    sources:
+      - path: TeamLedger
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.teamledger.ios
+        PRODUCT_NAME: TeamLedger
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: TeamLedger
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Instant sync writes your family's games and practices into a TeamLedger calendar on this iPhone and keeps them up to date."
+        INFOPLIST_KEY_UIBackgroundModes: remote-notification
+        INFOPLIST_FILE: TeamLedger/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: TeamLedger/Resources/TeamLedger.entitlements
+schemes:
+  TeamLedger:
+    build:
+      targets:
+        TeamLedger: all
+    run:
+      config: Debug

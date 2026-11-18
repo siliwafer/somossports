@@ -1,0 +1,113 @@
+import SwiftUI
+
+/// Create or edit an event (coaches, managers, club schedulers).
+struct EventFormView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let teams: [TeamSummary]
+    let existing: EventDetail?
+
+    @State private var teamId = ""
+    @State private var type: EventType = .practice
+    @State private var title = ""
+    @State private var opponent = ""
+    @State private var homeAway = "home"
+    @State private var start = Calendar.current.date(bySettingHour: 17, minute: 0, second: 0, of: .now.addingTimeInterval(86400)) ?? .now
+    @State private var duration = 90
+    @State private var arriveEarly = 15
+    @State private var locationName = ""
+    @State private var address = ""
+    @State private var notes = ""
+    @State private var error: String?
+    @State private var busy = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if existing == nil {
+                    Picker("Team", selection: $teamId) {
+                        ForEach(teams) { Text($0.name).tag($0.id) }
+                    }
+                }
+                Picker("Type", selection: $type) {
+                    ForEach(EventType.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                if type == .game {
+                    TextField("Opponent", text: $opponent)
+                    Picker("Home or away", selection: $homeAway) {
+                        Text("Home").tag("home"); Text("Away").tag("away"); Text("Neutral").tag("neutral")
+                    }
+                } else {
+                    TextField(type == .practice ? "Title (optional)" : "Title", text: $title)
+                }
+                Section("Time") {
+                    DatePicker("Starts", selection: $start)
+                    Stepper("Length: \(duration) min", value: $duration, in: 15...600, step: 15)
+                    Stepper("Arrive \(arriveEarly) min early", value: $arriveEarly, in: 0...120, step: 5)
+                }
+                Section("Location") {
+                    TextField("Field or venue", text: $locationName)
+                    TextField("Address", text: $address).textContentType(.fullStreetAddress)
+                }
+                Section(footer: Text(existing == nil ? "Families get a notification." : "Families are told what changed.")) {
+                    TextField("Notes for families, e.g. white jersey", text: $notes, axis: .vertical)
+                }
+                ErrorBanner(message: error)
+            }
+            .navigationTitle(existing == nil ? "New event" : "Edit event")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(existing == nil ? "Add" : "Save") { Task { await save() } }.disabled(busy || teamId.isEmpty)
+                }
+            }
+            .onAppear(perform: prefill)
+        }
+    }
+
+    private func prefill() {
+        guard let e = existing else {
+            if teamId.isEmpty { teamId = teams.first?.id ?? "" }
+            return
+        }
+        teamId = e.teamId
+        type = e.type
+        title = e.title ?? ""
+        opponent = e.opponent ?? ""
+        homeAway = e.homeAway ?? "home"
+        start = e.startsAt
+        duration = Int(e.endsAt.timeIntervalSince(e.startsAt) / 60)
+        arriveEarly = e.arriveAt.map { Int(e.startsAt.timeIntervalSince($0) / 60) } ?? 0
+        locationName = e.locationName ?? ""
+        address = e.address ?? ""
+        notes = e.notes ?? ""
+    }
+
+    private func save() async {
+        busy = true
+        defer { busy = false }
+        let body: JSONBody = [
+            "type": .string(type.rawValue),
+            "title": type == .game ? .null : .opt(title),
+            "opponent": type == .game ? .opt(opponent) : .null,
+            "homeAway": type == .game ? .string(homeAway) : .null,
+            "startsAt": .date(start),
+            "endsAt": .date(start.addingTimeInterval(Double(duration) * 60)),
+            "arriveAt": arriveEarly > 0 ? .date(start.addingTimeInterval(Double(-arriveEarly) * 60)) : .null,
+            "locationName": .opt(locationName),
+            "address": .opt(address),
+            "notes": .opt(notes)
+        ]
+        do {
+            if let e = existing {
+                try await model.api.send("PATCH", "/events/\(e.id)", body: body)
+            } else {
+                try await model.api.send("POST", "/teams/\(teamId)/events", body: body)
+            }
+            dismiss()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+}

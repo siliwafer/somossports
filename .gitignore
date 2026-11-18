@@ -1,0 +1,9 @@
+.DS_Store
+# iOS
+xcuserdata/
+DerivedData/
+*.xcuserstate
+# local Claude settings
+.claude/settings.local.json
+ios/build/
+.kotlin/

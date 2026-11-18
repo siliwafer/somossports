@@ -1,0 +1,334 @@
+import SwiftUI
+
+struct EventDetailView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    let eventId: String
+
+    @State private var event: EventDetail?
+    @State private var error: String?
+    @State private var attendance = false
+    @State private var showEdit = false
+    @State private var showRide = false
+    @State private var cancelling: Bool? // true = weather
+    @State private var cancelReason = ""
+    @State private var confirmDelete = false
+
+    var body: some View {
+        Group {
+            if let e = event {
+                content(e)
+            } else if let error {
+                ContentUnavailableView("Couldn't load event", systemImage: "exclamationmark.triangle", description: Text(error))
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    @ViewBuilder
+    private func content(_ e: EventDetail) -> some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Label(e.teamName, systemImage: "circle.fill")
+                            .labelStyle(.titleAndIcon)
+                            .foregroundStyle(Color(hex: e.teamColor))
+                            .font(.caption.weight(.semibold))
+                        Label(e.type.label, systemImage: e.type.symbol).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    Text(e.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: ""))
+                        .font(.title2.bold())
+                        .strikethrough(e.isCancelled)
+                    if e.isCancelled {
+                        Label("Cancelled\(e.cancelReason.map { " · \($0)" } ?? "")", systemImage: "xmark.octagon.fill")
+                            .foregroundStyle(.red).font(.subheadline.weight(.semibold))
+                    }
+                }
+                .padding(.vertical, 4)
+                LabeledContent("When") {
+                    Text("\(e.startsAt.formatted(.dateTime.weekday().month().day().hour().minute())) – \(e.endsAt.formatted(date: .omitted, time: .shortened))")
+                }
+                if let arrive = e.arriveAt {
+                    LabeledContent("Arrive by", value: arrive.formatted(date: .omitted, time: .shortened))
+                }
+                if e.locationName != nil || e.address != nil {
+                    Button {
+                        if let s = e.mapsUrl, let url = URL(string: s) { openURL(url) }
+                    } label: {
+                        LabeledContent {
+                            VStack(alignment: .trailing) {
+                                Text(e.locationName ?? "")
+                                if let a = e.address { Text(a).font(.caption).foregroundStyle(.secondary) }
+                            }
+                        } label: {
+                            Label("Where", systemImage: "map")
+                        }
+                    }
+                }
+                if let notes = e.notes {
+                    Label(notes, systemImage: "note.text").foregroundStyle(.orange)
+                }
+                ForEach(e.conflicts, id: \.eventId) { c in
+                    Label("Overlaps with \(c.displayTitle)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline).foregroundStyle(.orange)
+                }
+            }
+
+            if !e.players.isEmpty && !e.isCancelled {
+                Section("Your RSVP") {
+                    ForEach(e.players) { p in
+                        HStack {
+                            KidDot(hex: p.color)
+                            Text(p.firstName).bold()
+                            Spacer()
+                            if p.canRsvp {
+                                Picker("RSVP for \(p.firstName)", selection: Binding(
+                                    get: { p.rsvp },
+                                    set: { s in if let s { Task { await rsvp(p.id, s) } } }
+                                )) {
+                                    Text("—").tag(RsvpStatus?.none)
+                                    ForEach(RsvpStatus.allCases, id: \.self) { Text($0.label).tag(RsvpStatus?.some($0)) }
+                                }
+                                .pickerStyle(.segmented)
+                                .frame(maxWidth: 230)
+                            } else {
+                                Text(p.rsvp?.label ?? "No reply").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Section {
+                ForEach(e.rsvps) { r in
+                    HStack {
+                        Text("\(r.firstName) \(r.lastName)")
+                        if let note = r.note { Text("“\(note)”").font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                        Spacer()
+                        if attendance {
+                            Button { Task { await mark(r.playerId, true) } } label: {
+                                Image(systemName: r.present == true ? "checkmark.circle.fill" : "checkmark.circle")
+                            }.tint(.green)
+                            Button { Task { await mark(r.playerId, false) } } label: {
+                                Image(systemName: r.present == false ? "xmark.circle.fill" : "xmark.circle")
+                            }.tint(.red)
+                        } else {
+                            if let present = r.present {
+                                Text(present ? "Attended" : "Absent").font(.caption.bold()).foregroundStyle(present ? .green : .red)
+                            }
+                            Text(r.status?.label ?? "—").foregroundStyle(r.status?.color ?? .secondary).font(.subheadline.weight(.semibold))
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                }
+            } header: {
+                HStack {
+                    Text("Who's coming")
+                    Spacer()
+                    Text("\(e.counts.yes) going · \(e.counts.maybe) maybe · \(e.counts.no) out").textCase(nil)
+                }
+            } footer: {
+                if e.canManage {
+                    Button(attendance ? "Done taking attendance" : "Take attendance") { attendance.toggle() }
+                        .font(.subheadline.weight(.semibold))
+                }
+            }
+
+            Section {
+                ForEach(e.rides) { ride in
+                    RideRow(ride: ride, event: e) { updated in event = updated }
+                }
+                if e.rides.isEmpty { Text("No one has offered a ride yet.").foregroundStyle(.secondary) }
+                if e.canDrive && !e.isCancelled && !e.rides.contains(where: \.isMine) {
+                    Button("I can drive", systemImage: "car.fill") { showRide = true }
+                }
+            } header: {
+                Label("Rides", systemImage: "car")
+            }
+
+            ErrorBanner(message: error).listRowBackground(Color.clear)
+        }
+        .toolbar {
+            if e.canManage {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu("Manage", systemImage: "ellipsis.circle") {
+                        Button("Edit", systemImage: "pencil") { showEdit = true }
+                        if e.isCancelled {
+                            Button("Restore event", systemImage: "arrow.uturn.backward") { Task { await act { try await model.api.send("POST", "/events/\(eventId)/restore") } } }
+                        } else {
+                            Button("Cancel event", systemImage: "xmark.octagon") { cancelling = false }
+                            Button("Weather cancellation", systemImage: "cloud.bolt.rain") { cancelling = true }
+                        }
+                        Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showEdit, onDismiss: { Task { await load() } }) {
+            EventFormView(teams: model.teams, existing: e)
+        }
+        .sheet(isPresented: $showRide) {
+            OfferRideView(event: e) { updated in event = updated }
+        }
+        .alert(cancelling == true ? "Weather cancellation" : "Cancel event", isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } })) {
+            TextField("Note for families (optional)", text: $cancelReason)
+            Button("Notify families", role: .destructive) {
+                let weather = cancelling == true
+                Task {
+                    await act {
+                        try await model.api.send("POST", "/events/\(eventId)/cancel", body: ["reason": JSONValue.opt(cancelReason), "weather": .bool(weather)])
+                    }
+                }
+            }
+            Button("Back", role: .cancel) {}
+        }
+        .confirmationDialog("Delete this event for everyone?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Task {
+                    do {
+                        try await model.api.send("DELETE", "/events/\(eventId)")
+                        dismiss()
+                    } catch { self.error = error.localizedDescription }
+                }
+            }
+        }
+    }
+
+    private func load() async {
+        do {
+            event = try await model.api.get("/events/\(eventId)")
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func act(_ op: () async throws -> Void) async {
+        do {
+            try await op()
+            await load()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func rsvp(_ playerId: String, _ s: RsvpStatus) async {
+        do {
+            event = try await model.api.send("PUT", "/events/\(eventId)/rsvps/\(playerId)", body: ["status": s.rawValue])
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func mark(_ playerId: String, _ present: Bool) async {
+        do {
+            let body: JSONBody = ["marks": .array([.object(["playerId": .string(playerId), "present": .bool(present)])])]
+            event = try await model.api.send("PUT", "/events/\(eventId)/attendance", body: body)
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct RideRow: View {
+    @Environment(AppModel.self) private var model
+    let ride: Ride
+    let event: EventDetail
+    var onUpdate: (EventDetail) -> Void
+
+    private var direction: String {
+        switch ride.direction { case "to": "There"; case "from": "Home"; default: "There & back" }
+    }
+    private var joinable: [EventPlayer] {
+        event.players.filter { p in p.canRsvp && !ride.passengers.contains { $0.playerId == p.id } }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(ride.driverName).bold()
+                Text("· \(direction) · \(ride.seatsLeft) of \(ride.seats) free").foregroundStyle(.secondary).font(.subheadline)
+                Spacer()
+                if ride.isMine {
+                    Button("Can't drive", role: .destructive) { run { try await model.api.send("DELETE", "/rides/\(ride.id)") } }
+                        .font(.caption.bold())
+                }
+            }
+            if let note = ride.note { Text(note).font(.caption).foregroundStyle(.secondary) }
+            HStack {
+                ForEach(ride.passengers, id: \.playerId) { p in
+                    Text(p.firstName).font(.caption.weight(.semibold))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(.quaternary, in: .capsule)
+                }
+                Spacer()
+                if !ride.isMine && ride.seatsLeft > 0 && !joinable.isEmpty {
+                    Menu("Book seat") {
+                        ForEach(joinable) { p in
+                            Button(p.firstName) { run { try await model.api.send("POST", "/rides/\(ride.id)/passengers", body: ["playerId": p.id]) } }
+                        }
+                    }
+                    .font(.caption.bold())
+                }
+            }
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private func run(_ op: @escaping () async throws -> EventDetail) {
+        Task { if let e = try? await op() { onUpdate(e) } }
+    }
+}
+
+struct OfferRideView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let event: EventDetail
+    var onUpdate: (EventDetail) -> Void
+    @State private var direction = "both"
+    @State private var seats = 3
+    @State private var note = ""
+    @State private var taking: Set<String> = []
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("Direction", selection: $direction) {
+                    Text("There & back").tag("both")
+                    Text("There only").tag("to")
+                    Text("Home only").tag("from")
+                }
+                Stepper("Free seats: \(seats)", value: $seats, in: 1...12)
+                TextField("Note, e.g. leaving from school at 4:15", text: $note)
+                if !event.players.isEmpty {
+                    Section("Already taking") {
+                        ForEach(event.players) { p in
+                            Toggle(p.firstName, isOn: Binding(get: { taking.contains(p.id) }, set: { if $0 { taking.insert(p.id) } else { taking.remove(p.id) } }))
+                        }
+                    }
+                }
+                ErrorBanner(message: error)
+            }
+            .navigationTitle("Offer a ride")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Offer") {
+                        Task {
+                            do {
+                                let body: JSONBody = ["direction": .string(direction), "seats": .int(seats), "note": .opt(note), "playerIds": .array(taking.map { .string($0) })]
+                                let e: EventDetail = try await model.api.send("POST", "/events/\(event.id)/rides", body: body)
+                                onUpdate(e)
+                                dismiss()
+                            } catch { self.error = error.localizedDescription }
+                        }
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}

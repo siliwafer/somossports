@@ -1,0 +1,115 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package app.teamledger.android.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import app.teamledger.android.ui.AppViewModel
+import app.teamledger.android.ui.components.ErrorText
+import kotlinx.coroutines.launch
+
+@Composable
+fun LoginScreen(vm: AppViewModel) {
+    var signup by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var household by remember { mutableStateOf("") }
+    var invite by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var editServer by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    fun submit() = scope.launch {
+        busy = true
+        error = null
+        try {
+            if (signup) vm.signup(name, email, password, household, invite) else vm.login(email, password)
+        } catch (e: Exception) {
+            error = e.message
+        } finally {
+            busy = false
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Spacer(Modifier.height(32.dp))
+        Text("TeamLedger", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Text(
+            if (signup) "Each parent and guardian gets their own login. Add your kids next." else "Every kid, every team, every game, all in one place.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (signup) OutlinedTextField(name, { name = it }, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
+        if (signup) {
+            OutlinedTextField(household, { household = it }, label = { Text("Household name, e.g. Rivera family") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(invite, { invite = it.uppercase() }, label = { Text("Invite code (optional)") }, modifier = Modifier.fillMaxWidth())
+        }
+        ErrorText(error)
+        Button(onClick = { submit() }, enabled = !busy && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text(if (busy) "Please wait…" else if (signup) "Create account" else "Sign in")
+        }
+        TextButton(onClick = { signup = !signup }) { Text(if (signup) "I already have an account" else "Create a family account") }
+        if (!signup) {
+            Text("Try a demo account", style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Ana" to "ana", "Leo (14)" to "leo", "Coach Dana" to "coach.dana").forEach { (label, who) ->
+                    OutlinedButton(onClick = { email = "$who@demo.teamledger.app"; password = "teamledger-demo" }) { Text(label) }
+                }
+            }
+        }
+        TextButton(onClick = { editServer = true }) { Text("Server: ${vm.server}") }
+    }
+
+    if (editServer) {
+        var url by remember { mutableStateOf(vm.server) }
+        AlertDialog(
+            onDismissRequest = { editServer = false },
+            title = { Text("Server address") },
+            text = {
+                Column {
+                    Text("The emulator reaches your computer's localhost at 10.0.2.2.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(url, { url = it }, singleLine = true)
+                }
+            },
+            confirmButton = { TextButton(onClick = { scope.launch { vm.setServer(url) }; editServer = false }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { editServer = false }) { Text("Cancel") } },
+        )
+    }
+}
