@@ -91,7 +91,7 @@
 				</div>
 			{/if}
 		{:else}
-			<p class="empty">No messages yet. Say hello 👋</p>
+			<p class="empty">No messages yet. Say hello.</p>
 		{/each}
 	</div>
 	{#if error}<div class="error-box" style="margin:0 12px">{error}</div>{/if}
@@ -111,12 +111,12 @@
 	.back { display: none; }
 	.msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
 	.day { text-align: center; margin: 10px 0 4px; }
-	.sys { text-align: center; color: var(--muted); background: var(--surface-2); border-radius: 10px; padding: 6px 10px; align-self: center; max-width: 85%; }
+	.sys { text-align: center; color: var(--muted); border: 1px dashed var(--border); border-radius: var(--radius-sm); padding: 6px 10px; align-self: center; max-width: 85%; }
 	.msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 78%; gap: 2px; }
 	.msg.mine { align-self: flex-end; align-items: flex-end; }
 	.who { color: var(--muted); margin-left: 6px; }
-	.bubble { background: var(--surface-2); padding: 8px 12px; border-radius: 16px; white-space: pre-wrap; word-break: break-word; }
-	.mine .bubble { background: var(--brand); color: var(--brand-ink); }
+	.bubble { background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; border-radius: 4px 14px 14px 14px; white-space: pre-wrap; word-break: break-word; }
+	.mine .bubble { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); border-radius: 14px 4px 14px 14px; }
 	.composer { padding: 12px; border-top: 1px solid var(--border); }
 	@media (max-width: 820px) { .back { display: inline; } }
 </style>

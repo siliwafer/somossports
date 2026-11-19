@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		03CB54EAA2BAA74BCD2F66E2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11480F88C681F11AE2750361 /* Theme.swift */; };
 		221362ECE5613B7434A60A87 /* TeamsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C42AFCA93EBC23AF4A81F2E7 /* TeamsView.swift */; };
 		32BD79DE20754E5C0FA4A62D /* EventFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87DE3F6A00A5E74A6E6CCE67 /* EventFormView.swift */; };
 		473FFEEDA8DD6D17FF362E27 /* CalendarSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4F8DF1B47571A6E3122506 /* CalendarSyncView.swift */; };
@@ -27,6 +28,7 @@
 
 /* Begin PBXFileReference section */
 		000D7A46B24B7AC2E56F7973 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		11480F88C681F11AE2750361 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		1D4F8DF1B47571A6E3122506 /* CalendarSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSyncView.swift; sourceTree = "<group>"; };
 		2B5B13E4E41F23AD2DFE9E05 /* EventDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventDetailView.swift; sourceTree = "<group>"; };
 		311EB51D97AFC2EC2AD96596 /* FamilyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyView.swift; sourceTree = "<group>"; };
@@ -154,6 +156,7 @@
 				5C7E2938A301D4475B579E65 /* APIClient.swift */,
 				FB2FFCF2CE42FB8955025F0A /* AppModel.swift */,
 				457A70F4652078EBEE4CDF07 /* Models.swift */,
+				11480F88C681F11AE2750361 /* Theme.swift */,
 			);
 			path = Core;
 			sourceTree = "<group>";
@@ -262,6 +265,7 @@
 				E9C76A508A18C8EDA0D97A3D /* SettingsView.swift in Sources */,
 				E1DBB4C1A0CFB6906CD03302 /* TeamLedgerApp.swift in Sources */,
 				221362ECE5613B7434A60A87 /* TeamsView.swift in Sources */,
+				03CB54EAA2BAA74BCD2F66E2 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

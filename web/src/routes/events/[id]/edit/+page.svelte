@@ -22,7 +22,7 @@
 </script>
 
 <div class="stack" style="max-width:640px">
-	<a href="/events/{data.event.id}" class="small">← Back</a>
+	<a href="/events/{data.event.id}" class="back">← Back</a>
 	<h1>Edit event</h1>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	<EventForm teams={data.teams} initial={data.event} {busy} onsubmit={save} />

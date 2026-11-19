@@ -63,6 +63,14 @@ import app.teamledger.android.ui.hex
 import app.teamledger.android.ui.rsvpColor
 import app.teamledger.android.ui.rsvpLabel
 import app.teamledger.android.ui.timeOf
+import app.teamledger.android.ui.clockOf
+import app.teamledger.android.ui.periodOf
+import app.teamledger.android.ui.instant
+import app.teamledger.android.ui.kicker
+import app.teamledger.android.ui.Display
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -109,7 +117,7 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(vm.household?.name?.removeSuffix(" family") ?: "Schedule", fontWeight = FontWeight.Bold) },
+            title = { Text(vm.household?.name?.removeSuffix(" family")?.let { "$it family" }?.uppercase() ?: "SCHEDULE") },
             actions = {
                 IconButton(onClick = onNotifications) {
                     BadgedBox(badge = { if (vm.unreadNotifications > 0) Badge { Text("${vm.unreadNotifications}") } }) {
@@ -119,19 +127,19 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
                 if (staffTeams.isNotEmpty()) IconButton(onClick = onNew) { Icon(Icons.Filled.Add, "New event") }
             },
         )
-        LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { FilterChip(filter == Filter.All, { filter = Filter.All }, label = { Text("Everyone") }) }
+        if (events.isNotEmpty()) {
+            val overlaps = (shown.count { it.conflicts.isNotEmpty() } + 1) / 2
+            Tally(listOf(Triple(shown.size, "Upcoming", false), Triple(needsReply, "Need a reply", needsReply > 0), Triple(overlaps, if (overlaps == 1) "Overlap" else "Overlaps", overlaps > 0)))
+        }
+        LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item { Armband("Everyone", filter == Filter.All) { filter = Filter.All } }
             items(vm.household?.players.orEmpty(), key = { it.id }) { p ->
-                FilterChip(filter == Filter.Player(p.id), { filter = Filter.Player(p.id) }, label = { Text(p.firstName) }, leadingIcon = { Dot(hex(p.color)) })
+                Armband(p.firstName, filter == Filter.Player(p.id), hex(p.color)) { filter = Filter.Player(p.id) }
             }
             items(staffTeams, key = { it.id }) { t ->
-                FilterChip(filter == Filter.Team(t.id), { filter = Filter.Team(t.id) }, label = { Text(t.name) }, leadingIcon = { Dot(hex(t.color)) })
+                Armband(t.name, filter == Filter.Team(t.id), hex(t.color)) { filter = Filter.Team(t.id) }
             }
-            item { FilterChip(filter == Filter.Mine, { filter = Filter.Mine }, label = { Text("My days") }) }
-        }
-        if (needsReply > 0) {
-            Text("$needsReply event${if (needsReply == 1) "" else "s"} need${if (needsReply == 1) "s" else ""} an RSVP",
-                color = Color(0xFFD97706), fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            item { Armband("My days", filter == Filter.Mine) { filter = Filter.Mine } }
         }
         Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(error) }
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; load(sync = true); refreshing = false } }) {
@@ -145,10 +153,7 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
                     )
                 }
                 days.forEach { (_, list) ->
-                    item(key = "h-" + list.first().startsAt) {
-                        Text(dayOf(list.first().startsAt), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
-                    }
+                    item(key = "h-" + list.first().startsAt) { DayHeader(list.first().startsAt) }
                     items(list, key = { it.id }) { e ->
                         EventCard(vm, e, onClick = { onOpen(e.id) }) { updated -> events = events.map { if (it.id == updated.id) updated else it } }
                     }
@@ -158,32 +163,97 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
     }
 }
 
+/** Three-box scoreboard under the title: upcoming, needing a reply, overlaps. */
+@Composable
+private fun Tally(boxes: List<Triple<Int, String, Boolean>>) {
+    val rule = MaterialTheme.colorScheme.outline
+    Row(
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+            .border(1.5.dp, rule, RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(4.dp)),
+    ) {
+        boxes.forEachIndexed { i, (n, label, hot) ->
+            if (i > 0) Box(Modifier.width(1.5.dp).fillMaxHeight().background(rule))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Text("$n", fontFamily = Display, fontSize = 30.sp, lineHeight = 32.sp, color = if (hot) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface)
+                Text(label.uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Filter chip: condensed caps, ink fill when selected. */
+@Composable
+private fun Armband(text: String, selected: Boolean, dot: Color? = null, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .background(if (selected) ink else MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(50))
+            .border(1.5.dp, if (selected) ink else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(50))
+            .clickable(onClick = onClick).padding(horizontal = 13.dp, vertical = 7.dp),
+    ) {
+        dot?.let { Dot(it, 9.dp) }
+        Text(text.uppercase(), style = kicker(15), color = if (selected) MaterialTheme.colorScheme.background else ink)
+    }
+}
+
+/** Programme-style day divider: "SATURDAY  NOV 21 ———", with today in cone orange. */
+@Composable
+private fun DayHeader(iso: String) {
+    val date = instant(iso).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    val today = java.time.LocalDate.now()
+    val rel = when (date) { today -> "Today"; today.plusDays(1) -> "Tomorrow"; else -> null }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)) {
+        Text((rel ?: date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE"))).uppercase(), fontFamily = Display, fontSize = 24.sp,
+            color = if (rel == "Today") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface)
+        Text(date.format(java.time.format.DateTimeFormatter.ofPattern(if (rel != null) "EEE MMM d" else "MMM d")).uppercase(), style = kicker(16),
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.weight(1f).height(1.5.dp).background(MaterialTheme.colorScheme.outline))
+    }
+}
+
+/** Ticket stub: kid colours down the edge, kick-off time big, a perforation, then the details. */
 @Composable
 fun EventCard(vm: AppViewModel, e: TeamEvent, onClick: () -> Unit, onChange: (TeamEvent) -> Unit) {
     val colors = e.players.map { hex(it.color) }.ifEmpty { listOf(hex(e.teamColor)) }
-    ElevatedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
-            Box(Modifier.width(5.dp).fillMaxHeight().background(if (colors.size > 1) Brush.verticalGradient(colors) else Brush.verticalGradient(listOf(colors[0], colors[0]))))
-            Column(Modifier.width(76.dp).padding(12.dp)) {
-                Text(timeOf(e.startsAt), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
-                e.arriveAt?.let { Text("arrive ${timeOf(it)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(6.dp))
+            .border(1.dp, line, RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Column(Modifier.width(6.dp).fillMaxHeight()) { colors.forEach { Box(Modifier.weight(1f).fillMaxWidth().background(it)) } }
+        Column(Modifier.width(86.dp).padding(start = 12.dp, top = 12.dp, end = 6.dp, bottom = 12.dp)) {
+            Text(clockOf(e.startsAt), fontFamily = Display, fontSize = 28.sp, lineHeight = 30.sp, maxLines = 1, softWrap = false,
+                color = if (e.isCancelled) muted else MaterialTheme.colorScheme.onSurface,
+                textDecoration = if (e.isCancelled) TextDecoration.LineThrough else null)
+            Text(periodOf(e.startsAt).uppercase(), style = kicker(13), color = muted)
+            e.arriveAt?.let { Text("Arrive ${timeOf(it)}", style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(top = 6.dp)) }
+        }
+        // Perforation
+        androidx.compose.foundation.Canvas(Modifier.width(2.dp).fillMaxHeight()) {
+            drawLine(line, androidx.compose.ui.geometry.Offset(size.width / 2, 0f), androidx.compose.ui.geometry.Offset(size.width / 2, size.height),
+                strokeWidth = size.width, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+        }
+        Column(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(e.type.uppercase(), style = kicker(13), color = if (e.type == "game" || e.type == "tournament") MaterialTheme.colorScheme.secondary else muted)
+                if (e.isCancelled) Pill("Cancelled", MaterialTheme.colorScheme.error)
+                if (e.conflicts.isNotEmpty()) Pill("Overlaps ${e.conflicts.size}", app.teamledger.android.ui.Maybe)
             }
-            Column(Modifier.padding(top = 12.dp, bottom = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    e.displayTitle.removePrefix("CANCELLED: "), fontWeight = FontWeight.SemiBold,
-                    textDecoration = if (e.isCancelled) TextDecoration.LineThrough else null,
-                )
-                Text(e.locationName ?: e.address ?: "Location TBD", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (e.isCancelled) Pill("Cancelled", Color(0xFFDC2626))
-                    if (e.conflicts.isNotEmpty()) Pill("⚠ Overlaps ${e.conflicts.size}", Color(0xFFD97706))
-                    if (e.drivers.isNotEmpty()) Pill("🚗 ${e.drivers.joinToString()}", MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                e.notes?.let { Text("📝 $it", style = MaterialTheme.typography.bodySmall) }
-                if (!e.isCancelled) e.players.forEach { p ->
-                    RsvpControl(vm, e.id, p) { s -> onChange(e.copy(players = e.players.map { if (it.id == p.id) it.copy(rsvp = s) else it })) }
-                }
+            Text(
+                e.displayTitle.removePrefix("CANCELLED: "), fontWeight = FontWeight.SemiBold,
+                textDecoration = if (e.isCancelled) TextDecoration.LineThrough else null,
+            )
+            Text(e.locationName ?: e.address ?: "Location TBD", style = MaterialTheme.typography.bodySmall,
+                color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (e.drivers.isNotEmpty()) Text("Driving: ${e.drivers.joinToString()}", style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            e.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
+            if (!e.isCancelled) e.players.forEach { p ->
+                RsvpControl(vm, e.id, p) { s -> onChange(e.copy(players = e.players.map { if (it.id == p.id) it.copy(rsvp = s) else it })) }
             }
         }
     }
@@ -198,8 +268,11 @@ fun RsvpControl(vm: AppViewModel, eventId: String, p: EventPlayer, onDetail: (Ev
             modifier = Modifier.clickable(enabled = p.canRsvp) { open = true }.padding(vertical = 2.dp)) {
             Dot(hex(p.color), 8.dp)
             Text(p.firstName, style = MaterialTheme.typography.labelLarge)
-            Text(rsvpLabel(p.rsvp) + if (p.canRsvp) " ▾" else "", color = rsvpColor(p.rsvp), style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.background(rsvpColor(p.rsvp).copy(alpha = 0.1f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp))
+            val c = rsvpColor(p.rsvp)
+            Text(rsvpLabel(p.rsvp).uppercase() + if (p.canRsvp) " ▾" else "", style = kicker(14),
+                color = if (p.rsvp == null) c else Color.White,
+                modifier = Modifier.background(if (p.rsvp == null) Color.Transparent else c, RoundedCornerShape(3.dp))
+                    .border(1.2.dp, if (p.rsvp == null) c else Color.Transparent, RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
         }
         DropdownMenu(open, { open = false }) {
             listOf("yes", "maybe", "no").forEach { s ->

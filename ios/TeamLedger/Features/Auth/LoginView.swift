@@ -14,16 +14,31 @@ struct LoginView: View {
         NavigationStack {
             Form {
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: "calendar.badge.checkmark")
-                            .font(.system(size: 44))
-                            .foregroundStyle(.tint)
-                        Text("TeamLedger").font(.largeTitle.bold())
-                        Text("Every kid, every team, every game, all in one place.")
-                            .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 10) {
+                            Pennant(size: 32)
+                            Text("\(Text("TEAM").foregroundStyle(Color(light: 0xEFEADC, dark: 0xEFEADC)))\(Text("LEDGER").foregroundStyle(Color(light: 0xF0521C, dark: 0xFF7440)))")
+                                .font(Theme.display(24))
+                        }
+                        Text("EVERY KID.\nEVERY GAME.\n\(Text("ONE CALENDAR.").foregroundStyle(Color(light: 0xF0521C, dark: 0xFF7440)))")
+                            .font(Theme.display(46))
+                            .lineSpacing(-6)
+                            .foregroundStyle(Color(light: 0xEFEADC, dark: 0xEFEADC))
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+                    .background {
+                        ZStack {
+                            Color(light: 0x1D5B3C, dark: 0x1D5B3C)
+                            // Mown stripes and a chalk centre circle.
+                            VStack(spacing: 0) { ForEach(0..<6) { i in Rectangle().fill(i.isMultiple(of: 2) ? Color.clear : Color.black.opacity(0.07)) } }
+                            Circle().stroke(Color.white.opacity(0.16), lineWidth: 2).frame(width: 150).offset(x: 120, y: 30)
+                            Rectangle().fill(Color.white.opacity(0.16)).frame(width: 2).offset(x: 120)
+                        }
+                    }
+                    .clipShape(.rect(cornerRadius: 8))
+                    .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
-                    .padding(.vertical, 8)
                 }
                 Section {
                     TextField("Email", text: $email)
@@ -58,6 +73,8 @@ struct LoginView: View {
                 }
                 #endif
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.paper)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Server", systemImage: "server.rack") { showServer = true }

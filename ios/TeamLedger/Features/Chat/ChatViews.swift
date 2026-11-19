@@ -30,7 +30,7 @@ struct ChatListView: View {
                 }
             }
             .navigationTitle("Chat")
-            .navigationDestination(for: Channel.self) { ConversationView(channel: $0) }
+            .navigationDestination(for: Channel.self) { ConversationView(channel: $0).paper() }
             .onChange(of: model.pendingChannelId, initial: true) { _, id in
                 guard let id else { return }
                 model.pendingChannelId = nil
@@ -251,7 +251,7 @@ struct NewMessageView: View {
             List {
                 if includesMinor {
                     Label("This includes a player under 18, so their parents or guardians will be copied automatically.", systemImage: "person.2.badge.key")
-                        .font(.footnote).foregroundStyle(.orange)
+                        .font(.footnote).foregroundStyle(Theme.maybe)
                 }
                 ErrorBanner(message: error)
                 ForEach(contacts.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { c in
@@ -263,7 +263,7 @@ struct NewMessageView: View {
                             VStack(alignment: .leading) {
                                 HStack {
                                     Text(c.name).foregroundStyle(.primary)
-                                    if c.tier == .teen { Text("Under 18").font(.caption2.bold()).foregroundStyle(.orange) }
+                                    if c.tier == .teen { Text("Under 18").font(.caption2.bold()).foregroundStyle(Theme.maybe) }
                                 }
                                 Text(c.relation).font(.caption).foregroundStyle(.secondary)
                             }

@@ -46,8 +46,8 @@ struct TeamsView: View {
                 }
             }
             .navigationTitle("Teams")
-            .navigationDestination(for: TeamRoute.self) { TeamDetailView(teamId: $0.id) }
-            .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id) }
+            .navigationDestination(for: TeamRoute.self) { TeamDetailView(teamId: $0.id).paper() }
+            .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
             .toolbar {
                 if model.user?.tier == .adult {
                     ToolbarItem(placement: .topBarTrailing) { Button("Create team", systemImage: "plus") { creating = true } }

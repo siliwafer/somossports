@@ -1,6 +1,7 @@
 <script lang="ts">
 	import EventCard from '#lib/components/EventCard.svelte';
-	import { dayKey, dayLabel, time } from '#lib/format.ts';
+	import { dayKey, dayParts, time } from '#lib/format.ts';
+	import Icon from '#lib/components/Icon.svelte';
 	import type { TeamEvent } from '#lib/types.ts';
 
 	let { data } = $props();
@@ -59,23 +60,25 @@
 
 <svelte:head><title>Schedule · TeamLedger</title></svelte:head>
 
-<div class="stack" style="gap:18px">
-	<div class="row between wrap">
-		<div>
-			<h1>{data.household ? `${data.household.name.replace(/ family$/i, '')} family schedule` : 'Schedule'}</h1>
-			<p class="muted small">
-				{filtered.length} upcoming
-				{#if needsReply} · <span class="bold" style="color:var(--warn)">{needsReply} need{needsReply === 1 ? 's' : ''} an RSVP</span>{/if}
-				{#if conflicts >= 1} · <span class="bold" style="color:var(--warn)">{Math.ceil(conflicts)} overlap{conflicts > 1 ? 's' : ''}</span>{/if}
-			</p>
+<div class="stack" style="gap:20px">
+	<div class="page-head">
+		<div class="stack" style="gap:8px">
+			<span class="kicker">Schedule</span>
+			<h1>{data.household ? `${data.household.name.replace(/ family$/i, '')} family` : 'Upcoming'}</h1>
 		</div>
 		<div class="row">
 			<div class="segmented">
 				<button class:on={view === 'agenda'} onclick={() => (view = 'agenda')}>Agenda</button>
 				<button class:on={view === 'month'} onclick={() => (view = 'month')}>Month</button>
 			</div>
-			{#if staffTeams.length}<a class="btn btn-primary small" href="/events/new">+ Event</a>{/if}
+			{#if staffTeams.length}<a class="btn btn-primary small" href="/events/new"><Icon name="plus" size={16} /> Event</a>{/if}
 		</div>
+	</div>
+
+	<div class="tally">
+		<div><span class="display-num">{filtered.length}</span><span>Upcoming</span></div>
+		<div class:hot={needsReply > 0}><span class="display-num">{needsReply}</span><span>Need a reply</span></div>
+		<div class:hot={conflicts >= 1}><span class="display-num">{Math.ceil(conflicts)}</span><span>Overlap{Math.ceil(conflicts) === 1 ? '' : 's'}</span></div>
 	</div>
 
 	<div class="row wrap filters">
@@ -90,7 +93,7 @@
 				<span class="dot" style="background:{t.color}"></span>{t.name}
 			</button>
 		{/each}
-		<button class="chip" class:sel={isOn({ kind: 'mine' })} onclick={() => (filter = { kind: 'mine' })}>🚗 My days</button>
+		<button class="chip" class:sel={isOn({ kind: 'mine' })} onclick={() => (filter = { kind: 'mine' })}><Icon name="car" size={16} /> My days</button>
 	</div>
 
 	{#if !data.events.length}
@@ -106,8 +109,12 @@
 		</div>
 	{:else if view === 'agenda'}
 		{#each days as [key, events] (key)}
-			<section class="stack" style="gap:8px">
-				<h2 class="section-title" class:today={key === todayKey}>{dayLabel(events[0].startsAt)}</h2>
+			{@const d = dayParts(events[0].startsAt)}
+			<section class="stack" style="gap:10px">
+				<h2 class="day" class:today={key === todayKey}>
+					<span class="wd">{d.rel ?? d.weekday}</span>
+					<span class="dt">{d.rel ? `${d.weekday} ${d.date}` : d.date}</span>
+				</h2>
 				{#each events as e (e.id)}
 					<EventCard event={e} />
 				{/each}
@@ -142,18 +149,34 @@
 </div>
 
 <style>
+	.tally { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--rule); border-radius: var(--radius-sm); background: var(--surface); }
+	.tally > div { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px 10px; }
+	.tally > div + div { border-left: 1.5px solid var(--rule); }
+	.tally .display-num { font-size: 2.3rem; }
+	.tally span:last-child { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-size: .95rem; }
+	.tally .hot .display-num { color: var(--accent); }
+	@media (max-width: 560px) {
+		.tally > div { flex-direction: column; gap: 2px; padding: 10px 12px 8px; }
+		.tally .display-num { font-size: 1.9rem; }
+		.tally span:last-child { font-size: .8rem; }
+	}
 	.filters .chip { cursor: pointer; }
-	.filters .chip.sel { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); }
-	h2.today { color: var(--brand); }
+	.filters .chip:hover { border-color: var(--rule); background: var(--surface); }
+	.filters .chip.sel { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+	.day { display: flex; align-items: baseline; gap: 10px; margin-top: 10px; font-size: 1.6rem; }
+	.day::after { content: ''; flex: 1; height: 1.5px; background: var(--rule); align-self: center; margin-top: -4px; }
+	.day .dt { color: var(--muted); font-size: 1.15rem; letter-spacing: .04em; }
+	.day.today .wd { color: var(--accent); }
 	.month { overflow: hidden; }
 	.grid { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--border); }
-	.dow { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-align: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+	.dow { font-family: var(--display); text-transform: uppercase; letter-spacing: .08em; font-size: 0.9rem; font-weight: 700; color: var(--muted); text-align: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
 	.cell { min-height: 96px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 4px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 	.cell:nth-child(7n) { border-right: none; }
-	.cell.out { background: var(--surface-2); opacity: 0.6; }
-	.num { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
-	.cell.today .num { background: var(--brand); color: var(--brand-ink); border-radius: 999px; padding: 0 6px; align-self: flex-start; }
-	.pill { font-size: 0.7rem; padding: 2px 5px; border-radius: 5px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); border-left: 3px solid var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.cell.out { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--surface-2) 6px 7px); }
+	.cell.out .num { opacity: .45; }
+	.num { font-family: var(--display); font-size: 1.05rem; font-weight: 700; color: var(--muted); line-height: 1; padding-top: 3px; }
+	.cell.today .num { background: var(--accent); color: var(--accent-ink); border-radius: 3px; padding: 3px 5px 1px; align-self: flex-start; }
+	.pill { font-size: 0.72rem; font-weight: 600; padding: 2px 5px; border-radius: 2px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); border-left: 3px solid var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.pill:hover { text-decoration: none; filter: brightness(0.95); }
 	.pill.cx { text-decoration: line-through; opacity: 0.6; }
 	.pill.conflict { outline: 1px dashed var(--warn); }

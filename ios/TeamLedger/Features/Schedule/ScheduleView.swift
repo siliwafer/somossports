@@ -41,29 +41,34 @@ struct ScheduleView: View {
         NavigationStack(path: $path) {
             List {
                 Section {
+                    if loaded && !events.isEmpty {
+                        tally
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
                     filterBar
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
-                    if needsReply > 0 {
-                        Label("\(needsReply) event\(needsReply == 1 ? "" : "s") need\(needsReply == 1 ? "s" : "") an RSVP", systemImage: "hand.raised.fill")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.orange)
-                            .listRowBackground(Color.clear)
-                    }
                     ErrorBanner(message: error).listRowBackground(Color.clear)
                 }
+                .listRowSeparator(.hidden)
                 ForEach(days, id: \.0) { day, items in
-                    Section(day.formatted(.dateTime.weekday(.wide).month().day())) {
+                    Section {
                         ForEach(items) { e in
                             NavigationLink(value: EventRoute(id: e.id)) {
                                 EventRow(event: e) { updated in
                                     if let i = events.firstIndex(where: { $0.id == updated.id }) { events[i] = updated }
                                 }
                             }
+                            .listRowBackground(Theme.card)
                         }
+                    } header: {
+                        DayHeader(day: day)
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(Theme.paper)
             .overlay {
                 if loaded && events.isEmpty {
                     ContentUnavailableView {
@@ -75,8 +80,8 @@ struct ScheduleView: View {
                     }
                 }
             }
-            .navigationTitle(model.household.map { $0.name.replacingOccurrences(of: " family", with: "") } ?? "Schedule")
-            .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id) }
+            .navigationTitle(model.household.map { "\($0.name.replacingOccurrences(of: " family", with: "")) family" } ?? "Schedule")
+            .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
             .onChange(of: model.pendingEventId, initial: true) { _, id in
                 guard let id else { return }
                 model.pendingEventId = nil
@@ -103,6 +108,32 @@ struct ScheduleView: View {
         }
     }
 
+    /// Three-box scoreboard: upcoming, needing a reply, overlaps.
+    private var tally: some View {
+        let overlaps = Int((Double(filtered.filter { !$0.conflicts.isEmpty }.count) / 2).rounded(.up))
+        return HStack(spacing: 0) {
+            tallyBox(filtered.count, "Upcoming", hot: false)
+            Rectangle().fill(Theme.rule).frame(width: 1.5)
+            tallyBox(needsReply, "Need a reply", hot: needsReply > 0)
+            Rectangle().fill(Theme.rule).frame(width: 1.5)
+            tallyBox(overlaps, overlaps == 1 ? "Overlap" : "Overlaps", hot: overlaps > 0)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .background(Theme.card)
+        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.rule, lineWidth: 1.5))
+        .clipShape(.rect(cornerRadius: 4))
+        .padding(.top, 4)
+    }
+
+    private func tallyBox(_ n: Int, _ label: String, hot: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(n)").font(Theme.display(32)).foregroundStyle(hot ? Theme.cone : .primary).monospacedDigit()
+            Kicker(label, size: 13)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12).padding(.vertical, 9)
+    }
+
     private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -123,16 +154,16 @@ struct ScheduleView: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let color { KidDot(hex: color) }
-                if let symbol { Image(systemName: symbol) }
-                Text(title)
+                if let symbol { Image(systemName: symbol).font(.caption) }
+                Text(title.uppercased()).font(Theme.display(16)).tracking(0.8)
             }
-            .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 13)
             .padding(.vertical, 7)
+            .foregroundStyle(selected ? Theme.paper : .primary)
+            .background(selected ? Theme.rule : Theme.card, in: .capsule)
+            .overlay(Capsule().strokeBorder(selected ? Theme.rule : Theme.line, lineWidth: 1.5))
         }
-        .buttonStyle(.glass)
-        .tint(selected ? .accentColor : nil)
-        .overlay(Capsule().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 1.5))
+        .buttonStyle(.plain)
     }
 
     private func load(sync: Bool = false) async {
@@ -162,30 +193,42 @@ struct EventRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            RoundedRectangle(cornerRadius: 2)
-                .fill(LinearGradient(colors: event.players.isEmpty ? [Color(hex: event.teamColor)] : event.players.map { Color(hex: $0.color) }, startPoint: .top, endPoint: .bottom))
-                .frame(width: 4)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(event.startsAt, format: .dateTime.hour().minute()).font(.subheadline.bold())
-                if let arrive = event.arriveAt {
-                    Text("arrive \(arrive.formatted(date: .omitted, time: .shortened))").font(.caption2).foregroundStyle(.secondary)
+            // Kid colours as solid bands down the edge, then the kick-off time, scoreboard style.
+            VStack(spacing: 0) {
+                ForEach(Array((event.players.isEmpty ? [event.teamColor] : event.players.map(\.color)).enumerated()), id: \.offset) { _, c in
+                    Rectangle().fill(Color(hex: c))
                 }
             }
-            .frame(width: 70, alignment: .leading)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: event.type.symbol).foregroundStyle(.secondary).font(.caption)
-                    Text(event.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: ""))
-                        .font(.subheadline.weight(.semibold))
-                        .strikethrough(event.isCancelled)
-                        .foregroundStyle(event.isCancelled ? .secondary : .primary)
+            .frame(width: 5)
+            .clipShape(.rect(cornerRadius: 1))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(clock).font(Theme.display(30)).monospacedDigit()
+                    .strikethrough(event.isCancelled)
+                    .foregroundStyle(event.isCancelled ? .secondary : .primary)
+                if !period.isEmpty { Kicker(period, size: 13) }
+                if let arrive = event.arriveAt {
+                    Text("Arrive \(arrive.formatted(date: .omitted, time: .shortened))").font(.caption2).foregroundStyle(.tertiary).padding(.top, 4)
                 }
+            }
+            .frame(width: 68, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Kicker(event.type.label, color: event.type == .game || event.type == .tournament ? Theme.cone : .secondary, size: 13)
+                    if event.isCancelled { badge("Cancelled", Theme.out) }
+                    if !event.conflicts.isEmpty { badge("Overlaps \(event.conflicts.count)", Theme.maybe, symbol: "exclamationmark.triangle.fill") }
+                }
+                Text(event.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: ""))
+                    .font(.subheadline.weight(.semibold))
+                    .strikethrough(event.isCancelled)
+                    .foregroundStyle(event.isCancelled ? .secondary : .primary)
                 Text(event.locationName ?? event.address ?? "Location TBD")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                HStack(spacing: 6) {
-                    if event.isCancelled { badge("Cancelled", .red) }
-                    if !event.conflicts.isEmpty { badge("Overlaps \(event.conflicts.count)", .orange, symbol: "exclamationmark.triangle.fill") }
-                    if !event.drivers.isEmpty { badge(event.drivers.joined(separator: ", "), .secondary, symbol: "car.fill") }
+                if !event.drivers.isEmpty {
+                    HStack(spacing: 5) {
+                        Image(systemName: "car.fill").font(.system(size: 10))
+                        Text("\(event.drivers.joined(separator: ", ")) driving").lineLimit(1)
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
                 }
                 if !event.isCancelled {
                     ForEach(event.players) { p in
@@ -195,22 +238,35 @@ struct EventRow: View {
                             onChange(copy)
                         }
                     }
+                    .padding(.top, 2)
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 
-    private func badge(_ text: String, _ color: Color, symbol: String? = nil) -> some View {
-        Label {
-            Text(text).lineLimit(1)
-        } icon: {
-            if let symbol { Image(systemName: symbol) }
+    /// "10:00" and "AM" apart, so the time can be big and the period small.
+    private var timeParts: (String, String) {
+        let full = event.startsAt.formatted(date: .omitted, time: .shortened)
+        let parts = full.split(whereSeparator: { $0 == " " || $0 == "\u{202F}" || $0 == "\u{00A0}" })
+        if parts.count > 1, let last = parts.last, !last.contains(where: \.isNumber) {
+            return (parts.dropLast().joined(separator: " "), String(last))
         }
-        .font(.caption2.weight(.semibold))
+        return (full, "")
+    }
+    private var clock: String { timeParts.0 }
+    private var period: String { timeParts.1 }
+
+    private func badge(_ text: String, _ color: Color, symbol: String? = nil) -> some View {
+        HStack(spacing: 3) {
+            if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .bold)) }
+            Text(text).lineLimit(1)
+        }
+        .font(Theme.display(13)).tracking(0.6)
+        .textCase(.uppercase)
         .foregroundStyle(color)
-        .padding(.horizontal, 6).padding(.vertical, 2)
-        .background(color.opacity(0.12), in: .capsule)
+        .padding(.horizontal, 5).padding(.vertical, 2)
+        .background(color.opacity(0.14), in: .rect(cornerRadius: 3))
     }
 }
 
@@ -241,9 +297,12 @@ struct RsvpMenu: View {
         HStack(spacing: 6) {
             KidDot(hex: player.color, size: 8)
             Text(player.firstName).font(.caption.weight(.semibold))
-            Text(player.rsvp?.label ?? "RSVP")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(player.rsvp?.color ?? .accentColor)
+            Text((player.rsvp?.label ?? "Reply").uppercased())
+                .font(Theme.display(14)).tracking(0.8)
+                .foregroundStyle(player.rsvp == nil ? Theme.cone : Color.white)
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .background(player.rsvp?.color ?? Color.clear, in: .rect(cornerRadius: 3))
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(player.rsvp == nil ? Theme.cone : .clear, lineWidth: 1.2))
             if player.canRsvp { Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary) }
         }
     }
@@ -253,5 +312,25 @@ struct RsvpMenu: View {
         Task {
             let _: EventDetail? = try? await model.api.send("PUT", "/events/\(eventId)/rsvps/\(player.id)", body: ["status": s.rawValue])
         }
+    }
+}
+
+/// Programme-style day divider: "SATURDAY  NOV 21 ———", with today in cone orange.
+struct DayHeader: View {
+    let day: Date
+    var body: some View {
+        let cal = Calendar.current
+        let rel: String? = cal.isDateInToday(day) ? "Today" : cal.isDateInTomorrow(day) ? "Tomorrow" : nil
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text((rel ?? day.formatted(.dateTime.weekday(.wide))).uppercased())
+                .font(Theme.display(24))
+                .foregroundStyle(rel == "Today" ? Theme.cone : .primary)
+            Text((rel != nil ? day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()) : day.formatted(.dateTime.month(.abbreviated).day())).uppercased())
+                .font(Theme.display(16)).tracking(0.6)
+                .foregroundStyle(.secondary)
+            Rectangle().fill(Theme.rule).frame(height: 1.5).alignmentGuide(.firstTextBaseline) { d in d[.bottom] + 6 }
+        }
+        .textCase(nil)
+        .padding(.top, 8)
     }
 }

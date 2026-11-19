@@ -44,7 +44,7 @@ struct FamilyView: View {
                 ErrorBanner(message: error).listRowBackground(Color.clear)
             }
             .navigationTitle(model.household?.name ?? "Family")
-            .navigationDestination(for: Player.self) { PlayerDetailView(playerId: $0.id) }
+            .navigationDestination(for: Player.self) { PlayerDetailView(playerId: $0.id).paper() }
             .refreshable { try? await model.refreshMe() }
             .sheet(isPresented: $adding) { AddPlayerView() }
         }
@@ -131,7 +131,7 @@ struct PlayerDetailView: View {
                     } else if p.consentPending == true {
                         Section {
                             Label("Waiting for your consent: check your email", systemImage: "envelope.badge")
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Theme.maybe)
                             Button("Cancel request", role: .destructive) {
                                 Task { await act { try await model.api.send("DELETE", "/household/players/\(p.id)/login") } }
                             }

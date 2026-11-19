@@ -1,8 +1,9 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { page } from '$app/state';
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
-	import { cap, shortDate, time, typeIcon } from '#lib/format.ts';
+	import { cap, shortDate, time, typeLabel } from '#lib/format.ts';
 	import type { Team } from '#lib/types.ts';
 
 	let { data } = $props();
@@ -49,15 +50,15 @@
 <svelte:head><title>{t.name} · TeamLedger</title></svelte:head>
 
 <div class="stack" style="gap:16px">
-	<a href="/teams" class="small">← Teams</a>
+	<a href="/teams" class="back">← Teams</a>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	<div class="card pad stack hero" style="--c:{t.color}">
 		<h1>{t.name}</h1>
 		<p class="muted">{cap(t.sport)} · {t.season}{t.ageGroup ? ` · ${t.ageGroup}` : ''}{t.clubName ? ` · ${t.clubName}` : ''}</p>
 		<div class="row wrap">
 			{#if t.canManage}<a class="btn btn-primary small" href="/events/new?team={t.id}">+ Add event</a>{/if}
-			<a class="btn small" href="/chat?team={t.id}">💬 Team chat</a>
-			<a class="btn small" href="/calendar?team={t.id}">🔗 Subscribe to this team</a>
+			<a class="btn small" href="/chat?team={t.id}"><Icon name="chat" size={16} /> Team chat</a>
+			<a class="btn small" href="/calendar?team={t.id}"><Icon name="sync" size={16} /> Subscribe to this team</a>
 		</div>
 	</div>
 
@@ -116,7 +117,7 @@
 			<ul class="list">
 				{#each data.events.slice(0, 12) as e (e.id)}
 					<li><a href="/events/{e.id}" class="row ev" class:cx={e.status === 'cancelled'}>
-						<span>{typeIcon[e.type]}</span>
+						<span class="tl">{typeLabel[e.type]}</span>
 						<span class="grow"><span class="bold">{e.displayTitle}</span><br /><span class="small muted">{shortDate(e.startsAt)} · {time(e.startsAt)} · {e.locationName ?? 'TBD'}</span></span>
 					</a></li>
 				{:else}
@@ -128,16 +129,16 @@
 </div>
 
 <style>
-	.hero { border-top: 4px solid var(--c); }
 	.codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-	.code { background: var(--surface-2); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
-	.big { font-family: ui-monospace, monospace; font-size: 1.5rem; font-weight: 700; letter-spacing: 0.08em; }
+	.code { background: var(--surface-2); border: 1.5px dashed var(--border); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+	.big { font-family: var(--display); font-size: 2.2rem; font-weight: 700; letter-spacing: 0.12em; line-height: 1; padding-top: 4px; }
+	.tl { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; color: var(--muted); width: 84px; flex: none; padding-top: 3px; }
 	.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 	@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
 	.list { list-style: none; margin: 0; padding: 0; }
 	.list li { padding: 8px 0; border-bottom: 1px solid var(--border); }
 	.list li:last-child { border-bottom: none; }
-	.jersey { width: 44px; text-align: center; padding: 5px; font-weight: 700; }
+	.jersey { width: 46px; text-align: center; padding: 5px; font-family: var(--display); font-size: 1.3rem; font-weight: 700; }
 	.jersey.ro { display: inline-block; color: var(--muted); }
 	.ev { color: var(--text); align-items: flex-start; }
 	.ev:hover { text-decoration: none; }

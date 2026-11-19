@@ -5,6 +5,7 @@ package app.teamledger.android.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -92,7 +93,7 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
         }
         val e = event ?: run { ErrorText(error); return@Column }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(e.displayTitle.removePrefix("CANCELLED: "), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+            Text(e.displayTitle.removePrefix("CANCELLED: ").uppercase(), style = MaterialTheme.typography.headlineMedium,
                 textDecoration = if (e.isCancelled) TextDecoration.LineThrough else null)
             if (e.isCancelled) Text("Cancelled" + (e.cancelReason?.let { " · $it" } ?: ""), color = Color(0xFFDC2626), fontWeight = FontWeight.SemiBold)
             Labeled("When", "${dateTimeOf(e.startsAt)} – ${timeOf(e.endsAt)}")
@@ -105,15 +106,15 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
                     e.address?.let { Text("$it  ›  Open in Maps", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 }
             }
-            e.notes?.let { Text("📝 $it") }
-            e.conflicts.forEach { Text("⚠ Overlaps with ${it.displayTitle}", color = Color(0xFFD97706)) }
+            e.notes?.let { Text(it, modifier = Modifier.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(3.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) }
+            e.conflicts.forEach { Text("Overlaps with ${it.displayTitle}", color = app.teamledger.android.ui.Maybe) }
             ErrorText(error)
 
             if (e.canManage) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (e.isCancelled) OutlinedButton(onClick = { act { vm.api.send("POST", "/events/$eventId/restore") } }) { Text("Restore") }
                 else {
                     OutlinedButton(onClick = { cancelDialog = false }) { Text("Cancel event") }
-                    OutlinedButton(onClick = { cancelDialog = true }) { Text("⛈ Weather") }
+                    OutlinedButton(onClick = { cancelDialog = true }) { Text("Weather") }
                 }
                 OutlinedButton(onClick = { attendance = !attendance }) { Text(if (attendance) "Done" else "Attendance") }
             }
@@ -147,7 +148,7 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
                         Text("${r.firstName} ${r.lastName}", modifier = Modifier.weight(1f))
                         if (attendance) {
                             val mark = { present: Boolean -> act { vm.api.send("PUT", "/events/$eventId/attendance", body("marks" to listOf(mapOf("playerId" to r.playerId, "present" to present)))) } }
-                            TextButton(onClick = { mark(true) }) { Text(if (r.present == true) "✓ Present" else "Present") }
+                            TextButton(onClick = { mark(true) }) { Text(if (r.present == true) "Present ✓" else "Present") }
                             TextButton(onClick = { mark(false) }) { Text(if (r.present == false) "✗ Absent" else "Absent") }
                         } else {
                             r.present?.let { Text(if (it) "Attended  " else "Absent  ", color = if (it) Color(0xFF16A34A) else Color(0xFFDC2626)) }

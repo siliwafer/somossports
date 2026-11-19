@@ -1,33 +1,82 @@
 package app.teamledger.android.ui
 
-import android.os.Build
+import android.graphics.Typeface
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-val Brand = Color(0xFF0F766E)
+/*
+ * TeamLedger's look, shared with the web and iOS apps: a match-day programme.
+ * Paper and ink, pitch green as the club colour, cone orange for "needs you now",
+ * and a condensed face (Roboto Condensed, built into Android) for titles, times and labels.
+ * Brand colours on purpose: no dynamic (wallpaper) colour.
+ */
+val Brand = Color(0xFF1D5B3C)
+val Cone = Color(0xFFF0521C)
+val Going = Color(0xFF1D6B3C)
+val Maybe = Color(0xFFA3530A)
+val Out = Color(0xFFB42318)
+val Display = FontFamily(Typeface.create("sans-serif-condensed", Typeface.BOLD))
+
+private val Light = lightColorScheme(
+    primary = Brand, onPrimary = Color(0xFFFFFDF7), primaryContainer = Color(0xFFD9E6D5), onPrimaryContainer = Color(0xFF0F2E1E),
+    secondary = Cone, onSecondary = Color(0xFF1B201D), secondaryContainer = Color(0xFFFDE1D2), onSecondaryContainer = Color(0xFF4A1A06),
+    tertiary = Cone,
+    background = Color(0xFFF2EEE4), onBackground = Color(0xFF1B201D),
+    surface = Color(0xFFF2EEE4), onSurface = Color(0xFF1B201D), surfaceVariant = Color(0xFFE9E4D6), onSurfaceVariant = Color(0xFF5A5E55),
+    surfaceContainerLowest = Color(0xFFFFFDF7), surfaceContainerLow = Color(0xFFFFFDF7), surfaceContainer = Color(0xFFF7F3EA),
+    surfaceContainerHigh = Color(0xFFEFEADF), surfaceContainerHighest = Color(0xFFE9E4D6),
+    outline = Color(0xFF1B201D), outlineVariant = Color(0xFFD9D2BF),
+    error = Out, errorContainer = Color(0xFFFBE2DC),
+)
+private val Dark = darkColorScheme(
+    primary = Color(0xFF7FC79C), onPrimary = Color(0xFF0F1311), primaryContainer = Color(0xFF1B3326), onPrimaryContainer = Color(0xFFD9E6D5),
+    secondary = Color(0xFFFF7440), onSecondary = Color(0xFF0F1311), secondaryContainer = Color(0xFF3A1D10), onSecondaryContainer = Color(0xFFFDE1D2),
+    tertiary = Color(0xFFFF7440),
+    background = Color(0xFF0F1311), onBackground = Color(0xFFEFEADC),
+    surface = Color(0xFF0F1311), onSurface = Color(0xFFEFEADC), surfaceVariant = Color(0xFF1F2621), onSurfaceVariant = Color(0xFFA6A99D),
+    surfaceContainerLowest = Color(0xFF0A0D0B), surfaceContainerLow = Color(0xFF171C19), surfaceContainer = Color(0xFF1A201C),
+    surfaceContainerHigh = Color(0xFF1F2621), surfaceContainerHighest = Color(0xFF2C352F),
+    outline = Color(0xFFEFEADC), outlineVariant = Color(0xFF2C352F),
+    error = Color(0xFFFF8A7A), errorContainer = Color(0xFF3B1714),
+)
+
+private val base = Typography()
+private val Type = base.copy(
+    displaySmall = base.displaySmall.copy(fontFamily = Display),
+    headlineLarge = base.headlineLarge.copy(fontFamily = Display),
+    headlineMedium = base.headlineMedium.copy(fontFamily = Display),
+    headlineSmall = base.headlineSmall.copy(fontFamily = Display),
+    titleLarge = base.titleLarge.copy(fontFamily = Display, fontSize = 26.sp, letterSpacing = 0.2.sp),
+    labelLarge = base.labelLarge.copy(fontFamily = Display, fontSize = 15.sp, letterSpacing = 0.6.sp),
+)
 
 @Composable
 fun TeamLedgerTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val ctx = LocalContext.current
-    val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> darkColorScheme(primary = Color(0xFF2DD4BF))
-        else -> lightColorScheme(primary = Brand)
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) Dark else Light,
+        typography = Type,
+        shapes = Shapes(small = RoundedCornerShape(4.dp), medium = RoundedCornerShape(6.dp), large = RoundedCornerShape(8.dp)),
+        content = content,
+    )
 }
+
+/** Uppercase condensed label with tracking: "GAME", "ARRIVE BY", "TODAY". */
+fun kicker(size: Int = 13) = TextStyle(fontFamily = Display, fontSize = size.sp, letterSpacing = (size * 0.1).sp)
 
 fun hex(s: String): Color = runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrDefault(Brand)
 
@@ -48,5 +97,8 @@ fun ago(iso: String): String {
     }
 }
 
-fun rsvpLabel(s: String?) = when (s) { "yes" -> "Going"; "no" -> "Can't go"; "maybe" -> "Maybe"; else -> "RSVP" }
-fun rsvpColor(s: String?) = when (s) { "yes" -> Color(0xFF16A34A); "no" -> Color(0xFFDC2626); "maybe" -> Color(0xFFD97706); else -> Brand }
+fun rsvpLabel(s: String?) = when (s) { "yes" -> "Going"; "no" -> "Can't go"; "maybe" -> "Maybe"; else -> "Reply" }
+fun rsvpColor(s: String?) = when (s) { "yes" -> Going; "no" -> Out; "maybe" -> Maybe; else -> Cone }
+/** "10:30" and "AM" apart, for scoreboard-style times. */
+fun clockOf(iso: String): String = DateTimeFormatter.ofPattern("h:mm").withZone(zone).format(instant(iso))
+fun periodOf(iso: String): String = DateTimeFormatter.ofPattern("a").withZone(zone).format(instant(iso))

@@ -23,7 +23,7 @@
 </script>
 
 <div class="stack" style="max-width:640px">
-	<a href="/" class="small">← Schedule</a>
+	<a href="/" class="back">← Schedule</a>
 	<h1>New event</h1>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	{#if data.teams.length}

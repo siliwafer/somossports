@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { page } from '$app/state';
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -43,9 +44,9 @@
 <svelte:head><title>Calendar sync · TeamLedger</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:860px">
-	<div>
+	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:10px">
 		<h1>Calendar sync</h1>
-		<p class="muted">Subscribe once. New teams, seasons, time changes and cancellations show up in your phone's calendar on their own.</p>
+		<p class="muted" style="max-width:60ch">Subscribe once. New teams, seasons, time changes and cancellations show up in your phone's calendar on their own.</p>
 	</div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 
@@ -93,7 +94,7 @@
 	</section>
 
 	<section class="card pad stack">
-		<h2>⚡ Instant sync</h2>
+		<h2><Icon name="bolt" size={20} /> Instant sync</h2>
 		<p class="small muted">Subscribed calendars refresh on the calendar app's schedule, and Google can take many hours. For changes within seconds, turn on <b>Instant sync</b> in the TeamLedger iPhone or Android app. It writes events straight into your phone's calendar (Apple EventKit on iPhone, your Google calendar on Android).</p>
 	</section>
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -21,7 +22,7 @@
 		}
 		return { teams: [...teams.entries()], direct };
 	});
-	const icon = { team: '#', parents: '👪', announcements: '📣', direct: '💬' };
+	const icon = { team: 'hash', parents: 'teams', announcements: 'megaphone', direct: 'chat' } as const;
 	const openId = $derived(page.params.id);
 	const anyMinor = $derived(contacts.filter((c) => chosen.includes(c.id)).some((c) => c.tier !== 'adult'));
 
@@ -56,7 +57,7 @@
 				<div class="section-title grp">{team}</div>
 				{#each channels as c (c.id)}
 					<a href="/chat/{c.id}" class="item" class:on={openId === c.id}>
-						<span class="ic">{icon[c.kind]}</span>
+						<span class="ic"><Icon name={icon[c.kind]} size={17} /></span>
 						<span class="grow">
 							<span class="row between"><span class="bold">{c.name}</span>{#if c.lastMessage}<span class="tiny faint">{ago(c.lastMessage.createdAt)}</span>{/if}</span>
 							<span class="small muted ellipsis" style="display:block">{c.lastMessage ? `${c.lastMessage.senderName ? c.lastMessage.senderName.split(' ')[0] + ': ' : ''}${c.lastMessage.body}` : 'No messages yet'}</span>
@@ -68,11 +69,11 @@
 			{#if groups.direct.length}<div class="section-title grp">Direct messages</div>{/if}
 			{#each groups.direct as c (c.id)}
 				<a href="/chat/{c.id}" class="item" class:on={openId === c.id}>
-					<span class="ic">💬</span>
+					<span class="ic"><Icon name="chat" size={17} /></span>
 					<span class="grow">
 						<span class="row between"><span class="bold ellipsis">{c.name}</span>{#if c.lastMessage}<span class="tiny faint">{ago(c.lastMessage.createdAt)}</span>{/if}</span>
 						<span class="small muted ellipsis" style="display:block">{c.lastMessage?.body ?? 'No messages yet'}</span>
-						{#if c.members?.some((m) => m.reason === 'guardian_copy')}<span class="tiny faint">👪 Guardian copied</span>{/if}
+						{#if c.members?.some((m) => m.reason === 'guardian_copy')}<span class="tiny faint"><Icon name="shield" size={12} /> Guardian copied</span>{/if}
 					</span>
 					{#if c.unread}<span class="count">{c.unread}</span>{/if}
 				</a>
@@ -109,11 +110,12 @@
 	.list { display: flex; flex-direction: column; overflow: hidden; }
 	.scroll { overflow-y: auto; padding: 0 6px 10px; }
 	.grp { padding: 12px 10px 4px; }
-	.item { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border-radius: 10px; color: var(--text); }
+	.item { position: relative; display: flex; gap: 10px; align-items: flex-start; padding: 10px 10px; border-radius: var(--radius-sm); color: var(--text); }
 	.item:hover { background: var(--surface-2); text-decoration: none; }
-	.item.on { background: var(--brand-soft); }
-	.ic { width: 22px; text-align: center; color: var(--muted); font-weight: 700; }
-	.count { background: var(--danger); color: #fff; border-radius: 999px; font-size: 0.7rem; font-weight: 700; padding: 1px 7px; align-self: center; }
+	.item.on { background: var(--surface-2); }
+	.item.on::before { content: ''; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 3px; background: var(--accent); }
+	.ic { width: 22px; display: grid; place-items: center; color: var(--muted); padding-top: 1px; }
+	.count { background: var(--accent); color: var(--accent-ink); border-radius: 3px; font-family: var(--display); font-size: .85rem; font-weight: 700; line-height: 1; padding: 3px 6px 1px; align-self: center; }
 	.pane { min-width: 0; display: flex; flex-direction: column; }
 	.backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.4); display: grid; place-items: center; z-index: 50; padding: 16px; }
 	.modal { width: 100%; max-width: 460px; max-height: 80vh; }

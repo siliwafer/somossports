@@ -32,7 +32,7 @@
 <svelte:head><title>Teams · TeamLedger</title></svelte:head>
 
 <div class="stack" style="gap:18px">
-	<div class="row between wrap">
+	<div class="page-head">
 		<h1>Teams</h1>
 		{#if data.user?.tier === 'adult'}<button class="primary small" onclick={() => (showCreate = !showCreate)}>+ Create a team</button>{/if}
 	</div>

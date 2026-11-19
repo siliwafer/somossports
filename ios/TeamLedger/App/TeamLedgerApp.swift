@@ -7,9 +7,12 @@ struct TeamLedgerApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() { Theme.applyNavigationBarFonts() }
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                .tint(Theme.pitch)
                 .environment(model)
                 .task {
                     delegate.model = model

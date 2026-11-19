@@ -19,6 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.ui.unit.sp
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Checkbox
@@ -92,10 +96,10 @@ fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
 
 @Composable
 private fun ChannelItem(c: Channel, onClick: () -> Unit) {
-    val icon = when (c.kind) { "team" -> "#"; "parents" -> "👪"; "announcements" -> "📣"; else -> "💬" }
+    val icon = when (c.kind) { "parents" -> Icons.Filled.Person; "announcements" -> Icons.Filled.Notifications; "direct" -> Icons.Filled.Email; else -> null }
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = { Text(icon, style = MaterialTheme.typography.titleMedium) },
+        leadingContent = { if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) else Text("#", fontFamily = app.teamledger.android.ui.Display, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
         headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Column {
@@ -103,7 +107,7 @@ private fun ChannelItem(c: Channel, onClick: () -> Unit) {
                     c.lastMessage?.let { m -> (m.senderName?.substringBefore(' ')?.let { "$it: " } ?: "") + m.body } ?: "No messages yet",
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                if (c.hasGuardianCopy) Text("👪 Guardian copied", style = MaterialTheme.typography.labelSmall)
+                if (c.hasGuardianCopy) Text("Guardian copied", style = MaterialTheme.typography.labelSmall)
             }
         },
         trailingContent = {

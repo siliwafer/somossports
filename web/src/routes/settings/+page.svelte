@@ -85,7 +85,7 @@
 <svelte:head><title>Settings · TeamLedger</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:640px">
-	<div class="row between"><h1>Settings</h1>{#if saved}<span class="badge ok">Saved</span>{/if}</div>
+	<div class="page-head"><h1>Settings</h1>{#if saved}<span class="badge ok">Saved</span>{/if}</div>
 
 	{#if error}<div class="error-box">{error}</div>{/if}
 	<section class="card pad stack">

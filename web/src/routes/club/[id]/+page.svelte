@@ -25,7 +25,8 @@
 <svelte:head><title>{c.name} · TeamLedger</title></svelte:head>
 
 <div class="stack" style="gap:18px">
-	<div>
+	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px">
+		<span class="kicker">Club</span>
 		<h1>{c.name}</h1>
 		<p class="muted small">Your roles: {c.roles.map(cap).join(', ')}</p>
 	</div>

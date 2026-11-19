@@ -35,21 +35,28 @@
 <div class="rsvp" role="group" aria-label="RSVP for {player.firstName}">
 	<span class="who"><span class="dot" style="background:{player.color}"></span>{player.firstName}</span>
 	{#if player.canRsvp}
-		{#each opts as o (o.s)}
-			<button type="button" class="small {o.s}" class:on={status === o.s} aria-pressed={status === o.s} onclick={(e) => { e.preventDefault(); e.stopPropagation(); set(o.s); }}>
-				{o.label}
-			</button>
-		{/each}
+		<span class="opts">
+			{#each opts as o (o.s)}
+				<button type="button" class="{o.s}" class:on={status === o.s} aria-pressed={status === o.s} onclick={(e) => { e.preventDefault(); e.stopPropagation(); set(o.s); }}>
+					{o.label}
+				</button>
+			{/each}
+		</span>
+		{#if !status}<span class="ask">Reply</span>{/if}
 	{:else}
 		<span class="small muted">{status === 'yes' ? 'Going' : status === 'no' ? "Can't go" : status === 'maybe' ? 'Maybe' : 'No reply yet'}</span>
 	{/if}
 </div>
 
 <style>
-	.rsvp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-	.who { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.85rem; min-width: 64px; }
-	button { padding: 3px 10px; font-size: 0.8rem; font-weight: 600; }
-	button.yes.on { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
-	button.maybe.on { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
-	button.no.on { background: var(--danger-soft); color: var(--danger); border-color: var(--danger); }
+	.rsvp { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+	.who { display: inline-flex; align-items: center; gap: 7px; font-weight: 650; font-size: 0.88rem; min-width: 68px; }
+	.opts { display: inline-flex; border: 1.5px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+	button { border: none; border-radius: 0; padding: 6px 10px 4px; font-size: 0.85rem; color: var(--muted); background: var(--surface); }
+	button + button { border-left: 1.5px solid var(--border); }
+	button:hover { color: var(--text); }
+	button.yes.on { background: var(--ok); color: var(--surface); }
+	button.maybe.on { background: var(--warn); color: var(--surface); }
+	button.no.on { background: var(--danger); color: var(--surface); }
+	.ask { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; color: var(--accent); padding-top: 2px; }
 </style>

@@ -29,7 +29,7 @@
 <svelte:head><title>Test tools · TeamLedger</title></svelte:head>
 
 <div class="stack dev" style="gap:18px; max-width:900px; margin:0 auto; padding:16px">
-	<div class="row between wrap">
+	<div class="page-head">
 		<h1>Test tools</h1>
 		<span class="badge warn">Development only</span>
 	</div>
@@ -77,7 +77,7 @@
 		</p>
 		<h3 class="section-title">Registered devices</h3>
 		{#each data.devices as d}
-			<div class="small">{d.platform === 'ios' ? '📱 iOS' : '🤖 Android'} · {d.name} · {d.environment} · {ago(d.updated_at)}</div>
+			<div class="small">{d.platform === 'ios' ? 'iOS' : 'Android'} · {d.name} · {d.environment} · {ago(d.updated_at)}</div>
 		{:else}
 			<p class="small faint">None. Sign in on the iOS Simulator or Android emulator and allow notifications.</p>
 		{/each}

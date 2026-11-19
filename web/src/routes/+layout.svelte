@@ -3,6 +3,8 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '#lib/client/api.ts';
+	import Icon, { type IconName } from '#lib/components/Icon.svelte';
+	import Logo from '#lib/components/Logo.svelte';
 
 	let { data, children } = $props();
 
@@ -20,11 +22,11 @@
 	let unreadChat = $state(0);
 
 	const nav = $derived([
-		{ href: '/', label: 'Schedule', icon: '📅' },
-		{ href: '/chat', label: 'Chat', icon: '💬', badge: unreadChat, hidden: !data.user?.canMessage },
-		{ href: '/teams', label: 'Teams', icon: '👥' },
-		{ href: '/family', label: 'Family', icon: '🏠', hidden: !data.user?.householdId },
-		{ href: '/calendar', label: 'Calendar sync', icon: '🔗' }
+		{ href: '/', label: 'Schedule', icon: 'schedule' as IconName, badge: 0 },
+		{ href: '/chat', label: 'Chat', icon: 'chat' as IconName, badge: unreadChat, hidden: !data.user?.canMessage },
+		{ href: '/teams', label: 'Teams', icon: 'teams' as IconName, badge: 0 },
+		{ href: '/family', label: 'Family', icon: 'family' as IconName, badge: 0, hidden: !data.user?.householdId },
+		{ href: '/calendar', label: 'Calendar sync', icon: 'sync' as IconName, badge: 0 }
 	].filter((n) => !n.hidden));
 
 	// Email-link pages are full-screen, signed in or not.
@@ -64,41 +66,40 @@
 {#if data.user && !standalone}
 	<div class="shell">
 		<aside class="sidebar">
-			<a class="brand" href="/">
-				<img src="/favicon.svg" alt="" width="28" height="28" />
-				<span>TeamLedger</span>
-			</a>
+			<a class="brand" href="/"><Logo size={30} /></a>
 			<nav>
 				{#each nav as item (item.href)}
 					<a href={item.href} class:on={active(item.href)}>
-						<span class="icon" aria-hidden="true">{item.icon}</span>
+						<Icon name={item.icon} size={20} />
 						<span class="grow">{item.label}</span>
 						{#if item.badge}<span class="count">{item.badge}</span>{/if}
 					</a>
 				{/each}
+				{#if data.clubs.length}<div class="nav-label">Clubs</div>{/if}
 				{#each data.clubs as club (club.id)}
 					<a href="/club/{club.id}" class:on={active(`/club/${club.id}`)}>
-						<span class="icon" aria-hidden="true">🏢</span><span class="grow ellipsis">{club.name}</span>
+						<Icon name="club" size={20} /><span class="grow ellipsis">{club.name}</span>
 					</a>
 				{/each}
 			</nav>
 			<div class="me">
-				<a href="/notifications" class="row" class:on={active('/notifications')}>
-					<span aria-hidden="true">🔔</span> Notifications
+				<a href="/notifications" class:on={active('/notifications')}>
+					<Icon name="bell" size={20} /><span class="grow">Notifications</span>
 					{#if unreadNotes}<span class="count">{unreadNotes}</span>{/if}
 				</a>
-				<a href="/settings" class="row" class:on={active('/settings')}>
-					<span aria-hidden="true">⚙️</span> <span class="ellipsis">{data.user.name}</span>
+				<a href="/settings" class:on={active('/settings')}>
+					<span class="avatar" aria-hidden="true">{data.user.name.split(' ').map((w: string) => w[0]).slice(0, 2).join('')}</span>
+					<span class="grow ellipsis">{data.user.name}</span>
 				</a>
-				<button class="ghost small" onclick={logout}>Sign out</button>
+				<button class="signout" onclick={logout}><Icon name="out" size={16} /> Sign out</button>
 			</div>
 		</aside>
 
 		<header class="topbar">
-			<a class="brand" href="/"><img src="/favicon.svg" alt="" width="24" height="24" /> TeamLedger</a>
-			<div class="row">
-				<a href="/notifications" class="iconlink" aria-label="Notifications">🔔{#if unreadNotes}<span class="count">{unreadNotes}</span>{/if}</a>
-				<a href="/settings" class="iconlink" aria-label="Settings">⚙️</a>
+			<a class="brand" href="/"><Logo size={26} /></a>
+			<div class="row" style="gap:4px">
+				<a href="/notifications" class="iconlink" aria-label="Notifications"><Icon name="bell" size={22} />{#if unreadNotes}<span class="count">{unreadNotes}</span>{/if}</a>
+				<a href="/settings" class="iconlink" aria-label="Settings"><Icon name="settings" size={22} /></a>
 			</div>
 		</header>
 
@@ -115,7 +116,7 @@
 		<nav class="tabbar">
 			{#each nav as item (item.href)}
 				<a href={item.href} class:on={active(item.href)}>
-					<span aria-hidden="true">{item.icon}</span>
+					<Icon name={item.icon} size={22} />
 					<span>{item.label === 'Calendar sync' ? 'Sync' : item.label}</span>
 					{#if item.badge}<span class="count">{item.badge}</span>{/if}
 				</a>
@@ -127,26 +128,51 @@
 {/if}
 
 <style>
-	.verify-banner { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--brand-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 18px; font-size: .9rem; }
-	.shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+	.verify-banner {
+		display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+		background: var(--accent-soft); border-left: 4px solid var(--accent); border-radius: var(--radius-sm);
+		padding: 10px 14px; margin-bottom: 22px; font-size: .9rem;
+	}
+	.shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+
+	/* The scoreboard: always dark, in both themes. */
 	.sidebar {
 		position: sticky; top: 0; height: 100vh;
-		display: flex; flex-direction: column; gap: 16px;
-		padding: 18px 12px; border-right: 1px solid var(--border); background: var(--surface);
+		display: flex; flex-direction: column; gap: 22px;
+		padding: 20px 12px 16px;
+		background: var(--ink-panel); color: var(--ink-panel-text);
+		--panel-muted: color-mix(in srgb, var(--ink-panel-text) 55%, transparent);
 	}
-	.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.1rem; color: var(--text); padding: 4px 8px; }
+	.brand { color: inherit; padding: 2px 10px; }
 	.brand:hover { text-decoration: none; }
 	nav { display: flex; flex-direction: column; gap: 2px; }
+	.nav-label { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .12em; font-size: .85rem; color: var(--panel-muted); padding: 16px 12px 4px; }
 	.sidebar a:not(.brand) {
-		display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px;
-		color: var(--text); font-weight: 500;
+		position: relative;
+		display: flex; align-items: center; gap: 12px; padding: 10px 12px 8px;
+		border-radius: var(--radius-sm);
+		color: var(--panel-muted);
+		font-family: var(--display); font-weight: 700; font-size: 1.15rem;
+		text-transform: uppercase; letter-spacing: .04em; line-height: 1;
 	}
-	.sidebar a:not(.brand):hover { background: var(--surface-2); text-decoration: none; }
-	.sidebar a.on { background: var(--brand-soft); color: var(--brand); font-weight: 650; }
-	.icon { width: 20px; text-align: center; }
-	.me { margin-top: auto; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 12px; }
-	.count { background: var(--danger); color: white; border-radius: 999px; font-size: 0.7rem; font-weight: 700; padding: 1px 7px; margin-left: auto; }
-	main { padding: 28px clamp(16px, 4vw, 40px) 100px; max-width: 1080px; width: 100%; }
+	.sidebar a:not(.brand) :global(.icon) { margin-top: -3px; }
+	.sidebar a:not(.brand):hover { color: var(--ink-panel-text); background: rgb(255 255 255 / .05); text-decoration: none; }
+	.sidebar a.on { color: var(--ink-panel-text); background: rgb(255 255 255 / .07); }
+	.sidebar a.on::before { content: ''; position: absolute; left: -12px; top: 6px; bottom: 6px; width: 4px; background: #f0521c; border-radius: 0 2px 2px 0; }
+	.me { margin-top: auto; display: flex; flex-direction: column; gap: 2px; border-top: 1px solid rgb(255 255 255 / .1); padding-top: 12px; }
+	.avatar {
+		width: 26px; height: 26px; border-radius: 50%; flex: none; margin: -4px -3px -2px;
+		display: grid; place-items: center; background: #f0521c; color: #17201b;
+		font-size: .85rem; letter-spacing: 0; padding-top: 2px;
+	}
+	.signout { align-self: flex-start; margin: 6px 0 0 6px; border: none; color: var(--panel-muted); font-size: .85rem; padding: 6px; }
+	.signout:hover { background: transparent; color: var(--ink-panel-text); }
+	.count {
+		background: #f0521c; color: #17201b; border-radius: 3px;
+		font-family: var(--display); font-size: .85rem; font-weight: 700; line-height: 1;
+		padding: 3px 6px 1px; margin-left: auto; letter-spacing: 0;
+	}
+	main { padding: 32px clamp(16px, 4vw, 48px) 100px; max-width: 1080px; width: 100%; }
 	.topbar, .tabbar { display: none; }
 
 	@media (max-width: 820px) {
@@ -154,23 +180,27 @@
 		.sidebar { display: none; }
 		.topbar {
 			display: flex; justify-content: space-between; align-items: center;
-			position: sticky; top: 0; z-index: 10; padding: 10px 16px;
-			background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(12px);
-			border-bottom: 1px solid var(--border);
+			position: sticky; top: 0; z-index: 10; padding: 10px 12px 10px 16px;
+			background: var(--ink-panel); color: var(--ink-panel-text);
 		}
-		.topbar .brand { font-size: 1rem; padding: 0; }
-		.iconlink { position: relative; font-size: 1.2rem; padding: 4px 6px; }
-		.iconlink .count { position: absolute; top: -4px; right: -6px; }
-		main { padding: 16px 16px 96px; }
+		.topbar .brand { font-size: .9rem; padding: 0; }
+		.iconlink { position: relative; color: inherit; padding: 6px; display: grid; }
+		.iconlink .count { position: absolute; top: 0; right: -2px; }
+		main { padding: 20px 16px 104px; }
 		.tabbar {
 			display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
 			position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
-			background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(12px);
-			border-top: 1px solid var(--border); padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+			background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(12px);
+			border-top: 3px solid var(--rule); padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
 		}
-		.tabbar a { position: relative; display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; color: var(--muted); gap: 2px; padding: 4px 0; }
-		.tabbar a span:first-child { font-size: 1.25rem; }
-		.tabbar a.on { color: var(--brand); font-weight: 700; }
-		.tabbar .count { position: absolute; top: 0; left: 55%; }
+		.tabbar a {
+			position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0;
+			color: var(--faint); font-family: var(--display); font-weight: 700; font-size: .85rem;
+			text-transform: uppercase; letter-spacing: .05em; line-height: 1;
+		}
+		.tabbar a:hover { text-decoration: none; }
+		.tabbar a.on { color: var(--text); }
+		.tabbar a.on::before { content: ''; position: absolute; top: -9px; left: 25%; right: 25%; height: 3px; background: var(--accent); }
+		.tabbar .count { position: absolute; top: 0; left: 56%; }
 	}
 </style>

@@ -2,7 +2,26 @@
 
 package app.teamledger.android.ui.screens
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.sp
+import app.teamledger.android.R
+import app.teamledger.android.ui.Cone
+import app.teamledger.android.ui.Display
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -65,11 +84,12 @@ fun LoginScreen(vm: AppViewModel) {
     }
 
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Spacer(Modifier.height(32.dp))
-        Text("TeamLedger", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        PitchHeader()
+        Spacer(Modifier.height(4.dp))
         Text(
             if (signup) "Each parent and guardian gets their own login. Add your kids next." else "Every kid, every team, every game, all in one place.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -125,6 +145,33 @@ fun LoginScreen(vm: AppViewModel) {
             },
             confirmButton = { TextButton(onClick = { scope.launch { vm.setServer(url) }; editServer = false }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { editServer = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** Mown-pitch panel with the pennant and the slogan, as on the web sign-in page. */
+@Composable
+private fun PitchHeader() {
+    val paper = Color(0xFFEFEADC)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+            .drawBehind {
+                val stripe = size.height / 6
+                drawRect(Color(0xFF1D5B3C))
+                for (i in 1 until 6 step 2) drawRect(Color(0xFF1A5336), topLeft = Offset(0f, i * stripe), size = Size(size.width, stripe))
+                drawCircle(Color.White.copy(alpha = 0.16f), radius = size.height * 0.42f, center = Offset(size.width * 0.82f, size.height * 0.55f), style = Stroke(2.dp.toPx()))
+                drawLine(Color.White.copy(alpha = 0.16f), Offset(size.width * 0.82f, 0f), Offset(size.width * 0.82f, size.height), 2.dp.toPx())
+            }
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(44.dp).padding(end = 4.dp))
+            Text(buildAnnotatedString { append("TEAM"); withStyle(SpanStyle(color = Cone)) { append("LEDGER") } }, fontFamily = Display, fontSize = 24.sp, color = paper)
+        }
+        Text(
+            buildAnnotatedString { append("EVERY KID.\nEVERY GAME.\n"); withStyle(SpanStyle(color = Cone)) { append("ONE CALENDAR.") } },
+            fontFamily = Display, fontSize = 44.sp, lineHeight = 42.sp, color = paper,
         )
     }
 }

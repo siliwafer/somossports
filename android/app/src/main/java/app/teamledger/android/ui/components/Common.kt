@@ -29,11 +29,11 @@ fun Dot(color: Color, size: Dp = 10.dp) = Box(Modifier.size(size).background(col
 @Composable
 fun Pill(text: String, color: Color) {
     Text(
-        text,
+        text.uppercase(),
         color = color,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.background(color.copy(alpha = 0.12f), RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+        style = app.teamledger.android.ui.kicker(12),
+        maxLines = 1,
+        modifier = Modifier.background(color.copy(alpha = 0.14f), RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
     )
 }
 
@@ -63,8 +63,7 @@ fun BackBar(title: String, onBack: () -> Unit, actions: @Composable androidx.com
 fun SectionLabel(text: String) {
     Text(
         text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
+        style = app.teamledger.android.ui.kicker(14),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 16.dp, top = 18.dp, bottom = 6.dp),
     )

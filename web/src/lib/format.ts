@@ -39,4 +39,24 @@ export const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : nu
 
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export const typeIcon: Record<string, string> = { game: '🏆', practice: '🎯', tournament: '🏟️', event: '🎉' };
+export const typeLabel: Record<string, string> = { game: 'Game', practice: 'Practice', tournament: 'Tournament', event: 'Event' };
+
+/** Pieces for the programme-style day header: "TODAY" / "SAT" + "NOV 21". */
+export function dayParts(iso: string) {
+	const d = new Date(iso);
+	const k = dayKey(iso);
+	const rel = k === dayKey(new Date().toISOString()) ? 'Today' : k === dayKey(new Date(Date.now() + 86400_000).toISOString()) ? 'Tomorrow' : null;
+	return {
+		rel,
+		weekday: d.toLocaleDateString(undefined, { weekday: 'long' }),
+		date: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+	};
+}
+
+/** "10:30" and "AM" separately, for scoreboard-style times. */
+export function timeParts(iso: string) {
+	const parts = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).formatToParts(new Date(iso));
+	const period = parts.find((p) => p.type === 'dayPeriod')?.value ?? '';
+	const clock = parts.filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
+	return { clock, period };
+}

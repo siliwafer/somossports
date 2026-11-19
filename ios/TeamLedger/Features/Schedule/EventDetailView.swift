@@ -35,15 +35,18 @@ struct EventDetailView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Label(e.teamName, systemImage: "circle.fill")
-                            .labelStyle(.titleAndIcon)
-                            .foregroundStyle(Color(hex: e.teamColor))
-                            .font(.caption.weight(.semibold))
-                        Label(e.type.label, systemImage: e.type.symbol).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    // Kit stripe in the team colour.
+                    VStack(spacing: 2) {
+                        Rectangle().fill(Color(hex: e.teamColor)).frame(height: 7)
+                        Rectangle().fill(Color(hex: e.teamColor).opacity(0.35)).frame(height: 3)
                     }
-                    Text(e.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: ""))
-                        .font(.title2.bold())
+                    .padding(.horizontal, -20).padding(.top, -12)
+                    HStack(spacing: 8) {
+                        Kicker(e.type.label, color: e.type == .game || e.type == .tournament ? Theme.cone : .secondary)
+                        Kicker(e.teamName)
+                    }
+                    Text(e.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: "").uppercased())
+                        .font(Theme.display(34))
                         .strikethrough(e.isCancelled)
                     if e.isCancelled {
                         Label("Cancelled\(e.cancelReason.map { " · \($0)" } ?? "")", systemImage: "xmark.octagon.fill")
@@ -72,11 +75,11 @@ struct EventDetailView: View {
                     }
                 }
                 if let notes = e.notes {
-                    Label(notes, systemImage: "note.text").foregroundStyle(.orange)
+                    Label(notes, systemImage: "note.text").foregroundStyle(Theme.maybe)
                 }
                 ForEach(e.conflicts, id: \.eventId) { c in
                     Label("Overlaps with \(c.displayTitle)", systemImage: "exclamationmark.triangle.fill")
-                        .font(.subheadline).foregroundStyle(.orange)
+                        .font(.subheadline).foregroundStyle(Theme.maybe)
                 }
             }
 

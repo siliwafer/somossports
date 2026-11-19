@@ -41,6 +41,9 @@ struct MainTabs: View {
             .badge(model.unreadNotifications)
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // Paper behind every list and form in the app.
+        .scrollContentBackground(.hidden)
+        .background(Theme.paper.ignoresSafeArea())
     }
 }
 
@@ -89,9 +92,9 @@ extension RsvpStatus {
     }
     var color: Color {
         switch self {
-        case .yes: .green
-        case .maybe: .orange
-        case .no: .red
+        case .yes: Theme.going
+        case .maybe: Theme.maybe
+        case .no: Theme.out
         }
     }
 }

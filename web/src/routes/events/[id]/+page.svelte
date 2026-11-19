@@ -1,8 +1,9 @@
 <script lang="ts">
+	import Icon from '#lib/components/Icon.svelte';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
-	import { dateTime, time, typeIcon, cap } from '#lib/format.ts';
+	import { dateTime, time, typeLabel } from '#lib/format.ts';
 	import type { EventDetail } from '#lib/types.ts';
 	import RsvpButtons from '#lib/components/RsvpButtons.svelte';
 
@@ -61,30 +62,30 @@
 <svelte:head><title>{ev.displayTitle} · TeamLedger</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:760px">
-	<a href="/" class="small">← Schedule</a>
+	<a href="/" class="back">← Schedule</a>
 	{#if error}<div class="error-box">{error}</div>{/if}
 
 	<div class="card pad stack hero" style="--c:{ev.players[0]?.color ?? ev.teamColor}">
 		<div class="row wrap" style="gap:6px">
 			<span class="chip"><span class="dot" style="background:{ev.teamColor}"></span>{ev.teamName}</span>
-			<span class="chip">{typeIcon[ev.type]} {cap(ev.type)}</span>
+			<span class="kicker">{typeLabel[ev.type]}</span>
 			{#if ev.status === 'cancelled'}<span class="badge danger">Cancelled{ev.cancelReason ? ` · ${ev.cancelReason}` : ''}</span>{/if}
 		</div>
 		<h1 class:strike={ev.status === 'cancelled'}>{ev.displayTitle.replace(/^CANCELLED: /, '')}</h1>
 		<div class="facts">
-			<div><span class="faint small">When</span><span class="bold">{dateTime(ev.startsAt)} – {time(ev.endsAt)}</span></div>
-			{#if ev.arriveAt}<div><span class="faint small">Arrive by</span><span class="bold">{time(ev.arriveAt)}</span></div>{/if}
+			<div><span class="lbl">When</span><span class="bold">{dateTime(ev.startsAt)} – {time(ev.endsAt)}</span></div>
+			{#if ev.arriveAt}<div><span class="lbl">Arrive by</span><span class="bold">{time(ev.arriveAt)}</span></div>{/if}
 			<div>
-				<span class="faint small">Where</span>
+				<span class="lbl">Where</span>
 				<span class="bold">{ev.locationName ?? 'TBD'}</span>
 				{#if ev.address}<span class="small muted">{ev.address}</span>{/if}
 				{#if ev.mapsUrl}<a class="small" href={ev.mapsUrl} target="_blank" rel="noopener">Open in Maps ↗</a>{/if}
 			</div>
 		</div>
-		{#if ev.notes}<div class="note">📝 {ev.notes}</div>{/if}
+		{#if ev.notes}<div class="note"><Icon name="note" size={16} /> <span>{ev.notes}</span></div>{/if}
 		{#if ev.conflicts.length}
-			<div class="badge warn" style="padding:8px 12px; font-size:.85rem">
-				⚠ Overlaps with {ev.conflicts.map((c) => c.displayTitle).join(', ')}
+			<div class="badge warn" style="padding:8px 12px; font-family:var(--font); text-transform:none; letter-spacing:0; font-size:.88rem; line-height:1.3">
+				<Icon name="alert" size={14} /> Overlaps with {ev.conflicts.map((c) => c.displayTitle).join(', ')}
 			</div>
 		{/if}
 		{#if ev.canManage}
@@ -92,7 +93,7 @@
 				<a class="btn small" href="/events/{ev.id}/edit">Edit</a>
 				{#if ev.status === 'scheduled'}
 					<button class="small" onclick={() => cancel(false)}>Cancel event</button>
-					<button class="small" onclick={() => cancel(true)}>⛈ Weather cancel</button>
+					<button class="small" onclick={() => cancel(true)}><Icon name="storm" size={16} /> Weather cancel</button>
 				{:else}
 					<button class="small" onclick={restore}>Restore event</button>
 				{/if}
@@ -123,7 +124,7 @@
 		{#if ev.canManage}
 			<div class="row">
 				<button class="small" class:primary={attendanceMode} onclick={() => (attendanceMode = !attendanceMode)}>
-					{attendanceMode ? 'Done taking attendance' : '✓ Take attendance'}
+					{#if !attendanceMode}<Icon name="check" size={16} />{/if} {attendanceMode ? 'Done taking attendance' : 'Take attendance'}
 				</button>
 				{#if attendanceMode}<button class="small" onclick={markAll}>Mark all "going" present</button>{/if}
 			</div>
@@ -146,7 +147,7 @@
 
 	<section class="card pad stack">
 		<div class="row between">
-			<h2>🚗 Rides</h2>
+			<h2>Rides</h2>
 			{#if ev.canDrive && ev.status === 'scheduled' && !ev.rides.some((r) => r.isMine)}
 				<button class="small primary" onclick={() => (showRideForm = !showRideForm)}>I can drive</button>
 			{/if}
@@ -196,11 +197,12 @@
 </div>
 
 <style>
-	.hero { border-top: 4px solid var(--c); }
 	.strike { text-decoration: line-through; color: var(--muted); }
-	.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
-	.facts > div { display: flex; flex-direction: column; gap: 2px; }
-	.note { background: var(--warn-soft); padding: 10px 12px; border-radius: var(--radius-sm); }
+	.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border-top: 1.5px solid var(--rule); border-bottom: 1.5px solid var(--rule); }
+	.facts > div { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px 12px 0; }
+	.facts > div + div { border-left: 1px solid var(--border); padding-left: 14px; }
+	.lbl { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: .9rem; color: var(--accent); }
+	.note { display: flex; gap: 8px; align-items: baseline; background: var(--warn-soft); padding: 10px 12px; border-radius: var(--radius-sm); border-left: 3px solid var(--warn); }
 	.roster { list-style: none; margin: 0; padding: 0; }
 	.roster li { padding: 8px 0; border-bottom: 1px solid var(--border); }
 	.roster li:last-child { border-bottom: none; }

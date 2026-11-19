@@ -60,7 +60,7 @@
 <svelte:head><title>Family · TeamLedger</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:860px">
-	<h1>{h.name}</h1>
+	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px"><span class="kicker">Household</span><h1>{h.name}</h1></div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 
 	<section class="card pad stack">
@@ -127,7 +127,7 @@
 				{#if activity?.id === p.id}
 					<div class="sub stack">
 						<h3 class="section-title">Recent RSVPs</h3>
-						{#each activity.data.rsvps as r}<div class="small">{r.status === 'yes' ? '✅' : r.status === 'no' ? '❌' : '❔'} {r.label} <span class="faint">· {ago(r.at)}</span></div>{:else}<p class="small faint">None yet.</p>{/each}
+						{#each activity.data.rsvps as r}<div class="small"><span class="st st-{r.status}">{r.status === 'yes' ? 'Going' : r.status === 'no' ? 'Out' : 'Maybe'}</span> {r.label} <span class="faint">· {ago(r.at)}</span></div>{:else}<p class="small faint">None yet.</p>{/each}
 						<h3 class="section-title">Recent messages</h3>
 						{#each activity.data.messages as m}<div class="small"><a href="/chat/{m.channelId}">{m.channelName || 'Direct message'}</a>: {m.body} <span class="faint">· {ago(m.at)}</span></div>{:else}<p class="small faint">None yet.</p>{/each}
 					</div>
@@ -165,4 +165,6 @@
 	.sw.on { border-color: var(--text); }
 	.sub { background: var(--surface-2); padding: 12px; border-radius: var(--radius-sm); }
 	.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; align-items: end; }
+	.st { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: .85rem; margin-right: 4px; }
+	.st-yes { color: var(--ok); } .st-no { color: var(--danger); } .st-maybe { color: var(--warn); }
 </style>

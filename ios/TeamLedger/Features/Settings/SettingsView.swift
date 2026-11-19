@@ -18,7 +18,7 @@ struct SettingsView: View {
                             Text(u.email).font(.subheadline).foregroundStyle(.secondary)
                         }
                         if u.emailVerified == false {
-                            Label("Email not confirmed", systemImage: "exclamationmark.circle").foregroundStyle(.orange)
+                            Label("Email not confirmed", systemImage: "exclamationmark.circle").foregroundStyle(Theme.maybe)
                             Button(verificationSent ? "Sent: check your inbox" : "Resend confirmation email") {
                                 Task {
                                     do { try await model.resendVerification(); verificationSent = true } catch { self.error = error.localizedDescription }
@@ -53,7 +53,7 @@ struct SettingsView: View {
                     }
                     Section(footer: Text("Cancellations and weather alerts are always sent.")) {}
                     Section("Account") {
-                        NavigationLink("Change password") { ChangePasswordView() }
+                        NavigationLink("Change password") { ChangePasswordView().paper() }
                         Button("Download my data") { openURL(model.webURL("settings")) }
                         Button("Delete account…", role: .destructive) { showDelete = true }
                     }
