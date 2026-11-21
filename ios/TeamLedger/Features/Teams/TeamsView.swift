@@ -1,64 +1,75 @@
 import SwiftUI
 
-struct TeamsView: View {
-    @Environment(AppModel.self) private var model
-    @State private var code = ""
-    @State private var joining: String?
-    @State private var creating = false
+/// Section titles in the programme style, kept in normal case.
+struct SectionHeading: View {
+    let title: String
+    var count: Int?
+    init(_ title: String, count: Int? = nil) { self.title = title; self.count = count }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).font(Theme.display(20, relativeTo: .title3)).foregroundStyle(Theme.rule)
+            if let count, count > 0 { Text("\(count)").font(.barlow(.subheadline, .semibold)).foregroundStyle(.secondary) }
+        }
+        .textCase(nil)
+        .padding(.leading, -4)
+    }
+}
+
+/// What you are on a team, in plain words.
+private func teamRoleLabel(_ access: String) -> String {
+        switch access {
+        case "staff": "You coach"
+        case "club": "Club staff"
+        case "player": "You play"
+        default: "Family"
+        }
+}
+extension Team { var roleLabel: String { teamRoleLabel(access) } }
+extension TeamSummary { var roleLabel: String { teamRoleLabel(access) } }
+
+/// A team in the list: its kit colour, name, what it is, your role and which of your kids play on it.
+struct TeamRow: View {
+    let team: TeamSummary
+    let players: [Player]
+    private var kids: [Player] { players.filter { team.myPlayerIds.contains($0.id) } }
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    HStack {
-                        TextField("Invite code, e.g. K7Q-4MZ", text: $code)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                        Button("Join") { joining = code.trimmingCharacters(in: .whitespaces).uppercased() }
-                            .disabled(code.isEmpty)
-                    }
-                } footer: {
-                    Text("Coaches share a code for each team. Each guardian joins with their own login.")
+        HStack(alignment: .top, spacing: 12) {
+            RoundedRectangle(cornerRadius: 2).fill(Color(hex: team.color)).frame(width: 6).frame(maxHeight: .infinity)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(team.name).font(Theme.display(21, relativeTo: .title3)).lineLimit(2)
+                    Spacer(minLength: 8)
+                    Text(team.roleLabel).font(.barlow(.caption, .bold))
+                        .foregroundStyle(team.access == "staff" ? Theme.cone : Theme.pitch)
                 }
-                Section("Your teams") {
-                    ForEach(model.teams) { t in
-                        NavigationLink(value: TeamRoute(id: t.id)) {
-                            HStack(spacing: 12) {
-                                RoundedRectangle(cornerRadius: 3).fill(Color(hex: t.color)).frame(width: 6, height: 36)
-                                VStack(alignment: .leading) {
-                                    Text(t.name).font(.headline)
-                                    Text("\(t.sport.capitalized) · \(t.season)\(t.clubName.map { " · \($0)" } ?? "")")
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text(t.access == "staff" ? "Coach" : t.access.capitalized).font(.caption.bold()).foregroundStyle(.tint)
+                Text([Sport.of(team.sport).label, team.ageGroup, team.season].compactMap { $0 }.joined(separator: " · "))
+                    .font(.barlow(.subheadline)).foregroundStyle(.secondary)
+                if let club = team.clubName {
+                    Text(club).font(.barlow(.caption)).foregroundStyle(.tertiary)
+                }
+                if let n = team.pendingRequests, n > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: "hand.raised.fill").font(.caption)
+                        Text(n == 1 ? "1 request to join" : "\(n) requests to join").font(.barlow(.caption, .bold))
+                    }
+                    .foregroundStyle(Theme.cone)
+                }
+                if !kids.isEmpty {
+                    HStack(spacing: 10) {
+                        ForEach(kids) { k in
+                            HStack(spacing: 5) {
+                                KidDot(hex: k.color)
+                                Text(k.firstName).font(.barlow(.caption, .semibold))
                             }
                         }
                     }
-                    if model.teams.isEmpty { Text("No teams yet.").foregroundStyle(.secondary) }
-                }
-                if !model.clubs.isEmpty {
-                    Section("Clubs") {
-                        ForEach(model.clubs) { c in
-                            Label("\(c.name) · \(c.roles.map(\.capitalized).joined(separator: ", "))", systemImage: "building.2")
-                        }
-                    }
+                    .padding(.top, 2)
                 }
             }
-            .navigationTitle("Teams")
-            .navigationDestination(for: TeamRoute.self) { TeamDetailView(teamId: $0.id).paper() }
-            .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
-            .toolbar {
-                if model.user?.tier == .adult {
-                    ToolbarItem(placement: .topBarTrailing) { Button("Create team", systemImage: "plus") { creating = true } }
-                }
-            }
-            .refreshable { try? await model.refreshMe() }
-            .sheet(item: Binding(get: { joining.map(IdentifiedString.init) }, set: { joining = $0?.value })) { c in
-                JoinTeamView(code: c.value) { code = "" }
-            }
-            .sheet(isPresented: $creating) { CreateTeamView() }
         }
+        .padding(.vertical, 6)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -77,12 +88,14 @@ struct JoinTeamView: View {
             Form {
                 Section(header: Text("Which of your players are on this team?")) {
                     ForEach(model.household?.players ?? []) { p in
-                        Toggle(isOn: Binding(get: { chosen.contains(p.id) }, set: { if $0 { chosen.insert(p.id) } else { chosen.remove(p.id) } })) {
-                            HStack { KidDot(hex: p.color); Text("\(p.firstName) \(p.lastName)") }
+                        PickRow(on: chosen.contains(p.id)) {
+                            if chosen.contains(p.id) { chosen.remove(p.id) } else { chosen.insert(p.id) }
+                        } label: {
+                            KidDot(hex: p.color); Text("\(p.firstName) \(p.lastName)")
                         }
                     }
                     if model.household?.players.isEmpty ?? true {
-                        Text("Add your kids on the Family tab first. Coaches can join with no players selected.")
+                        Text("Add your kids on the Me tab first. Coaches can join with no players selected.")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -113,18 +126,42 @@ struct CreateTeamView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var sport = "soccer"
+    @State private var otherSport = ""
     @State private var season = ""
     @State private var ageGroup = ""
+    @State private var level: TeamLevel = .rec
+    @State private var gender: TeamGender = .coed
+    @State private var listed = false
+    @State private var city = ""
     @State private var error: String?
-    private let sports = ["soccer", "basketball", "baseball", "softball", "volleyball", "hockey", "lacrosse", "football", "swimming", "other"]
+
+    private var sportValue: String { sport == "other" ? otherSport : sport }
 
     var body: some View {
         NavigationStack {
             Form {
                 TextField("Team name", text: $name)
-                Picker("Sport", selection: $sport) { ForEach(sports, id: \.self) { Text($0.capitalized) } }
+                Picker("Sport", selection: $sport) {
+                    ForEach(Sport.all) { s in Label(s.label, systemImage: s.symbol).tag(s.id) }
+                    Label("Something else", systemImage: "sportscourt").tag("other")
+                }
+                if sport == "other" {
+                    TextField("Which sport?", text: $otherSport)
+                }
                 TextField("Season, e.g. Fall 2026", text: $season)
-                TextField("Age group, e.g. U12", text: $ageGroup)
+                TextField("Ages, e.g. U12 or 8–10", text: $ageGroup)
+                Section {
+                    Picker("Level", selection: $level) { ForEach(TeamLevel.allCases, id: \.self) { Text($0.label).tag($0) } }
+                    Picker("Who plays", selection: $gender) { ForEach(TeamGender.allCases, id: \.self) { Text($0.label).tag($0) } }
+                } footer: {
+                    Text(level.hint)
+                }
+                Section {
+                    Toggle("List publicly", isOn: $listed)
+                    if listed { TextField("Town or city", text: $city) }
+                } footer: {
+                    Text("Listed teams show up when families look for a team. They see the team's details, never its players. You can change this later.")
+                }
                 Section(footer: Text("You'll get an invite code for families. Team chat, a parents-only thread and an announcements channel are created for you.")) {}
                 ErrorBanner(message: error)
             }
@@ -135,16 +172,123 @@ struct CreateTeamView: View {
                     Button("Create") {
                         Task {
                             do {
-                                let _: Team = try await model.api.send("POST", "/teams", body: ["name": .string(name), "sport": .string(sport), "season": .string(season), "ageGroup": JSONValue.opt(ageGroup)])
+                                let body: JSONBody = [
+                                    "name": .string(name), "sport": .string(sportValue), "season": .string(season), "ageGroup": .opt(ageGroup),
+                                    "level": .string(level.rawValue), "gender": .string(gender.rawValue), "listed": .bool(listed), "city": .opt(city)
+                                ]
+                                let _: Team = try await model.api.send("POST", "/teams", body: body)
                                 try? await model.refreshMe()
                                 dismiss()
                             } catch { self.error = error.localizedDescription }
                         }
                     }
-                    .disabled(name.isEmpty || season.isEmpty)
+                    .disabled(name.isEmpty || season.isEmpty || sportValue.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
+    }
+}
+
+/// Coaches choose whether and how their team appears in Discover.
+struct ListingEditView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let team: Team
+    let onSave: (Team) -> Void
+    @State private var listed = false
+    @State private var recruiting = true
+    @State private var level: TeamLevel = .rec
+    @State private var gender: TeamGender = .coed
+    @State private var city = ""
+    @State private var about = ""
+    @State private var error: String?
+    @State private var busy = false
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("List publicly", isOn: $listed)
+                Toggle("Taking new players", isOn: $recruiting).disabled(!listed)
+            } footer: {
+                Text("Families see the team's name, sport, ages, level, town, coaches and the note below. Never the roster.")
+            }
+            Section("Details") {
+                Picker("Level", selection: $level) { ForEach(TeamLevel.allCases, id: \.self) { Text($0.label).tag($0) } }
+                Picker("Who plays", selection: $gender) { ForEach(TeamGender.allCases, id: \.self) { Text($0.label).tag($0) } }
+                TextField("Town or city", text: $city)
+            }
+            Section {
+                TextField("What should families know? Practice days, tryouts, cost…", text: $about, axis: .vertical)
+                    .lineLimit(3...8)
+            } header: { Text("About the team") }
+            ErrorBanner(message: error)
+        }
+        .navigationTitle("Public listing")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") { Task { await save() } }.disabled(busy)
+            }
+        }
+        .onAppear {
+            listed = team.listed ?? false
+            recruiting = team.recruiting ?? true
+            level = team.level ?? .rec
+            gender = team.gender ?? .coed
+            city = team.city ?? ""
+            about = team.about ?? ""
+        }
+    }
+
+    private func save() async {
+        busy = true
+        defer { busy = false }
+        do {
+            let body: JSONBody = [
+                "listed": .bool(listed), "recruiting": .bool(recruiting), "level": .string(level.rawValue),
+                "gender": .string(gender.rawValue), "city": .opt(city), "about": .opt(about)
+            ]
+            let t: Team = try await model.api.send("PATCH", "/teams/\(team.id)", body: body)
+            onSave(t)
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+/// A family's request from Discover, with accept and decline.
+struct JoinRequestRow: View {
+    let request: JoinRequest
+    let decide: (String) async -> Void
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(request.playerName).font(.barlow(.body, .semibold))
+                Text("· \(request.age)").font(.barlow(.subheadline)).foregroundStyle(.secondary)
+                Spacer()
+                Text(request.createdAt, format: .relative(presentation: .named)).font(.barlow(.caption)).foregroundStyle(.secondary)
+            }
+            if let by = request.requestedBy {
+                Text("Asked by \(by)").font(.barlow(.caption)).foregroundStyle(.secondary)
+            }
+            if let m = request.message {
+                Text(m).font(.barlow(.callout)).padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.paper, in: .rect(cornerRadius: 8))
+            }
+            HStack {
+                Button("Accept") { act("accept") }.buttonStyle(.borderedProminent)
+                Button("Decline") { act("decline") }.buttonStyle(.bordered)
+            }
+            .font(.barlow(.subheadline, .bold))
+            .disabled(busy)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func act(_ action: String) {
+        busy = true
+        Task { await decide(action); busy = false }
     }
 }
 
@@ -155,58 +299,179 @@ struct TeamDetailView: View {
     @State private var events: [TeamEvent] = []
     @State private var error: String?
     @State private var addingEvent = false
+    @State private var requests: [JoinRequest] = []
+    @State private var divisions: [TeamDivision] = []
 
     var body: some View {
         List {
             if let t = team {
                 Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(t.name).font(.title2.bold())
-                        Text("\(t.sport.capitalized) · \(t.season)\(t.ageGroup.map { " · \($0)" } ?? "")").foregroundStyle(.secondary)
-                    }
-                    .listRowBackground(Color(hex: t.color).opacity(0.12))
+                    TeamBanner(team: t)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Theme.card)
                 }
-                if let code = t.familyInviteCode {
-                    Section("Invite") {
-                        LabeledContent("Family code") {
-                            Text(code).font(.title3.monospaced().bold()).textSelection(.enabled)
+                Section {
+                    HStack(spacing: 10) {
+                        Button { Task { await openChat(t) } } label: {
+                            Label("Team chat", systemImage: "bubble.left.and.bubble.right.fill").frame(maxWidth: .infinity)
                         }
-                        ShareLink(item: "\(model.serverURL.absoluteString)/join/\(code)", message: Text("Join \(t.name) on TeamLedger")) {
-                            Label("Share invite link", systemImage: "square.and.arrow.up")
-                        }
-                        if let staff = t.staffInviteCode {
-                            LabeledContent("Coach code") { Text(staff).monospaced().textSelection(.enabled) }
+                        if t.canManage {
+                            Button { addingEvent = true } label: {
+                                Label("Add event", systemImage: "plus").frame(maxWidth: .infinity)
+                            }
                         }
                     }
+                    .buttonStyle(.bordered)
+                    .font(.barlow(.subheadline, .bold))
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets())
                 }
-                Section("Upcoming") {
+                if !requests.isEmpty {
+                    Section {
+                        ForEach(requests) { r in
+                            JoinRequestRow(request: r) { action in await decide(r, action) }
+                                .listRowBackground(Theme.card)
+                        }
+                    } header: {
+                        SectionHeading("Asking to join", count: requests.count)
+                    } footer: {
+                        Text("From Find a team. Accepting adds the player to the roster and their family gets the schedule and team chat.").font(.barlow(.footnote))
+                    }
+                }
+                Section {
                     ForEach(events.prefix(10)) { e in
                         NavigationLink(value: EventRoute(id: e.id)) {
-                            VStack(alignment: .leading) {
-                                Text(e.displayTitle).font(.subheadline.weight(.semibold)).strikethrough(e.isCancelled)
-                                Text(e.startsAt.formatted(.dateTime.weekday().month().day().hour().minute())).font(.caption).foregroundStyle(.secondary)
+                            HStack(spacing: 14) {
+                                VStack(spacing: 0) {
+                                    Text(e.startsAt.formatted(.dateTime.month(.abbreviated)).uppercased())
+                                        .font(.barlow(.caption2, .bold)).foregroundStyle(Theme.cone)
+                                    Text(e.startsAt.formatted(.dateTime.day())).font(Theme.display(24, relativeTo: .title2))
+                                }
+                                .frame(width: 40)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(e.displayTitle).font(.barlow(.body, .semibold)).strikethrough(e.isCancelled)
+                                        .foregroundStyle(e.isCancelled ? .secondary : .primary)
+                                    Text(e.startsAt.formatted(.dateTime.weekday(.wide).hour().minute()))
+                                        .font(.barlow(.subheadline)).foregroundStyle(.secondary)
+                                }
                             }
                         }
+                        .listRowBackground(Theme.card)
                     }
-                    if t.canManage { Button("Add event", systemImage: "plus") { addingEvent = true } }
+                    if events.isEmpty {
+                        Text("Nothing scheduled yet.").foregroundStyle(.secondary).listRowBackground(Theme.card)
+                    }
+                } header: { SectionHeading("Coming up") }
+                if let code = t.familyInviteCode {
+                    Section {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Kicker("Family invite code", size: 13)
+                            Text(code).font(Theme.display(34, relativeTo: .largeTitle)).tracking(2).textSelection(.enabled)
+                            ShareLink(item: "\(model.serverURL.absoluteString)/join/\(code)", message: Text("Join \(t.name) on TeamLedger")) {
+                                Label("Share invite link", systemImage: "square.and.arrow.up").font(.barlow(.subheadline, .bold))
+                            }
+                            .padding(.top, 4)
+                        }
+                        .padding(.vertical, 4)
+                        .listRowBackground(Theme.card)
+                        if let staff = t.staffInviteCode {
+                            LabeledContent {
+                                Text(staff).font(.barlow(.body, .bold)).monospaced().textSelection(.enabled)
+                            } label: {
+                                Text("Coach code").font(.barlow(.body))
+                            }
+                            .listRowBackground(Theme.card)
+                        }
+                    } header: {
+                        SectionHeading("Invite families")
+                    } footer: {
+                        Text("Parents enter the family code on the Me tab, then pick which of their kids are on the team.").font(.barlow(.footnote))
+                    }
                 }
-                Section("Roster (\(t.roster.count))") {
+                if !divisions.isEmpty {
+                    Section {
+                        ForEach(divisions) { d in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(d.leagueName) · \(d.divisionName)").font(.barlow(.body, .semibold))
+                                    Text(d.orgName).font(.barlow(.caption)).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                switch d.status {
+                                case "accepted": Kicker("In", color: Theme.going, size: 11)
+                                case "pending": Kicker("Waiting", color: Theme.maybe, size: 11)
+                                case "declined": Kicker("Declined", color: .secondary, size: 11)
+                                default:
+                                    Button("Enter") {
+                                        Task {
+                                            do {
+                                                let _: Division = try await model.api.send("POST", "/divisions/\(d.divisionId)/teams", body: ["teamId": t.id])
+                                                await load()
+                                            } catch { self.error = error.localizedDescription }
+                                        }
+                                    }
+                                    .buttonStyle(.bordered).font(.barlow(.caption, .bold))
+                                }
+                            }
+                            .listRowBackground(Theme.card)
+                        }
+                    } header: { SectionHeading("Leagues") }
+                }
+                TeamExtrasSections(teamId: t.id, staff: t.canManage)
+                if t.familyInviteCode != nil {
+                    Section {
+                        NavigationLink {
+                            ListingEditView(team: t) { team = $0 }.paper()
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: t.listed == true ? "megaphone.fill" : "eye.slash")
+                                    .foregroundStyle(t.listed == true ? Theme.pitch : .secondary)
+                                    .frame(width: 34, height: 34)
+                                    .background((t.listed == true ? Theme.pitch : Color.secondary).opacity(0.12), in: .rect(cornerRadius: 8))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(t.listed == true ? "Listed publicly" : "Not listed publicly").font(.barlow(.body, .semibold))
+                                    Text(t.listed == true ? (t.recruiting == false ? "Shown as full: no new requests" : "Families can ask to join") : "Only people with your invite code can find this team")
+                                        .font(.barlow(.caption)).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .listRowBackground(Theme.card)
+                    } header: { SectionHeading("Finding players") }
+                }
+                Section {
                     ForEach(t.roster) { r in
-                        HStack {
-                            Text(r.jersey.map { "#\($0)" } ?? "").monospacedDigit().frame(width: 36, alignment: .leading).foregroundStyle(.secondary)
-                            VStack(alignment: .leading) {
-                                Text("\(r.firstName) \(r.lastName)")
-                                Text(r.guardians.map(\.name).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                        HStack(spacing: 12) {
+                            Text(r.jersey ?? "–").font(Theme.display(20, relativeTo: .title3)).monospacedDigit()
+                                .frame(width: 34, height: 34)
+                                .background(Color(hex: t.color).opacity(0.15), in: .rect(cornerRadius: 6))
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text("\(r.firstName) \(r.lastName)").font(.barlow(.body, .semibold))
+                                    if t.myPlayerIds.contains(r.playerId) { Kicker("Yours", color: Theme.pitch, size: 12) }
+                                }
+                                if !r.guardians.isEmpty {
+                                    Text("Parents: " + r.guardians.map(\.name).joined(separator: ", "))
+                                        .font(.barlow(.caption)).foregroundStyle(.secondary)
+                                }
                             }
                         }
+                        .listRowBackground(Theme.card)
                     }
-                }
-                Section("Staff") {
-                    ForEach(t.staff) { s in LabeledContent(s.name, value: s.role.capitalized) }
-                }
+                } header: { SectionHeading("Roster", count: t.roster.count) }
+                Section {
+                    ForEach(t.staff) { s in
+                        LabeledContent {
+                            Text(s.role.capitalized).font(.barlow(.subheadline))
+                        } label: {
+                            Text(s.name).font(.barlow(.body, .semibold))
+                        }
+                        .listRowBackground(Theme.card)
+                    }
+                } header: { SectionHeading("Coaches and staff") }
             }
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
+        .listSectionSpacing(20)
         .navigationTitle(team?.name ?? "Team")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
@@ -222,6 +487,50 @@ struct TeamDetailView: View {
             async let e: [TeamEvent] = model.api.get("/events?scope=team&scopeId=\(teamId)")
             team = try await t
             events = try await e
+            divisions = team?.access == "staff" ? ((try? await model.api.get("/teams/\(teamId)/divisions")) ?? []) : []
+            if (team?.pendingRequests ?? 0) > 0 {
+                requests = (try? await model.api.get("/teams/\(teamId)/requests")) ?? []
+            } else {
+                requests = []
+            }
         } catch { self.error = error.localizedDescription }
+    }
+
+    private func decide(_ r: JoinRequest, _ action: String) async {
+        do {
+            requests = try await model.api.send("POST", "/teams/\(teamId)/requests/\(r.id)", body: ["action": action])
+            if action == "accept" { team = try await model.api.get("/teams/\(teamId)") }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    /// Jump to this team's chat room on the Chat tab.
+    private func openChat(_ t: Team) async {
+        do {
+            let channels: [Channel] = try await model.api.get("/channels")
+            guard let c = channels.first(where: { $0.teamId == t.id && $0.kind == .team }) else { return }
+            model.pendingChannelId = c.id
+            model.selectedTab = .chat
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+/// Kit-stripe header: the team colour across the top, then name, details and your role.
+private struct TeamBanner: View {
+    let team: Team
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle().fill(Color(hex: team.color)).frame(height: 8)
+            Rectangle().fill(Color(hex: team.color).opacity(0.35)).frame(height: 3)
+            VStack(alignment: .leading, spacing: 6) {
+                Kicker([Sport.of(team.sport).label, team.level?.label, team.ageGroup].compactMap { $0 }.joined(separator: " · "), color: Theme.cone, size: 13)
+                Text(team.name).font(Theme.display(30, relativeTo: .title))
+                Text([team.season, team.clubName].compactMap { $0 }.joined(separator: " · "))
+                    .font(.barlow(.subheadline)).foregroundStyle(.secondary)
+                Text("\(team.roleLabel) · \(team.roster.count) on the roster")
+                    .font(.barlow(.caption, .semibold)).foregroundStyle(Theme.pitch)
+                    .padding(.top, 2)
+            }
+            .padding(16)
+        }
     }
 }

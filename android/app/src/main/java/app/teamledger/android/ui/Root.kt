@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,7 +50,20 @@ import app.teamledger.android.ui.screens.NotificationsScreen
 import app.teamledger.android.ui.screens.ScheduleScreen
 import app.teamledger.android.ui.screens.SettingsScreen
 import app.teamledger.android.ui.screens.TeamDetailScreen
-import app.teamledger.android.ui.screens.TeamsScreen
+import app.teamledger.android.ui.screens.DiscoverScreen
+import app.teamledger.android.ui.screens.DiscoverTeamScreen
+import app.teamledger.android.ui.screens.MeScreen
+import app.teamledger.android.ui.screens.ProfileScreen
+import app.teamledger.android.ui.screens.OrgDetailScreen
+import app.teamledger.android.ui.screens.OrgsScreen
+import app.teamledger.android.ui.screens.RefsScreen
+import app.teamledger.android.ui.screens.GameVideoScreen
+import app.teamledger.android.ui.screens.TodayScreen
+import app.teamledger.android.ui.screens.WelcomeScreen
+import app.teamledger.android.ui.screens.PaymentsScreen
+import app.teamledger.android.ui.screens.ReportsScreen
+import app.teamledger.android.ui.screens.FormFillScreen
+import app.teamledger.android.ui.screens.OrgScheduleScreen
 
 private data class TabItem(val route: String, val label: String, val icon: ImageVector)
 
@@ -60,6 +74,8 @@ fun TeamLedgerRoot(initialInvite: String?) {
         when {
             !vm.ready -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             !vm.signedIn -> LoginScreen(vm)
+            // New accounts first say what brought them here.
+            vm.roles?.onboarded == false -> WelcomeScreen(vm) { r -> if (r != null) vm.roles = r }
             else -> MainNav(vm, initialInvite)
         }
     }
@@ -90,11 +106,11 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
         nav.navigate(route) { launchSingleTop = true }
     }
     val tabs = buildList {
+        add(TabItem("today", "Today", Icons.Filled.Star))
         add(TabItem("schedule", "Schedule", Icons.Filled.DateRange))
         if (vm.user?.canMessage == true) add(TabItem("chat", "Chat", Icons.Filled.Email))
-        add(TabItem("teams", "Teams", Icons.Filled.Person))
-        if (vm.user?.householdId != null) add(TabItem("family", "Family", Icons.Filled.Home))
-        add(TabItem("settings", "Settings", Icons.Filled.Settings))
+        // Teams, family, calendar sync and settings live under Me.
+        add(TabItem("me", "Me", Icons.Filled.Person))
     }
 
     Scaffold(
@@ -112,7 +128,7 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
                                 }
                             },
                             icon = {
-                                val badge = when (tab.route) { "chat" -> vm.unreadChat; "settings" -> vm.unreadNotifications; else -> 0 }
+                                val badge = when (tab.route) { "chat" -> vm.unreadChat; "me" -> vm.unreadNotifications; else -> 0 }
                                 BadgedBox(badge = { if (badge > 0) Badge { Text("$badge") } }) { Icon(tab.icon, null) }
                             },
                             label = { Text(tab.label) },
@@ -122,18 +138,51 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = if (initialInvite != null) "join/$initialInvite" else "schedule", modifier = Modifier.padding(padding)) {
-            composable("schedule") { ScheduleScreen(vm, onOpen = { nav.navigate("event/$it") }, onNew = { nav.navigate("event-new") }, onNotifications = { nav.navigate("notifications") }) }
-            composable("event/{id}") { ScheduleBack(nav) { back -> EventDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEdit = { id -> nav.navigate("event-edit/$id") }) } }
+        NavHost(nav, startDestination = if (initialInvite != null) "join/$initialInvite" else "today", modifier = Modifier.padding(padding)) {
+            composable("today") {
+                TodayScreen(vm, onEvent = { nav.navigate("event/$it") }, onVideo = { nav.navigate("video/$it") }, onRefs = { nav.navigate("refs") },
+                    onSubs = { nav.navigate("discover") }, onMe = { nav.navigate("me") { launchSingleTop = true } },
+                    onForm = { id, p -> nav.navigate("form/$id?player=${p ?: ""}") }, onPayments = { nav.navigate("payments") },
+                    onOrg = { nav.navigate("org/$it") }, onChat = { nav.navigate(if (it == "reports") "reports" else "chat/$it") })
+            }
+            composable("video/{id}") { ScheduleBack(nav) { back -> GameVideoScreen(vm, it.arguments!!.getString("id")!!, back) } }
+            composable("refs") { ScheduleBack(nav) { back -> RefsScreen(vm, back) } }
+            composable("orgs") { ScheduleBack(nav) { back -> OrgsScreen(vm, onOrg = { id -> nav.navigate("org/$id") }, onBack = back) } }
+            composable("org/{id}") { ScheduleBack(nav) { back -> OrgDetailScreen(vm, it.arguments!!.getString("id")!!, back) } }
+            composable("profile/{id}") { ScheduleBack(nav) { back -> ProfileScreen(vm, it.arguments!!.getString("id")!!, back) } }
+            composable("payments") { ScheduleBack(nav) { back -> PaymentsScreen(vm, back) } }
+            composable("reports") { ScheduleBack(nav) { back -> ReportsScreen(vm, back) } }
+            composable("welcome") { ScheduleBack(nav) { back -> WelcomeScreen(vm) { r -> if (r != null) vm.roles = r; back() } } }
+            composable("form/{id}?player={player}") { ScheduleBack(nav) { back -> FormFillScreen(vm, it.arguments!!.getString("id")!!, it.arguments?.getString("player")?.ifEmpty { null }, back) } }
+            composable("schedule") { if (vm.orgMode.isNotEmpty()) OrgScheduleScreen(vm, vm.orgMode) else ScheduleScreen(vm, onOpen = { nav.navigate("event/$it") }, onNew = { nav.navigate("event-new") }, onNotifications = { nav.navigate("notifications") }) }
+            composable("event/{id}") { ScheduleBack(nav) { back -> EventDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEdit = { id -> nav.navigate("event-edit/$id") }, onVideo = { id -> nav.navigate("video/$id") }) } }
             composable("event-new") { ScheduleBack(nav) { back -> EventFormScreen(vm, null, back) } }
             composable("event-edit/{id}") { ScheduleBack(nav) { back -> EventFormScreen(vm, it.arguments!!.getString("id"), back) } }
-            composable("chat") { ChatListScreen(vm, onOpen = { id -> nav.navigate("chat/$id") }) }
+            composable("chat") { ChatListScreen(vm, onOpen = { id -> nav.navigate("chat/$id") }, onReports = { nav.navigate("reports") }) }
             composable("chat/{id}") { ScheduleBack(nav) { back -> ConversationScreen(vm, it.arguments!!.getString("id")!!, back) } }
-            composable("teams") { TeamsScreen(vm, onOpen = { id -> nav.navigate("team/$id") }, onJoin = { code -> nav.navigate("join/$code") }) }
-            composable("team/{id}") { ScheduleBack(nav) { back -> TeamDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEvent = { id -> nav.navigate("event/$id") }) } }
+            composable("discover") { ScheduleBack(nav) { back -> DiscoverScreen(vm, back, onOpen = { id -> nav.navigate("discover/$id") }) } }
+            composable("discover/{id}") { ScheduleBack(nav) { back -> DiscoverTeamScreen(vm, it.arguments!!.getString("id")!!, back) } }
+            composable("me") {
+                MeScreen(
+                    vm,
+                    onTeam = { id -> nav.navigate("team/$id") },
+                    onJoin = { code -> nav.navigate("join/$code") },
+                    onDiscover = { nav.navigate("discover") },
+                    onFamily = { nav.navigate("family") },
+                    onCalendar = { nav.navigate("calendar") },
+                    onSettings = { nav.navigate("settings") },
+                    onRefs = { nav.navigate("refs") },
+                    onOrgs = { nav.navigate("orgs") },
+                    onHighlights = { vm.user?.id?.let { id -> nav.navigate("profile/$id") } },
+                    onNotifications = { nav.navigate("notifications") },
+                    onPayments = { nav.navigate("payments") },
+                    onRoles = { nav.navigate("welcome") },
+                )
+            }
+            composable("team/{id}") { ScheduleBack(nav) { back -> TeamDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEvent = { id -> nav.navigate("event/$id") }, onForm = { id -> nav.navigate("form/$id?player=") }) } }
             composable("join/{code}") { ScheduleBack(nav) { back -> JoinScreen(vm, it.arguments!!.getString("code")!!, back) } }
-            composable("family") { FamilyScreen(vm) }
-            composable("settings") { SettingsScreen(vm, onCalendar = { nav.navigate("calendar") }, onNotifications = { nav.navigate("notifications") }) }
+            composable("family") { ScheduleBack(nav) { back -> FamilyScreen(vm, back) } }
+            composable("settings") { ScheduleBack(nav) { back -> SettingsScreen(vm, back) } }
             composable("calendar") { ScheduleBack(nav) { back -> CalendarSyncScreen(vm, back) } }
             composable("notifications") { ScheduleBack(nav) { back -> NotificationsScreen(vm, back, onEvent = { id -> nav.navigate("event/$id") }) } }
         }

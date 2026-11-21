@@ -6,6 +6,21 @@ enum ScheduleFilter: Hashable {
 
 struct ScheduleView: View {
     @Environment(AppModel.self) private var model
+    var body: some View {
+        if model.orgMode.isEmpty {
+            PersonalSchedule()
+        } else {
+            NavigationStack {
+                OrgScheduleView(orgId: model.orgMode)
+                    .paper()
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { OrgModeMenu() } }
+            }
+        }
+    }
+}
+
+private struct PersonalSchedule: View {
+    @Environment(AppModel.self) private var model
     @State private var events: [TeamEvent] = []
     @State private var mineIds: Set<String> = []
     @State private var filter: ScheduleFilter = .all
@@ -75,8 +90,8 @@ struct ScheduleView: View {
                         Label("Nothing scheduled yet", systemImage: "calendar")
                     } description: {
                         Text(model.household?.players.isEmpty ?? true
-                             ? "Add your kids on the Family tab, then join their teams with the coach's invite code."
-                             : "Join a team with an invite code on the Teams tab.")
+                             ? "Add your kids on the Me tab, then join a team with the coach's invite code or find one near you."
+                             : "On the Me tab, join a team with an invite code or find one near you.")
                     }
                 }
             }
@@ -127,7 +142,7 @@ struct ScheduleView: View {
 
     private func tallyBox(_ n: Int, _ label: String, hot: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(n)").font(Theme.display(32)).foregroundStyle(hot ? Theme.cone : .primary).monospacedDigit()
+            Text("\(n)").font(Theme.display(30, relativeTo: .title)).foregroundStyle(hot ? Theme.cone : .primary).monospacedDigit()
             Kicker(label, size: 13)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -154,7 +169,7 @@ struct ScheduleView: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let color { KidDot(hex: color) }
-                if let symbol { Image(systemName: symbol).font(.caption) }
+                if let symbol { Image(systemName: symbol).font(.barlow(.caption)) }
                 Text(title.uppercased()).font(Theme.display(16)).tracking(0.8)
             }
             .padding(.horizontal, 13)
@@ -202,33 +217,33 @@ struct EventRow: View {
             .frame(width: 5)
             .clipShape(.rect(cornerRadius: 1))
             VStack(alignment: .leading, spacing: 1) {
-                Text(clock).font(Theme.display(30)).monospacedDigit()
+                Text(clock).font(Theme.display(26, relativeTo: .title2)).monospacedDigit()
                     .strikethrough(event.isCancelled)
                     .foregroundStyle(event.isCancelled ? .secondary : .primary)
                 if !period.isEmpty { Kicker(period, size: 13) }
                 if let arrive = event.arriveAt {
-                    Text("Arrive \(arrive.formatted(date: .omitted, time: .shortened))").font(.caption2).foregroundStyle(.tertiary).padding(.top, 4)
+                    Text("Arrive \(arrive.formatted(date: .omitted, time: .shortened))").font(.barlow(.caption2)).foregroundStyle(.tertiary).padding(.top, 4)
                 }
             }
             .frame(width: 68, alignment: .leading)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Kicker(event.type.label, color: event.type == .game || event.type == .tournament ? Theme.cone : .secondary, size: 13)
+                    Kicker(event.type.label(for: event.sport), color: event.type == .game || event.type == .tournament ? Theme.cone : .secondary, size: 13)
                     if event.isCancelled { badge("Cancelled", Theme.out) }
                     if !event.conflicts.isEmpty { badge("Overlaps \(event.conflicts.count)", Theme.maybe, symbol: "exclamationmark.triangle.fill") }
                 }
                 Text(event.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: ""))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.barlow(.subheadline, .semibold))
                     .strikethrough(event.isCancelled)
                     .foregroundStyle(event.isCancelled ? .secondary : .primary)
                 Text(event.locationName ?? event.address ?? "Location TBD")
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.barlow(.caption)).foregroundStyle(.secondary).lineLimit(1)
                 if !event.drivers.isEmpty {
                     HStack(spacing: 5) {
                         Image(systemName: "car.fill").font(.system(size: 10))
                         Text("\(event.drivers.joined(separator: ", ")) driving").lineLimit(1)
                     }
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.barlow(.caption)).foregroundStyle(.secondary)
                 }
                 if !event.isCancelled {
                     ForEach(event.players) { p in
@@ -296,14 +311,14 @@ struct RsvpMenu: View {
     private var label: some View {
         HStack(spacing: 6) {
             KidDot(hex: player.color, size: 8)
-            Text(player.firstName).font(.caption.weight(.semibold))
+            Text(player.firstName).font(.barlow(.caption, .semibold))
             Text((player.rsvp?.label ?? "Reply").uppercased())
                 .font(Theme.display(14)).tracking(0.8)
-                .foregroundStyle(player.rsvp == nil ? Theme.cone : Color.white)
+                .foregroundStyle(player.rsvp == nil ? Theme.cone : Theme.onFill)
                 .padding(.horizontal, 6).padding(.vertical, 2)
                 .background(player.rsvp?.color ?? Color.clear, in: .rect(cornerRadius: 3))
                 .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(player.rsvp == nil ? Theme.cone : .clear, lineWidth: 1.2))
-            if player.canRsvp { Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary) }
+            if player.canRsvp { Image(systemName: "chevron.up.chevron.down").font(.barlow(.caption2)).foregroundStyle(.secondary) }
         }
     }
 

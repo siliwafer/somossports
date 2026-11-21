@@ -1,0 +1,81 @@
+import SwiftUI
+
+/// Leagues taking registrations: players (or a teen) sign up on their own and the league places them on a team.
+struct OpenLeaguesSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var leagues: [League] = []
+    @State private var signingUp: Division?
+    @State private var done: Set<String> = []
+
+    private var players: [Player] { (model.household?.players ?? []).filter { $0.age >= 13 || $0.id == model.roles?.selfPlayerId } }
+
+    var body: some View {
+        Group {
+            if !leagues.isEmpty {
+                Section {
+                    ForEach(leagues) { l in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(l.name).font(.barlow(.body, .semibold))
+                            Text("\(Sport.of(l.sport).label) · \(l.orgName) · \(l.season)").font(.barlow(.caption)).foregroundStyle(.secondary)
+                            ForEach(l.divisions) { d in
+                                HStack {
+                                    Text("\(d.name)\(d.ageGroup.map { " · \($0)" } ?? "")").font(.barlow(.subheadline))
+                                    Spacer()
+                                    if done.contains(d.id) { Text("Signed up").font(.barlow(.caption, .bold)).foregroundStyle(Theme.going) }
+                                    else if !players.isEmpty { Button("Sign up") { signingUp = d }.buttonStyle(.bordered).font(.barlow(.caption, .bold)) }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    if players.isEmpty { Text("Add yourself as a player (Me → Playing) to sign up for a league on your own.").font(.barlow(.caption)).foregroundStyle(.secondary) }
+                } header: { SectionHeading("Leagues taking players") }
+                .listRowBackground(Theme.card)
+            }
+        }
+        .task { leagues = (try? await model.api.get("/leagues")) ?? [] }
+        .sheet(item: $signingUp) { d in FreeAgentForm(division: d, players: players) { done.insert(d.id) } }
+    }
+}
+
+private struct FreeAgentForm: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let division: Division
+    let players: [Player]
+    let signedUp: () -> Void
+    @State private var playerId = ""
+    @State private var positions = ""
+    @State private var note = ""
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if players.count > 1 {
+                    Picker("Who", selection: $playerId) { ForEach(players) { Text($0.firstName).tag($0.id) } }
+                }
+                TextField("Positions (or any)", text: $positions)
+                TextField("Anything the league should know", text: $note)
+                ErrorBanner(message: error)
+            }
+            .navigationTitle(division.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Sign up") { send() } }
+            }
+            .onAppear { playerId = players.first?.id ?? "" }
+        }
+    }
+
+    private func send() {
+        Task {
+            do {
+                try await model.api.send("POST", "/divisions/\(division.id)/free-agents", body: ["playerId": JSONValue.opt(playerId), "positions": .opt(positions), "note": .opt(note)] as JSONBody)
+                signedUp()
+                dismiss()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}

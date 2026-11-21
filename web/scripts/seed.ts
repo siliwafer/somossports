@@ -13,7 +13,10 @@ import { resolve } from 'node:path';
 import { resetDb, closeDb, remigrate, run, now } from '../src/lib/server/db.ts';
 import { loadUser, findUserByEmail as listUserByEmail, type SessionUser } from '../src/lib/server/auth.ts';
 import { signup } from '../src/lib/server/accounts.ts';
-import { createTeam, acceptInvite, createClub, addClubRole } from '../src/lib/server/teams.ts';
+import { createTeam, updateTeam, acceptInvite, createClub, addClubRole } from '../src/lib/server/teams.ts';
+import { requestToJoin } from '../src/lib/server/discover.ts';
+import { seedCommunity } from './community.ts';
+import { seedLeagues } from './leagues.ts';
 import { addPlayer, createPlayerLogin, createHouseholdInvite } from '../src/lib/server/households.ts';
 import { createEvent, setRsvp, offerRide, joinRide } from '../src/lib/server/events.ts';
 import { createDirect, sendMessage, listChannels } from '../src/lib/server/chat.ts';
@@ -104,6 +107,27 @@ export async function seed(target: ':memory:' | 'default' | 'in-place' = 'defaul
 	await run("UPDATE roster SET jersey = '10' WHERE player_id = ?", ava.id);
 	await run("UPDATE roster SET jersey = '11' WHERE player_id = ?", jayden.id);
 
+	// --- Discover: the three demo teams are listed, plus teams in other sports nearby ---
+	await updateTeam(jordan, thunder.id, { listed: true, recruiting: true, level: 'club', gender: 'girls', city: 'San Mateo', about: 'Competitive U12 girls side. Tryouts in spring; mid-season spots when they open.' });
+	await updateTeam(jordan, sparks.id, { listed: true, recruiting: true, level: 'rec', gender: 'girls', city: 'San Mateo', about: 'Rec soccer for first-timers. Everyone plays, no tryouts.' });
+	await updateTeam(sam, hawks.id, { listed: true, recruiting: false, level: 'rec', gender: 'boys', city: 'Belmont', about: 'Rec league basketball, Saturday games. Full for this season.' });
+	const riley = await signupDemo({ name: 'Riley Nguyen', email: 'coach.riley@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Nguyen family' });
+	const priya = await signupDemo({ name: 'Priya Shah', email: 'coach.priya@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Shah family' });
+	const others: [SessionUser, Parameters<typeof createTeam>[1]][] = [
+		[riley, { name: 'Bayside Barracudas', sport: 'swimming', season: 'Year-round', ageGroup: '8–14', color: '#0369a1', listed: true, level: 'club', gender: 'coed', city: 'San Mateo', about: 'Year-round swim club. Practices at the Bayside Aquatic Center, meets most months.' }],
+		[riley, { name: 'Coastside Track & Field', sport: 'track', season: 'Spring 2027', ageGroup: '10–14', color: '#b91c1c', listed: true, level: 'club', gender: 'coed', city: 'Half Moon Bay', about: 'Sprints, distance, jumps and throws. Beginners welcome.' }],
+		[priya, { name: 'Peninsula Volleyball 12U', sport: 'volleyball', season: 'Winter 2026', ageGroup: 'U12', color: '#7e22ce', listed: true, level: 'rec', gender: 'girls', city: 'Foster City', about: 'Learn to play: passing, serving, rotations. Sunday afternoons.' }],
+		[priya, { name: 'San Mateo Flag Football 10U', sport: 'flag-football', season: 'Fall 2026', ageGroup: 'U10', color: '#15803d', listed: true, level: 'rec', gender: 'coed', city: 'San Mateo', about: 'Non-contact football. Games Saturday mornings at Central Park.' }],
+		[sam, { name: 'Belmont Little League Majors', sport: 'baseball', season: 'Spring 2027', ageGroup: '10–12', color: '#c2410c', listed: true, level: 'rec', gender: 'coed', city: 'Belmont', about: 'Evaluations in January. Every player gets at-bats.' }],
+		[riley, { name: 'Bay Junior Tennis', sport: 'tennis', season: 'Fall 2026', ageGroup: '9–13', color: '#be185d', listed: true, level: 'club', gender: 'coed', city: 'Burlingame', about: 'Clinics twice a week and a team match on weekends.' }]
+	];
+	const listedTeams = [];
+	for (const [coach, input] of others) listedTeams.push(await createTeam(await reload(coach), input));
+	// A family new to the area has asked to join Thunder, so Coach Dana has a request to answer.
+	const kim = await signupDemo({ name: 'Grace Kim', email: 'grace@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Kim family' });
+	const lily = await addPlayer(kim, { firstName: 'Lily', lastName: 'Kim', birthdate: yearsAgo(11, 8, 2) });
+	await requestToJoin(await reload(kim), thunder.id, { playerIds: [lily.id], message: 'Lily played two years of rec and wants to try a club team. We just moved to San Mateo.' });
+
 	// --- Schedule, relative to today (local Pacific-ish times expressed in UTC) ---
 	const at = (dayOffset: number, hour: number, minute = 0) => {
 		const d = new Date();
@@ -176,14 +200,34 @@ export async function seed(target: ':memory:' | 'default' | 'in-place' = 'defaul
 	await createFeed(anaU, 'http://localhost:5173', { scope: 'household' });
 	await run('UPDATE notifications SET read_at = ? WHERE created_at < ?', now(), now());
 
-	return { password: DEMO_PASSWORD };
+	// --- The wider community: dozens of families, more coaches, teams in many sports ---
+	const community = await seedCommunity({
+		origin: ORIGIN,
+		password: DEMO_PASSWORD,
+		signupDemo,
+		coreTeams: { thunder, sparks, hawks, listed: listedTeams },
+		coaches: { dana: danaU, sam: samU, riley: await reload(riley), priya: await reload(priya) },
+		at
+	});
+
+	const leagues = await seedLeagues({ password: DEMO_PASSWORD, signupDemo, at });
+	// Demo accounts skip the "what brings you here" question (a new sign-up still gets it).
+	await run('UPDATE users SET onboarded_at = ? WHERE onboarded_at IS NULL', new Date().toISOString());
+
+	return { password: DEMO_PASSWORD, community, leagues };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-	await seed();
+	const started = Date.now();
+	const { community, leagues } = await seed();
 	await closeDb();
-	console.log(process.env.DATABASE_URL ? 'Seeded the DATABASE_URL database' : 'Seeded data/pglite');
+	console.log(process.env.DATABASE_URL ? 'Seeded the DATABASE_URL database' : 'Seeded data/pglite', `in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 	console.log(`Demo accounts (password "${DEMO_PASSWORD}"):`);
-	for (const e of ['ana', 'marco', 'leo', 'coach.dana', 'coach.sam', 'director', 'wei', 'ngozi'])
+	for (const e of ['ana', 'marco', 'leo', 'coach.dana', 'coach.sam', 'coach.riley', 'coach.priya', 'director', 'wei', 'ngozi', 'grace'])
 		console.log(`  ${e}@demo.teamledger.app`);
+	for (const e of community.coaches) console.log(`  ${e}`);
+	console.log(`Plus ${community.households} more households (${community.accounts} parent logins, ${community.kids} kids) on ${community.teams} teams, e.g.:`);
+	for (const e of community.sampleParents) console.log(`  ${e}`);
+	console.log(`${leagues.org} (organization admin): ${leagues.admin}`);
+	console.log(`Refs: ${leagues.refs.join(', ')}`);
 }

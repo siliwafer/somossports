@@ -1,0 +1,388 @@
+/**
+ * Payments: league registration fees, team dues, and shared costs split
+ * between families.
+ *
+ *  - A charge is what's owed (e.g. "Spring dues, $85 a player"); it has one
+ *    line per payer: a family, or for a league fee the team.
+ *  - Paying opens Stripe Checkout (STRIPE_SECRET_KEY). Stripe calls the
+ *    webhook (STRIPE_WEBHOOK_SECRET) and the line is marked paid; the return
+ *    page also confirms it, so a missed webhook can't lose a payment.
+ *  - Without Stripe keys, development servers use a test checkout that marks
+ *    the line paid without charging anyone; production says payments aren't
+ *    set up.
+ *  - Coaches and organizers can mark a line paid (cash, check) or waive it.
+ *  - Money goes to the TeamLedger Stripe account. Paying it out to each
+ *    organization or team needs Stripe Connect, which isn't built yet.
+ */
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { all, get, run, now, id, inList, tx } from './db.ts';
+import type { SessionUser } from './auth.ts';
+import { badRequest, forbidden, notFound } from './errors.ts';
+import { canManageSchedule, isGuardian, requireTeamAccess, teamStaffRole } from './policy.ts';
+import { orgRoles } from './orgs.ts';
+import { notify } from './notify.ts';
+import type { Charge, ChargeKind, MyPayments, PaymentLine } from '../types.ts';
+
+const env = (k: string) => process.env[k]?.trim() || '';
+
+export function paymentProvider(): MyPayments['provider'] {
+	if (env('STRIPE_SECRET_KEY')) return 'stripe';
+	return process.env.NODE_ENV === 'production' ? null : 'test';
+}
+
+interface LineRow {
+	id: string;
+	charge_id: string;
+	kind: ChargeKind;
+	title: string;
+	household_id: string | null;
+	household_name: string | null;
+	payer_team_id: string | null;
+	payer_team_name: string | null;
+	player_first: string | null;
+	amount_cents: number;
+	status: 'due' | 'paid' | 'waived';
+	method: string | null;
+	paid_at: string | null;
+	due_at: string | null;
+	from_name: string;
+}
+
+const LINE_SELECT = `SELECT p.*, c.kind, c.title, c.due_at, h.name household_name, pt.name payer_team_name, pl.first_name player_first,
+	COALESCE(t.name, o.name, '') from_name
+	FROM payments p JOIN charges c ON c.id = p.charge_id
+	LEFT JOIN households h ON h.id = p.household_id LEFT JOIN teams pt ON pt.id = p.payer_team_id
+	LEFT JOIN players pl ON pl.id = p.player_id LEFT JOIN teams t ON t.id = c.team_id LEFT JOIN organizations o ON o.id = c.org_id`;
+
+async function canPayLine(user: SessionUser, l: Pick<LineRow, 'household_id' | 'payer_team_id' | 'status'>) {
+	if (l.status !== 'due') return false;
+	if (l.household_id) return l.household_id === user.householdId && isGuardian(user);
+	if (l.payer_team_id) return !!(await teamStaffRole(user.id, l.payer_team_id));
+	return false;
+}
+
+async function toLine(user: SessionUser, l: LineRow): Promise<PaymentLine> {
+	return {
+		id: l.id,
+		chargeId: l.charge_id,
+		kind: l.kind,
+		title: l.title,
+		payer: l.household_name ?? l.payer_team_name ?? '',
+		householdId: l.household_id,
+		teamId: l.payer_team_id,
+		playerName: l.player_first,
+		amountCents: Number(l.amount_cents),
+		status: l.status,
+		method: l.method,
+		paidAt: l.paid_at,
+		dueAt: l.due_at,
+		from: l.from_name,
+		canPay: await canPayLine(user, l)
+	};
+}
+
+/** What you (your family, or teams you coach for league fees) owe and have paid. */
+export async function myPayments(user: SessionUser): Promise<MyPayments> {
+	const teams = (await all<{ team_id: string }>('SELECT team_id FROM team_staff WHERE user_id = ?', user.id)).map((t) => t.team_id);
+	const conds = [user.householdId && isGuardian(user) ? 'p.household_id = ?' : null, teams.length ? `p.payer_team_id IN (${inList(teams)})` : null].filter(Boolean);
+	if (!conds.length) return { provider: paymentProvider(), due: [], paid: [] };
+	const args = [...(user.householdId && isGuardian(user) ? [user.householdId] : []), ...teams];
+	const rows = await all<LineRow>(`${LINE_SELECT} WHERE (${conds.join(' OR ')}) ORDER BY COALESCE(c.due_at, p.created_at)`, ...args);
+	const lines = await Promise.all(rows.map((r) => toLine(user, r)));
+	return { provider: paymentProvider(), due: lines.filter((l) => l.status === 'due'), paid: lines.filter((l) => l.status !== 'due').reverse() };
+}
+
+async function chargeDto(user: SessionUser, chargeId: string): Promise<Charge> {
+	const c = await get<{ id: string; kind: ChargeKind; title: string; note: string | null; amount_cents: number; due_at: string | null; team_id: string | null; team_name: string | null; org_id: string | null; division_id: string | null; created_at: string }>(
+		'SELECT c.*, t.name team_name FROM charges c LEFT JOIN teams t ON t.id = c.team_id WHERE c.id = ?',
+		chargeId
+	);
+	if (!c) throw notFound('Charge not found');
+	const rows = await all<LineRow>(`${LINE_SELECT} WHERE p.charge_id = ? ORDER BY COALESCE(h.name, pt.name), pl.first_name`, chargeId);
+	const lines = await Promise.all(rows.map((r) => toLine(user, r)));
+	return {
+		id: c.id,
+		kind: c.kind,
+		title: c.title,
+		note: c.note,
+		amountCents: Number(c.amount_cents),
+		dueAt: c.due_at,
+		teamId: c.team_id,
+		teamName: c.team_name,
+		orgId: c.org_id,
+		divisionId: c.division_id,
+		createdAt: c.created_at,
+		totals: {
+			dueCents: lines.filter((l) => l.status === 'due').reduce((n, l) => n + l.amountCents, 0),
+			paidCents: lines.filter((l) => l.status === 'paid').reduce((n, l) => n + l.amountCents, 0),
+			lines: lines.length,
+			paidLines: lines.filter((l) => l.status !== 'due').length
+		},
+		lines,
+		canManage: await canManageCharge(user, c)
+	};
+}
+
+async function canManageCharge(user: SessionUser, c: { team_id: string | null; org_id: string | null }) {
+	if (c.team_id && (await canManageSchedule(user, c.team_id))) return true;
+	if (c.org_id) return (await orgRoles(user.id, c.org_id)).includes('admin');
+	return false;
+}
+
+/** A team's dues and split costs, for its staff (everything) or families (their own lines). */
+export async function teamCharges(user: SessionUser, teamId: string): Promise<Charge[]> {
+	await requireTeamAccess(user, teamId);
+	const ids = await all<{ id: string }>('SELECT id FROM charges WHERE team_id = ? ORDER BY created_at DESC', teamId);
+	const out = await Promise.all(ids.map((c) => chargeDto(user, c.id)));
+	if (await canManageSchedule(user, teamId)) return out;
+	return out.map((c) => ({ ...c, lines: c.lines.filter((l) => l.householdId === user.householdId) }));
+}
+
+const cents = (v: unknown) => {
+	const n = Math.round(Number(v));
+	return Number.isFinite(n) && n >= 50 && n <= 10_000_000 ? n : null;
+};
+
+const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/**
+ * Dues: the amount per player, one line per rostered player's family.
+ * Expense: a total split evenly between the families on the roster (the
+ * first families cover any odd cents).
+ */
+export async function createTeamCharge(user: SessionUser, teamId: string, input: { kind?: unknown; title?: unknown; note?: unknown; amountCents?: unknown; dueAt?: unknown }) {
+	if (!(await canManageSchedule(user, teamId))) throw forbidden('Only coaches and managers can ask for money');
+	const kind = input.kind === 'expense' ? 'expense' : 'dues';
+	const title = clean(input.title, 100);
+	if (!title) throw badRequest('Give it a name, like “Spring dues”');
+	const amount = cents(input.amountCents);
+	if (!amount) throw badRequest('Amount must be at least $0.50');
+	const due = typeof input.dueAt === 'string' && !Number.isNaN(Date.parse(input.dueAt)) ? new Date(input.dueAt).toISOString() : null;
+	const roster = await all<{ player_id: string; household_id: string; first_name: string }>(
+		'SELECT p.id player_id, p.household_id, p.first_name FROM roster r JOIN players p ON p.id = r.player_id WHERE r.team_id = ? ORDER BY p.household_id, p.first_name',
+		teamId
+	);
+	if (!roster.length) throw badRequest('Add players to the roster first');
+	const chargeId = id('chg');
+	await tx(async () => {
+		await run(
+			'INSERT INTO charges (id, kind, team_id, title, note, amount_cents, due_at, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+			chargeId,
+			kind,
+			teamId,
+			title,
+			clean(input.note, 400) || null,
+			amount,
+			due,
+			user.id,
+			now()
+		);
+		if (kind === 'dues') {
+			for (const r of roster)
+				await run('INSERT INTO payments (id, charge_id, household_id, player_id, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)', id('pay'), chargeId, r.household_id, r.player_id, amount, now());
+		} else {
+			const families = [...new Set(roster.map((r) => r.household_id))];
+			const share = Math.floor(amount / families.length);
+			let extra = amount - share * families.length;
+			for (const h of families) {
+				await run('INSERT INTO payments (id, charge_id, household_id, amount_cents, created_at) VALUES (?, ?, ?, ?, ?)', id('pay'), chargeId, h, share + (extra > 0 ? 1 : 0), now());
+				extra--;
+			}
+		}
+	});
+	const team = (await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', teamId))!;
+	const guardians = (await all<{ id: string }>(
+		`SELECT DISTINCT u.id FROM payments p JOIN users u ON u.household_id = p.household_id AND u.player_id IS NULL WHERE p.charge_id = ?`,
+		chargeId
+	)).map((r) => r.id);
+	await notify(guardians, { kind: 'payment', title: `${team.name}: ${title}`, body: kind === 'dues' ? `${money(amount)} a player${due ? `, due ${day(due)}` : ''}.` : `Your share of ${money(amount)}${due ? `, due ${day(due)}` : ''}.` }, { except: user.id });
+	return chargeDto(user, chargeId);
+}
+
+export const money = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+/** League fee: when the organizer accepts a team into a division that has a fee, the team owes it. */
+export async function chargeRegistration(divisionId: string, teamId: string) {
+	const d = await get<{ fee_cents: number | null; name: string; league_name: string; org_id: string }>(
+		'SELECT d.fee_cents, d.name, l.name league_name, l.org_id FROM divisions d JOIN leagues l ON l.id = d.league_id WHERE d.id = ?',
+		divisionId
+	);
+	if (!d?.fee_cents) return;
+	let charge = await get<{ id: string }>("SELECT id FROM charges WHERE division_id = ? AND kind = 'registration'", divisionId);
+	if (!charge) {
+		charge = { id: id('chg') };
+		await run(
+			"INSERT INTO charges (id, kind, org_id, division_id, title, amount_cents, created_at) VALUES (?, 'registration', ?, ?, ?, ?, ?)",
+			charge.id,
+			d.org_id,
+			divisionId,
+			`${d.league_name} · ${d.name} registration`,
+			d.fee_cents,
+			now()
+		);
+	}
+	if (await get('SELECT 1 FROM payments WHERE charge_id = ? AND payer_team_id = ?', charge.id, teamId)) return;
+	await run('INSERT INTO payments (id, charge_id, payer_team_id, amount_cents, created_at) VALUES (?, ?, ?, ?, ?)', id('pay'), charge.id, teamId, d.fee_cents, now());
+	const staff = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', teamId)).map((s) => s.user_id);
+	await notify(staff, { kind: 'payment', title: `${d.league_name}: registration fee`, body: `${money(d.fee_cents)} for ${d.name}. Pay it from Me → Payments.` });
+}
+
+/** Registration fees for a division (organizer view). */
+export async function divisionCharges(user: SessionUser, divisionId: string): Promise<Charge[]> {
+	const ids = await all<{ id: string; org_id: string }>('SELECT id, org_id FROM charges WHERE division_id = ?', divisionId);
+	const out: Charge[] = [];
+	for (const c of ids) if ((await orgRoles(user.id, c.org_id)).length) out.push(await chargeDto(user, c.id));
+	return out;
+}
+
+export async function getCharge(user: SessionUser, chargeId: string) {
+	const c = await chargeDto(user, chargeId);
+	if (!c.canManage && !c.lines.some((l) => l.canPay || l.householdId === user.householdId)) throw notFound('Charge not found');
+	return c;
+}
+
+async function lineRow(lineId: string) {
+	const l = await get<LineRow>(`${LINE_SELECT} WHERE p.id = ?`, lineId);
+	if (!l) throw notFound('Payment not found');
+	return l;
+}
+
+/** Coaches and organizers record cash or a check, waive a line, or reopen it. */
+export async function markLine(user: SessionUser, lineId: string, status: unknown) {
+	const l = await lineRow(lineId);
+	const c = (await get<{ team_id: string | null; org_id: string | null }>('SELECT team_id, org_id FROM charges WHERE id = ?', l.charge_id))!;
+	if (!(await canManageCharge(user, c))) throw forbidden();
+	if (status === 'paid') await run("UPDATE payments SET status = 'paid', method = 'cash', paid_at = ?, paid_by = ? WHERE id = ?", now(), user.id, lineId);
+	else if (status === 'waived') await run("UPDATE payments SET status = 'waived', method = 'waived', paid_at = ?, paid_by = ? WHERE id = ?", now(), user.id, lineId);
+	else if (status === 'due') await run("UPDATE payments SET status = 'due', method = NULL, paid_at = NULL, paid_by = NULL WHERE id = ?", lineId);
+	else throw badRequest('status must be paid, waived or due');
+	return chargeDto(user, l.charge_id);
+}
+
+export async function deleteCharge(user: SessionUser, chargeId: string) {
+	const c = await get<{ team_id: string | null; org_id: string | null }>('SELECT team_id, org_id FROM charges WHERE id = ?', chargeId);
+	if (!c) throw notFound('Charge not found');
+	if (!(await canManageCharge(user, c))) throw forbidden();
+	if (await get("SELECT 1 FROM payments WHERE charge_id = ? AND status = 'paid' AND method IN ('card','test')", chargeId))
+		throw badRequest('Someone has already paid by card. Refund them in Stripe first.');
+	await run('DELETE FROM charges WHERE id = ?', chargeId);
+}
+
+// ---------- Checkout ----------
+
+async function stripe<T>(method: string, path: string, form?: Record<string, string>): Promise<T> {
+	const res = await fetch(`https://api.stripe.com/v1${path}`, {
+		method,
+		headers: { authorization: `Bearer ${env('STRIPE_SECRET_KEY')}`, 'content-type': 'application/x-www-form-urlencoded' },
+		body: form ? new URLSearchParams(form).toString() : undefined
+	});
+	const json = (await res.json().catch(() => ({}))) as T & { error?: { message: string } };
+	if (!res.ok) throw new Error(`Stripe ${method} ${path}: ${json.error?.message ?? res.status}`);
+	return json;
+}
+
+/** Start paying a line. Returns where to send the payer. */
+export async function startCheckout(user: SessionUser, lineId: string, base: string): Promise<{ url: string }> {
+	const l = await lineRow(lineId);
+	if (!(await canPayLine(user, l))) throw forbidden(l.status === 'due' ? 'You can’t pay this one' : 'This is already paid');
+	const provider = paymentProvider();
+	if (!provider) throw badRequest('Payments aren’t set up on this server yet');
+	if (provider === 'test') {
+		await markPaid(lineId, 'test', null, user.id);
+		return { url: `${base}/payments?paid=${lineId}` };
+	}
+	const session = await stripe<{ id: string; url: string }>('POST', '/checkout/sessions', {
+		mode: 'payment',
+		'line_items[0][price_data][currency]': 'usd',
+		'line_items[0][price_data][product_data][name]': `${l.title}${l.player_first ? ` · ${l.player_first}` : ''}`,
+		'line_items[0][price_data][product_data][description]': l.from_name,
+		'line_items[0][price_data][unit_amount]': String(l.amount_cents),
+		'line_items[0][quantity]': '1',
+		client_reference_id: lineId,
+		'metadata[payment_id]': lineId,
+		success_url: `${base}/payments?session={CHECKOUT_SESSION_ID}`,
+		cancel_url: `${base}/payments?cancelled=1`
+	});
+	await run('UPDATE payments SET checkout_id = ? WHERE id = ?', session.id, lineId);
+	return { url: session.url };
+}
+
+async function markPaid(lineId: string, method: string, checkoutId: string | null, byUserId: string | null) {
+	const res = await run(
+		"UPDATE payments SET status = 'paid', method = ?, paid_at = ?, paid_by = ?, checkout_id = COALESCE(?, checkout_id) WHERE id = ? AND status = 'due'",
+		method,
+		now(),
+		byUserId,
+		checkoutId,
+		lineId
+	);
+	if (!res.changes) return;
+	// Let whoever asked for the money know.
+	const c = (await get<{ created_by: string | null; title: string; team_id: string | null; org_id: string | null }>(
+		'SELECT c.created_by, c.title, c.team_id, c.org_id FROM payments p JOIN charges c ON c.id = p.charge_id WHERE p.id = ?',
+		lineId
+	))!;
+	const l = await lineRow(lineId);
+	const to = c.created_by ? [c.created_by] : c.org_id ? (await all<{ user_id: string }>("SELECT user_id FROM org_roles WHERE org_id = ? AND role = 'admin'", c.org_id)).map((r) => r.user_id) : [];
+	await notify(to, { kind: 'payment', title: `Paid: ${c.title}`, body: `${l.household_name ?? l.payer_team_name ?? 'Someone'} paid ${money(Number(l.amount_cents))}.` });
+}
+
+/** The payer came back from Stripe: confirm with Stripe directly (in case the webhook is late). */
+export async function confirmCheckout(sessionId: string) {
+	if (paymentProvider() !== 'stripe' || !/^cs_[\w]+$/.test(sessionId)) return null;
+	const s = await stripe<{ payment_status: string; client_reference_id: string | null }>('GET', `/checkout/sessions/${sessionId}`);
+	if (s.payment_status === 'paid' && s.client_reference_id) await markPaid(s.client_reference_id, 'card', sessionId, null);
+	return s.payment_status;
+}
+
+/** Stripe webhook: checkout.session.completed marks the line paid. Verifies the Stripe-Signature header. */
+export async function stripeWebhook(raw: string, signature: string | null) {
+	const secret = env('STRIPE_WEBHOOK_SECRET');
+	if (!secret || !signature) throw forbidden('Webhook not configured');
+	const parts = Object.fromEntries(signature.split(',').map((kv) => kv.split('=') as [string, string]));
+	const expected = createHmac('sha256', secret).update(`${parts.t}.${raw}`).digest('hex');
+	const given = Buffer.from(parts.v1 ?? '', 'hex');
+	if (given.length !== 32 || !timingSafeEqual(given, Buffer.from(expected, 'hex')) || Math.abs(Date.now() / 1000 - Number(parts.t)) > 600) throw forbidden('Bad signature');
+	const event = JSON.parse(raw) as { type: string; data: { object: { id: string; client_reference_id?: string; payment_status?: string } } };
+	if (event.type === 'checkout.session.completed' && event.data.object.payment_status === 'paid' && event.data.object.client_reference_id)
+		await markPaid(event.data.object.client_reference_id, 'card', event.data.object.id, null);
+}
+
+/** Daily: remind families about what's due in the next 3 days or overdue (at most every 3 days per line). */
+export async function sendPaymentReminders() {
+	const soon = new Date(Date.now() + 3 * 86400_000).toISOString();
+	const since = new Date(Date.now() - 3 * 86400_000).toISOString();
+	const rows = await all<LineRow>(
+		`${LINE_SELECT} WHERE p.status = 'due' AND c.due_at IS NOT NULL AND c.due_at <= ? AND (p.reminded_at IS NULL OR p.reminded_at < ?)`,
+		soon,
+		since
+	);
+	for (const l of rows) {
+		const to = l.household_id
+			? (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND player_id IS NULL', l.household_id)).map((r) => r.id)
+			: (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', l.payer_team_id)).map((r) => r.user_id);
+		const overdue = Date.parse(l.due_at!) < Date.now();
+		await notify(to, { kind: 'payment', title: `${overdue ? 'Overdue' : 'Due soon'}: ${l.title}`, body: `${money(Number(l.amount_cents))} to ${l.from_name}${l.player_first ? ` for ${l.player_first}` : ''}, due ${day(l.due_at!)}.` });
+		await run('UPDATE payments SET reminded_at = ? WHERE id = ?', now(), l.id);
+	}
+}
+
+/** Set the division's registration fee (organizer). */
+export async function setDivisionFee(user: SessionUser, divisionId: string, feeCents: unknown) {
+	const d = await get<{ org_id: string }>('SELECT l.org_id FROM divisions d JOIN leagues l ON l.id = d.league_id WHERE d.id = ?', divisionId);
+	if (!d) throw notFound('Division not found');
+	if (!(await orgRoles(user.id, d.org_id)).includes('admin')) throw forbidden('Only organization admins set fees');
+	const fee = feeCents === null || feeCents === 0 || feeCents === '' ? null : cents(feeCents);
+	if (feeCents !== null && feeCents !== 0 && feeCents !== '' && !fee) throw badRequest('Fee must be at least $0.50');
+	await run('UPDATE divisions SET fee_cents = ? WHERE id = ?', fee, divisionId);
+}
+
+/** Outstanding league fees for an organization. */
+export async function orgUnpaid(orgId: string) {
+	const r = await get<{ n: number; c: number }>(
+		"SELECT COUNT(*)::int n, COALESCE(SUM(p.amount_cents), 0)::int c FROM payments p JOIN charges c ON c.id = p.charge_id WHERE c.org_id = ? AND p.status = 'due'",
+		orgId
+	);
+	return { count: Number(r?.n ?? 0), cents: Number(r?.c ?? 0) };
+}

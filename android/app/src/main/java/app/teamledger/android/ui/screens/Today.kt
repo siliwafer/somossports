@@ -1,0 +1,218 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package app.teamledger.android.ui.screens
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.teamledger.android.data.CheckoutUrl
+import app.teamledger.android.data.DriveTime
+import app.teamledger.android.data.NeedsAnswer
+import app.teamledger.android.data.Sport
+import app.teamledger.android.data.TodayEvent
+import app.teamledger.android.data.TodayResponse
+import app.teamledger.android.data.body
+import app.teamledger.android.data.money
+import app.teamledger.android.push.LeaveAlarm
+import app.teamledger.android.ui.AppViewModel
+import app.teamledger.android.ui.Display
+import app.teamledger.android.ui.components.ErrorText
+import app.teamledger.android.ui.components.SectionLabel
+import app.teamledger.android.ui.hex
+import app.teamledger.android.ui.kicker
+import app.teamledger.android.ui.timeOf
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** Today: what's on, who's live, what needs you, games you ref, when to leave. In organizer mode, the organization's day. */
+@Composable
+fun TodayScreen(
+    vm: AppViewModel, onEvent: (String) -> Unit, onVideo: (String) -> Unit, onRefs: () -> Unit, onSubs: () -> Unit, onMe: () -> Unit,
+    onForm: (String, String?) -> Unit, onPayments: () -> Unit, onOrg: (String) -> Unit, onChat: (String) -> Unit,
+) {
+    if (vm.orgMode.isNotEmpty()) { OrgTodayScreen(vm, vm.orgMode, onOrg, onChat); return }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var today by remember { mutableStateOf<TodayResponse?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var kid by remember { mutableStateOf("") }
+    val answered = remember { mutableStateMapOf<String, String>() }
+    val drives = remember { mutableStateMapOf<String, DriveTime?>() }
+    var locating by remember { mutableStateOf(false) }
+    val prefs = remember { context.getSharedPreferences("teamledger", 0) }
+    var hideSetup by remember { mutableStateOf(prefs.getBoolean("hideSetup", false)) }
+    suspend fun load() {
+        val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
+        try { today = vm.api.get("/today?from=$start&to=${start.plusSeconds(86400)}"); error = null } catch (e: Exception) { error = e.message }
+    }
+    LaunchedEffect(Unit) { while (true) { load(); delay(30_000) } }
+
+    fun driveTimes(events: List<TodayEvent>) = scope.launch {
+        locating = true
+        val here = LeaveAlarm.location(context)
+        val q = here?.let { "?lat=${it.latitude}&lng=${it.longitude}" } ?: ""
+        for (e in events.filter { it.status == "scheduled" && Instant.parse(it.startsAt).isAfter(Instant.now()) }) {
+            val d = runCatching { vm.api.get<DriveTime?>("/events/${e.id}/drive$q") }.getOrNull()
+            drives[e.id] = d
+            if (d != null) LeaveAlarm.schedule(context, d, e.displayTitle)
+        }
+        locating = false
+    }
+    val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { today?.let { driveTimes(it.events) } }
+
+    Column(Modifier.fillMaxSize()) {
+        TopAppBar(title = { Text(DateTimeFormatter.ofPattern("EEEE, MMMM d").format(LocalDate.now()), fontWeight = FontWeight.Bold) }, actions = { OrgModeMenu(vm) })
+        LazyColumn(Modifier.fillMaxSize()) {
+            item { ErrorText(error) }
+            val t = today ?: return@LazyColumn
+            if (t.kids.size > 1) item {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(kid.isEmpty(), { kid = "" }, label = { Text("Everyone") })
+                    t.kids.forEach { k -> FilterChip(kid == k.id, { kid = if (kid == k.id) "" else k.id }, label = { Text(k.firstName) }, leadingIcon = { Box(Modifier.size(9.dp).background(hex(k.color), CircleShape)) }) }
+                }
+            }
+            val setup = vm.roles?.setup.orEmpty()
+            if (!hideSetup && setup.any { !it.done }) {
+                item { SectionLabel("Getting started") }
+                items(setup, key = { "setup" + it.id }) { Box(Modifier.padding(horizontal = 16.dp)) { SetupRow(it) } }
+                item { TextButton(onClick = { hideSetup = true; prefs.edit().putBoolean("hideSetup", true).apply() }, Modifier.padding(horizontal = 8.dp)) { Text("Hide this") } }
+            }
+            if (t.liveNow.isNotEmpty()) {
+                item { SectionLabel("● Live now") }
+                items(t.liveNow, key = { it.streamId }) { s ->
+                    TodayCard(hex(s.teamColor), Modifier.clickable { onVideo(s.eventId) }) {
+                        Text(s.title, fontWeight = FontWeight.SemiBold)
+                        Text("${s.startedBy ?: "Someone"} is streaming · since ${timeOf(s.startedAt)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFE11D48))
+                    }
+                }
+            }
+            val needs = t.needs.filter { kid.isEmpty() || it.playerId == null || it.playerId == kid }
+            if (needs.isNotEmpty()) {
+                item { SectionLabel("Needs you · ${needs.size}") }
+                items(needs, key = { "need" + it.id }) { n ->
+                    NeedCard(n, answered[n.id],
+                        onRsvp = { status -> scope.launch { try { vm.api.call("PUT", "/events/${n.eventId}/rsvps/${n.playerId}", body("status" to status)); answered[n.id] = status } catch (e: Exception) { error = e.message } } },
+                        onPay = { scope.launch { try { val c: CheckoutUrl = vm.api.send("POST", "/payments/${n.id}/checkout"); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.absolute(c.url)))); load() } catch (e: Exception) { error = e.message } } },
+                        onOpen = {
+                            when (n.kind) {
+                                "form" -> n.id.split(":").let { onForm(it[0], it.getOrNull(1)) }
+                                "ref_request" -> onRefs()
+                                "sub_offer" -> n.eventId?.let(onEvent)
+                                "report" -> onChat("reports")
+                                else -> onMe()
+                            }
+                        })
+                }
+            }
+            val events = t.events.filter { e -> kid.isEmpty() || e.players.any { it.id == kid } }
+            item { SectionLabel("On today · ${events.size}") }
+            items(events, key = { it.id }) { e -> TodayEventCard(e, drives[e.id]) { onEvent(e.id) } }
+            if (events.isEmpty()) item { Text("Nothing on today. Enjoy the day off.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            else if (events.any { it.status == "scheduled" && Instant.parse(it.startsAt).isAfter(Instant.now()) }) item {
+                TextButton(onClick = { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, enabled = !locating, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(if (locating) "Checking the drive…" else "🚗  When to leave")
+                }
+            }
+            if (t.refGames.isNotEmpty()) {
+                item { SectionLabel("You're reffing") }
+                items(t.refGames, key = { it.assignmentId }) { g ->
+                    TodayCard(MaterialTheme.colorScheme.secondary, Modifier.clickable(onClick = onRefs)) {
+                        Text("${Sport.of(g.sport).label} · ${g.role}${if (g.status == "requested") " · needs your answer" else ""}".uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.secondary)
+                        Text(g.title, fontWeight = FontWeight.SemiBold)
+                        Text("${timeOf(g.startsAt)} · ${g.locationName ?: ""}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+            if (t.openSubRequests > 0) item {
+                Text("${t.openSubRequests} team${if (t.openSubRequests == 1) " is" else "s are"} looking for subs this week ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onSubs).padding(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun NeedCard(n: NeedsAnswer, answered: String?, onRsvp: (String) -> Unit, onPay: () -> Unit, onOpen: () -> Unit) {
+    TodayCard(n.color?.let { hex(it) } ?: MaterialTheme.colorScheme.outlineVariant, Modifier) {
+        Text(if (n.kind == "rsvp") n.detail else n.title, fontWeight = FontWeight.SemiBold)
+        val sub = if (n.kind == "rsvp") "${n.title} · ${n.startsAt?.let { dayTime(it) } ?: ""}" else n.detail + (n.startsAt?.let { " · ${if (n.kind == "payment") "due " else ""}${dayTime(it).substringBeforeLast(',')}" } ?: "")
+        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            when (n.kind) {
+                "rsvp" -> if (answered != null) Text(when (answered) { "yes" -> "Going"; "no" -> "Can't go"; else -> "Maybe" }, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    else {
+                        Button(onClick = { onRsvp("yes") }) { Text("Going") }
+                        OutlinedButton(onClick = { onRsvp("no") }) { Text("Can't") }
+                        TextButton(onClick = { onRsvp("maybe") }) { Text("Maybe") }
+                    }
+                "payment" -> Button(onClick = onPay) { Text("Pay ${money(n.amountCents ?: 0)}") }
+                "form" -> OutlinedButton(onClick = onOpen) { Text("Fill in and sign") }
+                else -> OutlinedButton(onClick = onOpen) { Text("Open") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TodayCard(stripe: Color, modifier: Modifier, content: @Composable () -> Unit) {
+    Card(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Row(Modifier.padding(12.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.width(5.dp).fillMaxHeight().background(stripe))
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) { content() }
+        }
+    }
+}
+
+@Composable
+private fun TodayEventCard(e: TodayEvent, drive: DriveTime?, onClick: () -> Unit) {
+    val now = Instant.now()
+    val happening = now.isAfter(Instant.parse(e.startsAt)) && now.isBefore(Instant.parse(e.endsAt))
+    TodayCard(hex(e.players.firstOrNull()?.color ?: e.teamColor), Modifier.clickable(onClick = onClick)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text((if (e.type == "game") Sport.of(e.sport).game else e.type).uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.secondary)
+            if (happening) Text("HAPPENING NOW", style = kicker(12), color = MaterialTheme.colorScheme.primary)
+            if (e.asSub) Text("SUBBING", style = kicker(12), color = MaterialTheme.colorScheme.tertiary)
+            Text(timeOf(e.startsAt), fontWeight = FontWeight.Bold)
+        }
+        Text(e.displayTitle, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text(e.locationName ?: "Location TBD", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        e.score?.let { s ->
+            Text("${if (s.isLive) "● Live" else "Final"} · ${s.us}–${s.them}${if (s.isLive) s.period?.let { " · $it" } ?: "" else ""}", fontWeight = FontWeight.Bold, color = if (s.isLive) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurface)
+        }
+        drive?.let { d ->
+            val leave = Instant.parse(d.leaveAt)
+            Text("🚗 ${if (!leave.isAfter(now)) "Leave now" else "Leave by ${timeOf(d.leaveAt)}"} · ${d.minutes} min${if (d.source == "traffic") " with traffic" else ""}${if (d.from == "home") " from home" else ""}",
+                fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium,
+                color = if (leave.epochSecond - now.epochSecond < 900) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary)
+        }
+        val bits = listOfNotNull(
+            if (e.liveStreams > 0) "● Live (${e.liveStreams})" else null,
+            if (e.canGoLive) "You can go live" else null,
+            if (e.recordings > 0) "Video (${e.recordings})" else null,
+        )
+        if (bits.isNotEmpty()) Text(bits.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+    }
+}

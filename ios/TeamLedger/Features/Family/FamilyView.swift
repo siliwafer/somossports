@@ -1,53 +1,39 @@
 import SwiftUI
 
-struct FamilyView: View {
+/// Parents and guardians in the household, pushed from the Me tab.
+struct GuardiansView: View {
     @Environment(AppModel.self) private var model
-    @State private var adding = false
     @State private var invite: String?
-    @State private var loginFor: Player?
     @State private var error: String?
 
     var body: some View {
-        NavigationStack {
-            List {
-                if let h = model.household {
-                    Section("Kids") {
-                        ForEach(h.players) { p in
-                            NavigationLink(value: p) { PlayerRow(player: p) }
-                        }
-                        if model.user?.isGuardian == true {
-                            Button("Add a player", systemImage: "plus") { adding = true }
+        List {
+            if let h = model.household {
+                Section {
+                    ForEach(h.guardians) { g in
+                        VStack(alignment: .leading) {
+                            Text(g.name + (g.id == model.user?.id ? " (you)" : "")).font(.barlow(.body, .medium))
+                            Text(g.email).font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
                     }
-                    Section {
-                        ForEach(h.guardians) { g in
-                            VStack(alignment: .leading) {
-                                Text(g.name + (g.id == model.user?.id ? " (you)" : ""))
-                                Text(g.email).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        if model.user?.isGuardian == true {
-                            Button("Invite another guardian", systemImage: "person.badge.plus") { Task { await makeInvite() } }
-                        }
-                        if let invite {
-                            ShareLink(item: "\(model.serverURL.absoluteString)/signup?invite=\(invite)",
-                                      message: Text("Join our household on TeamLedger")) {
-                                Label("Share invite \(invite)", systemImage: "square.and.arrow.up")
-                            }
-                        }
-                    } header: {
-                        Text("Parents & guardians")
-                    } footer: {
-                        Text("Each guardian gets their own login, notifications and calendar. Nobody shares a password.")
+                    if model.user?.isGuardian == true {
+                        Button("Invite another guardian", systemImage: "person.badge.plus") { Task { await makeInvite() } }
                     }
+                    if let invite {
+                        ShareLink(item: "\(model.serverURL.absoluteString)/signup?invite=\(invite)",
+                                  message: Text("Join our household on TeamLedger")) {
+                            Label("Share invite \(invite)", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                } footer: {
+                    Text("Each guardian gets their own login, notifications and calendar. Nobody shares a password.")
                 }
-                ErrorBanner(message: error).listRowBackground(Color.clear)
             }
-            .navigationTitle(model.household?.name ?? "Family")
-            .navigationDestination(for: Player.self) { PlayerDetailView(playerId: $0.id).paper() }
-            .refreshable { try? await model.refreshMe() }
-            .sheet(isPresented: $adding) { AddPlayerView() }
+            ErrorBanner(message: error).listRowBackground(Color.clear)
         }
+        .paper()
+        .navigationTitle("Parents & guardians")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func makeInvite() async {
@@ -63,16 +49,16 @@ struct PlayerRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(String(player.firstName.prefix(1)))
-                .font(.headline).foregroundStyle(.white)
+                .font(.barlow(.headline)).foregroundStyle(.white)
                 .frame(width: 36, height: 36)
                 .background(Color(hex: player.color), in: .circle)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(player.firstName) \(player.lastName)").font(.headline)
+                Text("\(player.firstName) \(player.lastName)").font(.barlow(.headline))
                 Text(player.teams.map(\.name).joined(separator: " · ").isEmpty ? "Not on a team yet" : player.teams.map(\.name).joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    .font(.barlow(.caption)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Text("Age \(player.age)").font(.caption).foregroundStyle(.secondary)
+            Text("Age \(player.age)").font(.barlow(.caption)).foregroundStyle(.secondary)
         }
     }
 }
@@ -114,8 +100,8 @@ struct PlayerDetailView: View {
                     }
                 }
                 Section("Teams") {
-                    ForEach(p.teams) { t in LabeledContent(t.name, value: t.jersey.map { "#\($0)" } ?? t.sport.capitalized) }
-                    if p.teams.isEmpty { Text("Use a team invite code on the Teams tab.").foregroundStyle(.secondary) }
+                    ForEach(p.teams) { t in LabeledContent(t.name, value: t.jersey.map { "#\($0)" } ?? Sport.of(t.sport).label) }
+                    if p.teams.isEmpty { Text("On the Me tab, use a team invite code or find a team near you.").foregroundStyle(.secondary) }
                 }
                 if model.user?.isGuardian == true {
                     if p.hasLogin {
@@ -146,7 +132,7 @@ struct PlayerDetailView: View {
                             SecureField("Password (8+ characters)", text: $password)
                             if p.tier == .child {
                                 Toggle("I'm \(p.firstName)'s parent or legal guardian and consent to a restricted account", isOn: $consent)
-                                    .font(.footnote)
+                                    .font(.barlow(.footnote))
                             }
                             Button(p.tier == .child ? "Email me the consent request" : "Create login") {
                                 Task {
@@ -181,7 +167,7 @@ struct PlayerDetailView: View {
                             ForEach(activity.messages, id: \.id) { m in
                                 VStack(alignment: .leading) {
                                     Text(m.body)
-                                    Text(m.channelName.isEmpty ? "Direct message" : m.channelName).font(.caption).foregroundStyle(.secondary)
+                                    Text(m.channelName.isEmpty ? "Direct message" : m.channelName).font(.barlow(.caption)).foregroundStyle(.secondary)
                                 }
                             }
                             if activity.messages.isEmpty { Text("None yet").foregroundStyle(.secondary) }

@@ -301,5 +301,384 @@ ALTER TABLE push_outbox ADD COLUMN environment TEXT NOT NULL DEFAULT 'production
 -- Retry backoff: a failed push waits until this time before the next attempt.
 ALTER TABLE push_outbox ADD COLUMN not_before TEXT
 `
+	},
+	{
+		version: 3,
+		name: 'discover and join requests',
+		sql: /* sql */ `
+-- A listed team shows up in Discover for families looking for a team. Nothing
+-- about its players is public: only the team's own details below.
+ALTER TABLE teams ADD COLUMN listed INTEGER NOT NULL DEFAULT 0;
+-- recruiting: taking join requests from Discover.
+ALTER TABLE teams ADD COLUMN recruiting INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE teams ADD COLUMN level TEXT NOT NULL DEFAULT 'rec' CHECK (level IN ('rec','club','school','adult'));
+ALTER TABLE teams ADD COLUMN gender TEXT CHECK (gender IN ('coed','girls','boys'));
+ALTER TABLE teams ADD COLUMN city TEXT;
+ALTER TABLE teams ADD COLUMN about TEXT;
+CREATE INDEX teams_listed ON teams(listed, sport);
+
+-- A guardian asks for their player to join a listed team; staff accept or decline.
+CREATE TABLE join_requests (
+  id            TEXT PRIMARY KEY,
+  team_id       TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  player_id     TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  requested_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  message       TEXT,
+  status        TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','declined','withdrawn')),
+  decided_by    TEXT REFERENCES users(id) ON DELETE SET NULL,
+  decided_at    TEXT,
+  created_at    TEXT NOT NULL
+);
+CREATE UNIQUE INDEX join_requests_open ON join_requests(team_id, player_id) WHERE status = 'pending';
+CREATE INDEX join_requests_player ON join_requests(player_id)
+`
+	},
+	{
+		version: 4,
+		name: 'organizations, brackets, referees, subs, streams',
+		sql: /* sql */ `
+-- Organizations (rec centers, leagues, schools) run leagues of divisions; teams register into a division.
+CREATE TABLE organizations (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  kind        TEXT NOT NULL DEFAULT 'rec_center' CHECK (kind IN ('rec_center','league','school','club')),
+  city        TEXT,
+  about       TEXT,
+  created_at  TEXT NOT NULL
+);
+CREATE TABLE org_roles (
+  org_id   TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role     TEXT NOT NULL CHECK (role IN ('admin','scheduler','ref_coordinator')),
+  PRIMARY KEY (org_id, user_id, role)
+);
+CREATE INDEX org_roles_user ON org_roles(user_id);
+CREATE TABLE leagues (
+  id                 TEXT PRIMARY KEY,
+  org_id             TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  name               TEXT NOT NULL,
+  sport              TEXT NOT NULL,
+  season             TEXT NOT NULL,
+  registration_open  INTEGER NOT NULL DEFAULT 1,
+  created_at         TEXT NOT NULL
+);
+CREATE INDEX leagues_org ON leagues(org_id);
+CREATE TABLE divisions (
+  id          TEXT PRIMARY KEY,
+  league_id   TEXT NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  age_group   TEXT,
+  gender      TEXT NOT NULL DEFAULT 'coed' CHECK (gender IN ('coed','girls','boys','women','men','open')),
+  format      TEXT NOT NULL DEFAULT 'single_elim' CHECK (format IN ('single_elim','round_robin')),
+  max_teams   INTEGER,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX divisions_league ON divisions(league_id);
+CREATE TABLE division_teams (
+  division_id  TEXT NOT NULL REFERENCES divisions(id) ON DELETE CASCADE,
+  team_id      TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','declined')),
+  seed         INTEGER,
+  registered_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL,
+  PRIMARY KEY (division_id, team_id)
+);
+CREATE INDEX division_teams_team ON division_teams(team_id);
+-- A bracket or round-robin game. Each side's copy lives on its team schedule as an event with match_id.
+CREATE TABLE matches (
+  id              TEXT PRIMARY KEY,
+  division_id     TEXT NOT NULL REFERENCES divisions(id) ON DELETE CASCADE,
+  round           INTEGER NOT NULL,
+  slot            INTEGER NOT NULL,
+  home_team_id    TEXT REFERENCES teams(id) ON DELETE SET NULL,
+  away_team_id    TEXT REFERENCES teams(id) ON DELETE SET NULL,
+  starts_at       TEXT,
+  ends_at         TEXT,
+  location_name   TEXT,
+  address         TEXT,
+  home_score      INTEGER,
+  away_score      INTEGER,
+  winner_team_id  TEXT REFERENCES teams(id) ON DELETE SET NULL,
+  next_match_id   TEXT REFERENCES matches(id) ON DELETE SET NULL,
+  next_side       TEXT CHECK (next_side IN ('home','away')),
+  status          TEXT NOT NULL DEFAULT 'scheduled' CHECK (status IN ('scheduled','final','cancelled')),
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX matches_division ON matches(division_id, round, slot);
+ALTER TABLE events ADD COLUMN match_id TEXT REFERENCES matches(id) ON DELETE SET NULL;
+CREATE INDEX events_match ON events(match_id);
+
+-- Referees: anyone can say they ref; organizations and coaches assign or request them.
+CREATE TABLE referee_profiles (
+  user_id     TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  sports      TEXT NOT NULL DEFAULT '',
+  city        TEXT,
+  bio         TEXT,
+  available   INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT NOT NULL
+);
+CREATE TABLE ref_assignments (
+  id           TEXT PRIMARY KEY,
+  match_id     TEXT REFERENCES matches(id) ON DELETE CASCADE,
+  event_id     TEXT REFERENCES events(id) ON DELETE CASCADE,
+  ref_user_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role         TEXT NOT NULL DEFAULT 'referee' CHECK (role IN ('referee','assistant','scorekeeper')),
+  -- assigned: confirmed by whoever placed them; requested: waiting for the ref to say yes.
+  status       TEXT NOT NULL CHECK (status IN ('requested','accepted','declined','assigned','cancelled')),
+  org_id       TEXT REFERENCES organizations(id) ON DELETE SET NULL,
+  assigned_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  note         TEXT,
+  created_at   TEXT NOT NULL,
+  decided_at   TEXT,
+  CHECK (match_id IS NOT NULL OR event_id IS NOT NULL)
+);
+CREATE INDEX ref_assignments_ref ON ref_assignments(ref_user_id, status);
+CREATE INDEX ref_assignments_match ON ref_assignments(match_id);
+CREATE INDEX ref_assignments_event ON ref_assignments(event_id);
+
+-- Subs: a team asks for extra players for one event; players (or their guardians) offer.
+CREATE TABLE sub_requests (
+  id          TEXT PRIMARY KEY,
+  event_id    TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  team_id     TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  spots       INTEGER NOT NULL DEFAULT 1,
+  position    TEXT,
+  note        TEXT,
+  status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','filled','cancelled')),
+  created_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX sub_requests_open ON sub_requests(status, event_id);
+CREATE TABLE sub_offers (
+  id          TEXT PRIMARY KEY,
+  request_id  TEXT NOT NULL REFERENCES sub_requests(id) ON DELETE CASCADE,
+  player_id   TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  offered_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  message     TEXT,
+  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','accepted','declined','withdrawn')),
+  decided_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  decided_at  TEXT,
+  created_at  TEXT NOT NULL,
+  UNIQUE (request_id, player_id)
+);
+CREATE INDEX sub_offers_player ON sub_offers(player_id, status);
+
+-- Game video: parents stream through the media provider, which records as it goes.
+CREATE TABLE streams (
+  id                TEXT PRIMARY KEY,
+  event_id          TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  started_by        TEXT REFERENCES users(id) ON DELETE SET NULL,
+  title             TEXT,
+  provider          TEXT NOT NULL,
+  provider_ref      TEXT,
+  ingest_url        TEXT,
+  stream_key        TEXT,
+  whip_url          TEXT,
+  live_playback_url TEXT,
+  status            TEXT NOT NULL CHECK (status IN ('live','processing','ready','failed')),
+  started_at        TEXT NOT NULL,
+  ended_at          TEXT,
+  duration_seconds  REAL,
+  recording_url     TEXT,
+  playback_url      TEXT,
+  archive_ref       TEXT,
+  error             TEXT,
+  created_at        TEXT NOT NULL
+);
+CREATE INDEX streams_event ON streams(event_id);
+CREATE INDEX streams_status ON streams(status);
+-- Coaches tag what happened (team-visible); players and their families mark moments (family-visible).
+CREATE TABLE stream_markers (
+  id          TEXT PRIMARY KEY,
+  stream_id   TEXT NOT NULL REFERENCES streams(id) ON DELETE CASCADE,
+  at_seconds  REAL NOT NULL,
+  kind        TEXT NOT NULL CHECK (kind IN ('score','penalty','save','foul','substitution','highlight','note','moment')),
+  label       TEXT,
+  player_id   TEXT REFERENCES players(id) ON DELETE SET NULL,
+  visibility  TEXT NOT NULL CHECK (visibility IN ('team','family')),
+  household_id TEXT REFERENCES households(id) ON DELETE CASCADE,
+  created_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX stream_markers_stream ON stream_markers(stream_id, at_seconds);
+CREATE TABLE clips (
+  id             TEXT PRIMARY KEY,
+  stream_id      TEXT NOT NULL REFERENCES streams(id) ON DELETE CASCADE,
+  start_seconds  REAL NOT NULL,
+  end_seconds    REAL NOT NULL,
+  title          TEXT,
+  created_by     TEXT REFERENCES users(id) ON DELETE SET NULL,
+  status         TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','ready','failed')),
+  file_url       TEXT,
+  archive_ref    TEXT,
+  playback_url   TEXT,
+  error          TEXT,
+  created_at     TEXT NOT NULL
+);
+CREATE INDEX clips_stream ON clips(stream_id);
+CREATE TABLE profile_posts (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  clip_id     TEXT NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+  caption     TEXT,
+  visibility  TEXT NOT NULL CHECK (visibility IN ('family','public')),
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX profile_posts_user ON profile_posts(user_id, created_at)
+`
+	},
+	{
+		version: 5,
+		name: 'roles, organizer tools, payments, live scores, forms, public pages, drive times, safer chat',
+		sql: /* sql */ `
+-- What brought someone here (parent, player, coach, ref, organizer), picked at sign-up.
+ALTER TABLE users ADD COLUMN roles TEXT NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN onboarded_at TEXT;
+-- Where drive times start when the device can't share its location.
+ALTER TABLE users ADD COLUMN home_address TEXT;
+ALTER TABLE users ADD COLUMN home_lat DOUBLE PRECISION;
+ALTER TABLE users ADD COLUMN home_lng DOUBLE PRECISION;
+-- An adult athlete's own player record (they play on rosters like anyone else).
+ALTER TABLE players ADD COLUMN self_user_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+
+-- Players who'll sub for other teams.
+CREATE TABLE sub_availability (
+  user_id     TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  player_id   TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  sports      TEXT NOT NULL DEFAULT '',
+  positions   TEXT,
+  city        TEXT,
+  max_miles   INTEGER,
+  available   INTEGER NOT NULL DEFAULT 1,
+  updated_at  TEXT NOT NULL
+);
+
+-- Individuals signing up for a league division on their own; the organizer places them on a team.
+CREATE TABLE free_agents (
+  id           TEXT PRIMARY KEY,
+  division_id  TEXT NOT NULL REFERENCES divisions(id) ON DELETE CASCADE,
+  player_id    TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  positions    TEXT,
+  note         TEXT,
+  status       TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','placed','withdrawn')),
+  team_id      TEXT REFERENCES teams(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL,
+  UNIQUE (division_id, player_id)
+);
+
+-- Organization-wide coaches' channel.
+ALTER TABLE channels ADD COLUMN org_id TEXT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE channels DROP CONSTRAINT IF EXISTS channels_kind_check;
+ALTER TABLE channels ADD CONSTRAINT channels_kind_check CHECK (kind IN ('team','parents','announcements','direct','org'));
+INSERT INTO channels (id, kind, name, org_id, created_at) SELECT 'chn_org_' || id, 'org', 'Coaches', id, created_at FROM organizations;
+
+-- Safer chat: reports, and messages involving minors can't be deleted.
+ALTER TABLE messages ADD COLUMN deleted_at TEXT;
+CREATE TABLE message_reports (
+  id           TEXT PRIMARY KEY,
+  message_id   TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  reporter_id  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason       TEXT NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','resolved')),
+  resolved_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL
+);
+
+-- Payments: a charge (registration fee, dues, a split expense) and one line per payer.
+ALTER TABLE divisions ADD COLUMN fee_cents INTEGER;
+CREATE TABLE charges (
+  id            TEXT PRIMARY KEY,
+  kind          TEXT NOT NULL CHECK (kind IN ('registration','dues','expense')),
+  org_id        TEXT REFERENCES organizations(id) ON DELETE CASCADE,
+  team_id       TEXT REFERENCES teams(id) ON DELETE CASCADE,
+  division_id   TEXT REFERENCES divisions(id) ON DELETE CASCADE,
+  title         TEXT NOT NULL,
+  note          TEXT,
+  amount_cents  INTEGER NOT NULL,
+  due_at        TEXT,
+  created_by    TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at    TEXT NOT NULL
+);
+CREATE TABLE payments (
+  id            TEXT PRIMARY KEY,
+  charge_id     TEXT NOT NULL REFERENCES charges(id) ON DELETE CASCADE,
+  household_id  TEXT REFERENCES households(id) ON DELETE CASCADE,
+  payer_team_id TEXT REFERENCES teams(id) ON DELETE CASCADE,
+  player_id     TEXT REFERENCES players(id) ON DELETE SET NULL,
+  amount_cents  INTEGER NOT NULL,
+  status        TEXT NOT NULL DEFAULT 'due' CHECK (status IN ('due','paid','waived')),
+  checkout_id   TEXT,
+  method        TEXT,
+  paid_at       TEXT,
+  paid_by       TEXT REFERENCES users(id) ON DELETE SET NULL,
+  reminded_at   TEXT,
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX payments_charge ON payments(charge_id);
+CREATE INDEX payments_household ON payments(household_id, status);
+
+-- Live score and stats, kept from the team's side (us/them).
+ALTER TABLE events ADD COLUMN scorekeeper_id TEXT REFERENCES users(id) ON DELETE SET NULL;
+CREATE TABLE game_scores (
+  event_id    TEXT PRIMARY KEY REFERENCES events(id) ON DELETE CASCADE,
+  us          INTEGER NOT NULL DEFAULT 0,
+  them        INTEGER NOT NULL DEFAULT 0,
+  period      TEXT,
+  status      TEXT NOT NULL DEFAULT 'live' CHECK (status IN ('live','final')),
+  updated_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE TABLE stat_entries (
+  id          TEXT PRIMARY KEY,
+  event_id    TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  player_id   TEXT REFERENCES players(id) ON DELETE CASCADE,
+  side        TEXT NOT NULL DEFAULT 'us' CHECK (side IN ('us','them')),
+  stat        TEXT NOT NULL,
+  points      INTEGER NOT NULL DEFAULT 0,
+  period      TEXT,
+  created_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX stat_entries_event ON stat_entries(event_id);
+CREATE INDEX stat_entries_player ON stat_entries(player_id);
+
+-- Forms (waivers, medical) for a team or a whole league, and each player's answers.
+-- Eligibility: players' birthdates must fall in [born_after, born_before].
+ALTER TABLE divisions ADD COLUMN born_after TEXT;
+ALTER TABLE divisions ADD COLUMN born_before TEXT;
+CREATE TABLE forms (
+  id          TEXT PRIMARY KEY,
+  org_id      TEXT REFERENCES organizations(id) ON DELETE CASCADE,
+  league_id   TEXT REFERENCES leagues(id) ON DELETE CASCADE,
+  team_id     TEXT REFERENCES teams(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL CHECK (kind IN ('waiver','medical','custom')),
+  title       TEXT NOT NULL,
+  body        TEXT,
+  fields      TEXT NOT NULL DEFAULT '[]',
+  created_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL
+);
+CREATE TABLE form_responses (
+  id           TEXT PRIMARY KEY,
+  form_id      TEXT NOT NULL REFERENCES forms(id) ON DELETE CASCADE,
+  player_id    TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  answers      TEXT NOT NULL DEFAULT '{}',
+  signed_name  TEXT NOT NULL,
+  signed_by    TEXT REFERENCES users(id) ON DELETE SET NULL,
+  signed_at    TEXT NOT NULL,
+  UNIQUE (form_id, player_id)
+);
+
+-- Public league pages.
+ALTER TABLE organizations ADD COLUMN slug TEXT;
+ALTER TABLE organizations ADD COLUMN public INTEGER NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX organizations_slug ON organizations(slug);
+
+-- Drive times: where each event is, looked up once.
+ALTER TABLE events ADD COLUMN lat DOUBLE PRECISION;
+ALTER TABLE events ADD COLUMN lng DOUBLE PRECISION;
+ALTER TABLE events ADD COLUMN geocoded_at TEXT
+`
 	}
 ];

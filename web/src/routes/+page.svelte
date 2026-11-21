@@ -2,9 +2,12 @@
 	import EventCard from '#lib/components/EventCard.svelte';
 	import { dayKey, dayParts, time } from '#lib/format.ts';
 	import Icon from '#lib/components/Icon.svelte';
+	import OrgSchedule from '#lib/components/OrgSchedule.svelte';
+	import { mode } from '#lib/client/mode.svelte.ts';
 	import type { TeamEvent } from '#lib/types.ts';
 
 	let { data } = $props();
+	const org = $derived(data.roles?.orgs.find((o) => o.id === mode.orgId) ?? null);
 
 	type Filter = { kind: 'all' } | { kind: 'player'; id: string } | { kind: 'team'; id: string } | { kind: 'mine' };
 	let filter = $state<Filter>({ kind: 'all' });
@@ -60,6 +63,9 @@
 
 <svelte:head><title>Schedule · TeamLedger</title></svelte:head>
 
+{#if org}
+	<OrgSchedule orgId={org.id} orgName={org.name} />
+{:else}
 <div class="stack" style="gap:20px">
 	<div class="page-head">
 		<div class="stack" style="gap:8px">
@@ -148,15 +154,16 @@
 	{/if}
 </div>
 
+{/if}
 <style>
 	.tally { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--rule); border-radius: var(--radius-sm); background: var(--surface); }
-	.tally > div { display: flex; align-items: baseline; gap: 10px; padding: 12px 16px 10px; }
+	.tally > div { display: flex; align-items: baseline; gap: 10px; padding: 11px 16px; }
 	.tally > div + div { border-left: 1.5px solid var(--rule); }
 	.tally .display-num { font-size: 2.3rem; }
 	.tally span:last-child { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-size: .95rem; }
 	.tally .hot .display-num { color: var(--accent); }
 	@media (max-width: 560px) {
-		.tally > div { flex-direction: column; gap: 2px; padding: 10px 12px 8px; }
+		.tally > div { flex-direction: column; gap: 2px; padding: 9px 12px; }
 		.tally .display-num { font-size: 1.9rem; }
 		.tally span:last-child { font-size: .8rem; }
 	}
@@ -175,7 +182,7 @@
 	.cell.out { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--surface-2) 6px 7px); }
 	.cell.out .num { opacity: .45; }
 	.num { font-family: var(--display); font-size: 1.05rem; font-weight: 700; color: var(--muted); line-height: 1; padding-top: 3px; }
-	.cell.today .num { background: var(--accent); color: var(--accent-ink); border-radius: 3px; padding: 3px 5px 1px; align-self: flex-start; }
+	.cell.today .num { background: var(--accent); color: var(--accent-ink); border-radius: 3px; padding: 2px 5px; align-self: flex-start; }
 	.pill { font-size: 0.72rem; font-weight: 600; padding: 2px 5px; border-radius: 2px; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--text); border-left: 3px solid var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.pill:hover { text-decoration: none; filter: brightness(0.95); }
 	.pill.cx { text-decoration: line-through; opacity: 0.6; }

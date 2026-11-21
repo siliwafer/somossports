@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { TeamEvent } from '#lib/types.ts';
-	import { time, timeParts, typeLabel } from '#lib/format.ts';
+	import { time, timeParts, eventTypeLabel } from '#lib/format.ts';
 	import RsvpButtons from './RsvpButtons.svelte';
 	import Icon from './Icon.svelte';
 
@@ -19,7 +19,7 @@
 	</div>
 	<div class="body">
 		<div class="row wrap" style="gap:6px">
-			<span class="type type-{event.type}">{typeLabel[event.type]}</span>
+			<span class="type type-{event.type}">{eventTypeLabel(event.type, event.sport)}</span>
 			{#if event.status === 'cancelled'}<span class="badge danger">Cancelled</span>{/if}
 			{#if event.conflicts.length}<span class="badge warn" title={event.conflicts.map((c) => c.displayTitle).join('\n')}><Icon name="alert" size={13} /> Overlaps {event.conflicts.length}</span>{/if}
 		</div>

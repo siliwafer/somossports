@@ -53,9 +53,9 @@ struct CalendarSyncView: View {
                     HStack {
                         if sync.isSyncing { ProgressView().padding(.trailing, 4) }
                         Text(sync.lastSync.map { "Last synced \($0.formatted(.relative(presentation: .named)))" } ?? "Not synced yet")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.barlow(.footnote)).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Sync now") { Task { await sync.sync(using: model.api) } }.font(.footnote.bold())
+                        Button("Sync now") { Task { await sync.sync(using: model.api) } }.font(.barlow(.footnote, .bold))
                     }
                 }
                 if let e = sync.lastError { ErrorBanner(message: e) }
@@ -66,9 +66,9 @@ struct CalendarSyncView: View {
             Section {
                 ForEach(feeds) { f in
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(f.name).font(.headline)
+                        Text(f.name).font(.barlow(.headline))
                         Text(f.lastFetchedAt.map { "Checked by a calendar app \($0.formatted(.relative(presentation: .named)))" } ?? "Not subscribed anywhere yet")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.barlow(.caption)).foregroundStyle(.secondary)
                         HStack {
                             Button("Apple Calendar") { if let u = URL(string: f.webcalUrl) { openURL(u) } }
                                 .buttonStyle(.glassProminent)
@@ -77,7 +77,7 @@ struct CalendarSyncView: View {
                             Button("Outlook") { if let u = URL(string: f.outlookUrl) { openURL(u) } }
                                 .buttonStyle(.glass)
                         }
-                        .font(.footnote.bold())
+                        .font(.barlow(.footnote, .bold))
                     }
                     .swipeActions {
                         Button("Delete", role: .destructive) { Task { await run { try await model.api.send("DELETE", "/calendar/feeds/\(f.id)") } } }

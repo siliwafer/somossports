@@ -24,6 +24,8 @@ android {
         versionName = "0.1.0"
         // The Android emulator reaches the dev machine's localhost at 10.0.2.2.
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"http://10.0.2.2:5173\"")
+        // Real phones use the hosted development server on Railway.
+        buildConfigField("String", "DEVICE_SERVER_URL", "\"https://web-development-2a655950.up.railway.app\"")
     }
 
     buildTypes {

@@ -167,11 +167,11 @@ private fun PitchHeader() {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(44.dp).padding(end = 4.dp))
-            Text(buildAnnotatedString { append("TEAM"); withStyle(SpanStyle(color = Cone)) { append("LEDGER") } }, fontFamily = Display, fontSize = 24.sp, color = paper)
+            Text(buildAnnotatedString { append("TEAM"); withStyle(SpanStyle(color = Cone)) { append("LEDGER") } }, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = paper)
         }
         Text(
             buildAnnotatedString { append("EVERY KID.\nEVERY GAME.\n"); withStyle(SpanStyle(color = Cone)) { append("ONE CALENDAR.") } },
-            fontFamily = Display, fontSize = 44.sp, lineHeight = 42.sp, color = paper,
+            fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 38.sp, lineHeight = 40.sp, color = paper,
         )
     }
 }

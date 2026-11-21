@@ -3,6 +3,7 @@
 	import { invalidate } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { dayLabel, dayKey, time } from '#lib/format.ts';
+	import Icon from '#lib/components/Icon.svelte';
 	import type { Message } from '#lib/types.ts';
 
 	let { data } = $props();
@@ -36,7 +37,10 @@
 		const source = new EventSource(`/api/v1/channels/${channelId}/stream`);
 		source.addEventListener('message', (e) => {
 			const m: Message = JSON.parse((e as MessageEvent).data);
-			if (!messages.some((x) => x.id === m.id)) {
+			if (messages.some((x) => x.id === m.id)) {
+				// An update to one we have (e.g. its sender removed it).
+				messages = messages.map((x) => (x.id === m.id ? m : x));
+			} else {
 				messages = [...messages, m];
 				toBottom();
 				markRead();
@@ -61,7 +65,30 @@
 		}
 	}
 
-	const label = { team: 'Everyone on the team, including players 13+', parents: 'Parents, guardians and staff only', announcements: 'Only coaches and managers can post', direct: '' };
+	let menu = $state<string | null>(null);
+	async function remove(m: Message) {
+		menu = null;
+		if (!confirm('Remove this message for everyone?')) return;
+		try {
+			await api.del(`/messages/${m.id}`);
+			messages = messages.map((x) => (x.id === m.id ? { ...x, body: '', deleted: true } : x));
+		} catch (err) {
+			error = errorText(err);
+		}
+	}
+	async function report(m: Message) {
+		menu = null;
+		const reason = prompt('What’s wrong with this message? It goes to the people responsible for this conversation.');
+		if (!reason?.trim()) return;
+		try {
+			await api.post(`/messages/${m.id}/report`, { reason });
+			alert('Thanks. It’s been reported.');
+		} catch (err) {
+			error = errorText(err);
+		}
+	}
+
+	const label = { team: 'Everyone on the team, including players 13+', parents: 'Parents, guardians and staff only', announcements: 'Only coaches and managers can post', direct: '', org: 'Coaches and staff across the organization’s leagues' };
 </script>
 
 <div class="card convo">
@@ -74,6 +101,7 @@
 					{ch.members?.map((m) => m.name.split(' ')[0] + (m.reason === 'guardian_copy' ? ' (guardian)' : '')).join(', ')}
 				{:else}{label[ch.kind]}{/if}
 			</p>
+			{#if ch.notice}<p class="notice small"><Icon name="shield" size={14} /> {ch.notice}</p>{/if}
 		</div>
 	</header>
 	<div class="msgs" bind:this={scroller}>
@@ -86,7 +114,21 @@
 			{:else}
 				<div class="msg" class:mine={m.senderId === me}>
 					{#if m.senderId !== me && (i === 0 || messages[i - 1].senderId !== m.senderId)}<span class="tiny bold who">{m.senderName}</span>{/if}
-					<div class="bubble">{m.body}</div>
+					{#if m.deleted}
+						<div class="bubble removed">Message removed</div>
+					{:else}
+						<div class="bubble-row">
+							<div class="bubble">{m.body}</div>
+							<button class="more" aria-label="Message options" aria-expanded={menu === m.id} onclick={() => (menu = menu === m.id ? null : m.id)}>⋯</button>
+						</div>
+						{#if menu === m.id}
+							<div class="menu">
+								{#if m.senderId === me && !ch.minors}<button class="small ghost" onclick={() => remove(m)}>Remove</button>{/if}
+								{#if m.senderId !== me}<button class="small ghost" onclick={() => report(m)}>Report</button>{/if}
+								{#if m.senderId === me && ch.minors}<span class="tiny faint">Messages can’t be removed where players under 18 are in the conversation.</span>{/if}
+							</div>
+						{/if}
+					{/if}
 					<span class="tiny faint">{time(m.createdAt)}</span>
 				</div>
 			{/if}
@@ -118,5 +160,13 @@
 	.bubble { background: var(--surface); border: 1px solid var(--border); padding: 8px 12px; border-radius: 4px 14px 14px 14px; white-space: pre-wrap; word-break: break-word; }
 	.mine .bubble { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); border-radius: 14px 4px 14px 14px; }
 	.composer { padding: 12px; border-top: 1px solid var(--border); }
+	.notice { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0 0; padding: 6px 10px; background: var(--surface-2); border-radius: var(--radius-sm); color: var(--muted); }
+	.bubble-row { display: flex; align-items: center; gap: 4px; }
+	.mine .bubble-row { flex-direction: row-reverse; }
+	.more { border: none; background: none; color: var(--faint); padding: 2px 6px; min-height: 0; opacity: 0; }
+	.msg:hover .more, .more:focus-visible, .more[aria-expanded='true'] { opacity: 1; }
+	@media (hover: none) { .more { opacity: 1; } }
+	.menu { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+	.removed { font-style: italic; color: var(--muted); background: transparent !important; border-style: dashed !important; color: var(--muted) !important; }
 	@media (max-width: 820px) { .back { display: inline; } }
 </style>

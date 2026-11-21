@@ -12,11 +12,12 @@ import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { ageOn, canMessage, guardianIdsForPlayer, teamStaffRole, tierForAge, tierOfUserId, visibleTeamIds } from './policy.ts';
 import { notify } from './notify.ts';
-import type { Channel, ChannelKind, Contact, Message } from '../types.ts';
+import type { Channel, ChannelKind, Contact, Message, MessageReport } from '../types.ts';
 
 interface ChannelRow {
 	id: string;
 	team_id: string | null;
+	org_id?: string | null;
 	team_name: string | null;
 	kind: ChannelKind;
 	name: string;
@@ -58,6 +59,7 @@ interface MessageRow {
 	body: string;
 	system: number;
 	created_at: string;
+	deleted_at?: string | null;
 }
 
 const toMessage = (m: MessageRow): Message => ({
@@ -66,9 +68,10 @@ const toMessage = (m: MessageRow): Message => ({
 	channelId: m.channel_id,
 	senderId: m.sender_id,
 	senderName: m.sender_name,
-	body: m.body,
+	body: m.deleted_at ? '' : m.body,
 	system: !!m.system,
-	createdAt: m.created_at
+	createdAt: m.created_at,
+	...(m.deleted_at ? { deleted: true } : {})
 });
 
 async function loadMessage(seq: number) {
@@ -98,7 +101,30 @@ async function teamChannelMembers(teamId: string, kind: ChannelKind): Promise<st
 	return [...new Set([...staff, ...guardians, ...playerLogins].map((r) => r.id))];
 }
 
-export async function channelMemberIds(c: Pick<ChannelRow, 'id' | 'kind' | 'team_id'>): Promise<string[]> {
+/** An organization's coaches' channel: its staff, plus coaches and managers of teams accepted into its leagues. */
+async function orgChannelMembers(orgId: string): Promise<string[]> {
+	return (await all<{ id: string }>(
+		`SELECT user_id id FROM org_roles WHERE org_id = ?
+		 UNION SELECT ts.user_id FROM team_staff ts JOIN division_teams dt ON dt.team_id = ts.team_id AND dt.status = 'accepted'
+		   JOIN divisions d ON d.id = dt.division_id JOIN leagues l ON l.id = d.league_id WHERE l.org_id = ?`,
+		orgId,
+		orgId
+	)).map((r) => r.id);
+}
+
+/** Does this conversation include anyone under 18 with their own login? */
+async function hasMinor(memberIds: string[]) {
+	if (!memberIds.length) return false;
+	const cutoff = new Date(new Date().setFullYear(new Date().getFullYear() - 18)).toISOString().slice(0, 10);
+	return !!(await get(
+		`SELECT 1 FROM users u JOIN players p ON p.id = u.player_id WHERE u.id IN (${inList(memberIds)}) AND p.birthdate > ? LIMIT 1`,
+		...memberIds,
+		cutoff
+	));
+}
+
+export async function channelMemberIds(c: Pick<ChannelRow, 'id' | 'kind' | 'team_id' | 'org_id'>): Promise<string[]> {
+	if (c.kind === 'org' && c.org_id) return orgChannelMembers(c.org_id);
 	if (c.kind === 'direct' || !c.team_id) {
 		return (await all<{ user_id: string }>('SELECT user_id FROM channel_members WHERE channel_id = ?', c.id)).map((r) => r.user_id);
 	}
@@ -107,7 +133,8 @@ export async function channelMemberIds(c: Pick<ChannelRow, 'id' | 'kind' | 'team
 
 async function channelRow(channelId: string) {
 	return get<ChannelRow>(
-		'SELECT c.id, c.team_id, t.name team_name, c.kind, c.name FROM channels c LEFT JOIN teams t ON t.id = c.team_id WHERE c.id = ?',
+		`SELECT c.id, c.team_id, c.org_id, COALESCE(t.name, o.name) team_name, c.kind, c.name FROM channels c
+		 LEFT JOIN teams t ON t.id = c.team_id LEFT JOIN organizations o ON o.id = c.org_id WHERE c.id = ?`,
 		channelId
 	);
 }
@@ -127,7 +154,7 @@ async function canPost(user: SessionUser, c: ChannelRow) {
 async function toChannel(user: SessionUser, c: ChannelRow): Promise<Channel> {
 	const last = await get<{ body: string; sender_name: string | null; created_at: string }>(
 		`SELECT m.body, u.name sender_name, m.created_at FROM messages m LEFT JOIN users u ON u.id = m.sender_id
-		 WHERE m.channel_id = ? ORDER BY m.seq DESC LIMIT 1`,
+		 WHERE m.channel_id = ? AND m.deleted_at IS NULL ORDER BY m.seq DESC LIMIT 1`,
 		c.id
 	);
 	const read = await get<{ last_read_seq: number }>('SELECT last_read_seq FROM channel_reads WHERE channel_id = ? AND user_id = ?', c.id, user.id);
@@ -144,6 +171,15 @@ async function toChannel(user: SessionUser, c: ChannelRow): Promise<Channel> {
 					c.id
 				)
 			: null;
+	const minors = await hasMinor(await channelMemberIds(c));
+	const copied = members?.filter((m) => m.reason === 'guardian_copy').map((m) => m.name.split(' ')[0]) ?? [];
+	const notice = copied.length
+		? `${copied.join(', ')} ${copied.length === 1 ? 'is' : 'are'} included because a player under 18 is in this conversation. Messages can't be deleted.`
+		: minors
+			? 'Players under 18 are in this conversation, so messages can’t be deleted. Report anything that worries you.'
+			: c.kind === 'org'
+				? `Everyone coaching in ${c.team_name}’s leagues, and its staff.`
+				: null;
 	return {
 		id: c.id,
 		teamId: c.team_id,
@@ -153,7 +189,9 @@ async function toChannel(user: SessionUser, c: ChannelRow): Promise<Channel> {
 		canPost: await canPost(user, c),
 		unread,
 		lastMessage: last ? { body: last.body, senderName: last.sender_name, createdAt: last.created_at } : null,
-		members
+		members,
+		notice,
+		minors
 	};
 }
 
@@ -177,8 +215,11 @@ export async function listChannels(user: SessionUser): Promise<Channel[]> {
 		 WHERE cm.user_id = ? AND c.kind = 'direct'`,
 		user.id
 	);
+	const orgChannels = await all<ChannelRow>(
+		`SELECT c.id, c.team_id, c.org_id, o.name team_name, c.kind, c.name FROM channels c JOIN organizations o ON o.id = c.org_id WHERE c.kind = 'org' ORDER BY o.name`
+	);
 	const visible: ChannelRow[] = [];
-	for (const c of [...teamChannels, ...direct]) if ((await channelMemberIds(c)).includes(user.id)) visible.push(c);
+	for (const c of [...orgChannels, ...teamChannels, ...direct]) if ((await channelMemberIds(c)).includes(user.id)) visible.push(c);
 	const out = await Promise.all(visible.map((c) => toChannel(user, c)));
 	// Direct conversations: most recent first, after the team channels.
 	return out.sort((a, b) => {
@@ -352,4 +393,75 @@ export async function markRead(user: SessionUser, channelId: string, seq: number
 
 export async function unreadTotal(user: SessionUser) {
 	return (await listChannels(user)).reduce((n, c) => n + c.unread, 0);
+}
+
+// ---------- Safety: deleting and reporting ----------
+
+/** Senders can remove their own message, except where players under 18 are in the conversation (kept for safety). */
+export async function deleteMessage(user: SessionUser, messageId: string) {
+	const m = await get<{ channel_id: string; sender_id: string | null; seq: number }>('SELECT channel_id, sender_id, seq FROM messages WHERE id = ?', messageId);
+	if (!m) throw notFound('Message not found');
+	const c = await requireChannel(user, m.channel_id);
+	if (m.sender_id !== user.id) throw forbidden('You can only remove your own messages');
+	if (await hasMinor(await channelMemberIds(c))) throw forbidden('Messages can’t be deleted in conversations with players under 18');
+	await run('UPDATE messages SET deleted_at = ? WHERE id = ?', now(), messageId);
+	await publish(PG_CHANNEL, JSON.stringify({ channelId: c.id, seq: m.seq }));
+}
+
+/** Who reviews a report: the team's staff, the organization's admins, or for a private conversation the guardians of any minor in it. */
+async function moderatorsFor(c: ChannelRow, memberIds: string[]) {
+	if (c.team_id) return (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', c.team_id)).map((r) => r.user_id);
+	if (c.org_id) return (await all<{ user_id: string }>("SELECT user_id FROM org_roles WHERE org_id = ? AND role = 'admin'", c.org_id)).map((r) => r.user_id);
+	const guardians = new Set<string>();
+	if (!memberIds.length) return [];
+	const players = await all<{ player_id: string }>(`SELECT player_id FROM users WHERE id IN (${inList(memberIds)}) AND player_id IS NOT NULL`, ...memberIds);
+	for (const p of players) for (const g of await guardianIdsForPlayer(p.player_id)) guardians.add(g);
+	return [...guardians];
+}
+
+export async function reportMessage(user: SessionUser, messageId: string, reason: unknown) {
+	const m = await get<{ channel_id: string; sender_id: string | null }>('SELECT channel_id, sender_id FROM messages WHERE id = ?', messageId);
+	if (!m) throw notFound('Message not found');
+	const c = await requireChannel(user, m.channel_id);
+	const why = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
+	if (!why) throw badRequest('Say what’s wrong');
+	await run('INSERT INTO message_reports (id, message_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?, ?)', id('rpt'), messageId, user.id, why, now());
+	const mods = (await moderatorsFor(c, await channelMemberIds(c))).filter((u) => u !== m.sender_id);
+	await notify(mods, {
+		kind: 'safety',
+		title: 'A message was reported',
+		body: `${user.name.split(' ')[0]} reported a message in ${c.kind === 'direct' ? 'a private conversation' : `${c.team_name} ${c.name}`}: ${why.slice(0, 100)}`
+	});
+}
+
+/** Open reports this person reviews (as team staff, organization admin, or a guardian). */
+export async function listReports(user: SessionUser): Promise<MessageReport[]> {
+	const rows = await all<{ id: string; message_id: string; channel_id: string; body: string; sender_name: string | null; reporter_name: string; reason: string; created_at: string }>(
+		`SELECT r.id, r.message_id, m.channel_id, m.body, s.name sender_name, rp.name reporter_name, r.reason, r.created_at
+		 FROM message_reports r JOIN messages m ON m.id = r.message_id LEFT JOIN users s ON s.id = m.sender_id JOIN users rp ON rp.id = r.reporter_id
+		 WHERE r.status = 'open' ORDER BY r.created_at DESC LIMIT 200`
+	);
+	const out: MessageReport[] = [];
+	for (const r of rows) {
+		const c = await channelRow(r.channel_id);
+		if (!c) continue;
+		if (!(await moderatorsFor(c, await channelMemberIds(c))).includes(user.id)) continue;
+		out.push({
+			id: r.id,
+			messageId: r.message_id,
+			channelId: r.channel_id,
+			channelName: c.kind === 'direct' ? 'Private conversation' : `${c.team_name} · ${c.name}`,
+			body: r.body,
+			senderName: r.sender_name,
+			reporterName: r.reporter_name,
+			reason: r.reason,
+			createdAt: r.created_at
+		});
+	}
+	return out;
+}
+
+export async function resolveReport(user: SessionUser, reportId: string) {
+	if (!(await listReports(user)).some((r) => r.id === reportId)) throw notFound('Report not found');
+	await run("UPDATE message_reports SET status = 'resolved', resolved_by = ? WHERE id = ?", user.id, reportId);
 }

@@ -1,8 +1,31 @@
-@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 
 package app.teamledger.android.ui.screens
 
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.filled.Create
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.graphics.luminance
+import app.teamledger.android.ui.Display
+import app.teamledger.android.ui.dayKey
+import app.teamledger.android.ui.dayOf
+import app.teamledger.android.ui.hex
+import app.teamledger.android.ui.kicker
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,14 +45,11 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -57,66 +77,163 @@ import app.teamledger.android.ui.AppViewModel
 import app.teamledger.android.ui.ago
 import app.teamledger.android.ui.components.BackBar
 import app.teamledger.android.ui.components.ErrorText
-import app.teamledger.android.ui.components.SectionLabel
 import app.teamledger.android.ui.timeOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private data class TeamGroup(val id: String, val name: String, val color: String, val channels: List<Channel>) {
+    val unread get() = channels.sumOf { it.unread }
+    val latest get() = channels.mapNotNull { it.lastMessage?.createdAt }.maxOrNull().orEmpty()
+}
+
+private val Channel.order get() = when (kind) { "org" -> -1; "announcements" -> 0; "team" -> 1; "parents" -> 2; else -> 3 }
+
+/** Who is in a room and who posts: the thing the room name alone doesn't tell you. */
+private val Channel.audience get() = when (kind) {
+    "announcements" -> "Coaches post · everyone reads"
+    "team" -> "Players 13+, parents and coaches"
+    "parents" -> "Parents and coaches only"
+    "org" -> "Coaches and league staff"
+    else -> "Private"
+}
+
+@Composable
+private fun kindTint(kind: String): Color = when (kind) {
+    "announcements" -> MaterialTheme.colorScheme.secondary
+    "parents" -> if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF8FA8E8) else Color(0xFF3B5BA5)
+    else -> MaterialTheme.colorScheme.primary
+}
+
+/**
+ * Chat is organised by team. Every team has the same three rooms with different audiences, so each
+ * row says who is in it. Private messages sit on their own tab so they don't get lost under the teams.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit) {
+fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit, onReports: () -> Unit = {}) {
     var channels by remember { mutableStateOf<List<Channel>>(emptyList()) }
+    var loaded by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var composing by remember { mutableStateOf(false) }
+    var privateTab by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             runCatching { vm.api.get<List<Channel>>("/channels") }
-                .onSuccess { channels = it; vm.unreadChat = it.sumOf { c -> c.unread }; error = null }
+                .onSuccess { channels = it; loaded = true; vm.unreadChat = it.sumOf { c -> c.unread }; error = null }
                 .onFailure { error = it.message }
             delay(10_000)
         }
     }
+    // Team rooms by team; an organization's coaches' channel is its own group.
+    val groups = channels.filter { it.kind != "direct" }.groupBy { it.teamId ?: "org:${it.teamName}" }.map { (id, list) ->
+        TeamGroup(id, list.first().teamName.orEmpty(), vm.teams.firstOrNull { it.id == id }?.color ?: "#1D5B3C", list.sortedBy { it.order })
+    }.sortedWith(compareByDescending<TeamGroup> { it.unread > 0 }.thenByDescending { it.latest })
+    val direct = channels.filter { it.kind == "direct" }.sortedByDescending { it.lastMessage?.createdAt.orEmpty() }
+    val teamUnread = groups.sumOf { it.unread }
+    val directUnread = direct.sumOf { it.unread }
+
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Chat", fontWeight = FontWeight.Bold) }, actions = {
-            IconButton(onClick = { composing = true }) { Icon(Icons.Filled.Add, "New message") }
+        TopAppBar(title = { Text("Chat") }, actions = {
+            TextButton(onClick = onReports) { Text("Reports") }
+            IconButton(onClick = { composing = true }) { Icon(Icons.Filled.Add, "New private message") }
         })
-        ErrorText(error)
-        LazyColumn {
-            channels.filter { it.kind != "direct" }.groupBy { it.teamName.orEmpty() }.forEach { (team, list) ->
-                item(key = "t-$team") { SectionLabel(team) }
-                items(list, key = { it.id }) { ChannelItem(it) { onOpen(it.id) } }
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            SegmentedButton(!privateTab, { privateTab = false }, SegmentedButtonDefaults.itemShape(0, 2)) {
+                Text(if (teamUnread > 0) "Team rooms · $teamUnread new" else "Team rooms", style = MaterialTheme.typography.labelMedium)
             }
-            val direct = channels.filter { it.kind == "direct" }
-            if (direct.isNotEmpty()) item(key = "dm") { SectionLabel("Direct messages") }
-            items(direct, key = { it.id }) { ChannelItem(it) { onOpen(it.id) } }
+            SegmentedButton(privateTab, { privateTab = true }, SegmentedButtonDefaults.itemShape(1, 2)) {
+                Text(if (directUnread > 0) "Private · $directUnread new" else "Private", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        ErrorText(error)
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            if (!privateTab) {
+                groups.forEach { g ->
+                    item(key = "h-${g.id}") { TeamHeader(g.name, g.color, g.unread) }
+                    item(key = "c-${g.id}") {
+                        RoomCard { g.channels.forEachIndexed { i, c -> if (i > 0) RowDivider(); ChannelItem(c) { onOpen(c.id) } } }
+                    }
+                }
+                if (loaded && groups.isEmpty()) item {
+                    Text("No team rooms yet. Join a team on the Me tab and its chat rooms appear here.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 32.dp))
+                }
+            } else {
+                item(key = "dm") {
+                    Column(Modifier.padding(top = 16.dp)) {
+                        RoomCard {
+                            direct.forEachIndexed { i, c -> if (i > 0) RowDivider(); ChannelItem(c) { onOpen(c.id) } }
+                            if (direct.isNotEmpty()) RowDivider()
+                            Row(Modifier.fillMaxWidth().clickable { composing = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.Create, null, tint = MaterialTheme.colorScheme.primary)
+                                Text("New private message", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(start = 12.dp))
+                            }
+                        }
+                        Text("Messages between you and people on your teams. When a player under 18 is in a conversation, their parents or guardians are always included.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
+                    }
+                }
+            }
         }
     }
-    if (composing) NewMessageDialog(vm, onDismiss = { composing = false }) { composing = false; onOpen(it.id) }
+    if (composing) NewMessageDialog(vm, onDismiss = { composing = false }) { composing = false; privateTab = true; onOpen(it.id) }
+}
+
+@Composable
+private fun TeamHeader(name: String, color: String, unread: Int) {
+    Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 5.dp, height = 22.dp).background(hex(color), RoundedCornerShape(2.dp)))
+        Text(name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (unread > 0) Text("$unread NEW", style = kicker(14), color = MaterialTheme.colorScheme.secondary)
+    }
+}
+
+@Composable
+private fun RoomCard(content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp))
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))) { content() }
+}
+
+@Composable
+private fun RowDivider() = HorizontalDivider(Modifier.padding(start = 64.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
+private fun KindIcon(kind: String, size: Int = 38) {
+    val tint = kindTint(kind)
+    Box(Modifier.size(size.dp).background(tint.copy(alpha = 0.15f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+        when (kind) {
+            "team" -> Text("#", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = tint)
+            else -> Icon(when (kind) { "announcements" -> Icons.Filled.Notifications; "parents" -> Icons.Filled.Home; else -> Icons.Filled.Email }, null,
+                tint = tint, modifier = Modifier.size(20.dp))
+        }
+    }
 }
 
 @Composable
 private fun ChannelItem(c: Channel, onClick: () -> Unit) {
-    val icon = when (c.kind) { "parents" -> Icons.Filled.Person; "announcements" -> Icons.Filled.Notifications; "direct" -> Icons.Filled.Email; else -> null }
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = { if (icon != null) Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) else Text("#", fontFamily = app.teamledger.android.ui.Display, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) },
-        headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = {
-            Column {
-                Text(
-                    c.lastMessage?.let { m -> (m.senderName?.substringBefore(' ')?.let { "$it: " } ?: "") + m.body } ?: "No messages yet",
-                    maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                if (c.hasGuardianCopy) Text("Guardian copied", style = MaterialTheme.typography.labelSmall)
+    val hot = c.unread > 0
+    val preview = c.lastMessage?.let { m -> (m.senderName?.substringBefore(' ')?.let { "$it: " } ?: "") + m.body } ?: "No messages yet"
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+        KindIcon(c.kind)
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(c.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                c.lastMessage?.let { Text(ago(it.createdAt), style = MaterialTheme.typography.labelSmall,
+                    color = if (hot) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-        },
-        trailingContent = {
-            Column(horizontalAlignment = Alignment.End) {
-                c.lastMessage?.let { Text(ago(it.createdAt), style = MaterialTheme.typography.labelSmall) }
-                if (c.unread > 0) Badge { Text("${c.unread}") }
+            if (c.kind != "direct") Text(c.audience, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else if (c.hasGuardianCopy) Text("Guardian included", style = MaterialTheme.typography.labelMedium, color = app.teamledger.android.ui.Maybe)
+            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(preview, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = if (hot) FontWeight.SemiBold else FontWeight.Normal,
+                    color = when { hot -> MaterialTheme.colorScheme.onSurface; c.lastMessage == null -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f); else -> MaterialTheme.colorScheme.onSurfaceVariant })
+                if (hot) Text("${c.unread}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondary,
+                    modifier = Modifier.padding(start = 8.dp).background(MaterialTheme.colorScheme.secondary, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 1.dp))
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -168,6 +285,8 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState()
+    var reporting by remember { mutableStateOf<Message?>(null) }
+    var reason by remember { mutableStateOf("") }
 
     suspend fun markRead() { messages.lastOrNull()?.let { runCatching { vm.api.call("POST", "/channels/$channelId/read", body("seq" to it.seq)) } } }
 
@@ -188,22 +307,36 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
             }
         }
     }
-    LaunchedEffect(messages.size) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.lastIndex) }
+    LaunchedEffect(messages.size) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.size) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        BackBar(channel?.title ?: "Chat", onBack)
-        channel?.let { c ->
-            val sub = when (c.kind) {
-                "team" -> "Everyone on the team, including players 13+"
-                "parents" -> "Parents, guardians and staff only"
-                "announcements" -> "Only coaches and managers can post"
-                else -> c.members?.joinToString { it.name.substringBefore(' ') + if (it.reason == "guardian_copy") " (guardian)" else "" }.orEmpty()
-            }
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
-        }
+        BackBar(channel?.name ?: "Chat", onBack)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(messages, key = { it.id }) { m -> Bubble(m, mine = m.senderId == vm.user?.id) }
+            channel?.let { c -> item(key = "intro") { RoomIntro(c) } }
+            itemsIndexed(messages, key = { _, m -> m.id }) { i, m ->
+                val prev = messages.getOrNull(i - 1)
+                if (prev == null || dayKey(prev.createdAt) != dayKey(m.createdAt)) DayDivider(m.createdAt)
+                val mine = m.senderId == vm.user?.id
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    Box(Modifier.combinedClickable(onClick = {}, onLongClick = { if (!m.system && !m.deleted) menu = true })) {
+                        Bubble(m, mine = mine, continued = prev != null && !prev.system && prev.senderId == m.senderId && dayKey(prev.createdAt) == dayKey(m.createdAt))
+                    }
+                    DropdownMenu(menu, { menu = false }) {
+                        if (mine && channel?.minors != true) DropdownMenuItem(text = { Text("Remove") }, onClick = {
+                            menu = false
+                            scope.launch {
+                                runCatching { vm.api.call("DELETE", "/messages/${m.id}") }
+                                    .onSuccess { messages = messages.map { x -> if (x.id == m.id) x.copy(body = "", deleted = true) else x } }
+                                    .onFailure { error = it.message }
+                            }
+                        })
+                        if (mine && channel?.minors == true) DropdownMenuItem(text = { Text("Messages can't be removed where players under 18 are in the conversation.") }, onClick = { menu = false })
+                        if (!mine) DropdownMenuItem(text = { Text("Report") }, onClick = { menu = false; reporting = m })
+                    }
+                }
+            }
         }
         ErrorText(error)
         if (channel?.canPost == true) {
@@ -226,24 +359,88 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
             )
         }
     }
+    reporting?.let { m ->
+        AlertDialog(
+            onDismissRequest = { reporting = null },
+            title = { Text("Report this message") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("It goes to the people responsible for this conversation: the team's coaches, the league, or a player's parents.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(reason, { reason = it }, label = { Text("What's wrong?") })
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = reason.isNotBlank(), onClick = {
+                    scope.launch { runCatching { vm.api.call("POST", "/messages/${m.id}/report", body("reason" to reason)) }.onFailure { error = it.message }; reporting = null; reason = "" }
+                }) { Text("Report") }
+            },
+            dismissButton = { TextButton(onClick = { reporting = null }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** The first thing in every room: who can read it and who can post, so nobody has to guess. */
+@Composable
+private fun RoomIntro(c: Channel) {
+    val who = when (c.kind) {
+        "team" -> "Everyone on the team, including players 13+"
+        "parents" -> "Parents, guardians and coaches. No players."
+        "announcements" -> "Everyone on the team, including players 13+. Coaches and managers post."
+        "org" -> "Coaches and staff across the organization's leagues"
+        else -> c.members?.joinToString { it.name.substringBefore(' ') + if (it.reason == "guardian_copy") " (guardian)" else "" }.orEmpty()
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)).padding(12.dp)) {
+        KindIcon(c.kind, size = 34)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text((if (c.kind == "direct") "Private conversation" else "Who's in this room").uppercase(), style = kicker(13), color = kindTint(c.kind))
+            c.teamName?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(who, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 2.dp))
+            if (c.kind != "direct") Text(if (c.canPost) "You can post here." else "You can read this room but not post in it.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            c.notice?.let { Text("🛡 $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
+        }
+    }
 }
 
 @Composable
-private fun Bubble(m: Message, mine: Boolean) {
+private fun DayDivider(iso: String) {
+    val d = java.time.Instant.parse(iso).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+    val today = java.time.LocalDate.now()
+    val label = when (d) { today -> "Today"; today.minusDays(1) -> "Yesterday"; else -> dayOf(iso) }
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+        Text(label.uppercase(), style = kicker(13), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp))
+        HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+private fun Bubble(m: Message, mine: Boolean, continued: Boolean) {
     if (m.system) {
-        Text(m.body, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)).padding(8.dp))
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(m.body, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp))
+        }
         return
     }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
-        if (!mine) m.senderName?.let { Text(it, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold) }
+    Column(Modifier.fillMaxWidth().padding(top = if (continued) 0.dp else 6.dp), horizontalAlignment = if (mine) Alignment.End else Alignment.Start) {
+        if (!mine && !continued) m.senderName?.let {
+            Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
+        }
         Text(
-            m.body,
+            if (m.deleted) "Message removed" else m.body,
+            fontStyle = if (m.deleted) androidx.compose.ui.text.font.FontStyle.Italic else null,
+            style = MaterialTheme.typography.bodyLarge,
             color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.widthIn(max = 300.dp)
-                .background(if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .background(if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp))
+                .then(if (mine) Modifier else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)))
+                .padding(horizontal = 13.dp, vertical = 9.dp),
         )
-        Text(timeOf(m.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        Text(timeOf(m.createdAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
     }
 }

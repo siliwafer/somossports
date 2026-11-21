@@ -39,6 +39,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var unreadChat by mutableIntStateOf(0)
     /** A screen to open, from a tapped notification: "event/ID" or "chat/ID". */
     var pendingRoute by mutableStateOf<String?>(null)
+    /** Parent, player, coach, ref, organizer; the setup checklist; organizations for organizer mode. */
+    var roles by mutableStateOf<app.teamledger.android.data.MyRoles?>(null)
+    private val prefs = app.getSharedPreferences("teamledger", android.content.Context.MODE_PRIVATE)
+    /** Organizer mode: Today and Schedule show this organization instead of your own day. Empty for your own view. */
+    var orgMode by mutableStateOf(prefs.getString("orgMode", "") ?: "")
+        private set
+    fun chooseOrgMode(id: String) { orgMode = id; prefs.edit().putString("orgMode", id).apply() }
+    suspend fun refreshRoles() {
+        runCatching { api.get<app.teamledger.android.data.MyRoles>("/me/roles") }.getOrNull()?.let { r ->
+            roles = r
+            if (orgMode.isNotEmpty() && r.orgs.none { it.id == orgMode }) chooseOrgMode("")
+        }
+    }
 
     val api get() = Api(server, token)
     val signedIn get() = token != null && user != null
@@ -86,6 +99,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         household = h
         teams = t
         user = me.user
+        viewModelScope.launch { refreshRoles() }
         viewModelScope.launch { refreshBadges() }
         viewModelScope.launch { registerPush() }
     }
@@ -130,6 +144,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A page on the web app, e.g. the password reset or privacy policy. */
     fun webUrl(path: String) = server.trimEnd('/') + "/" + path
 
+    /** A media or API path from the server ("/media/…", "/api/v1/…") as a full URL. */
+    fun absolute(path: String) = if (path.startsWith("http")) path else server.trimEnd('/') + path
+
+    /** Save a clip to Downloads with the system download manager (it carries the session). */
+    fun downloadClip(context: android.content.Context, clip: app.teamledger.android.data.Clip): Boolean {
+        val path = clip.downloadUrl ?: return false
+        val req = android.app.DownloadManager.Request(android.net.Uri.parse(absolute(path)))
+            .setTitle(clip.title ?: "TeamLedger clip")
+            .setMimeType("video/mp4")
+            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "${(clip.title ?: "clip").replace(Regex("[^\\w -]"), "")}-${clip.id}.mp4")
+        token?.let { req.addRequestHeader("authorization", "Bearer $it") }
+        (context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager).enqueue(req)
+        return true
+    }
+
     suspend fun resendVerification() { api.call("POST", "/auth/verification") }
 
     /** Signs out every other device; this one stays signed in. */
@@ -153,6 +183,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         user = null
         household = null
         teams = emptyList()
+        roles = null
+        chooseOrgMode("")
         session.saveToken(null)
         instantSync.disable()
     }

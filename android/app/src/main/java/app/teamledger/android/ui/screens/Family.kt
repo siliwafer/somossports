@@ -55,7 +55,7 @@ private val swatches = listOf("#e11d48", "#2563eb", "#16a34a", "#d97706", "#7c3a
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FamilyScreen(vm: AppViewModel) {
+fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit) {
     val h = vm.household
     var error by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -69,7 +69,7 @@ fun FamilyScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(h?.name ?: "Family", fontWeight = FontWeight.Bold) })
+        app.teamledger.android.ui.components.BackBar(h?.name ?: "Family", onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(error)
             SectionLabel("Kids")

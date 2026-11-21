@@ -15,6 +15,6 @@
 
 <style>
 	.logo { display: inline-flex; align-items: center; gap: 10px; }
-	.word { font-family: var(--display); font-size: 1.45em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1; padding-top: 0.12em; }
+	.word { font-family: var(--display); font-size: 1.45em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1; }
 	.word b { color: var(--accent); font-weight: 700; }
 </style>

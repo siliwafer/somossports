@@ -21,6 +21,9 @@ struct EventFormView: View {
     @State private var error: String?
     @State private var busy = false
 
+    /// The chosen team's sport, so a swim team schedules a "Meet" rather than a "Game".
+    private var sport: String { existing?.sport ?? teams.first { $0.id == teamId }?.sport ?? "" }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -30,11 +33,11 @@ struct EventFormView: View {
                     }
                 }
                 Picker("Type", selection: $type) {
-                    ForEach(EventType.allCases, id: \.self) { Text($0.label).tag($0) }
+                    ForEach(EventType.allCases, id: \.self) { Text($0.label(for: sport)).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 if type == .game {
-                    TextField("Opponent", text: $opponent)
+                    TextField(Sport.of(sport).solo ? "Opponent or meet name (optional)" : "Opponent", text: $opponent)
                     Picker("Home or away", selection: $homeAway) {
                         Text("Home").tag("home"); Text("Away").tag("away"); Text("Neutral").tag("neutral")
                     }

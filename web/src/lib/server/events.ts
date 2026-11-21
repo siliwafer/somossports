@@ -11,9 +11,11 @@ import {
 	playerRow,
 	requireScheduleManager,
 	requireTeamAccess,
+	teamAccess,
 	visibleTeamIds
 } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
+import { sport } from '../sports.ts';
 import type { EventDetail, EventType, Ride, RsvpRow, RsvpStatus, TeamEvent } from '../types.ts';
 
 export interface EventRow {
@@ -37,6 +39,7 @@ export interface EventRow {
 	team_name: string;
 	team_color: string;
 	sport: string;
+	match_id?: string | null;
 }
 
 const EVENT_SELECT = `SELECT e.*, t.name team_name, t.color team_color, t.sport
@@ -56,11 +59,11 @@ function joinNames(names: string[]) {
  * `who` is the kid(s) this copy of the event is for; staff views use the team name.
  */
 export function displayTitle(e: Pick<EventRow, 'type' | 'title' | 'opponent' | 'home_away' | 'sport' | 'team_name' | 'status'>, who: string[]) {
-	const prefix = who.length ? `${joinNames(who)} – ${cap(e.sport)}` : e.team_name;
+	const prefix = who.length ? `${joinNames(who)} – ${sport(e.sport).label}` : e.team_name;
 	let body: string;
 	if (e.type === 'game') {
 		const ha = e.home_away === 'away' ? ' (Away)' : e.home_away === 'home' ? ' (Home)' : '';
-		body = e.opponent ? ` vs. ${e.opponent}${ha}` : ` game${ha}`;
+		body = e.opponent ? ` vs. ${e.opponent}${ha}` : e.title ? `: ${e.title}${ha}` : ` ${sport(e.sport).game.toLowerCase()}${ha}`;
 	} else if (e.type === 'practice') {
 		body = e.title ? `: ${e.title}` : ' practice';
 	} else {
@@ -204,8 +207,33 @@ export async function listEvents(user: SessionUser, opts: ListOptions = {}): Pro
 		}
 	}
 
+	// Games your players were accepted to sub in (other teams' events).
+	const mineIds = await myPlayerIds(user);
+	const subRows = mineIds.length && scope !== 'team'
+		? await all<EventRow & { player_id: string }>(
+				`${EVENT_SELECT.replace('SELECT e.*', 'SELECT e.*, o.player_id')}
+				 JOIN sub_requests sr ON sr.event_id = e.id JOIN sub_offers o ON o.request_id = sr.id
+				 WHERE o.status = 'accepted' AND o.player_id IN (${inList(mineIds)}) AND e.ends_at >= ? AND e.starts_at <= ?`,
+				...mineIds,
+				from,
+				to
+			)
+		: [];
+	const subDtos: TeamEvent[] = [];
+	for (const r of subRows) {
+		if (scope === 'player' && r.player_id !== opts.scopeId) continue;
+		if (byId.has(r.id)) continue;
+		const p = await get<PlayerLite>('SELECT id, first_name, color, household_id FROM players WHERE id = ?', r.player_id);
+		const existing = subDtos.find((d) => d.id === r.id);
+		if (existing && p) {
+			existing.players.push({ id: p.id, firstName: p.first_name, color: p.color, rsvp: null, canRsvp: false });
+			continue;
+		}
+		subDtos.push({ ...toDto(user, r, p ? [p] : [], rsvps, [], false), asSub: true });
+	}
+
 	const want = new Set(teamIds);
-	return dtos.filter((d) => {
+	return [...dtos.filter((d) => {
 		if (!want.has(d.teamId)) return false;
 		if (!opts.includeCancelled && d.status === 'cancelled' && scope === 'mine') return false;
 		if (scope === 'player') return d.players.some((p) => p.id === opts.scopeId);
@@ -221,7 +249,7 @@ export async function listEvents(user: SessionUser, opts: ListOptions = {}): Pro
 			return { ...d, players: p, displayTitle: displayTitle(row, p.map((x) => x.firstName)) };
 		}
 		return d;
-	});
+	}), ...subDtos].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
 function toDto(
@@ -262,6 +290,7 @@ function toDto(
 		conflicts: [],
 		drivers,
 		canManage,
+		matchId: e.match_id ?? null,
 		updatedAt: e.updated_at
 	};
 }
@@ -270,11 +299,37 @@ export function eventRow(eventId: string) {
 	return get<EventRow>(`${EVENT_SELECT} WHERE e.id = ?`, eventId);
 }
 
-async function requireEvent(user: SessionUser, eventId: string) {
+export async function requireEvent(user: SessionUser, eventId: string) {
 	const e = typeof eventId === 'string' ? await eventRow(eventId) : undefined;
 	if (!e) throw notFound('Event not found');
-	await requireTeamAccess(user, e.team_id);
+	if (!(await teamAccess(user, e.team_id)) && !(await guestAccess(user, e))) throw notFound('Event not found');
 	return e;
+}
+
+/** Players of yours accepted as subs for this event. */
+export async function subPlayersOn(user: SessionUser, eventId: string): Promise<PlayerLite[]> {
+	const mine = await myPlayerIds(user);
+	if (!mine.length) return [];
+	return all<PlayerLite>(
+		`SELECT p.id, p.first_name, p.color, p.household_id FROM sub_offers o JOIN sub_requests r ON r.id = o.request_id
+		 JOIN players p ON p.id = o.player_id
+		 WHERE r.event_id = ? AND o.status = 'accepted' AND o.player_id IN (${inList(mine)})`,
+		eventId,
+		...mine
+	);
+}
+
+/** Someone not on the team who may still see this event: a ref on it, or a family whose player subs in. */
+export async function guestAccess(user: SessionUser, e: { id: string; match_id?: string | null }) {
+	const ref = await get(
+		`SELECT 1 FROM ref_assignments WHERE ref_user_id = ? AND status IN ('requested','accepted','assigned')
+		 AND (event_id = ? OR (match_id IS NOT NULL AND match_id = ?))`,
+		user.id,
+		e.id,
+		e.match_id ?? null
+	);
+	if (ref) return 'ref' as const;
+	return (await subPlayersOn(user, e.id)).length ? ('sub' as const) : null;
 }
 
 export async function eventDetail(user: SessionUser, eventId: string): Promise<EventDetail> {
@@ -288,7 +343,7 @@ export async function eventDetail(user: SessionUser, eventId: string): Promise<E
 	const isStaff = await canManageSchedule(user, e.team_id);
 	const base =
 		list.find((x) => x.id === eventId) ??
-		toDto(user, e, (await myPlayersByTeam(user)).get(e.team_id) ?? [], new Map(), [], isStaff);
+		toDto(user, e, (await myPlayersByTeam(user)).get(e.team_id) ?? (await subPlayersOn(user, eventId)), new Map(), [], isStaff);
 	const mine = new Set(await myPlayerIds(user));
 
 	const rsvps = (await all<{
@@ -366,12 +421,22 @@ const iso = (v: string | null | undefined) => (v ? new Date(v).toISOString() : n
 export async function createEvent(user: SessionUser, teamId: string, input: EventInput) {
 	await requireScheduleManager(user, teamId);
 	validate(input);
+	const eventId = await insertEvent(teamId, input, user.id);
+	return eventDetail(user, eventId);
+}
+
+/**
+ * Put an event on a team's schedule and tell the team. Used by coaches (via
+ * createEvent) and by organizations scheduling league games (matchId set).
+ */
+export async function insertEvent(teamId: string, input: EventInput, byUserId: string | null, opts: { matchId?: string } = {}) {
+	validate(input);
 	const eventId = id('evt');
 	const ts = now();
 	await run(
 		`INSERT INTO events (id, team_id, type, title, opponent, home_away, starts_at, ends_at, arrive_at,
-		  location_name, address, notes, created_by, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		  location_name, address, notes, created_by, created_at, updated_at, match_id)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		eventId,
 		teamId,
 		input.type,
@@ -384,17 +449,18 @@ export async function createEvent(user: SessionUser, teamId: string, input: Even
 		input.locationName ?? null,
 		input.address ?? null,
 		input.notes ?? null,
-		user.id,
+		byUserId,
 		ts,
-		ts
+		ts,
+		opts.matchId ?? null
 	);
 	const e = (await eventRow(eventId))!;
 	await notify(
 		await teamAudience(teamId),
 		{ kind: 'event_created', title: `New on ${e.team_name}'s schedule`, body: `${displayTitle(e, [])} · ${whenText(e)}`, eventId },
-		{ except: user.id }
+		{ except: byUserId ?? undefined }
 	);
-	return eventDetail(user, eventId);
+	return eventId;
 }
 
 export async function updateEvent(user: SessionUser, eventId: string, input: Partial<EventInput>) {

@@ -7,7 +7,7 @@ export type Tier = 'child' | 'teen' | 'adult';
 export type EventType = 'game' | 'practice' | 'tournament' | 'event';
 export type RsvpStatus = 'yes' | 'no' | 'maybe';
 export type FeedScope = 'household' | 'player' | 'team' | 'mine';
-export type ChannelKind = 'team' | 'parents' | 'announcements' | 'direct';
+export type ChannelKind = 'team' | 'parents' | 'announcements' | 'direct' | 'org';
 
 export interface User {
 	id: string;
@@ -66,6 +66,8 @@ export interface TeamSummary {
 	canManage: boolean;
 	myPlayerIds: string[];
 	rosterCount: number;
+	/** Open join requests from Discover; counted only for coaches and club directors. */
+	pendingRequests: number;
 }
 
 export interface RosterEntry {
@@ -78,7 +80,16 @@ export interface RosterEntry {
 	guardians: { id: string; name: string }[];
 }
 
-export interface Team extends TeamSummary {
+export interface Listing {
+	listed: boolean;
+	recruiting: boolean;
+	level: 'rec' | 'club' | 'school' | 'adult';
+	gender: 'coed' | 'girls' | 'boys' | null;
+	city: string | null;
+	about: string | null;
+}
+
+export interface Team extends TeamSummary, Listing {
 	timezone: string;
 	roster: RosterEntry[];
 	staff: { userId: string; name: string; role: 'coach' | 'manager' }[];
@@ -123,6 +134,10 @@ export interface TeamEvent {
 	conflicts: Conflict[];
 	drivers: string[];
 	canManage: boolean;
+	/** League game: the match this is one side of. */
+	matchId?: string | null;
+	/** One of your players is subbing in on another team's event. */
+	asSub?: boolean;
 	updatedAt: string;
 }
 
@@ -164,6 +179,10 @@ export interface Channel {
 	unread: number;
 	lastMessage: { body: string; senderName: string | null; createdAt: string } | null;
 	members: { id: string; name: string; reason: 'member' | 'guardian_copy' }[] | null;
+	/** Who else can read this, or why messages can't be deleted (players under 18 are in it). */
+	notice: string | null;
+	/** Players under 18 are in this conversation: messages can't be deleted. */
+	minors: boolean;
 }
 
 export interface Message {
@@ -174,6 +193,20 @@ export interface Message {
 	senderName: string | null;
 	body: string;
 	system: boolean;
+	createdAt: string;
+	/** Removed by the sender: the text is hidden from everyone. */
+	deleted?: boolean;
+}
+
+export interface MessageReport {
+	id: string;
+	messageId: string;
+	channelId: string;
+	channelName: string;
+	body: string;
+	senderName: string | null;
+	reporterName: string;
+	reason: string;
 	createdAt: string;
 }
 
@@ -205,4 +238,650 @@ export interface Contact {
 	name: string;
 	relation: string;
 	tier: Tier;
+}
+
+/** A team as Discover shows it: its own details, never its players. */
+export interface DiscoverTeam {
+	id: string;
+	name: string;
+	sport: string;
+	season: string;
+	ageGroup: string | null;
+	gender: Listing['gender'];
+	level: Listing['level'];
+	city: string | null;
+	about: string | null;
+	color: string;
+	clubName: string | null;
+	recruiting: boolean;
+	rosterCount: number;
+	coaches: string[];
+	/** Your players already on it. */
+	myPlayerIds: string[];
+	/** Your players' latest requests to join. */
+	requests: { playerId: string; status: JoinRequest['status'] }[];
+}
+
+export interface JoinRequest {
+	id: string;
+	teamId: string;
+	playerId: string;
+	playerName: string;
+	age: number;
+	requestedBy: string | null;
+	message: string | null;
+	status: 'pending' | 'accepted' | 'declined' | 'withdrawn';
+	createdAt: string;
+}
+
+// ---------- Organizations, leagues and brackets ----------
+
+export type OrgRole = 'admin' | 'scheduler' | 'ref_coordinator';
+export type DivisionGender = 'coed' | 'girls' | 'boys' | 'women' | 'men' | 'open';
+export type DivisionFormat = 'single_elim' | 'round_robin';
+
+export interface OrgSummary {
+	id: string;
+	name: string;
+	kind: 'rec_center' | 'league' | 'school' | 'club';
+	city: string | null;
+	about: string | null;
+	/** Your roles here; empty when you only follow it through a team. */
+	roles: OrgRole[];
+	leagueCount: number;
+}
+
+export interface DivisionTeam {
+	teamId: string;
+	name: string;
+	color: string;
+	status: 'pending' | 'accepted' | 'declined';
+	seed: number | null;
+	wins: number;
+	losses: number;
+	ties: number;
+	/** You coach this team (so you can withdraw it). */
+	mine: boolean;
+	/** Players outside the division's birthdate window. */
+	ineligible: number;
+	/** The league fee for this team, when there is one. */
+	fee: 'due' | 'paid' | 'waived' | null;
+}
+
+export interface MatchSide {
+	teamId: string | null;
+	name: string | null;
+	color: string | null;
+	score: number | null;
+}
+
+export interface Match {
+	id: string;
+	divisionId: string;
+	round: number;
+	slot: number;
+	/** "Final", "Semifinal", "Round 1"… */
+	roundName: string;
+	home: MatchSide;
+	away: MatchSide;
+	startsAt: string | null;
+	endsAt: string | null;
+	locationName: string | null;
+	address: string | null;
+	status: 'scheduled' | 'final' | 'cancelled';
+	winnerTeamId: string | null;
+	refs: { userId: string; name: string; role: string; status: string }[];
+}
+
+export interface Division {
+	id: string;
+	leagueId: string;
+	name: string;
+	ageGroup: string | null;
+	gender: DivisionGender;
+	format: DivisionFormat;
+	maxTeams: number | null;
+	teams: DivisionTeam[];
+	matches: Match[];
+	/** Bracket or schedule has been made. */
+	scheduled: boolean;
+	feeCents: number | null;
+	bornAfter: string | null;
+	bornBefore: string | null;
+	standings: Standing[];
+	freeAgents: number;
+}
+
+export interface League {
+	id: string;
+	orgId: string;
+	orgName: string;
+	name: string;
+	sport: string;
+	season: string;
+	registrationOpen: boolean;
+	divisions: Division[];
+	canManage: boolean;
+}
+
+export interface OrgDetail extends OrgSummary {
+	leagues: League[];
+	canManage: boolean;
+	isAdmin: boolean;
+	slug: string | null;
+	public: boolean;
+	staff: { userId: string; name: string; role: OrgRole }[];
+}
+
+// ---------- Referees ----------
+
+export interface RefProfile {
+	userId: string;
+	name: string;
+	sports: string[];
+	city: string | null;
+	bio: string | null;
+	available: boolean;
+}
+
+export interface RefGame {
+	assignmentId: string;
+	role: 'referee' | 'assistant' | 'scorekeeper';
+	status: 'requested' | 'accepted' | 'declined' | 'assigned' | 'cancelled';
+	assignedBy: string | null;
+	orgName: string | null;
+	note: string | null;
+	sport: string;
+	title: string;
+	startsAt: string;
+	endsAt: string;
+	locationName: string | null;
+	address: string | null;
+	mapsUrl: string | null;
+	teams: { id: string; name: string; color: string; coaches: string[]; roster: { firstName: string; lastName: string; jersey: string | null }[] }[];
+	otherRefs: { name: string; role: string }[];
+}
+
+// ---------- Subs ----------
+
+export interface SubOffer {
+	id: string;
+	playerId: string;
+	playerName: string;
+	age: number;
+	offeredBy: string | null;
+	message: string | null;
+	status: 'pending' | 'accepted' | 'declined' | 'withdrawn';
+	createdAt: string;
+}
+
+export interface SubRequest {
+	id: string;
+	eventId: string;
+	teamId: string;
+	teamName: string;
+	teamColor: string;
+	sport: string;
+	ageGroup: string | null;
+	gender: string | null;
+	city: string | null;
+	title: string;
+	startsAt: string;
+	endsAt: string;
+	locationName: string | null;
+	spots: number;
+	filled: number;
+	position: string | null;
+	note: string | null;
+	status: 'open' | 'filled' | 'cancelled';
+	/** Offers: every one for people on the team, only your own players' for everyone else. */
+	offers: SubOffer[];
+	/** You're on this team, so you can accept or decline offers. */
+	canDecide: boolean;
+}
+
+// ---------- Game video ----------
+
+export type MarkerKind = 'score' | 'penalty' | 'save' | 'foul' | 'substitution' | 'highlight' | 'note' | 'moment';
+
+export interface StreamMarker {
+	id: string;
+	atSeconds: number;
+	kind: MarkerKind;
+	label: string | null;
+	playerId: string | null;
+	playerName: string | null;
+	visibility: 'team' | 'family';
+	createdBy: string | null;
+	mine: boolean;
+}
+
+export interface Clip {
+	id: string;
+	streamId: string;
+	eventId: string;
+	startSeconds: number;
+	endSeconds: number;
+	title: string | null;
+	status: 'pending' | 'ready' | 'failed';
+	/** Play this (HLS or MP4) once ready. */
+	playbackUrl: string | null;
+	/** Save to the device. */
+	downloadUrl: string | null;
+	createdBy: string | null;
+	createdAt: string;
+}
+
+export interface Stream {
+	id: string;
+	eventId: string;
+	title: string | null;
+	startedBy: string | null;
+	status: 'live' | 'processing' | 'ready' | 'failed';
+	startedAt: string;
+	endedAt: string | null;
+	durationSeconds: number | null;
+	/** Live HLS while live, the recording once ready. */
+	playbackUrl: string | null;
+	/** Only for the person streaming. */
+	ingest: { rtmpUrl: string | null; streamKey: string | null; whipUrl: string | null } | null;
+	mine: boolean;
+	markers: StreamMarker[];
+	clips: Clip[];
+}
+
+export interface GameVideo {
+	eventId: string;
+	title: string;
+	teamId: string;
+	sport: string;
+	startsAt: string;
+	endsAt: string;
+	/** Now is within an hour of the event, so parents can go live. */
+	canGoLive: boolean;
+	/** Why going live isn't possible, if it isn't. */
+	goLiveReason: string | null;
+	canTag: boolean;
+	/** Streaming is configured on this server. */
+	streamingAvailable: boolean;
+	/** cloud: publish to Cloudflare (WHIP from browsers, RTMPS from apps). local: development ffmpeg (RTMP from apps, test pattern anywhere). */
+	provider: 'cloud' | 'local' | null;
+	streams: Stream[];
+	players: { id: string; firstName: string; mine: boolean }[];
+}
+
+export interface ProfilePost {
+	id: string;
+	userId: string;
+	userName: string;
+	caption: string | null;
+	visibility: 'family' | 'public';
+	clip: Clip;
+	eventTitle: string;
+	createdAt: string;
+	mine: boolean;
+}
+
+export interface Profile {
+	userId: string;
+	name: string;
+	householdName: string | null;
+	isRef: boolean;
+	posts: ProfilePost[];
+}
+
+// ---------- Today ----------
+
+export interface TodayEvent extends TeamEvent {
+	liveStreams: number;
+	recordings: number;
+	canGoLive: boolean;
+	/** You are a sub (guest) on this event. */
+	asSub: boolean;
+	score: LiveScore | null;
+}
+
+export interface Today {
+	date: string;
+	events: TodayEvent[];
+	refGames: RefGame[];
+	liveNow: { streamId: string; eventId: string; title: string; teamName: string; teamColor: string; startedBy: string | null; startedAt: string }[];
+	openSubRequests: number;
+	pending: { joinRequests: number; subOffers: number; refRequests: number; divisionRequests: number };
+	/** Everything waiting on you, newest-due first: RSVPs, payments, forms, requests. */
+	needs: NeedsAnswer[];
+	/** Your kids (and you, if you play), for the per-kid filter. */
+	kids: { id: string; firstName: string; color: string }[];
+}
+
+// ---------- Roles and onboarding ----------
+
+export type Role = 'parent' | 'player' | 'coach' | 'ref' | 'organizer';
+
+export interface MyRoles {
+	/** What the person picked when they joined. */
+	picked: Role[];
+	/** Picked, plus what they actually do (coaching a team makes you a coach, and so on). */
+	roles: Role[];
+	onboarded: boolean;
+	/** Organizations you can switch into organizer mode for. */
+	orgs: { id: string; name: string }[];
+	/** Your own player record, when you play yourself. */
+	selfPlayerId: string | null;
+	homeAddress: string | null;
+	setup: SetupStep[];
+}
+
+export interface SetupStep {
+	id: string;
+	role: Role;
+	title: string;
+	detail: string;
+	href: string;
+	done: boolean;
+}
+
+/** Something on Today waiting for this person. */
+export interface NeedsAnswer {
+	kind: 'rsvp' | 'payment' | 'form' | 'sub_offer' | 'join_request' | 'ref_request' | 'registration' | 'free_agent' | 'report';
+	id: string;
+	title: string;
+	detail: string;
+	/** Which kid it's about (for the per-kid filter). */
+	playerId: string | null;
+	playerName: string | null;
+	color: string | null;
+	eventId: string | null;
+	startsAt: string | null;
+	amountCents: number | null;
+	href: string;
+}
+
+export interface SubAvailability {
+	available: boolean;
+	playerId: string | null;
+	sports: string[];
+	positions: string | null;
+	city: string | null;
+	maxMiles: number | null;
+}
+
+export interface AvailableSub {
+	userId: string;
+	name: string;
+	playerId: string;
+	age: number;
+	sports: string[];
+	positions: string | null;
+	city: string | null;
+}
+
+export interface FreeAgent {
+	id: string;
+	divisionId: string;
+	divisionName: string;
+	leagueName: string;
+	orgName: string;
+	playerId: string;
+	playerName: string;
+	age: number;
+	positions: string | null;
+	note: string | null;
+	status: 'waiting' | 'placed' | 'withdrawn';
+	teamId: string | null;
+	teamName: string | null;
+	mine: boolean;
+	createdAt: string;
+}
+
+// ---------- Organizer mode ----------
+
+export interface OrgGame {
+	matchId: string;
+	divisionId: string;
+	divisionName: string;
+	leagueName: string;
+	sport: string;
+	round: number;
+	startsAt: string | null;
+	endsAt: string | null;
+	locationName: string | null;
+	address: string | null;
+	home: { teamId: string; name: string; color: string } | null;
+	away: { teamId: string; name: string; color: string } | null;
+	homeScore: number | null;
+	awayScore: number | null;
+	status: 'scheduled' | 'final' | 'cancelled';
+	refs: { name: string; status: string }[];
+	live: { home: number; away: number; period: string | null } | null;
+}
+
+export interface OrgToday {
+	org: { id: string; name: string; slug: string | null; public: boolean };
+	date: string;
+	games: OrgGame[];
+	scoresToEnter: OrgGame[];
+	needRefs: OrgGame[];
+	registrations: { divisionId: string; divisionName: string; leagueName: string; teamId: string; teamName: string; createdAt: string }[];
+	freeAgents: FreeAgent[];
+	unpaid: { count: number; cents: number };
+	channelId: string | null;
+}
+
+export interface OrgSchedule {
+	from: string;
+	to: string;
+	locations: string[];
+	games: OrgGame[];
+}
+
+// ---------- Payments ----------
+
+export type ChargeKind = 'registration' | 'dues' | 'expense';
+
+export interface PaymentLine {
+	id: string;
+	chargeId: string;
+	kind: ChargeKind;
+	title: string;
+	/** Who owes it: a family, or a team for a league fee. */
+	payer: string;
+	householdId: string | null;
+	teamId: string | null;
+	playerName: string | null;
+	amountCents: number;
+	status: 'due' | 'paid' | 'waived';
+	method: string | null;
+	paidAt: string | null;
+	dueAt: string | null;
+	from: string;
+	canPay: boolean;
+}
+
+export interface Charge {
+	id: string;
+	kind: ChargeKind;
+	title: string;
+	note: string | null;
+	amountCents: number;
+	dueAt: string | null;
+	teamId: string | null;
+	teamName: string | null;
+	orgId: string | null;
+	divisionId: string | null;
+	createdAt: string;
+	totals: { dueCents: number; paidCents: number; lines: number; paidLines: number };
+	lines: PaymentLine[];
+	canManage: boolean;
+}
+
+export interface MyPayments {
+	/** 'stripe' takes cards; 'test' marks payments paid without charging (development only); null means not set up. */
+	provider: 'stripe' | 'test' | null;
+	due: PaymentLine[];
+	paid: PaymentLine[];
+}
+
+// ---------- Live score and stats ----------
+
+export interface StatKind {
+	id: string;
+	label: string;
+	/** Points this adds to the score (0 for things like assists). */
+	points: number;
+}
+
+export interface LiveScore {
+	eventId: string;
+	us: number;
+	them: number;
+	period: string | null;
+	status: 'live' | 'final';
+	teamName: string;
+	opponent: string | null;
+	updatedAt: string;
+}
+
+export interface StatEntry {
+	id: string;
+	playerId: string | null;
+	playerName: string | null;
+	side: 'us' | 'them';
+	stat: string;
+	points: number;
+	period: string | null;
+	createdAt: string;
+}
+
+export interface GameSheet {
+	eventId: string;
+	sport: string;
+	score: LiveScore | null;
+	canKeep: boolean;
+	scorekeeper: { id: string; name: string } | null;
+	kinds: StatKind[];
+	periods: string[];
+	players: { id: string; firstName: string; lastName: string; jersey: string | null }[];
+	stats: StatEntry[];
+	recap: string | null;
+	/** Adults on the team the staff can hand the scorebook to. */
+	helpers: { id: string; name: string }[];
+}
+
+export interface TeamStats {
+	teamId: string;
+	record: { w: number; l: number; t: number };
+	kinds: StatKind[];
+	players: { playerId: string; name: string; jersey: string | null; games: number; points: number; totals: Record<string, number> }[];
+}
+
+export interface Standing {
+	teamId: string;
+	teamName: string;
+	played: number;
+	w: number;
+	l: number;
+	t: number;
+	pf: number;
+	pa: number;
+	diff: number;
+	pts: number;
+}
+
+// ---------- Forms ----------
+
+export interface FormField {
+	id: string;
+	label: string;
+	type: 'text' | 'longtext' | 'yesno' | 'date';
+	required: boolean;
+}
+
+export interface Form {
+	id: string;
+	kind: 'waiver' | 'medical' | 'custom';
+	title: string;
+	body: string | null;
+	fields: FormField[];
+	teamId: string | null;
+	leagueId: string | null;
+	/** "Bayside Thunder U12G" or "Winter Youth Basketball". */
+	from: string;
+	createdAt: string;
+	done: number;
+	total: number;
+	canManage: boolean;
+}
+
+export interface FormTodo {
+	form: Form;
+	playerId: string;
+	playerName: string;
+}
+
+export interface FormResponse {
+	id: string;
+	formId: string;
+	playerId: string;
+	playerName: string;
+	answers: Record<string, string>;
+	signedName: string;
+	signedBy: string | null;
+	signedAt: string;
+}
+
+export interface FormStatus {
+	form: Form;
+	players: { playerId: string; name: string; response: FormResponse | null }[];
+}
+
+export interface Eligibility {
+	bornAfter: string | null;
+	bornBefore: string | null;
+	ineligible: { playerId: string; name: string; birthdate: string }[];
+}
+
+// ---------- Public league pages ----------
+
+export interface PublicGame {
+	round: number;
+	startsAt: string | null;
+	locationName: string | null;
+	home: string | null;
+	away: string | null;
+	homeScore: number | null;
+	awayScore: number | null;
+	status: 'scheduled' | 'final' | 'cancelled';
+}
+
+export interface PublicDivision {
+	id: string;
+	name: string;
+	ageGroup: string | null;
+	gender: string;
+	format: 'single_elim' | 'round_robin';
+	teams: string[];
+	games: PublicGame[];
+	standings: Standing[];
+}
+
+export interface PublicOrg {
+	name: string;
+	city: string | null;
+	about: string | null;
+	slug: string;
+	leagues: { id: string; name: string; sport: string; season: string; registrationOpen: boolean; divisions: PublicDivision[] }[];
+}
+
+// ---------- Drive times ----------
+
+export interface DriveTime {
+	eventId: string;
+	minutes: number;
+	km: number;
+	/** When to leave to arrive by the arrive-by time (or the start). */
+	leaveAt: string;
+	arriveBy: string;
+	source: 'traffic' | 'estimate';
+	from: 'device' | 'home';
 }

@@ -117,7 +117,7 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(vm.household?.name?.removeSuffix(" family")?.let { "$it family" }?.uppercase() ?: "SCHEDULE") },
+            title = { Text(vm.household?.name?.removeSuffix(" family")?.let { "$it family" } ?: "Schedule") },
             actions = {
                 IconButton(onClick = onNotifications) {
                     BadgedBox(badge = { if (vm.unreadNotifications > 0) Badge { Text("${vm.unreadNotifications}") } }) {
@@ -147,8 +147,8 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
             LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (events.isEmpty()) item {
                     Text(
-                        if (vm.household?.players.isNullOrEmpty()) "Nothing scheduled yet. Add your kids on the Family tab, then join their teams with the coach's invite code."
-                        else "Nothing scheduled yet. Join a team with an invite code on the Teams tab.",
+                        if (vm.household?.players.isNullOrEmpty()) "Nothing scheduled yet. Add your kids on the Me tab, then join a team with the coach's invite code or find one near you."
+                        else "Nothing scheduled yet. On the Me tab, join a team with an invite code or find one near you.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp),
                     )
                 }
@@ -174,7 +174,7 @@ private fun Tally(boxes: List<Triple<Int, String, Boolean>>) {
         boxes.forEachIndexed { i, (n, label, hot) ->
             if (i > 0) Box(Modifier.width(1.5.dp).fillMaxHeight().background(rule))
             Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text("$n", fontFamily = Display, fontSize = 30.sp, lineHeight = 32.sp, color = if (hot) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface)
+                Text("$n", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 32.sp, color = if (hot) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface)
                 Text(label.uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
@@ -204,7 +204,7 @@ private fun DayHeader(iso: String) {
     val today = java.time.LocalDate.now()
     val rel = when (date) { today -> "Today"; today.plusDays(1) -> "Tomorrow"; else -> null }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)) {
-        Text((rel ?: date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE"))).uppercase(), fontFamily = Display, fontSize = 24.sp,
+        Text((rel ?: date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE"))).uppercase(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp,
             color = if (rel == "Today") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface)
         Text(date.format(java.time.format.DateTimeFormatter.ofPattern(if (rel != null) "EEE MMM d" else "MMM d")).uppercase(), style = kicker(16),
             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -227,7 +227,7 @@ fun EventCard(vm: AppViewModel, e: TeamEvent, onClick: () -> Unit, onChange: (Te
     ) {
         Column(Modifier.width(6.dp).fillMaxHeight()) { colors.forEach { Box(Modifier.weight(1f).fillMaxWidth().background(it)) } }
         Column(Modifier.width(86.dp).padding(start = 12.dp, top = 12.dp, end = 6.dp, bottom = 12.dp)) {
-            Text(clockOf(e.startsAt), fontFamily = Display, fontSize = 28.sp, lineHeight = 30.sp, maxLines = 1, softWrap = false,
+            Text(clockOf(e.startsAt), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 25.sp, lineHeight = 28.sp, maxLines = 1, softWrap = false,
                 color = if (e.isCancelled) muted else MaterialTheme.colorScheme.onSurface,
                 textDecoration = if (e.isCancelled) TextDecoration.LineThrough else null)
             Text(periodOf(e.startsAt).uppercase(), style = kicker(13), color = muted)
@@ -240,7 +240,7 @@ fun EventCard(vm: AppViewModel, e: TeamEvent, onClick: () -> Unit, onChange: (Te
         }
         Column(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(e.type.uppercase(), style = kicker(13), color = if (e.type == "game" || e.type == "tournament") MaterialTheme.colorScheme.secondary else muted)
+                Text((if (e.type == "game") app.teamledger.android.data.Sport.of(e.sport).game else e.type).uppercase(), style = kicker(13), color = if (e.type == "game" || e.type == "tournament") MaterialTheme.colorScheme.secondary else muted)
                 if (e.isCancelled) Pill("Cancelled", MaterialTheme.colorScheme.error)
                 if (e.conflicts.isNotEmpty()) Pill("Overlaps ${e.conflicts.size}", app.teamledger.android.ui.Maybe)
             }

@@ -7,7 +7,23 @@ export type NotificationKind =
 	| 'weather'
 	| 'chat'
 	| 'ride'
-	| 'rsvp_reminder';
+	| 'rsvp_reminder'
+	| 'join_request'
+	| 'join_decision'
+	| 'live'
+	| 'video_ready'
+	| 'sub_request'
+	| 'sub_offer'
+	| 'sub_decision'
+	| 'ref_request'
+	| 'ref_assignment'
+	| 'league'
+	| 'safety'
+	| 'payment'
+	| 'score'
+	| 'form'
+	| 'free_agent'
+	| 'leave';
 
 /** Everyone connected to a team: staff, guardians of rostered players, player logins. */
 export async function teamAudience(teamId: string): Promise<string[]> {

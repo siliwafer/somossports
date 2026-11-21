@@ -1,0 +1,178 @@
+import SwiftUI
+
+/// What your family owes and has paid (and league fees for teams you coach).
+/// Paying opens Stripe Checkout in the browser.
+struct PaymentsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var phase
+    @State private var p: MyPayments?
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            if let p {
+                if p.provider == "test" { Text("Development server: paying marks it paid without charging a card.").font(.barlow(.caption)).foregroundStyle(.secondary).listRowBackground(Color.clear) }
+                if p.provider == nil { Text("Card payments aren't set up on this server yet. Your coach or league can mark cash or checks as paid.").font(.barlow(.caption)).foregroundStyle(.secondary).listRowBackground(Color.clear) }
+                Section {
+                    ForEach(p.due) { l in
+                        LineRow(line: l) {
+                            if l.canPay && p.provider != nil { Button("Pay") { pay(l) }.buttonStyle(.borderedProminent) }
+                        }
+                    }
+                    if p.due.isEmpty { Text("Nothing due. You're all paid up.").foregroundStyle(.secondary) }
+                } header: { SectionHeading("Due") }
+                .listRowBackground(Theme.card)
+                if !p.paid.isEmpty {
+                    Section {
+                        ForEach(p.paid) { l in LineRow(line: l) { EmptyView() } }
+                    } header: { SectionHeading("History") }
+                    .listRowBackground(Theme.card)
+                }
+            } else if error == nil {
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            }
+            ErrorBanner(message: error).listRowBackground(Color.clear)
+        }
+        .navigationTitle("Payments")
+        .task { await load() }
+        .refreshable { await load() }
+        // Back from the browser: check whether it went through.
+        .onChange(of: phase) { _, now in if now == .active { Task { await load() } } }
+    }
+
+    private func load() async {
+        do { p = try await model.api.get("/payments"); error = nil } catch is CancellationError {} catch { self.error = error.localizedDescription }
+    }
+
+    private func pay(_ l: PaymentLine) {
+        Task {
+            do {
+                let c: CheckoutURL = try await model.api.send("POST", "/payments/\(l.id)/checkout")
+                if let url = model.absolute(c.url) { openURL(url) }
+                await load()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct LineRow<Trailing: View>: View {
+    let line: PaymentLine
+    @ViewBuilder let trailing: () -> Trailing
+    var body: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(line.title)\(line.playerName.map { " · \($0)" } ?? "")").font(.barlow(.body, .semibold))
+                Text(detail).font(.barlow(.caption)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(money(line.amountCents)).font(Theme.display(18, relativeTo: .headline)).monospacedDigit().foregroundStyle(line.status == "waived" ? .secondary : .primary)
+            trailing()
+        }
+    }
+    private var detail: String {
+        var parts = [line.from]
+        if line.teamId != nil { parts.append(line.payer) }
+        switch line.status {
+        case "paid": parts.append("paid\(line.method == "cash" ? " in cash or check" : "") \(line.paidAt?.formatted(date: .abbreviated, time: .omitted) ?? "")")
+        case "waived": parts.append("waived")
+        default: if let d = line.dueAt { parts.append("due \(d.formatted(date: .abbreviated, time: .omitted))") }
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// Fill in and sign a form for one of your players; staff see who's done.
+struct FormFillView: View {
+    @Environment(AppModel.self) private var model
+    let formId: String
+    @State var playerId: String?
+    @State private var form: TLForm?
+    @State private var todos: [FormTodo] = []
+    @State private var status: FormStatus?
+    @State private var answers: [String: String] = [:]
+    @State private var signed = ""
+    @State private var done = false
+    @State private var error: String?
+
+    var body: some View {
+        Form {
+            if let form {
+                Section { Text(form.from).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                if !todos.isEmpty {
+                    if todos.count > 1 {
+                        Picker("For", selection: Binding(get: { playerId ?? todos[0].playerId }, set: { playerId = $0 })) {
+                            ForEach(todos) { Text($0.playerName).tag($0.playerId) }
+                        }
+                    }
+                    if let body = form.body { Section { Text(body).font(.barlow(.callout)) } }
+                    Section {
+                        ForEach(form.fields) { f in field(f) }
+                        TextField("Type your full name to sign", text: $signed).textContentType(.name)
+                    } footer: {
+                        Text("Signing for \(who). Your name, the date and time are recorded.").font(.barlow(.footnote))
+                    }
+                    Button("Sign and submit") { submit() }.font(.barlow(.body, .bold))
+                } else if done {
+                    Label("Signed. Thank you.", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.going)
+                }
+                if let status {
+                    Section {
+                        ForEach(status.players) { p in
+                            DisclosureGroup {
+                                if let r = p.response {
+                                    ForEach(form.fields) { f in
+                                        if let a = r.answers[f.id] { LabeledContent(f.label, value: a).font(.barlow(.caption)) }
+                                    }
+                                    LabeledContent("Signed", value: "\(r.signedName), \(r.signedAt.formatted(date: .abbreviated, time: .shortened))").font(.barlow(.caption))
+                                } else { Text("Not filled in yet").font(.barlow(.caption)).foregroundStyle(.secondary) }
+                            } label: {
+                                HStack { Text(p.name); Spacer(); Text(p.response == nil ? "Missing" : "Signed").font(.barlow(.caption, .bold)).foregroundStyle(p.response == nil ? Theme.cone : Theme.going) }
+                            }
+                        }
+                    } header: { Text("Responses \(form.done)/\(form.total)") }
+                }
+            }
+            ErrorBanner(message: error)
+        }
+        .navigationTitle(form?.title ?? "Form")
+        .task { await load() }
+    }
+
+    private var who: String { todos.first { $0.playerId == (playerId ?? todos.first?.playerId) }?.playerName ?? "" }
+
+    @ViewBuilder private func field(_ f: FormField) -> some View {
+        let b = Binding(get: { answers[f.id] ?? "" }, set: { answers[f.id] = $0 })
+        switch f.type {
+        case "longtext": TextField(f.label + (f.required ? " *" : ""), text: b, axis: .vertical).lineLimit(2...5)
+        case "yesno": Picker(f.label, selection: b) { Text("Choose").tag(""); Text("Yes").tag("yes"); Text("No").tag("no") }
+        default: TextField(f.label + (f.required ? " *" : ""), text: b)
+        }
+    }
+
+    private func load() async {
+        do {
+            form = try await model.api.get("/forms/\(formId)")
+            let all: [FormTodo] = try await model.api.get("/forms/todo")
+            todos = all.filter { $0.form.id == formId }
+            if playerId == nil || !todos.contains(where: { $0.playerId == playerId }) { playerId = todos.first?.playerId }
+            if form?.canManage == true { status = try await model.api.get("/forms/\(formId)/responses") }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func submit() {
+        guard let pid = playerId ?? todos.first?.playerId else { return }
+        Task {
+            do {
+                var body: JSONBody = ["playerId": .string(pid), "signedName": .string(signed)]
+                body["answers"] = .object(answers.mapValues { .string($0) })
+                try await model.api.send("POST", "/forms/\(formId)/responses", body: body)
+                done = true
+                answers = [:]
+                todos.removeAll { $0.playerId == pid }
+                playerId = todos.first?.playerId
+                error = nil
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}

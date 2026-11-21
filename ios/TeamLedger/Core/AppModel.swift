@@ -17,16 +17,29 @@ final class AppModel {
     var unreadChat = 0
     var pushToken: String?
     /// The selected tab, and a screen to open there (from a tapped notification).
-    var selectedTab: AppTab = .schedule
+    var selectedTab: AppTab = .today
     var pendingEventId: String?
     var pendingChannelId: String?
+    /// Parent, player, coach, ref, organizer; the setup checklist; organizations for organizer mode.
+    var roles: MyRoles?
+    /// Organizer mode: Today and Schedule show this organization instead of your own day. Empty for your own view.
+    var orgMode: String = UserDefaults.standard.string(forKey: "orgMode") ?? "" {
+        didSet { UserDefaults.standard.set(orgMode, forKey: "orgMode") }
+    }
+    var orgModeName: String? { roles?.orgs.first { $0.id == orgMode }?.name }
 
     var api: APIClient { APIClient(baseURL: serverURL, token: token) }
     var isSignedIn: Bool { token != nil && user != nil }
 
     init() {
         let saved = UserDefaults.standard.string(forKey: "serverURL")
-        let fallback = Bundle.main.object(forInfoDictionaryKey: "TLDefaultServerURL") as? String ?? "http://localhost:5173"
+        // The simulator talks to the Mac's dev server; a real iPhone uses the hosted development server.
+        #if targetEnvironment(simulator)
+        let key = "TLDefaultServerURL"
+        #else
+        let key = "TLDeviceServerURL"
+        #endif
+        let fallback = Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "http://localhost:5173"
         serverURL = URL(string: saved ?? fallback) ?? URL(string: fallback)!
         token = Keychain.read("session")
     }
@@ -77,7 +90,15 @@ final class AppModel {
             household = try? await api.get("/household")
         }
         teams = (try? await teamsTask) ?? []
+        await refreshRoles()
         await refreshBadges()
+    }
+
+    func refreshRoles() async {
+        if let r: MyRoles = try? await api.get("/me/roles") {
+            roles = r
+            if !orgMode.isEmpty && !r.orgs.contains(where: { $0.id == orgMode }) { orgMode = "" }
+        }
     }
 
     func refreshBadges() async {
@@ -90,6 +111,27 @@ final class AppModel {
     func updatePreferences(_ body: JSONBody) async throws {
         let me: MeResponse = try await api.send("PATCH", "/me", body: body)
         user = me.user
+    }
+
+    /// A media or API path from the server ("/media/…", "/api/v1/…") as a full URL.
+    func absolute(_ path: String) -> URL? {
+        if path.hasPrefix("http") { return URL(string: path) }
+        let base = serverURL.absoluteString.hasSuffix("/") ? String(serverURL.absoluteString.dropLast()) : serverURL.absoluteString
+        return URL(string: base + path)
+    }
+
+    /// Download a clip to a temporary file so it can be saved or shared.
+    func downloadClip(_ clip: Clip) async throws -> URL {
+        guard let path = clip.downloadUrl, let url = absolute(path) else { throw APIError(status: 0, code: "not_ready", message: "This clip isn't ready yet") }
+        var req = URLRequest(url: url)
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") }
+        let (file, response) = try await URLSession.shared.download(for: req)
+        guard ((response as? HTTPURLResponse)?.statusCode ?? 0) < 300 else { throw APIError(status: 0, code: "download", message: "Couldn't download the clip") }
+        let name = (clip.title ?? "clip").replacingOccurrences(of: "/", with: "-")
+        let dest = FileManager.default.temporaryDirectory.appending(path: "\(name)-\(clip.id).mp4")
+        try? FileManager.default.removeItem(at: dest)
+        try FileManager.default.moveItem(at: file, to: dest)
+        return dest
     }
 
     /// A page on the web app, e.g. the password reset or privacy policy.
@@ -124,6 +166,8 @@ final class AppModel {
         household = nil
         teams = []
         clubs = []
+        roles = nil
+        orgMode = ""
         Keychain.delete("session")
         InstantSync.shared.disable()
     }
@@ -155,7 +199,7 @@ final class AppModel {
 }
 
 enum AppTab: Hashable {
-    case schedule, chat, teams, family, settings
+    case today, schedule, chat, me
 }
 
 /// Minimal Keychain wrapper for the session token.

@@ -1,5 +1,5 @@
-import { api } from '#lib/client/api.ts';
-import type { TeamSummary } from '#lib/types.ts';
+import { redirect } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
 
-export const load: PageLoad = async ({ fetch }) => ({ teams: await api.get<TeamSummary[]>('/teams', fetch) });
+/** Teams moved to the Me page. */
+export const load: PageLoad = () => redirect(307, '/me');

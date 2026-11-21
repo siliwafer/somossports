@@ -95,13 +95,14 @@ nonisolated enum ISO8601 {
 
 /// Encodable dictionary with mixed JSON values, for request bodies.
 nonisolated enum JSONValue: Encodable, Sendable {
-    case string(String), int(Int), bool(Bool), null, array([JSONValue]), object([String: JSONValue]), date(Date)
+    case string(String), int(Int), double(Double), bool(Bool), null, array([JSONValue]), object([String: JSONValue]), date(Date)
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.singleValueContainer()
         switch self {
         case .string(let s): try c.encode(s)
         case .int(let i): try c.encode(i)
+        case .double(let d): try c.encode(d)
         case .bool(let b): try c.encode(b)
         case .null: try c.encodeNil()
         case .array(let a): try c.encode(a)

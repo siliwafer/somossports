@@ -13,6 +13,7 @@ struct TeamLedgerApp: App {
         WindowGroup {
             RootView()
                 .tint(Theme.pitch)
+                .font(.barlow(.body))
                 .environment(model)
                 .task {
                     delegate.model = model

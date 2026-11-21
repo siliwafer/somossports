@@ -3,7 +3,7 @@ import UIKit
 
 /// TeamLedger's look, shared with the web app: a match-day programme.
 /// Paper and ink, pitch green as the club colour, cone orange for "needs you now",
-/// and SF Compressed for anything you'd read from the touchline (titles, times, labels).
+/// Barlow for text, Barlow Semi Condensed for anything you'd read from the touchline (titles, times, labels).
 enum Theme {
     static let pitch = Color(light: 0x1D5B3C, dark: 0x7FC79C)
     static let cone = Color(light: 0xF0521C, dark: 0xFF7440)
@@ -14,28 +14,64 @@ enum Theme {
     static let going = Color(light: 0x1D6B3C, dark: 0x7FC79C)
     static let maybe = Color(light: 0xA3530A, dark: 0xF5B35C)
     static let out = Color(light: 0xB42318, dark: 0xFF8A7A)
+    /// Text on a solid pitch, cone or RSVP fill: paper in light mode, ink in dark mode where the fills turn pale.
+    static let onFill = Color(light: 0xFFFDF7, dark: 0x0F1311)
 
-    /// Bold compressed system face; `relativeTo` keeps it scaling with Dynamic Type.
+    /// Barlow Semi Condensed Bold; `relativeTo` keeps it scaling with Dynamic Type.
     static func display(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
-        .system(size: size, weight: .bold, design: .default).width(.compressed)
+        .custom("BarlowSemiCondensed-Bold", size: size, relativeTo: style)
     }
 
-    /// Large and inline navigation titles in the compressed face.
+    /// Navigation titles in Barlow Semi Condensed.
     static func applyNavigationBarFonts() {
-        let large = UIFont.systemFont(ofSize: 40, weight: .heavy, width: .compressed)
-        let inline = UIFont.systemFont(ofSize: 20, weight: .bold, width: .compressed)
+        let large = UIFont(name: "BarlowSemiCondensed-ExtraBold", size: 36) ?? .systemFont(ofSize: 34, weight: .heavy)
+        let inline = UIFont(name: "BarlowSemiCondensed-Bold", size: 19) ?? .systemFont(ofSize: 17, weight: .bold)
         let nav = UINavigationBar.appearance()
         nav.largeTitleTextAttributes = [.font: UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: large)]
         nav.titleTextAttributes = [.font: UIFontMetrics(forTextStyle: .headline).scaledFont(for: inline)]
+        let tab = UIFont(name: "Barlow-SemiBold", size: 11) ?? .systemFont(ofSize: 10, weight: .semibold)
+        UITabBarItem.appearance().setTitleTextAttributes([.font: tab], for: .normal)
+    }
+}
+
+extension Font {
+    /// Barlow at the size of a system text style, scaling with Dynamic Type.
+    /// Small styles run a point larger than SF because Barlow sets a little smaller.
+    static func barlow(_ style: Font.TextStyle, _ weight: Font.Weight = .regular) -> Font {
+        let size: CGFloat = switch style {
+        case .largeTitle: 34
+        case .title: 28
+        case .title2: 22
+        case .title3: 20
+        case .headline, .body: 17
+        case .callout: 16
+        case .subheadline: 15.5
+        case .footnote: 14
+        case .caption: 13
+        case .caption2: 12
+        default: 17
+        }
+        let w = style == .headline && weight == .regular ? .semibold : weight
+        let name = switch w {
+        case .medium: "Barlow-Medium"
+        case .semibold: "Barlow-SemiBold"
+        case .bold, .heavy, .black: "Barlow-Bold"
+        default: "Barlow-Regular"
+        }
+        return .custom(name, size: size, relativeTo: style)
     }
 }
 
 extension Color {
     init(light: UInt32, dark: UInt32) {
-        func ui(_ v: UInt32) -> UIColor {
-            UIColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
-        }
-        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
+        // SwiftUI can resolve colours on its background render thread, so the provider
+        // must not be tied to the main actor (the project's default isolation).
+        let lightColor = Self.uiColor(light), darkColor = Self.uiColor(dark)
+        self.init(uiColor: UIColor { @Sendable traits in traits.userInterfaceStyle == .dark ? darkColor : lightColor })
+    }
+
+    private nonisolated static func uiColor(_ v: UInt32) -> UIColor {
+        UIColor(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
     }
 }
 

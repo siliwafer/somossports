@@ -1,34 +1,97 @@
 import SwiftUI
 
+/// Chat is organised by team. Every team has the same three rooms, each with a different audience,
+/// so the list says who is in each room instead of repeating "Announcements / Team chat / Parents".
+/// Private messages live on their own tab so they don't get lost under the teams.
 struct ChatListView: View {
     @Environment(AppModel.self) private var model
     @State private var channels: [Channel] = []
     @State private var error: String?
     @State private var composing = false
     @State private var path = NavigationPath()
+    @State private var showing: Kind = .teams
+    @State private var loaded = false
 
-    private var teamGroups: [(String, [Channel])] {
-        let teams = channels.filter { $0.kind != .direct }
-        let names = teams.compactMap(\.teamName).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        return names.map { n in (n, teams.filter { $0.teamName == n }) }
+    enum Kind: Hashable { case teams, direct }
+
+    private struct TeamGroup: Identifiable {
+        let id: String
+        let name: String
+        let color: String
+        let channels: [Channel]
+        var unread: Int { channels.reduce(0) { $0 + $1.unread } }
+        var latest: Date { channels.compactMap(\.lastMessage?.createdAt).max() ?? .distantPast }
     }
+
+    /// Teams with unread messages first, then most recent activity.
+    private var teamGroups: [TeamGroup] {
+        let teamChannels = channels.filter { $0.kind != .direct }
+        let ids = teamChannels.compactMap(\.teamId).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        let groups: [TeamGroup] = ids.map { id in
+            let items: [Channel] = teamChannels.filter { $0.teamId == id }.sorted { $0.kind.order < $1.kind.order }
+            let color: String = model.teams.first(where: { $0.id == id })?.color ?? "#1D5B3C"
+            return TeamGroup(id: id, name: items.first?.teamName ?? "Team", color: color, channels: items)
+        }
+        return groups.sorted { a, b in
+            if (a.unread > 0) != (b.unread > 0) { return a.unread > 0 }
+            return a.latest > b.latest
+        }
+    }
+
+    private var direct: [Channel] {
+        channels.filter { $0.kind == .direct }.sorted { ($0.lastMessage?.createdAt ?? .distantPast) > ($1.lastMessage?.createdAt ?? .distantPast) }
+    }
+    private var directUnread: Int { direct.reduce(0) { $0 + $1.unread } }
+    private var teamUnread: Int { channels.filter { $0.kind != .direct }.reduce(0) { $0 + $1.unread } }
 
     var body: some View {
         NavigationStack(path: $path) {
             List {
-                ErrorBanner(message: error).listRowBackground(Color.clear)
-                ForEach(teamGroups, id: \.0) { team, items in
-                    Section(team) {
-                        ForEach(items) { c in NavigationLink(value: c) { ChannelRow(channel: c) } }
+                Section {
+                    Picker("Show", selection: $showing) {
+                        Text(teamUnread > 0 ? "Team rooms · \(teamUnread) new" : "Team rooms").tag(Kind.teams)
+                        Text(directUnread > 0 ? "Private · \(directUnread) new" : "Private").tag(Kind.direct)
                     }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    ErrorBanner(message: error).listRowBackground(Color.clear)
                 }
-                let direct = channels.filter { $0.kind == .direct }
-                if !direct.isEmpty {
-                    Section("Direct messages") {
-                        ForEach(direct) { c in NavigationLink(value: c) { ChannelRow(channel: c) } }
+                switch showing {
+                case .teams:
+                    ForEach(teamGroups) { g in
+                        Section {
+                            ForEach(g.channels) { c in
+                                NavigationLink(value: c) { ChannelRow(channel: c) }
+                                    .listRowBackground(Theme.card)
+                            }
+                        } header: {
+                            TeamHeader(name: g.name, color: g.color, unread: g.unread)
+                        }
+                    }
+                    if loaded && teamGroups.isEmpty && error == nil {
+                        ContentUnavailableView("No team rooms yet", systemImage: "person.3",
+                                               description: Text("Join a team on the Me tab and its chat rooms appear here."))
+                            .listRowBackground(Color.clear)
+                    }
+                case .direct:
+                    Section {
+                        ForEach(direct) { c in
+                            NavigationLink(value: c) { ChannelRow(channel: c) }
+                                .listRowBackground(Theme.card)
+                        }
+                        Button { composing = true } label: {
+                            Label("New private message", systemImage: "square.and.pencil").font(.barlow(.body, .semibold))
+                        }
+                        .listRowBackground(Theme.card)
+                    } footer: {
+                        Text("Messages between you and people on your teams. When a player under 18 is in a conversation, their parents or guardians are always included.")
+                            .font(.barlow(.footnote))
                     }
                 }
             }
+            .listSectionSpacing(18)
+            .paper()
             .navigationTitle("Chat")
             .navigationDestination(for: Channel.self) { ConversationView(channel: $0).paper() }
             .onChange(of: model.pendingChannelId, initial: true) { _, id in
@@ -36,12 +99,18 @@ struct ChatListView: View {
                 model.pendingChannelId = nil
                 Task {
                     if !channels.contains(where: { $0.id == id }) { await load() }
-                    if let c = channels.first(where: { $0.id == id }) { path = NavigationPath([c]) }
+                    if let c = channels.first(where: { $0.id == id }) {
+                        showing = c.kind == .direct ? .direct : .teams
+                        path = NavigationPath([c])
+                    }
                 }
             }
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink { ReportsView().paper() } label: { Image(systemName: "checkmark.shield") }.accessibilityLabel("Reported messages")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("New message", systemImage: "square.and.pencil") { composing = true }
+                    Button("New private message", systemImage: "square.and.pencil") { composing = true }
                 }
             }
             .task { await load() }
@@ -51,6 +120,7 @@ struct ChatListView: View {
                 NewMessageView { channel in
                     Task {
                         await load()
+                        showing = .direct
                         path.append(channel)
                     }
                 }
@@ -62,44 +132,117 @@ struct ChatListView: View {
         do {
             channels = try await model.api.get("/channels")
             model.unreadChat = channels.reduce(0) { $0 + $1.unread }
+            loaded = true
             error = nil
         } catch { self.error = error.localizedDescription }
     }
 }
 
+/// A team's name over its rooms, with its kit colour and how many unread messages it has.
+private struct TeamHeader: View {
+    let name: String
+    let color: String
+    let unread: Int
+    var body: some View {
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 2).fill(Color(hex: color)).frame(width: 5, height: 22)
+            Text(name).font(Theme.display(21, relativeTo: .title3)).foregroundStyle(Theme.rule)
+            Spacer()
+            if unread > 0 { Kicker("\(unread) new", color: Theme.cone, size: 14) }
+        }
+        .textCase(nil)
+        .padding(.leading, -4)
+    }
+}
+
+extension ChannelKind {
+    var order: Int {
+        switch self { case .org: -1; case .announcements: 0; case .team: 1; case .parents: 2; case .direct: 3 }
+    }
+    var symbol: String {
+        switch self {
+        case .team: "person.3.fill"
+        case .parents: "figure.2.and.child.holdinghands"
+        case .announcements: "megaphone.fill"
+        case .direct: "bubble.left.fill"
+        case .org: "trophy.fill"
+        }
+    }
+    /// Who is in the room and who can post: the thing the room name alone doesn't tell you.
+    var audience: String {
+        switch self {
+        case .announcements: "Coaches post · everyone reads"
+        case .team: "Players 13+, parents and coaches"
+        case .parents: "Parents and coaches only"
+        case .direct: "Private"
+        case .org: "Coaches and league staff"
+        }
+    }
+    var tint: Color {
+        switch self {
+        case .announcements: Theme.cone
+        case .team: Theme.pitch
+        case .parents: Color(light: 0x3B5BA5, dark: 0x8FA8E8)
+        case .direct: Theme.pitch
+        case .org: Theme.cone
+        }
+    }
+}
+
 struct ChannelRow: View {
     let channel: Channel
-    private var symbol: String {
-        switch channel.kind {
-        case .team: "number"
-        case .parents: "figure.2.and.child.holdinghands"
-        case .announcements: "megaphone"
-        case .direct: "bubble.left"
-        }
+
+    private var preview: String {
+        guard let m = channel.lastMessage else { return "No messages yet" }
+        let who = m.senderName.flatMap { $0.split(separator: " ").first.map(String.init) }
+        return who.map { "\($0): \(m.body)" } ?? m.body
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).frame(width: 24).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Text(channel.name).font(.body.weight(.semibold)).lineLimit(1)
-                    Spacer()
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: channel.kind.symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(channel.kind.tint)
+                .frame(width: 36, height: 36)
+                .background(channel.kind.tint.opacity(0.14), in: .rect(cornerRadius: 8))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(channel.name).font(.barlow(.body, .bold)).lineLimit(1)
+                    Spacer(minLength: 8)
                     if let last = channel.lastMessage {
-                        Text(last.createdAt, format: .relative(presentation: .named)).font(.caption2).foregroundStyle(.secondary)
+                        Text(last.createdAt, format: .relative(presentation: .named))
+                            .font(.barlow(.caption, channel.unread > 0 ? .semibold : .regular))
+                            .foregroundStyle(channel.unread > 0 ? Theme.cone : .secondary)
                     }
                 }
-                Text(channel.lastMessage.map { m in "\(m.senderName.map { "\($0.split(separator: " ").first ?? ""): " } ?? "")\(m.body)" } ?? "No messages yet")
-                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                if channel.hasGuardianCopy {
-                    Label("Guardian copied", systemImage: "person.2.badge.key").font(.caption2).foregroundStyle(.secondary)
+                if channel.kind == .direct {
+                    if channel.hasGuardianCopy {
+                        Label("Guardian included", systemImage: "person.2.badge.key")
+                            .font(.barlow(.caption, .medium)).foregroundStyle(Theme.maybe)
+                    }
+                } else {
+                    Text(channel.kind.audience).font(.barlow(.caption, .medium)).foregroundStyle(.secondary)
                 }
-            }
-            if channel.unread > 0 {
-                Text("\(channel.unread)").font(.caption2.bold()).foregroundStyle(.white)
-                    .padding(.horizontal, 7).padding(.vertical, 2).background(.red, in: .capsule)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(preview)
+                        .font(.barlow(.subheadline, channel.unread > 0 ? .semibold : .regular))
+                        .foregroundStyle(channel.unread > 0 ? .primary : (channel.lastMessage == nil ? .tertiary : .secondary))
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    if channel.unread > 0 {
+                        Text("\(channel.unread)").font(.barlow(.caption, .bold)).monospacedDigit()
+                            .foregroundStyle(Theme.onFill)
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Theme.cone, in: .capsule)
+                    }
+                }
+                .padding(.top, 2)
             }
         }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(channel.unread > 0 ? "\(channel.unread) unread" : "")
     }
 }
 
@@ -109,13 +252,34 @@ struct ConversationView: View {
     @State private var messages: [Message] = []
     @State private var draft = ""
     @State private var error: String?
+    @State private var reporting: Message?
+    @State private var reason = ""
     @FocusState private var focused: Bool
+
+    private func remove(_ m: Message) async {
+        do {
+            try await model.api.send("DELETE", "/messages/\(m.id)")
+            if let i = messages.firstIndex(where: { $0.id == m.id }) {
+                messages[i] = Message(id: m.id, seq: m.seq, channelId: m.channelId, senderId: m.senderId, senderName: m.senderName, body: "", system: false, createdAt: m.createdAt, deleted: true)
+            }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func report() async {
+        guard let m = reporting else { return }
+        do {
+            try await model.api.send("POST", "/messages/\(m.id)/report", body: ["reason": reason])
+            reporting = nil
+            reason = ""
+        } catch { self.error = error.localizedDescription }
+    }
 
     private var subtitle: String {
         switch channel.kind {
         case .team: "Everyone on the team, including players 13+"
-        case .parents: "Parents, guardians and staff only"
-        case .announcements: "Only coaches and managers can post"
+        case .parents: "Parents, guardians and coaches. No players."
+        case .announcements: "Everyone on the team, including players 13+. Coaches and managers post."
+        case .org: "Coaches and staff across the organization's leagues"
         case .direct: channel.members?.map { $0.name.split(separator: " ").first.map(String.init)! + ($0.reason == "guardian_copy" ? " (guardian)" : "") }.joined(separator: ", ") ?? ""
         }
     }
@@ -124,9 +288,32 @@ struct ConversationView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 6) {
-                    ForEach(messages) { m in
-                        MessageBubble(message: m, mine: m.senderId == model.user?.id)
+                    RoomIntro(channel: channel, who: subtitle)
+                        .padding(.bottom, 8)
+                    if let notice = channel.notice {
+                        Label(notice, systemImage: "checkmark.shield")
+                            .font(.barlow(.footnote)).foregroundStyle(.secondary)
+                            .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Theme.card, in: .rect(cornerRadius: 10))
+                    }
+                    ForEach(Array(messages.enumerated()), id: \.element.id) { i, m in
+                        if i == 0 || !Calendar.current.isDate(messages[i - 1].createdAt, inSameDayAs: m.createdAt) {
+                            DayDivider(date: m.createdAt)
+                        }
+                        MessageBubble(message: m, mine: m.senderId == model.user?.id,
+                                      continued: i > 0 && messages[i - 1].senderId == m.senderId && !messages[i - 1].system
+                                          && m.createdAt.timeIntervalSince(messages[i - 1].createdAt) < 600)
                             .id(m.id)
+                            .contextMenu {
+                                if !m.system && m.deleted != true {
+                                    if m.senderId == model.user?.id {
+                                        if channel.minors != true { Button("Remove", systemImage: "trash", role: .destructive) { Task { await remove(m) } } }
+                                        else { Text("Messages can't be removed where players under 18 are in the conversation.") }
+                                    } else {
+                                        Button("Report", systemImage: "exclamationmark.bubble") { reporting = m }
+                                    }
+                                }
+                            }
                     }
                 }
                 .padding()
@@ -149,7 +336,7 @@ struct ConversationView: View {
                         Button {
                             Task { await send() }
                         } label: {
-                            Image(systemName: "arrow.up").font(.body.bold()).frame(width: 36, height: 36)
+                            Image(systemName: "arrow.up").font(.barlow(.body, .bold)).frame(width: 36, height: 36)
                         }
                         .buttonStyle(.glassProminent)
                         .clipShape(.circle)
@@ -157,13 +344,20 @@ struct ConversationView: View {
                     }
                 } else {
                     Text(channel.kind == .announcements ? "Only coaches and managers post here." : "Messaging isn't available on this account.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.barlow(.footnote)).foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal).padding(.bottom, 8)
         }
-        .navigationTitle(channel.title)
-        .navigationSubtitle(subtitle)
+        .alert("Report this message", isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } })) {
+            TextField("What's wrong?", text: $reason)
+            Button("Report") { Task { await report() } }
+            Button("Cancel", role: .cancel) { reporting = nil }
+        } message: {
+            Text("It goes to the people responsible for this conversation: the team's coaches, the league, or a player's parents.")
+        }
+        .navigationTitle(channel.name)
+        .navigationSubtitle(channel.teamName ?? "Private")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await loadInitial()
@@ -209,27 +403,79 @@ struct ConversationView: View {
     }
 }
 
+/// The first thing in every room: who can read it and who can post, so nobody has to guess.
+private struct RoomIntro: View {
+    let channel: Channel
+    let who: String
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: channel.kind.symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(channel.kind.tint)
+                .frame(width: 34, height: 34)
+                .background(channel.kind.tint.opacity(0.14), in: .rect(cornerRadius: 8))
+            VStack(alignment: .leading, spacing: 3) {
+                Kicker(channel.kind == .direct ? "Private conversation" : "Who's in this room", color: channel.kind.tint, size: 13)
+                Text(who).font(.barlow(.subheadline, .medium))
+                if channel.kind != .direct {
+                    Text(channel.canPost ? "You can post here." : "You can read this room but not post in it.")
+                        .font(.barlow(.caption)).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(Theme.card, in: .rect(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.line))
+    }
+}
+
+private struct DayDivider: View {
+    let date: Date
+    private var label: String {
+        if Calendar.current.isDateInToday(date) { return "Today" }
+        if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
+        return date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+    }
+    var body: some View {
+        HStack(spacing: 10) {
+            Rectangle().fill(Theme.line).frame(height: 1)
+            Kicker(label, size: 13)
+            Rectangle().fill(Theme.line).frame(height: 1)
+        }
+        .padding(.vertical, 8)
+    }
+}
+
 struct MessageBubble: View {
     let message: Message
     let mine: Bool
+    var continued = false
 
     var body: some View {
         if message.system {
             Text(message.body)
-                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                .padding(8).background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
+                .font(.barlow(.footnote, .medium)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .padding(.horizontal, 12).padding(.vertical, 6)
+                .background(Theme.line.opacity(0.5), in: .capsule)
                 .frame(maxWidth: .infinity)
         } else {
-            VStack(alignment: mine ? .trailing : .leading, spacing: 2) {
-                if !mine, let name = message.senderName {
-                    Text(name).font(.caption2.bold()).foregroundStyle(.secondary)
+            VStack(alignment: mine ? .trailing : .leading, spacing: 3) {
+                if !mine, !continued, let name = message.senderName {
+                    Text(name).font(.barlow(.caption, .bold)).foregroundStyle(.secondary).padding(.leading, 4)
                 }
-                Text(message.body)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .foregroundStyle(mine ? .white : .primary)
-                    .background(mine ? Color.accentColor : Color(.secondarySystemBackground), in: .rect(cornerRadius: 18))
-                Text(message.createdAt, format: .dateTime.hour().minute()).font(.caption2).foregroundStyle(.tertiary)
+                Text(message.deleted == true ? "Message removed" : message.body)
+                    .font(.barlow(.body))
+                    .italic(message.deleted == true)
+                    .padding(.horizontal, 13).padding(.vertical, 9)
+                    .foregroundStyle(mine ? Theme.onFill : .primary)
+                    .background(mine ? Theme.pitch : Theme.card, in: .rect(cornerRadius: 16))
+                    .overlay { if !mine { RoundedRectangle(cornerRadius: 16).stroke(Theme.line) } }
+                    .frame(maxWidth: 300, alignment: mine ? .trailing : .leading)
+                Text(message.createdAt, format: .dateTime.hour().minute())
+                    .font(.barlow(.caption2)).foregroundStyle(.tertiary).padding(.horizontal, 4)
             }
+            .padding(.top, continued ? 0 : 6)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
         }
     }
@@ -251,7 +497,7 @@ struct NewMessageView: View {
             List {
                 if includesMinor {
                     Label("This includes a player under 18, so their parents or guardians will be copied automatically.", systemImage: "person.2.badge.key")
-                        .font(.footnote).foregroundStyle(Theme.maybe)
+                        .font(.barlow(.footnote)).foregroundStyle(Theme.maybe)
                 }
                 ErrorBanner(message: error)
                 ForEach(contacts.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { c in
@@ -263,9 +509,9 @@ struct NewMessageView: View {
                             VStack(alignment: .leading) {
                                 HStack {
                                     Text(c.name).foregroundStyle(.primary)
-                                    if c.tier == .teen { Text("Under 18").font(.caption2.bold()).foregroundStyle(Theme.maybe) }
+                                    if c.tier == .teen { Text("Under 18").font(.barlow(.caption2, .bold)).foregroundStyle(Theme.maybe) }
                                 }
-                                Text(c.relation).font(.caption).foregroundStyle(.secondary)
+                                Text(c.relation).font(.barlow(.caption)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -289,5 +535,41 @@ struct NewMessageView: View {
             dismiss()
             onCreate(ch)
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+
+/// Reported messages for the people responsible: team staff, organization admins, or a teen's parents.
+struct ReportsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var reports: [MessageReport]?
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(reports ?? []) { r in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("\(r.channelName) · reported by \(r.reporterName)").font(.barlow(.caption)).foregroundStyle(.secondary)
+                        Text("\(r.senderName ?? "Someone"): \(r.body)").font(.barlow(.body))
+                        Text("Why: \(r.reason)").font(.barlow(.callout, .semibold))
+                    }
+                    .swipeActions { Button("Handled") { resolve(r) }.tint(Theme.going) }
+                }
+                if reports?.isEmpty == true { Text("Nothing to review.").foregroundStyle(.secondary) }
+            } footer: {
+                Text("Reports reach a team's coaches, an organization's admins, or for a private conversation the parents of any player under 18 in it. Messages where players under 18 are present are never deleted. Swipe to mark one handled.").font(.barlow(.footnote))
+            }
+            .listRowBackground(Theme.card)
+            ErrorBanner(message: error).listRowBackground(Color.clear)
+        }
+        .navigationTitle("Reported messages")
+        .task { do { reports = try await model.api.get("/reports") } catch { self.error = error.localizedDescription } }
+    }
+
+    private func resolve(_ r: MessageReport) {
+        Task {
+            do { try await model.api.send("DELETE", "/reports/\(r.id)"); reports?.removeAll { $0.id == r.id } } catch { self.error = error.localizedDescription }
+        }
     }
 }

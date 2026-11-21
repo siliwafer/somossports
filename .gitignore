@@ -7,3 +7,4 @@ DerivedData/
 .claude/settings.local.json
 ios/build/
 .kotlin/
+ios/build-device/

@@ -1,6 +1,6 @@
 package app.teamledger.android.ui
 
-import android.graphics.Typeface
+import app.teamledger.android.R
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -9,9 +9,14 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
@@ -22,7 +27,7 @@ import java.time.temporal.ChronoUnit
 /*
  * TeamLedger's look, shared with the web and iOS apps: a match-day programme.
  * Paper and ink, pitch green as the club colour, cone orange for "needs you now",
- * and a condensed face (Roboto Condensed, built into Android) for titles, times and labels.
+ * Barlow for text and Barlow Semi Condensed for titles, times and labels (bundled in res/font, SIL OFL).
  * Brand colours on purpose: no dynamic (wallpaper) colour.
  */
 val Brand = Color(0xFF1D5B3C)
@@ -30,7 +35,18 @@ val Cone = Color(0xFFF0521C)
 val Going = Color(0xFF1D6B3C)
 val Maybe = Color(0xFFA3530A)
 val Out = Color(0xFFB42318)
-val Display = FontFamily(Typeface.create("sans-serif-condensed", Typeface.BOLD))
+val Display = FontFamily(
+    Font(R.font.barlow_semicondensed_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_semicondensed_bold, FontWeight.Bold),
+    Font(R.font.barlow_semicondensed_extrabold, FontWeight.ExtraBold),
+)
+val Body = FontFamily(
+    Font(R.font.barlow_regular, FontWeight.Normal),
+    Font(R.font.barlow_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.barlow_medium, FontWeight.Medium),
+    Font(R.font.barlow_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_bold, FontWeight.Bold),
+)
 
 private val Light = lightColorScheme(
     primary = Brand, onPrimary = Color(0xFFFFFDF7), primaryContainer = Color(0xFFD9E6D5), onPrimaryContainer = Color(0xFF0F2E1E),
@@ -57,26 +73,38 @@ private val Dark = darkColorScheme(
 
 private val base = Typography()
 private val Type = base.copy(
-    displaySmall = base.displaySmall.copy(fontFamily = Display),
-    headlineLarge = base.headlineLarge.copy(fontFamily = Display),
-    headlineMedium = base.headlineMedium.copy(fontFamily = Display),
-    headlineSmall = base.headlineSmall.copy(fontFamily = Display),
-    titleLarge = base.titleLarge.copy(fontFamily = Display, fontSize = 26.sp, letterSpacing = 0.2.sp),
-    labelLarge = base.labelLarge.copy(fontFamily = Display, fontSize = 15.sp, letterSpacing = 0.6.sp),
+    displayLarge = base.displayLarge.copy(fontFamily = Display, fontWeight = FontWeight.Bold),
+    displayMedium = base.displayMedium.copy(fontFamily = Display, fontWeight = FontWeight.Bold),
+    displaySmall = base.displaySmall.copy(fontFamily = Display, fontWeight = FontWeight.Bold),
+    headlineLarge = base.headlineLarge.copy(fontFamily = Display, fontWeight = FontWeight.ExtraBold),
+    headlineMedium = base.headlineMedium.copy(fontFamily = Display, fontWeight = FontWeight.Bold),
+    headlineSmall = base.headlineSmall.copy(fontFamily = Display, fontWeight = FontWeight.Bold),
+    titleLarge = base.titleLarge.copy(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp),
+    titleMedium = base.titleMedium.copy(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 17.sp),
+    titleSmall = base.titleSmall.copy(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
+    bodyLarge = base.bodyLarge.copy(fontFamily = Body, fontSize = 17.sp),
+    bodyMedium = base.bodyMedium.copy(fontFamily = Body, fontSize = 15.sp),
+    bodySmall = base.bodySmall.copy(fontFamily = Body, fontSize = 13.sp),
+    labelLarge = base.labelLarge.copy(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = 0.6.sp),
+    labelMedium = base.labelMedium.copy(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+    labelSmall = base.labelSmall.copy(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
 )
 
 @Composable
 fun TeamLedgerTheme(content: @Composable () -> Unit) {
+    val scheme = if (isSystemInDarkTheme()) Dark else Light
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) Dark else Light,
+        colorScheme = scheme,
         typography = Type,
         shapes = Shapes(small = RoundedCornerShape(4.dp), medium = RoundedCornerShape(6.dp), large = RoundedCornerShape(8.dp)),
-        content = content,
-    )
+    ) {
+        // Text drawn outside a Surface would otherwise default to black, invisible in dark mode.
+        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+    }
 }
 
 /** Uppercase condensed label with tracking: "GAME", "ARRIVE BY", "TODAY". */
-fun kicker(size: Int = 13) = TextStyle(fontFamily = Display, fontSize = size.sp, letterSpacing = (size * 0.1).sp)
+fun kicker(size: Int = 13) = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = size.sp, letterSpacing = (size * 0.1).sp)
 
 fun hex(s: String): Color = runCatching { Color(android.graphics.Color.parseColor(s)) }.getOrDefault(Brand)
 

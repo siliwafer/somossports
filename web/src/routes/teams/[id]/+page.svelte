@@ -1,9 +1,11 @@
 <script lang="ts">
+	import TeamExtras from '#lib/components/TeamExtras.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { page } from '$app/state';
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
-	import { cap, shortDate, time, typeLabel } from '#lib/format.ts';
+	import { ago, cap, shortDate, time, eventTypeLabel } from '#lib/format.ts';
+	import { GENDERS, LEVELS, sport } from '#lib/sports.ts';
 	import type { Team } from '#lib/types.ts';
 
 	let { data } = $props();
@@ -28,6 +30,41 @@
 		setTimeout(() => (copied = ''), 1500);
 	}
 
+	let listing = $state({ listed: false, recruiting: true, level: 'rec', gender: 'coed', city: '', about: '' });
+	let editingListing = $state(false);
+	$effect(() => {
+		listing = { listed: t.listed, recruiting: t.recruiting, level: t.level, gender: t.gender ?? 'coed', city: t.city ?? '', about: t.about ?? '' };
+	});
+
+	async function saveListing(e: SubmitEvent) {
+		e.preventDefault();
+		try {
+			await api.patch(`/teams/${t.id}`, { ...listing, city: listing.city || null, about: listing.about || null });
+			editingListing = false;
+			refreshAll();
+		} catch (err) {
+			error = errorText(err);
+		}
+	}
+
+	async function decide(requestId: string, action: 'accept' | 'decline') {
+		try {
+			await api.post(`/teams/${t.id}/requests/${requestId}`, { action });
+			refreshAll();
+		} catch (err) {
+			error = errorText(err);
+		}
+	}
+
+	async function enter(divisionId: string) {
+		try {
+			await api.post(`/divisions/${divisionId}/teams`, { teamId: t.id });
+			refreshAll();
+		} catch (e) {
+			error = errorText(e);
+		}
+	}
+
 	async function setJersey(playerId: string, jersey: string) {
 		try {
 			await api.patch(`/teams/${t.id}/roster/${playerId}`, { jersey: jersey || null });
@@ -50,11 +87,11 @@
 <svelte:head><title>{t.name} · TeamLedger</title></svelte:head>
 
 <div class="stack" style="gap:16px">
-	<a href="/teams" class="back">← Teams</a>
+	<a href="/me" class="back">← Me</a>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	<div class="card pad stack hero" style="--c:{t.color}">
 		<h1>{t.name}</h1>
-		<p class="muted">{cap(t.sport)} · {t.season}{t.ageGroup ? ` · ${t.ageGroup}` : ''}{t.clubName ? ` · ${t.clubName}` : ''}</p>
+		<p class="muted">{sport(t.sport).emoji} {sport(t.sport).label} · {t.season}{t.ageGroup ? ` · ${t.ageGroup}` : ''}{t.clubName ? ` · ${t.clubName}` : ''}</p>
 		<div class="row wrap">
 			{#if t.canManage}<a class="btn btn-primary small" href="/events/new?team={t.id}">+ Add event</a>{/if}
 			<a class="btn small" href="/chat?team={t.id}"><Icon name="chat" size={16} /> Team chat</a>
@@ -62,7 +99,64 @@
 		</div>
 	</div>
 
+	{#if data.requests.length}
+		<section class="card pad stack">
+			<h2>Asking to join <span class="faint small">({data.requests.length})</span></h2>
+			<ul class="list">
+				{#each data.requests as r (r.id)}
+					<li class="stack" style="gap:6px">
+						<div class="row between"><span><span class="bold">{r.playerName}</span> <span class="muted">· {r.age}</span></span><span class="small faint">{ago(r.createdAt)}</span></div>
+						{#if r.requestedBy}<span class="small muted">Asked by {r.requestedBy}</span>{/if}
+						{#if r.message}<p class="note">{r.message}</p>{/if}
+						<div class="row"><button class="primary small" onclick={() => decide(r.id, 'accept')}>Accept</button><button class="small" onclick={() => decide(r.id, 'decline')}>Decline</button></div>
+					</li>
+				{/each}
+			</ul>
+			<p class="small muted">From Find a team. Accepting adds the player to the roster and their family gets the schedule and team chat.</p>
+		</section>
+	{/if}
+
+	{#if data.divisions.length}
+		<section class="card pad stack">
+			<h2><Icon name="trophy" size={20} /> Leagues</h2>
+			{#each data.divisions as d (d.divisionId)}
+				<div class="row wrap">
+					<span class="grow"><span class="bold">{d.leagueName}</span> · {d.divisionName} <span class="small muted">{d.orgName}</span></span>
+					{#if d.status === 'accepted'}<span class="badge ok">In</span>
+					{:else if d.status === 'pending'}<span class="badge warn">Waiting for the league</span>
+					{:else if d.status === 'declined'}<span class="badge">Declined</span>
+					{:else}<button class="small" onclick={() => enter(d.divisionId)}>Enter team</button>{/if}
+				</div>
+			{/each}
+		</section>
+	{/if}
+
+	<TeamExtras teamId={t.id} staff={t.canManage} />
+
 	{#if t.familyInviteCode}
+		<section class="card pad stack">
+			<div class="row between wrap">
+				<h2>Public listing</h2>
+				{#if !editingListing}<button class="small" onclick={() => (editingListing = true)}><Icon name="edit" size={14} /> Edit</button>{/if}
+			</div>
+			{#if editingListing}
+				<form class="stack" onsubmit={saveListing}>
+					<label class="row small"><input type="checkbox" bind:checked={listing.listed} style="width:auto" /> List publicly</label>
+					<label class="row small"><input type="checkbox" bind:checked={listing.recruiting} disabled={!listing.listed} style="width:auto" /> Taking new players</label>
+					<div class="grid-2">
+						<label class="field">Level <select bind:value={listing.level}>{#each LEVELS as l (l.id)}<option value={l.id}>{l.label}</option>{/each}</select></label>
+						<label class="field">Who plays <select bind:value={listing.gender}>{#each GENDERS as g (g.id)}<option value={g.id}>{g.label}</option>{/each}</select></label>
+						<label class="field">Town or city <input bind:value={listing.city} /></label>
+					</div>
+					<label class="field">About the team <textarea bind:value={listing.about} rows="3" placeholder="Practice days, tryouts, cost…"></textarea></label>
+					<p class="small muted">Families see the team's name, sport, ages, level, town, coaches and this note. Never the roster.</p>
+					<div class="row"><button class="primary small">Save</button><button type="button" class="small ghost" onclick={() => (editingListing = false)}>Cancel</button></div>
+				</form>
+			{:else}
+				<p class="small">{#if t.listed}<span class="badge ok">Listed</span> {t.recruiting ? 'Families can ask to join.' : 'Shown as full: no new requests.'}{:else}<span class="badge">Not listed</span> Only people with your invite code can find this team.{/if}</p>
+			{/if}
+		</section>
+
 		<section class="card pad stack">
 			<h2>Invite families and coaches</h2>
 			<div class="codes">
@@ -117,7 +211,7 @@
 			<ul class="list">
 				{#each data.events.slice(0, 12) as e (e.id)}
 					<li><a href="/events/{e.id}" class="row ev" class:cx={e.status === 'cancelled'}>
-						<span class="tl">{typeLabel[e.type]}</span>
+						<span class="tl">{eventTypeLabel(e.type, e.sport)}</span>
 						<span class="grow"><span class="bold">{e.displayTitle}</span><br /><span class="small muted">{shortDate(e.startsAt)} · {time(e.startsAt)} · {e.locationName ?? 'TBD'}</span></span>
 					</a></li>
 				{:else}
@@ -132,7 +226,7 @@
 	.codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 	.code { background: var(--surface-2); border: 1.5px dashed var(--border); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 6px; }
 	.big { font-family: var(--display); font-size: 2.2rem; font-weight: 700; letter-spacing: 0.12em; line-height: 1; padding-top: 4px; }
-	.tl { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; color: var(--muted); width: 84px; flex: none; padding-top: 3px; }
+	.tl { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .85rem; color: var(--muted); width: 84px; flex: none; padding-top: 2px; }
 	.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 	@media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
 	.list { list-style: none; margin: 0; padding: 0; }
@@ -143,4 +237,5 @@
 	.ev { color: var(--text); align-items: flex-start; }
 	.ev:hover { text-decoration: none; }
 	.cx .bold { text-decoration: line-through; color: var(--muted); }
+	.note { margin: 0; padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius-sm); }
 </style>

@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: AppViewModel, onCalendar: () -> Unit, onNotifications: () -> Unit) {
+fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     var verificationSent by remember { mutableStateOf(false) }
@@ -69,9 +69,8 @@ fun SettingsScreen(vm: AppViewModel, onCalendar: () -> Unit, onNotifications: ()
     var error by remember { mutableStateOf<String?>(null) }
     val u = vm.user ?: return
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Settings", fontWeight = FontWeight.Bold) })
+        BackBar("Settings", onBack)
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            ListItem(headlineContent = { Text(u.name, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(u.email) })
             if (!u.emailVerified) {
                 ListItem(
                     headlineContent = { Text("Email not confirmed", color = MaterialTheme.colorScheme.tertiary) },
@@ -82,10 +81,6 @@ fun SettingsScreen(vm: AppViewModel, onCalendar: () -> Unit, onNotifications: ()
                     },
                 )
             }
-            ListItem(modifier = Modifier.clickable(onClick = onNotifications), headlineContent = { Text("Notifications") },
-                trailingContent = { if (vm.unreadNotifications > 0) Text("${vm.unreadNotifications} new", color = MaterialTheme.colorScheme.primary) })
-            ListItem(modifier = Modifier.clickable(onClick = onCalendar), headlineContent = { Text("Calendar sync") },
-                supportingContent = { Text("Google Calendar, Outlook, Instant sync") })
             SectionLabel("Notify me about")
             listOf(
                 Triple("Schedule changes", u.preferences.notifyChanges, "notifyChanges"),
@@ -97,6 +92,17 @@ fun SettingsScreen(vm: AppViewModel, onCalendar: () -> Unit, onNotifications: ()
                 })
             }
             Text("Cancellations and weather alerts are always sent.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            SectionLabel("Drive times")
+            var home by remember { mutableStateOf(vm.roles?.homeAddress ?: "") }
+            var homeMsg by remember { mutableStateOf<String?>(null) }
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("\"When to leave\" uses your phone's location when you allow it. If you don't, it starts from this address, which is looked up once on a map service and isn't shown to anyone.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(home, { home = it }, Modifier.fillMaxWidth(), label = { Text("Home address (optional)") }, singleLine = true)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { scope.launch { homeMsg = runCatching { vm.api.call("PUT", "/me/home", app.teamledger.android.data.body("address" to home)); vm.refreshRoles(); if (home.isBlank()) "Removed." else "Saved." }.getOrElse { it.message } } }) { Text("Save address") }
+                    homeMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
             SectionLabel("Account")
             ListItem(modifier = Modifier.clickable { changingPassword = true }, headlineContent = { Text("Change password") })
             ListItem(modifier = Modifier.clickable { uriHandler.openUri(vm.webUrl("settings")) }, headlineContent = { Text("Download my data") },

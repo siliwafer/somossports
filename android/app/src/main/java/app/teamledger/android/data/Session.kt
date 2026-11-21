@@ -36,7 +36,10 @@ class SessionStore(private val context: Context) {
         return legacy
     }
 
-    suspend fun server(): String = context.store.data.first()[serverKey] ?: BuildConfig.DEFAULT_SERVER_URL
+    suspend fun server(): String = context.store.data.first()[serverKey] ?: if (isEmulator) BuildConfig.DEFAULT_SERVER_URL else BuildConfig.DEVICE_SERVER_URL
+
+    /** The emulator talks to the dev machine at 10.0.2.2; a real phone uses the hosted development server. */
+    private val isEmulator get() = android.os.Build.HARDWARE in setOf("ranchu", "goldfish") || android.os.Build.FINGERPRINT.startsWith("generic")
 
     suspend fun saveToken(token: String?) = context.store.edit {
         it.remove(legacyTokenKey)

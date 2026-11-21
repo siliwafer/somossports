@@ -4,6 +4,15 @@
  * (headings, times, dates, labels), pitch green as the club colour and cone orange for
  * whatever needs you now (today, unread, RSVPs).
  */
+/* Barlow and Barlow Semi Condensed (SIL Open Font License, static/fonts/OFL.txt). */
+@font-face { font-family: 'Barlow'; src: url('/fonts/Barlow-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow'; src: url('/fonts/Barlow-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Barlow'; src: url('/fonts/Barlow-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow'; src: url('/fonts/Barlow-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow'; src: url('/fonts/Barlow-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url('/fonts/BarlowSemiCondensed-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url('/fonts/BarlowSemiCondensed-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow Semi Condensed'; src: url('/fonts/BarlowSemiCondensed-ExtraBold.ttf') format('truetype'); font-weight: 800; font-style: normal; font-display: swap; }
 :root {
 	--bg: #f2eee4;
 	--surface: #fffdf7;
@@ -36,9 +45,8 @@
 	--radius: 6px;
 	--radius-sm: 4px;
 	--shadow: 0 1px 0 var(--border);
-	--font: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-	/* System condensed faces only (no web font download): DIN on Apple, Bahnschrift on Windows. */
-	--display: 'DIN Condensed', 'Bahnschrift Condensed', 'Bahnschrift SemiBold Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif-condensed, var(--font);
+	--font: 'Barlow', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	--display: 'Barlow Semi Condensed', 'Barlow', ui-sans-serif, system-ui, sans-serif;
 	color-scheme: light;
 }
 
@@ -81,26 +89,26 @@ body {
 	background: var(--bg);
 	color: var(--text);
 	font-family: var(--font);
-	font-size: 15px;
-	line-height: 1.45;
+	font-size: 16px;
+	line-height: 1.5;
 	-webkit-font-smoothing: antialiased;
 }
 a { color: var(--brand); text-decoration: none; text-underline-offset: 3px; }
 a:hover { text-decoration: underline; }
 p { margin: 0; }
 
-/* Display type: condensed, uppercase, tight. DIN Condensed sits low in its box, hence the nudge. */
+/* Headings: semi-condensed and heavy, in normal case so names stay easy to read.
+   Small labels (kickers, buttons, chips) keep the uppercase programme style. */
 h1, h2, h3, .display {
 	font-family: var(--display);
 	font-weight: 700;
-	line-height: 1;
+	line-height: 1.1;
 	margin: 0;
-	text-transform: uppercase;
-	letter-spacing: 0.01em;
+	letter-spacing: -0.005em;
 }
-h1 { font-size: clamp(2rem, 4.5vw, 2.75rem); letter-spacing: 0; }
-h2 { font-size: 1.45rem; }
-h3 { font-size: 1.15rem; }
+h1 { font-size: clamp(1.9rem, 4.2vw, 2.5rem); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.1rem; }
 .display-num { font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
 
 .card {
@@ -145,7 +153,7 @@ button, .btn {
 	border: 1.5px solid var(--rule);
 	background: transparent;
 	color: var(--text);
-	padding: 10px 14px 8px;
+	padding: 9px 14px;
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;
@@ -164,7 +172,7 @@ button.danger, .btn.danger { color: var(--danger); border-color: currentColor; }
 button.danger:hover { background: var(--danger-soft); }
 button.ghost, .btn-ghost { background: transparent; border-color: transparent; }
 button.ghost:hover, .btn-ghost:hover { background: var(--surface-2); }
-button.small, .btn.small { padding: 7px 10px 5px; font-size: 0.88rem; }
+button.small, .btn.small { padding: 6px 10px; font-size: 0.88rem; }
 
 input, select, textarea {
 	font: inherit;
@@ -192,7 +200,7 @@ label.field > :is(input, select, textarea) { font-family: var(--font); text-tran
 /* Chips: little armbands. */
 .chip {
 	display: inline-flex; align-items: center; gap: 7px;
-	padding: 7px 12px 5px; border-radius: 999px;
+	padding: 6px 12px; border-radius: 999px;
 	font-family: var(--display); font-size: 0.95rem; font-weight: 700;
 	text-transform: uppercase; letter-spacing: 0.05em; line-height: 1;
 	background: var(--surface); color: var(--text);
@@ -202,7 +210,7 @@ label.field > :is(input, select, textarea) { font-family: var(--font); text-tran
 .badge {
 	font-family: var(--display); font-size: 0.82rem; font-weight: 700;
 	text-transform: uppercase; letter-spacing: 0.06em; line-height: 1;
-	padding: 4px 7px 2px; border-radius: 3px;
+	padding: 3px 7px; border-radius: 3px;
 	display: inline-flex; align-items: center; gap: 4px;
 }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
@@ -212,7 +220,7 @@ label.field > :is(input, select, textarea) { font-family: var(--font); text-tran
 .badge.accent { background: var(--accent); color: var(--accent-ink); }
 
 .segmented { display: inline-flex; border: 1.5px solid var(--rule); border-radius: var(--radius-sm); overflow: hidden; }
-.segmented button { border: none; border-radius: 0; padding: 8px 12px 6px; font-size: 0.9rem; }
+.segmented button { border: none; border-radius: 0; padding: 7px 12px; font-size: 0.9rem; }
 .segmented button + button { border-left: 1.5px solid var(--rule); }
 .segmented button.on { background: var(--primary); color: var(--primary-ink); }
 

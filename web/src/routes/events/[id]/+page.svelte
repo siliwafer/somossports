@@ -1,9 +1,11 @@
 <script lang="ts">
+	import EventExtras from '#lib/components/EventExtras.svelte';
+	import GameScore from '#lib/components/GameScore.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
-	import { dateTime, time, typeLabel } from '#lib/format.ts';
+	import { dateTime, time, eventTypeLabel } from '#lib/format.ts';
 	import type { EventDetail } from '#lib/types.ts';
 	import RsvpButtons from '#lib/components/RsvpButtons.svelte';
 
@@ -68,7 +70,7 @@
 	<div class="card pad stack hero" style="--c:{ev.players[0]?.color ?? ev.teamColor}">
 		<div class="row wrap" style="gap:6px">
 			<span class="chip"><span class="dot" style="background:{ev.teamColor}"></span>{ev.teamName}</span>
-			<span class="kicker">{typeLabel[ev.type]}</span>
+			<span class="kicker">{eventTypeLabel(ev.type, ev.sport)}</span>
 			{#if ev.status === 'cancelled'}<span class="badge danger">Cancelled{ev.cancelReason ? ` · ${ev.cancelReason}` : ''}</span>{/if}
 		</div>
 		<h1 class:strike={ev.status === 'cancelled'}>{ev.displayTitle.replace(/^CANCELLED: /, '')}</h1>
@@ -101,6 +103,9 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if ev.type === 'game' || ev.type === 'tournament'}<GameScore eventId={ev.id} />{/if}
+	<EventExtras {ev} />
 
 	{#if ev.players.length && ev.status === 'scheduled'}
 		<section class="card pad stack">

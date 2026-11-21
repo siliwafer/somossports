@@ -21,8 +21,8 @@ struct LoginView: View {
                                 .font(Theme.display(24))
                         }
                         Text("EVERY KID.\nEVERY GAME.\n\(Text("ONE CALENDAR.").foregroundStyle(Color(light: 0xF0521C, dark: 0xFF7440)))")
-                            .font(Theme.display(46))
-                            .lineSpacing(-6)
+                            .font(Theme.display(38, relativeTo: .largeTitle))
+                            .lineSpacing(-2)
                             .foregroundStyle(Color(light: 0xEFEADC, dark: 0xEFEADC))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -128,9 +128,9 @@ struct SignupView: View {
                 if let error { Section { ErrorBanner(message: error) } }
                 Section {
                     Text("By creating an account you confirm you're 18 or older and agree to the terms and privacy policy. We'll email you a link to confirm your address.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                    Button("Terms of service") { openURL(model.webURL("terms")) }.font(.footnote)
-                    Button("Privacy policy") { openURL(model.webURL("privacy")) }.font(.footnote)
+                        .font(.barlow(.footnote)).foregroundStyle(.secondary)
+                    Button("Terms of service") { openURL(model.webURL("terms")) }.font(.barlow(.footnote))
+                    Button("Privacy policy") { openURL(model.webURL("privacy")) }.font(.barlow(.footnote))
                 }
             }
             .navigationTitle("Create account")

@@ -47,7 +47,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import app.teamledger.android.data.AcceptResult
+import app.teamledger.android.data.GENDERS
+import app.teamledger.android.data.JoinRequest
+import app.teamledger.android.data.LEVELS
+import app.teamledger.android.data.Sport
+import app.teamledger.android.data.TeamDivision
 import app.teamledger.android.data.Team
 import app.teamledger.android.data.TeamEvent
 import app.teamledger.android.data.body
@@ -60,59 +71,54 @@ import app.teamledger.android.ui.dateTimeOf
 import app.teamledger.android.ui.hex
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Start a team: name, sport from the catalogue (or any other), season, ages, level and Public listing. */
 @Composable
-fun TeamsScreen(vm: AppViewModel, onOpen: (String) -> Unit, onJoin: (String) -> Unit) {
-    var code by remember { mutableStateOf("") }
-    var creating by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Teams", fontWeight = FontWeight.Bold) }, actions = {
-            if (vm.user?.tier == "adult") IconButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "Create team") }
-        })
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(code, { code = it.uppercase() }, label = { Text("Invite code") }, singleLine = true, modifier = Modifier.weight(1f))
-            TextButton(enabled = code.isNotBlank(), onClick = { onJoin(code.trim()) }) { Text("Join") }
-        }
-        LazyColumn {
-            item { SectionLabel("Your teams") }
-            items(vm.teams, key = { it.id }) { t ->
-                ListItem(
-                    modifier = Modifier.clickable { onOpen(t.id) },
-                    leadingContent = { Box(Modifier.width(6.dp).height(36.dp).background(hex(t.color))) },
-                    headlineContent = { Text(t.name, fontWeight = FontWeight.SemiBold) },
-                    supportingContent = { Text("${t.sport.replaceFirstChar(Char::uppercase)} · ${t.season}" + (t.clubName?.let { " · $it" } ?: "")) },
-                    trailingContent = { Text(if (t.access == "staff") "Coach" else t.access.replaceFirstChar(Char::uppercase), color = MaterialTheme.colorScheme.primary) },
-                )
-            }
-            if (vm.teams.isEmpty()) item { Text("No teams yet. Ask your coach for an invite code.", modifier = Modifier.padding(16.dp)) }
-        }
-    }
-    if (creating) CreateTeamDialog(vm) { creating = false }
-}
-
-@Composable
-private fun CreateTeamDialog(vm: AppViewModel, onDone: () -> Unit) {
+fun CreateTeamDialog(vm: AppViewModel, onDone: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var sport by remember { mutableStateOf("soccer") }
+    var otherSport by remember { mutableStateOf("") }
+    var pickingSport by remember { mutableStateOf(false) }
     var season by remember { mutableStateOf("") }
+    var ages by remember { mutableStateOf("") }
+    var level by remember { mutableStateOf("rec") }
+    var listed by remember { mutableStateOf(false) }
+    var city by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val sportValue = if (sport == "other") otherSport else sport
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text("New team") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text("Team name") })
-                OutlinedTextField(sport, { sport = it }, label = { Text("Sport") })
+                Box {
+                    OutlinedButton(onClick = { pickingSport = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (sport == "other") "Something else" else Sport.of(sport).let { "${it.emoji}  ${it.label}" })
+                    }
+                    DropdownMenu(pickingSport, { pickingSport = false }) {
+                        Sport.all.forEach { s -> DropdownMenuItem(text = { Text("${s.emoji}  ${s.label}") }, onClick = { sport = s.id; pickingSport = false }) }
+                        DropdownMenuItem(text = { Text("Something else…") }, onClick = { sport = "other"; pickingSport = false })
+                    }
+                }
+                if (sport == "other") OutlinedTextField(otherSport, { otherSport = it }, label = { Text("Which sport?") })
                 OutlinedTextField(season, { season = it }, label = { Text("Season, e.g. Fall 2026") })
+                OutlinedTextField(ages, { ages = it }, label = { Text("Ages, e.g. U12 or 8–10") })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    LEVELS.forEach { (id, label) -> FilterChip(level == id, { level = id }, label = { Text(label) }) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("List publicly", modifier = Modifier.weight(1f)); Switch(listed, { listed = it })
+                }
+                if (listed) OutlinedTextField(city, { city = it }, label = { Text("Town or city") })
                 ErrorText(error)
             }
         },
         confirmButton = {
-            TextButton(enabled = name.isNotBlank() && season.isNotBlank(), onClick = {
+            TextButton(enabled = name.isNotBlank() && season.isNotBlank() && sportValue.isNotBlank(), onClick = {
                 scope.launch {
                     try {
-                        vm.api.call("POST", "/teams", body("name" to name, "sport" to sport, "season" to season))
+                        vm.api.call("POST", "/teams", body("name" to name, "sport" to sportValue, "season" to season, "ageGroup" to ages, "level" to level, "listed" to listed, "city" to city))
                         vm.refreshMe()
                         onDone()
                     } catch (e: Exception) { error = e.message }
@@ -152,23 +158,76 @@ fun JoinScreen(vm: AppViewModel, code: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEvent: (String) -> Unit) {
+fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEvent: (String) -> Unit, onForm: (String) -> Unit = {}) {
     var team by remember { mutableStateOf<Team?>(null) }
     var events by remember { mutableStateOf<List<TeamEvent>>(emptyList()) }
+    var requests by remember { mutableStateOf<List<JoinRequest>>(emptyList()) }
+    var editingListing by remember { mutableStateOf(false) }
+    var divisions by remember { mutableStateOf<List<TeamDivision>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     val ctx = LocalContext.current
-    LaunchedEffect(teamId) {
-        try {
-            team = vm.api.get("/teams/$teamId")
-            events = vm.api.get("/events?scope=team&scopeId=$teamId")
-        } catch (e: Exception) { error = e.message }
+    val scope = rememberCoroutineScope()
+    suspend fun load() {
+        val t = vm.api.get<Team>("/teams/$teamId")
+        team = t
+        events = vm.api.get("/events?scope=team&scopeId=$teamId")
+        requests = if (t.pendingRequests > 0) vm.api.get("/teams/$teamId/requests") else emptyList()
+        divisions = if (t.access == "staff") runCatching { vm.api.get<List<TeamDivision>>("/teams/$teamId/divisions") }.getOrDefault(emptyList()) else emptyList()
     }
+    LaunchedEffect(teamId) { try { load() } catch (e: Exception) { error = e.message } }
     Column(Modifier.fillMaxSize()) {
         BackBar(team?.name ?: "Team", onBack)
         ErrorText(error)
         val t = team ?: return@Column
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("${t.sport.replaceFirstChar(Char::uppercase)} · ${t.season}" + (t.ageGroup?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${Sport.of(t.sport).emoji} ${Sport.of(t.sport).label} · ${t.season}" + (t.ageGroup?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (requests.isNotEmpty()) {
+                SectionLabel("Asking to join (${requests.size})")
+                requests.forEach { r ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("${r.playerName} · ${r.age}", fontWeight = FontWeight.SemiBold)
+                            r.requestedBy?.let { Text("Asked by $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            r.message?.let { Text(it) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("accept" to "Accept", "decline" to "Decline").forEach { (action, label) ->
+                                    val go = { scope.launch { try { vm.api.call("POST", "/teams/$teamId/requests/${r.id}", body("action" to action)); load() } catch (e: Exception) { error = e.message } } }
+                                    if (action == "accept") Button(onClick = { go() }) { Text(label) } else OutlinedButton(onClick = { go() }) { Text(label) }
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("From Find a team. Accepting adds the player to the roster and their family gets the schedule and team chat.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (divisions.isNotEmpty()) {
+                SectionLabel("Leagues")
+                divisions.forEach { d ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${d.leagueName} · ${d.divisionName}", fontWeight = FontWeight.SemiBold)
+                            Text(d.orgName, style = MaterialTheme.typography.bodySmall)
+                        }
+                        when (d.status) {
+                            "accepted" -> Text("In", color = MaterialTheme.colorScheme.primary)
+                            "pending" -> Text("Waiting", color = MaterialTheme.colorScheme.tertiary)
+                            "declined" -> Text("Declined")
+                            else -> OutlinedButton(onClick = { scope.launch { try { vm.api.call("POST", "/divisions/${d.divisionId}/teams", body("teamId" to t.id)); load() } catch (e: Exception) { error = e.message } } }) { Text("Enter") }
+                        }
+                    }
+                }
+            }
+            TeamExtras(vm, t.id, t.canManage, onForm)
+            if (t.familyInviteCode != null) {
+                SectionLabel("Finding players")
+                ListItem(
+                    modifier = Modifier.clickable { editingListing = true },
+                    headlineContent = { Text(if (t.listed) "Listed publicly" else "Not listed publicly", fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text(if (!t.listed) "Only people with your invite code can find this team" else if (t.recruiting) "Families can ask to join" else "Shown as full: no new requests") },
+                    trailingContent = { Text("Edit", color = MaterialTheme.colorScheme.primary) },
+                )
+            }
             t.familyInviteCode?.let { code ->
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -202,4 +261,46 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
             t.staff.forEach { s -> ListItem(headlineContent = { Text(s.name) }, trailingContent = { Text(s.role.replaceFirstChar(Char::uppercase)) }) }
         }
     }
+    val t = team
+    if (editingListing && t != null) ListingDialog(vm, t, onDone = { updated -> editingListing = false; if (updated != null) team = updated })
+}
+
+/** Coaches choose whether and how their team appears in Discover. */
+@Composable
+private fun ListingDialog(vm: AppViewModel, team: Team, onDone: (Team?) -> Unit) {
+    var listed by remember { mutableStateOf(team.listed) }
+    var recruiting by remember { mutableStateOf(team.recruiting) }
+    var level by remember { mutableStateOf(team.level) }
+    var gender by remember { mutableStateOf(team.gender ?: "coed") }
+    var city by remember { mutableStateOf(team.city ?: "") }
+    var about by remember { mutableStateOf(team.about ?: "") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    AlertDialog(
+        onDismissRequest = { onDone(null) },
+        title = { Text("Public listing") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("List publicly", Modifier.weight(1f)); Switch(listed, { listed = it }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Taking new players", Modifier.weight(1f)); Switch(recruiting, { recruiting = it }, enabled = listed) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { LEVELS.forEach { (id, label) -> FilterChip(level == id, { level = id }, label = { Text(label) }) } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { GENDERS.forEach { (id, label) -> FilterChip(gender == id, { gender = id }, label = { Text(label) }) } }
+                OutlinedTextField(city, { city = it }, label = { Text("Town or city") })
+                OutlinedTextField(about, { about = it }, label = { Text("About the team") }, minLines = 3)
+                Text("Families see the team's name, sport, ages, level, town, coaches and this note. Never the roster.", style = MaterialTheme.typography.bodySmall)
+                ErrorText(error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                scope.launch {
+                    try {
+                        val t = vm.api.send<Team>("PATCH", "/teams/${team.id}", body("listed" to listed, "recruiting" to recruiting, "level" to level, "gender" to gender, "city" to city, "about" to about))
+                        onDone(t)
+                    } catch (e: Exception) { error = e.message }
+                }
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = { onDone(null) }) { Text("Cancel") } },
+    )
 }

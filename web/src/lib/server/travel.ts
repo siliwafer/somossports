@@ -1,0 +1,126 @@
+/**
+ * Drive times for "leave now" alerts.
+ *
+ *  - Where: each event's address is looked up once and cached on the event.
+ *    With GOOGLE_MAPS_API_KEY set, Google's Geocoding API; otherwise
+ *    OpenStreetMap's Nominatim.
+ *  - From: the device's location when the app shares it (it stays on this
+ *    server unless Google is configured), else the home address the person
+ *    chose to save in Settings, which is looked up the same way and so is
+ *    sent to that geocoder once.
+ *  - How long: with GOOGLE_MAPS_API_KEY, Google's Routes API with live
+ *    traffic. Without it, an estimate from the straight-line distance
+ *    (roads are about 1.3 times longer, at about 30 mph, plus 5 minutes to
+ *    park), which keeps the user's location on this server.
+ */
+import { get, run, now } from './db.ts';
+import type { SessionUser } from './auth.ts';
+import { badRequest } from './errors.ts';
+import { requireEvent } from './events.ts';
+import type { DriveTime } from '../types.ts';
+
+const env = (k: string) => process.env[k]?.trim() || '';
+type Point = { lat: number; lng: number };
+
+async function geocode(address: string): Promise<Point | null> {
+	try {
+		if (env('GOOGLE_MAPS_API_KEY')) {
+			const r = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${env('GOOGLE_MAPS_API_KEY')}`);
+			const j = (await r.json()) as { results?: { geometry: { location: Point } }[] };
+			return j.results?.[0]?.geometry.location ?? null;
+		}
+		const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address)}`, {
+			headers: { 'user-agent': 'TeamLedger/1.0 (team schedule app)' }
+		});
+		const j = (await r.json()) as { lat: string; lon: string }[];
+		return j[0] ? { lat: Number(j[0].lat), lng: Number(j[0].lon) } : null;
+	} catch (err) {
+		console.error('[travel] geocode failed', err);
+		return null;
+	}
+}
+
+async function eventPoint(e: { id: string; address: string | null; location_name: string | null; lat?: number | null; lng?: number | null; geocoded_at?: string | null }) {
+	if (e.lat != null && e.lng != null) return { lat: Number(e.lat), lng: Number(e.lng) };
+	if (e.geocoded_at) return null; // looked up before and not found
+	const q = e.address ?? e.location_name;
+	if (!q) return null;
+	const p = await geocode(q);
+	await run('UPDATE events SET lat = ?, lng = ?, geocoded_at = ? WHERE id = ?', p?.lat ?? null, p?.lng ?? null, now(), e.id);
+	return p;
+}
+
+function km(a: Point, b: Point) {
+	const rad = (d: number) => (d * Math.PI) / 180;
+	const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+	return 2 * 6371 * Math.asin(Math.sqrt(h));
+}
+
+async function trafficMinutes(from: Point, to: Point, arriveBy: string): Promise<{ minutes: number; km: number } | null> {
+	if (!env('GOOGLE_MAPS_API_KEY')) return null;
+	try {
+		const departure = new Date(Math.max(Date.now() + 60_000, Date.parse(arriveBy) - 3600_000)).toISOString();
+		const r = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', {
+			method: 'POST',
+			headers: { 'content-type': 'application/json', 'x-goog-api-key': env('GOOGLE_MAPS_API_KEY'), 'x-goog-fieldmask': 'routes.duration,routes.distanceMeters' },
+			body: JSON.stringify({
+				origin: { location: { latLng: { latitude: from.lat, longitude: from.lng } } },
+				destination: { location: { latLng: { latitude: to.lat, longitude: to.lng } } },
+				travelMode: 'DRIVE',
+				routingPreference: 'TRAFFIC_AWARE',
+				departureTime: departure
+			})
+		});
+		const j = (await r.json()) as { routes?: { duration: string; distanceMeters: number }[] };
+		const route = j.routes?.[0];
+		return route ? { minutes: Math.ceil(parseInt(route.duration) / 60), km: route.distanceMeters / 1000 } : null;
+	} catch (err) {
+		console.error('[travel] routes failed', err);
+		return null;
+	}
+}
+
+/** How long to drive to an event, and when to leave. */
+export async function driveTime(user: SessionUser, eventId: string, at: { lat?: unknown; lng?: unknown }): Promise<DriveTime | null> {
+	const e = (await requireEvent(user, eventId)) as Awaited<ReturnType<typeof requireEvent>> & { lat?: number | null; lng?: number | null; geocoded_at?: string | null };
+	if (e.status === 'cancelled') return null;
+	let from: Point | null = null;
+	let source: DriveTime['from'] = 'device';
+	const lat = Number(at.lat);
+	const lng = Number(at.lng);
+	if (at.lat !== undefined && at.lat !== null && at.lat !== '' && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) from = { lat, lng };
+	else {
+		const home = await get<{ home_lat: number | null; home_lng: number | null }>('SELECT home_lat, home_lng FROM users WHERE id = ?', user.id);
+		if (home?.home_lat != null && home.home_lng != null) from = { lat: Number(home.home_lat), lng: Number(home.home_lng) };
+		source = 'home';
+	}
+	if (!from) return null;
+	const to = await eventPoint(e);
+	if (!to) return null;
+	const arriveBy = e.arrive_at ?? e.starts_at;
+	const traffic = await trafficMinutes(from, to, arriveBy);
+	const dist = traffic?.km ?? km(from, to) * 1.3;
+	const minutes = traffic?.minutes ?? Math.max(5, Math.round((dist / 48) * 60) + 5);
+	return {
+		eventId,
+		minutes,
+		km: Math.round(dist * 10) / 10,
+		leaveAt: new Date(Date.parse(arriveBy) - minutes * 60_000).toISOString(),
+		arriveBy,
+		source: traffic ? 'traffic' : 'estimate',
+		from: source
+	};
+}
+
+/** Where drive times start when the device doesn't share its location. */
+export async function setHomeAddress(user: SessionUser, address: unknown) {
+	const a = typeof address === 'string' ? address.trim().slice(0, 200) : '';
+	if (!a) {
+		await run('UPDATE users SET home_address = NULL, home_lat = NULL, home_lng = NULL WHERE id = ?', user.id);
+		return { homeAddress: null };
+	}
+	const p = await geocode(a);
+	if (!p) throw badRequest('We couldn’t find that address');
+	await run('UPDATE users SET home_address = ?, home_lat = ?, home_lng = ? WHERE id = ?', a, p.lat, p.lng, user.id);
+	return { homeAddress: a };
+}

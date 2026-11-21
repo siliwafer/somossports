@@ -42,15 +42,15 @@ struct EventDetailView: View {
                     }
                     .padding(.horizontal, -20).padding(.top, -12)
                     HStack(spacing: 8) {
-                        Kicker(e.type.label, color: e.type == .game || e.type == .tournament ? Theme.cone : .secondary)
+                        Kicker(e.type.label(for: e.sport), color: e.type == .game || e.type == .tournament ? Theme.cone : .secondary)
                         Kicker(e.teamName)
                     }
-                    Text(e.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: "").uppercased())
-                        .font(Theme.display(34))
+                    Text(e.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: ""))
+                        .font(Theme.display(30, relativeTo: .title))
                         .strikethrough(e.isCancelled)
                     if e.isCancelled {
                         Label("Cancelled\(e.cancelReason.map { " · \($0)" } ?? "")", systemImage: "xmark.octagon.fill")
-                            .foregroundStyle(.red).font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Theme.out).font(.barlow(.subheadline, .semibold))
                     }
                 }
                 .padding(.vertical, 4)
@@ -67,7 +67,7 @@ struct EventDetailView: View {
                         LabeledContent {
                             VStack(alignment: .trailing) {
                                 Text(e.locationName ?? "")
-                                if let a = e.address { Text(a).font(.caption).foregroundStyle(.secondary) }
+                                if let a = e.address { Text(a).font(.barlow(.caption)).foregroundStyle(.secondary) }
                             }
                         } label: {
                             Label("Where", systemImage: "map")
@@ -79,9 +79,12 @@ struct EventDetailView: View {
                 }
                 ForEach(e.conflicts, id: \.eventId) { c in
                     Label("Overlaps with \(c.displayTitle)", systemImage: "exclamationmark.triangle.fill")
-                        .font(.subheadline).foregroundStyle(Theme.maybe)
+                        .font(.barlow(.subheadline)).foregroundStyle(Theme.maybe)
                 }
             }
+
+            if e.type == .game || e.type == .tournament { GameScoreSection(eventId: e.id) }
+            EventExtrasSections(event: e)
 
             if !e.players.isEmpty && !e.isCancelled {
                 Section("Your RSVP") {
@@ -112,7 +115,7 @@ struct EventDetailView: View {
                 ForEach(e.rsvps) { r in
                     HStack {
                         Text("\(r.firstName) \(r.lastName)")
-                        if let note = r.note { Text("“\(note)”").font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                        if let note = r.note { Text("“\(note)”").font(.barlow(.caption)).foregroundStyle(.secondary).lineLimit(1) }
                         Spacer()
                         if attendance {
                             Button { Task { await mark(r.playerId, true) } } label: {
@@ -123,9 +126,9 @@ struct EventDetailView: View {
                             }.tint(.red)
                         } else {
                             if let present = r.present {
-                                Text(present ? "Attended" : "Absent").font(.caption.bold()).foregroundStyle(present ? .green : .red)
+                                Text(present ? "Attended" : "Absent").font(.barlow(.caption, .bold)).foregroundStyle(present ? .green : .red)
                             }
-                            Text(r.status?.label ?? "—").foregroundStyle(r.status?.color ?? .secondary).font(.subheadline.weight(.semibold))
+                            Text(r.status?.label ?? "—").foregroundStyle(r.status?.color ?? .secondary).font(.barlow(.subheadline, .semibold))
                         }
                     }
                     .buttonStyle(.borderless)
@@ -139,7 +142,7 @@ struct EventDetailView: View {
             } footer: {
                 if e.canManage {
                     Button(attendance ? "Done taking attendance" : "Take attendance") { attendance.toggle() }
-                        .font(.subheadline.weight(.semibold))
+                        .font(.barlow(.subheadline, .semibold))
                 }
             }
 
@@ -252,17 +255,17 @@ struct RideRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(ride.driverName).bold()
-                Text("· \(direction) · \(ride.seatsLeft) of \(ride.seats) free").foregroundStyle(.secondary).font(.subheadline)
+                Text("· \(direction) · \(ride.seatsLeft) of \(ride.seats) free").foregroundStyle(.secondary).font(.barlow(.subheadline))
                 Spacer()
                 if ride.isMine {
                     Button("Can't drive", role: .destructive) { run { try await model.api.send("DELETE", "/rides/\(ride.id)") } }
-                        .font(.caption.bold())
+                        .font(.barlow(.caption, .bold))
                 }
             }
-            if let note = ride.note { Text(note).font(.caption).foregroundStyle(.secondary) }
+            if let note = ride.note { Text(note).font(.barlow(.caption)).foregroundStyle(.secondary) }
             HStack {
                 ForEach(ride.passengers, id: \.playerId) { p in
-                    Text(p.firstName).font(.caption.weight(.semibold))
+                    Text(p.firstName).font(.barlow(.caption, .semibold))
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(.quaternary, in: .capsule)
                 }
@@ -273,7 +276,7 @@ struct RideRow: View {
                             Button(p.firstName) { run { try await model.api.send("POST", "/rides/\(ride.id)/passengers", body: ["playerId": p.id]) } }
                         }
                     }
-                    .font(.caption.bold())
+                    .font(.barlow(.caption, .bold))
                 }
             }
         }

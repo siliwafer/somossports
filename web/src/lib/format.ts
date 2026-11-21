@@ -1,3 +1,4 @@
+import { sport } from './sports.ts';
 const dayKeyFmt = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' });
 
 /** Local YYYY-MM-DD for grouping. */
@@ -40,6 +41,9 @@ export const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : nu
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const typeLabel: Record<string, string> = { game: 'Game', practice: 'Practice', tournament: 'Tournament', event: 'Event' };
+
+/** The event type in the sport's own words: a swim meet, a tennis match. */
+export const eventTypeLabel = (type: string, sportId: string) => (type === 'game' ? sport(sportId).game : (typeLabel[type] ?? type));
 
 /** Pieces for the programme-style day header: "TODAY" / "SAT" + "NOV 21". */
 export function dayParts(iso: string) {

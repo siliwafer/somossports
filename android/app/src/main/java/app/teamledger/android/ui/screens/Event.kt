@@ -70,7 +70,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
+fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onEdit: (String) -> Unit, onVideo: (String) -> Unit = {}) {
     var event by remember { mutableStateOf<EventDetail?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attendance by remember { mutableStateOf(false) }
@@ -93,7 +93,7 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
         }
         val e = event ?: run { ErrorText(error); return@Column }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(e.displayTitle.removePrefix("CANCELLED: ").uppercase(), style = MaterialTheme.typography.headlineMedium,
+            Text(e.displayTitle.removePrefix("CANCELLED: "), style = MaterialTheme.typography.headlineMedium,
                 textDecoration = if (e.isCancelled) TextDecoration.LineThrough else null)
             if (e.isCancelled) Text("Cancelled" + (e.cancelReason?.let { " · $it" } ?: ""), color = Color(0xFFDC2626), fontWeight = FontWeight.SemiBold)
             Labeled("When", "${dateTimeOf(e.startsAt)} – ${timeOf(e.endsAt)}")
@@ -118,6 +118,9 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
                 }
                 OutlinedButton(onClick = { attendance = !attendance }) { Text(if (attendance) "Done" else "Attendance") }
             }
+
+            if (e.type == "game" || e.type == "tournament") GameScore(vm, e.id)
+            EventExtras(vm, e) { onVideo(e.id) }
 
             if (e.players.isNotEmpty() && !e.isCancelled) {
                 SectionLabel("Your RSVP")
@@ -275,13 +278,15 @@ fun EventFormScreen(vm: AppViewModel, eventId: String?, onBack: () -> Unit) {
                 }
             }
             val types = listOf("game", "practice", "tournament", "event")
+            // The chosen team's sport, so a swim team schedules a "Meet" rather than a "Game".
+            val teamSport = vm.teams.firstOrNull { it.id == teamId }?.sport.orEmpty()
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 types.forEachIndexed { i, t ->
-                    SegmentedButton(type == t, { type = t }, SegmentedButtonDefaults.itemShape(i, types.size)) { Text(t.replaceFirstChar(Char::uppercase)) }
+                    SegmentedButton(type == t, { type = t }, SegmentedButtonDefaults.itemShape(i, types.size)) { Text(if (t == "game") app.teamledger.android.data.Sport.of(teamSport).game else t.replaceFirstChar(Char::uppercase)) }
                 }
             }
             if (type == "game") {
-                OutlinedTextField(opponent, { opponent = it }, label = { Text("Opponent") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(opponent, { opponent = it }, label = { Text(if (app.teamledger.android.data.Sport.of(teamSport).solo) "Opponent or meet name (optional)" else "Opponent") }, modifier = Modifier.fillMaxWidth())
                 val ha = listOf("home", "away", "neutral")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     ha.forEachIndexed { i, h -> SegmentedButton(homeAway == h, { homeAway = h }, SegmentedButtonDefaults.itemShape(i, ha.size)) { Text(h.replaceFirstChar(Char::uppercase)) } }

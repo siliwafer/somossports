@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sport } from '#lib/sports.ts';
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { cap } from '#lib/format.ts';
@@ -43,7 +44,7 @@
 				{#each c.teams as t (t.id)}
 					<tr>
 						<td><a href="/teams/{t.id}" class="row"><span class="dot" style="background:{t.color}"></span>{t.name}</a></td>
-						<td>{cap(t.sport)} · {t.season}</td>
+						<td>{sport(t.sport).label} · {t.season}</td>
 						<td class="muted">{t.staff ?? '—'}</td>
 						<td class="r">{t.rosterCount}</td>
 						<td class="r">{t.upcomingEvents}</td>

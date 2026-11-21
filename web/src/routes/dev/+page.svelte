@@ -22,7 +22,19 @@
 		['coach.sam', 'Coach: Harbor Hawks U14B'],
 		['director', 'Club director, Bayside Youth Sports'],
 		['wei', 'Parent of Ava (11)'],
-		['ngozi', 'Parent of Jayden (14)']
+		['ngozi', 'Parent of Jayden (14)'],
+		['grace', 'New family, waiting to hear from Thunder'],
+		['coach.riley', 'Coach: swimming, track and tennis'],
+		['coach.priya', 'Coach: volleyball and flag football'],
+		['coach.mike', 'Coach: Strikers soccer, Lightning basketball'],
+		['coach.lisa', 'Coach: Fury volleyball, Blaze softball'],
+		['coach.jason', 'Coach: Ice Hawks hockey, Coastside lacrosse'],
+		['coach.ashley', 'Coach: Sparkle Cheer'],
+		['coach.tony', 'Coach: Belmont Bolts (not listed publicly)'],
+		['jennifer.smith', 'One of 70 more families: first.last@ for each parent'],
+		['rec.admin', 'San Mateo Parks & Rec: leagues, brackets, refs'],
+		['ref.marcus', 'Referee: basketball and soccer, games assigned'],
+		['ref.olivia', 'Referee: has a request waiting for a yes']
 	];
 </script>
 

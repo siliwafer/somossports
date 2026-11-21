@@ -1,76 +1,63 @@
 import SwiftUI
 
+/// Settings, pushed from the Me tab: notification choices, account, legal, sign out.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
-    @State private var showNotifications = false
-    @State private var verificationSent = false
     @State private var showDelete = false
-    @State private var error: String?
+    @State private var home = ""
+    @State private var homeMsg: String?
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if let u = model.user {
-                    Section {
-                        VStack(alignment: .leading) {
-                            Text(u.name).font(.headline)
-                            Text(u.email).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                        if u.emailVerified == false {
-                            Label("Email not confirmed", systemImage: "exclamationmark.circle").foregroundStyle(Theme.maybe)
-                            Button(verificationSent ? "Sent: check your inbox" : "Resend confirmation email") {
-                                Task {
-                                    do { try await model.resendVerification(); verificationSent = true } catch { self.error = error.localizedDescription }
-                                }
-                            }
-                            .disabled(verificationSent)
-                        }
-                        Button {
-                            showNotifications = true
-                        } label: {
-                            HStack {
-                                Label("Notifications", systemImage: "bell")
-                                Spacer()
-                                if model.unreadNotifications > 0 {
-                                    Text("\(model.unreadNotifications)").font(.caption.bold()).foregroundStyle(.white)
-                                        .padding(.horizontal, 7).padding(.vertical, 2).background(.red, in: .capsule)
-                                }
-                            }
-                        }
-                    }
-                    Section {
-                        NavigationLink {
-                            CalendarSyncView()
-                        } label: {
-                            Label("Calendar sync", systemImage: "calendar.badge.plus")
-                        }
-                    }
-                    Section("Notify me about") {
-                        Toggle("Schedule changes", isOn: binding(\.notifyChanges, key: "notifyChanges"))
-                        Toggle("Chat messages", isOn: binding(\.notifyChat, key: "notifyChat"))
-                        Toggle("RSVP reminders", isOn: binding(\.notifyReminders, key: "notifyReminders"))
-                    }
-                    Section(footer: Text("Cancellations and weather alerts are always sent.")) {}
-                    Section("Account") {
-                        NavigationLink("Change password") { ChangePasswordView().paper() }
-                        Button("Download my data") { openURL(model.webURL("settings")) }
-                        Button("Delete account…", role: .destructive) { showDelete = true }
-                    }
-                    Section {
-                        Button("Privacy policy") { openURL(model.webURL("privacy")) }
-                        Button("Terms of service") { openURL(model.webURL("terms")) }
-                    }
-                    ErrorBanner(message: error)
+        Form {
+            if model.user != nil {
+                Section {
+                    Toggle("Schedule changes", isOn: binding(\.notifyChanges, key: "notifyChanges"))
+                    Toggle("Chat messages", isOn: binding(\.notifyChat, key: "notifyChat"))
+                    Toggle("RSVP reminders", isOn: binding(\.notifyReminders, key: "notifyReminders"))
+                } header: {
+                    Text("Notify me about")
+                } footer: {
+                    Text("Cancellations and weather alerts are always sent.")
                 }
                 Section {
-                    LabeledContent("Server", value: model.serverURL.host() ?? model.serverURL.absoluteString)
-                    Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                    TextField("Home address (optional)", text: $home).textContentType(.fullStreetAddress)
+                    Button("Save address") { saveHome() }
+                    if let homeMsg { Text(homeMsg).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                } header: {
+                    Text("Drive times")
+                } footer: {
+                    Text("\"When to leave\" uses your phone's location when you allow it. If you don't, it starts from this address, which is looked up once on a map service and isn't shown to anyone.")
+                }
+                Section("Account") {
+                    NavigationLink("Change password") { ChangePasswordView().paper() }
+                    Button("Download my data") { openURL(model.webURL("settings")) }
+                    Button("Delete account…", role: .destructive) { showDelete = true }
+                }
+                Section {
+                    Button("Privacy policy") { openURL(model.webURL("privacy")) }
+                    Button("Terms of service") { openURL(model.webURL("terms")) }
                 }
             }
-            .navigationTitle("Settings")
-            .sheet(isPresented: $showNotifications) { NotificationsView() }
-            .sheet(isPresented: $showDelete) { DeleteAccountView() }
+            Section {
+                LabeledContent("Server", value: model.serverURL.host() ?? model.serverURL.absoluteString)
+                Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+            }
+        }
+        .paper()
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showDelete) { DeleteAccountView() }
+        .onAppear { home = model.roles?.homeAddress ?? "" }
+    }
+
+    private func saveHome() {
+        Task {
+            do {
+                try await model.api.send("PUT", "/me/home", body: ["address": home])
+                homeMsg = home.isEmpty ? "Removed." : "Saved."
+                await model.refreshRoles()
+            } catch { homeMsg = error.localizedDescription }
         }
     }
 
@@ -93,9 +80,9 @@ struct NotificationsView: View {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: symbol(n.kind)).foregroundStyle(n.read ? Color.secondary : Color.accentColor).frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(n.title).font(.subheadline.weight(n.read ? .regular : .semibold))
-                        Text(n.body).font(.caption).foregroundStyle(.secondary)
-                        Text(n.createdAt, format: .relative(presentation: .named)).font(.caption2).foregroundStyle(.tertiary)
+                        Text(n.title).font(.barlow(.subheadline, n.read ? .regular : .semibold))
+                        Text(n.body).font(.barlow(.caption)).foregroundStyle(.secondary)
+                        Text(n.createdAt, format: .relative(presentation: .named)).font(.barlow(.caption2)).foregroundStyle(.tertiary)
                     }
                 }
             }
@@ -187,7 +174,7 @@ struct DeleteAccountView: View {
                     }
                     Text("Messages you posted in team chats stay, without your name.")
                 }
-                .font(.subheadline)
+                .font(.barlow(.subheadline))
                 Section("Enter your password to confirm") {
                     SecureField("Password", text: $password).textContentType(.password)
                 }

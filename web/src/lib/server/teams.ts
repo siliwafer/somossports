@@ -14,7 +14,8 @@ import {
 	type ClubRole
 } from './policy.ts';
 import { postSystemMessage } from './chat.ts';
-import type { Team, TeamSummary } from '../types.ts';
+import type { Listing, Team, TeamSummary } from '../types.ts';
+import { GENDERS, LEVELS, sportId } from '../sports.ts';
 
 interface TeamRow {
 	id: string;
@@ -27,6 +28,12 @@ interface TeamRow {
 	color: string;
 	timezone: string;
 	roster_count: number;
+	listed: number;
+	recruiting: number;
+	level: Listing['level'];
+	gender: Listing['gender'];
+	city: string | null;
+	about: string | null;
 }
 
 const TEAM_SELECT = `SELECT t.*, c.name club_name, (SELECT COUNT(*) FROM roster r WHERE r.team_id = t.id) roster_count
@@ -67,7 +74,10 @@ async function summary(user: SessionUser, t: TeamRow, mine: string[]): Promise<T
 		access: (await teamAccess(user, t.id))!,
 		canManage: await canManageSchedule(user, t.id),
 		myPlayerIds: onTeam,
-		rosterCount: t.roster_count
+		rosterCount: t.roster_count,
+		pendingRequests: (await canManageRoster(user, t.id))
+			? Number((await get<{ n: number }>("SELECT COUNT(*) n FROM join_requests WHERE team_id = ? AND status = 'pending'", t.id))!.n)
+			: 0
 	};
 }
 
@@ -104,6 +114,12 @@ export async function getTeam(user: SessionUser, teamId: string): Promise<Team> 
 	return {
 		...(await summary(user, t, await myPlayerIds(user))),
 		timezone: t.timezone,
+		listed: !!t.listed,
+		recruiting: !!t.recruiting,
+		level: t.level,
+		gender: t.gender,
+		city: t.city,
+		about: t.about,
 		roster: roster.map((r) => ({
 			playerId: r.player_id,
 			firstName: r.first_name,
@@ -140,7 +156,7 @@ async function createInvite(user: SessionUser, teamId: string, kind: 'team_famil
 
 export async function createTeam(
 	user: SessionUser,
-	input: { name: string; sport: string; season: string; ageGroup?: string | null; color?: string; timezone?: string; clubId?: string | null; role?: 'coach' | 'manager' }
+	input: { name: string; sport: string; season: string; ageGroup?: string | null; color?: string; timezone?: string; clubId?: string | null; role?: 'coach' | 'manager' } & Partial<Listing>
 ) {
 	if (!input.name?.trim() || !input.sport?.trim() || !input.season?.trim()) throw badRequest('name, sport and season are required');
 	if (input.clubId && !(await clubRoles(user.id, input.clubId)).some((r) => r === 'owner' || r === 'director'))
@@ -157,7 +173,7 @@ export async function createTeam(
 			teamId,
 			input.clubId ?? null,
 			clean(input.name),
-			clean(input.sport, 40).toLowerCase(),
+			sportId(clean(input.sport, 40)),
 			clean(input.season, 40),
 			input.ageGroup ? clean(input.ageGroup, 40) : null,
 			input.color ?? TEAM_COLORS[count % TEAM_COLORS.length],
@@ -165,6 +181,7 @@ export async function createTeam(
 			now()
 		);
 		await run('INSERT INTO team_staff (team_id, user_id, role) VALUES (?, ?, ?)', teamId, user.id, input.role ?? 'coach');
+		await applyListing(teamId, input);
 		for (const [kind, name] of [
 			['team', 'Team chat'],
 			['parents', 'Parents'],
@@ -177,15 +194,36 @@ export async function createTeam(
 	return getTeam(user, teamId);
 }
 
-export async function updateTeam(user: SessionUser, teamId: string, input: { name?: string; season?: string; ageGroup?: string | null; color?: string; archived?: boolean }) {
+/** Discover listing fields, validated; only the ones present are changed. */
+async function applyListing(teamId: string, input: Partial<Listing>) {
+	if (input.level !== undefined && !LEVELS.some((l) => l.id === input.level)) throw badRequest('level must be rec, club, school or adult');
+	if (input.gender !== undefined && input.gender !== null && !GENDERS.some((g) => g.id === input.gender)) throw badRequest('gender must be coed, girls or boys');
+	if (input.listed !== undefined) await run('UPDATE teams SET listed = ? WHERE id = ?', input.listed ? 1 : 0, teamId);
+	if (input.recruiting !== undefined) await run('UPDATE teams SET recruiting = ? WHERE id = ?', input.recruiting ? 1 : 0, teamId);
+	if (input.level !== undefined) await run('UPDATE teams SET level = ? WHERE id = ?', input.level, teamId);
+	if (input.gender !== undefined) await run('UPDATE teams SET gender = ? WHERE id = ?', input.gender, teamId);
+	if (input.city !== undefined) await run('UPDATE teams SET city = ? WHERE id = ?', input.city?.trim() ? clean(input.city, 60) : null, teamId);
+	if (input.about !== undefined) await run('UPDATE teams SET about = ? WHERE id = ?', input.about?.trim() ? clean(input.about, 600) : null, teamId);
+}
+
+export async function updateTeam(
+	user: SessionUser,
+	teamId: string,
+	input: { name?: string; sport?: string; season?: string; ageGroup?: string | null; color?: string; archived?: boolean } & Partial<Listing>
+) {
 	if (!(await canManageRoster(user, teamId))) throw forbidden();
 	if (input.color !== undefined && !/^#[0-9a-f]{6}$/i.test(input.color)) throw badRequest('color must be #rrggbb');
-	const cols: Record<string, string> = { name: 'name', season: 'season', ageGroup: 'age_group', color: 'color' };
-	for (const [k, col] of Object.entries(cols)) {
-		const v = (input as Record<string, string | null | undefined>)[k];
-		if (v !== undefined) await run(`UPDATE teams SET ${col} = ? WHERE id = ?`, v === null ? null : clean(v), teamId);
-	}
-	if (input.archived !== undefined) await run('UPDATE teams SET archived = ? WHERE id = ?', input.archived ? 1 : 0, teamId);
+	if (input.sport !== undefined && !String(input.sport).trim()) throw badRequest('sport is required');
+	await tx(async () => {
+		const cols: Record<string, string> = { name: 'name', season: 'season', ageGroup: 'age_group', color: 'color' };
+		for (const [k, col] of Object.entries(cols)) {
+			const v = (input as Record<string, string | null | undefined>)[k];
+			if (v !== undefined) await run(`UPDATE teams SET ${col} = ? WHERE id = ?`, v === null ? null : clean(v), teamId);
+		}
+		if (input.sport !== undefined) await run('UPDATE teams SET sport = ? WHERE id = ?', sportId(clean(input.sport, 40)), teamId);
+		if (input.archived !== undefined) await run('UPDATE teams SET archived = ? WHERE id = ?', input.archived ? 1 : 0, teamId);
+		await applyListing(teamId, input);
+	});
 	return getTeam(user, teamId);
 }
 

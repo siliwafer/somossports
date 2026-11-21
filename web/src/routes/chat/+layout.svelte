@@ -22,7 +22,7 @@
 		}
 		return { teams: [...teams.entries()], direct };
 	});
-	const icon = { team: 'hash', parents: 'teams', announcements: 'megaphone', direct: 'chat' } as const;
+	const icon = { team: 'hash', parents: 'teams', announcements: 'megaphone', direct: 'chat', org: 'trophy' } as const;
 	const openId = $derived(page.params.id);
 	const anyMinor = $derived(contacts.filter((c) => chosen.includes(c.id)).some((c) => c.tier !== 'adult'));
 
@@ -50,7 +50,7 @@
 	<aside class="card list">
 		<div class="row between pad" style="padding:12px 14px">
 			<h1 style="font-size:1.25rem">Chat</h1>
-			<button class="small primary" onclick={openPicker}>New message</button>
+			<span class="row" style="gap:6px"><a class="small" href="/chat/reports">Reports</a><button class="small primary" onclick={openPicker}>New message</button></span>
 		</div>
 		<div class="scroll">
 			{#each groups.teams as [team, channels] (team)}
@@ -115,7 +115,7 @@
 	.item.on { background: var(--surface-2); }
 	.item.on::before { content: ''; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 3px; background: var(--accent); }
 	.ic { width: 22px; display: grid; place-items: center; color: var(--muted); padding-top: 1px; }
-	.count { background: var(--accent); color: var(--accent-ink); border-radius: 3px; font-family: var(--display); font-size: .85rem; font-weight: 700; line-height: 1; padding: 3px 6px 1px; align-self: center; }
+	.count { background: var(--accent); color: var(--accent-ink); border-radius: 3px; font-family: var(--display); font-size: .85rem; font-weight: 700; line-height: 1; padding: 2px 6px; align-self: center; }
 	.pane { min-width: 0; display: flex; flex-direction: column; }
 	.backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.4); display: grid; place-items: center; z-index: 50; padding: 16px; }
 	.modal { width: 100%; max-width: 460px; max-height: 80vh; }

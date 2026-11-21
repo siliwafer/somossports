@@ -18,6 +18,9 @@ struct MainTabs: View {
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.selectedTab) {
+            Tab("Today", systemImage: "sun.max", value: AppTab.today) {
+                TodayView()
+            }
             Tab("Schedule", systemImage: "calendar", value: AppTab.schedule) {
                 ScheduleView()
             }
@@ -27,20 +30,14 @@ struct MainTabs: View {
                 }
                 .badge(model.unreadChat)
             }
-            Tab("Teams", systemImage: "person.3", value: AppTab.teams) {
-                TeamsView()
-            }
-            if model.user?.householdId != nil {
-                Tab("Family", systemImage: "house", value: AppTab.family) {
-                    FamilyView()
-                }
-            }
-            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) {
-                SettingsView()
+            Tab("Me", systemImage: "person.crop.circle", value: AppTab.me) {
+                MeView()
             }
             .badge(model.unreadNotifications)
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // New accounts first say what brought them here.
+        .fullScreenCover(isPresented: Binding(get: { model.roles?.onboarded == false }, set: { _ in })) { WelcomeView().tint(Theme.pitch) }
         // Paper behind every list and form in the app.
         .scrollContentBackground(.hidden)
         .background(Theme.paper.ignoresSafeArea())
@@ -61,11 +58,11 @@ struct ErrorBanner: View {
     var body: some View {
         if let message {
             Label(message, systemImage: "exclamationmark.triangle.fill")
-                .font(.callout)
-                .foregroundStyle(.red)
+                .font(.barlow(.callout))
+                .foregroundStyle(Theme.out)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.red.opacity(0.1), in: .rect(cornerRadius: 10))
+                .background(Theme.out.opacity(0.12), in: .rect(cornerRadius: 10))
         }
     }
 }
@@ -80,6 +77,8 @@ extension EventType {
         }
     }
     var label: String { rawValue.capitalized }
+    /// The type in the sport's own words: a swim meet, a tennis match.
+    func label(for sport: String) -> String { self == .game ? Sport.of(sport).game : label }
 }
 
 extension RsvpStatus {

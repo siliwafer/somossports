@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { sport } from '#lib/sports.ts';
+	import { eventTypeLabel } from '#lib/format.ts';
 	import { untrack } from 'svelte';
 	import { fromLocalInput, toLocalInput } from '#lib/format.ts';
 	import type { EventType, TeamEvent, TeamSummary } from '#lib/types.ts';
@@ -55,6 +57,8 @@
 			notes: f.notes || null
 		});
 	}
+	/** The chosen team's sport, so a swim team schedules a "Meet" rather than a "Game". */
+	const teamSport = $derived(teams.find((t) => t.id === f.teamId)?.sport ?? '');
 </script>
 
 <form class="card pad stack" onsubmit={submit}>
@@ -65,12 +69,12 @@
 	{/if}
 	<div class="segmented" role="radiogroup" aria-label="Event type">
 		{#each ['game', 'practice', 'tournament', 'event'] as t}
-			<button type="button" class:on={f.type === t} onclick={() => (f.type = t as EventType)}>{t[0].toUpperCase() + t.slice(1)}</button>
+			<button type="button" class:on={f.type === t} onclick={() => (f.type = t as EventType)}>{eventTypeLabel(t, teamSport)}</button>
 		{/each}
 	</div>
 	{#if f.type === 'game'}
 		<div class="grid-2">
-			<label class="field">Opponent <input bind:value={f.opponent} placeholder="Eagles" /></label>
+			<label class="field">{sport(teamSport).solo ? 'Opponent or meet name (optional)' : 'Opponent'} <input bind:value={f.opponent} placeholder="Eagles" /></label>
 			<label class="field">Home / away
 				<select bind:value={f.homeAway}><option value="home">Home</option><option value="away">Away</option><option value="neutral">Neutral</option></select>
 			</label>

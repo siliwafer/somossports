@@ -13,9 +13,22 @@
 	let verifySent = $state(false);
 	let deleting = $state(false);
 	let deletePassword = $state('');
+	let home = $state('');
+	let homeMsg = $state('');
 	$effect(() => {
 		name = u.name;
+		home = data.roles?.homeAddress ?? '';
 	});
+	async function saveHome(e: SubmitEvent) {
+		e.preventDefault();
+		homeMsg = '';
+		try {
+			await api.put('/me/home', { address: home });
+			homeMsg = home ? 'Saved.' : 'Removed.';
+		} catch (err) {
+			homeMsg = errorText(err);
+		}
+	}
 
 	async function save(patch: Record<string, unknown>) {
 		error = '';
@@ -114,6 +127,15 @@
 		<label class="row"><input type="checkbox" checked={u.preferences.notifyChat} onchange={(e) => save({ notifyChat: e.currentTarget.checked })} /> Chat messages</label>
 		<label class="row"><input type="checkbox" checked={u.preferences.notifyReminders} onchange={(e) => save({ notifyReminders: e.currentTarget.checked })} /> RSVP reminders</label>
 		<p class="small faint">Cancellations and weather alerts are always sent.</p>
+	</section>
+	<section class="card pad stack">
+		<h2>Drive times</h2>
+		<p class="small muted">“When to leave” uses your phone’s or browser’s location when you allow it. If you don’t, it starts from this address. It’s looked up once on a map service to find it, and isn’t shown to anyone.</p>
+		<form class="row wrap" onsubmit={saveHome}>
+			<input class="grow" bind:value={home} placeholder="Home address (optional)" autocomplete="street-address" style="max-width:420px" />
+			<button>Save</button>
+			{#if homeMsg}<span class="small muted">{homeMsg}</span>{/if}
+		</form>
 	</section>
 	{#if u.tier === 'adult'}
 		<section class="card pad stack">

@@ -11,6 +11,8 @@ import { signup, confirmEmail, requestPasswordReset, resetPassword, changePasswo
 import { limit } from '../src/lib/server/ratelimit.ts';
 import { outbox } from '../src/lib/server/email.ts';
 import { ApiError } from '../src/lib/server/errors.ts';
+import { discoverTeams, requestToJoin, listRequests, decideRequest } from '../src/lib/server/discover.ts';
+import { getTeam, updateTeam } from '../src/lib/server/teams.ts';
 
 process.env.NODE_ENV = 'test';
 const ORIGIN = 'https://app.example';
@@ -38,6 +40,13 @@ test('event title follows the proposal format', () => {
 		displayTitle({ type: 'practice', title: null, opponent: null, home_away: null, sport: 'soccer', team_name: 'X', status: 'cancelled' }, ['Mia', 'Ava']),
 		'CANCELLED: Mia & Ava – Soccer practice'
 	);
+});
+
+test('event titles use the sport\'s own words', () => {
+	const base = { title: null, opponent: null, home_away: null, team_name: 'X', status: 'scheduled' as const };
+	assert.equal(displayTitle({ ...base, type: 'game', sport: 'swimming' }, ['Mia']), 'Mia – Swimming meet');
+	assert.equal(displayTitle({ ...base, type: 'practice', sport: 'track' }, ['Mia']), 'Mia – Track & field practice');
+	assert.equal(displayTitle({ ...base, type: 'game', sport: 'quidditch' }, ['Mia']), 'Mia – Quidditch game');
 });
 
 test('family calendar merges every kid and flags overlaps', async () => {
@@ -231,4 +240,50 @@ test('deleting the last guardian removes the household and its children', async 
 	const before = (await getHousehold(await as('ana'))).players.length;
 	await deleteAccount(marco, 'teamledger-demo');
 	assert.equal((await getHousehold(await as('ana'))).players.length, before);
+});
+
+test('discover lists only listed teams, with no players in them', async () => {
+	const ana = await as('ana');
+	const { teams, sports } = await discoverTeams(ana, {});
+	assert.ok(teams.length >= 8);
+	assert.ok(sports.some((s) => s.id === 'swimming' && s.label === 'Swimming'));
+	const json = JSON.stringify(teams);
+	for (const kid of ['Mia', 'Ava', 'Leo', 'Jayden', 'Lily']) assert.ok(!json.includes(kid), `${kid} leaked into Discover`);
+	const thunder = teams.find((t) => t.name === 'Bayside Thunder U12G')!;
+	assert.deepEqual(thunder.myPlayerIds, [await playerId('Mia')]);
+	assert.equal((await discoverTeams(ana, { sport: 'swimming' })).teams.length, 1);
+	assert.ok((await discoverTeams(ana, { q: 'belmont' })).teams.every((t) => t.city === 'Belmont'));
+	// Girls filter keeps coed teams and drops boys' teams.
+	const girls = (await discoverTeams(ana, { gender: 'girls' })).teams;
+	assert.ok(girls.some((t) => t.gender === 'coed') && !girls.some((t) => t.gender === 'boys'));
+	await updateTeam(await as('coach.sam'), (await discoverTeams(ana, { q: 'Harbor Hawks' })).teams[0].id, { listed: false });
+	assert.ok(!(await discoverTeams(ana, { q: 'Harbor Hawks' })).teams.length, 'unlisted teams disappear');
+});
+
+test('a family asks to join, the coach accepts, the player is on the roster', async () => {
+	const wei = await as('wei');
+	const team = (await discoverTeams(wei, { q: 'Peninsula Volleyball' })).teams[0];
+	const ava = await playerId('Ava');
+	await assert.rejects(requestToJoin(await as('leo'), team.id, { playerIds: [await playerId('Leo')] }), ApiError, 'players cannot send requests');
+	await assert.rejects(requestToJoin(wei, team.id, { playerIds: [await playerId('Mia')] }), ApiError, 'only your own kids');
+	assert.equal((await requestToJoin(wei, team.id, { playerIds: [ava], message: 'Hi!' })).requested, 1);
+	assert.equal((await requestToJoin(wei, team.id, { playerIds: [ava] })).requested, 0, 'no duplicate requests');
+	assert.deepEqual((await discoverTeams(wei, { q: 'Peninsula Volleyball' })).teams[0].requests, [{ playerId: ava, status: 'pending' }]);
+	await assert.rejects(listRequests(await as('coach.dana'), team.id), ApiError, 'other coaches cannot see requests');
+	const priya = await as('coach.priya');
+	const open = await listRequests(priya, team.id);
+	const req = open.find((r) => r.playerId === ava)!;
+	assert.equal(req.playerName, 'Ava Chen');
+	assert.equal((await getTeam(priya, team.id)).pendingRequests, open.length);
+	assert.ok(!(await decideRequest(priya, team.id, req.id, 'accept')).some((r) => r.playerId === ava));
+	assert.ok((await getTeam(priya, team.id)).roster.some((r) => r.playerId === ava));
+	const notes = await all<{ title: string }>("SELECT title FROM notifications WHERE user_id = ? AND kind = 'join_decision'", wei.id);
+	assert.equal(notes.length, 1);
+});
+
+test('a team that is full takes no requests', async () => {
+	const ana = await as('ana');
+	const flag = (await discoverTeams(ana, { sport: 'flag-football' })).teams[0];
+	await updateTeam(await as('coach.priya'), flag.id, { recruiting: false });
+	await assert.rejects(requestToJoin(ana, flag.id, { playerIds: [await playerId('Sofia')] }), /isn't taking new players/);
 });

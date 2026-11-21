@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { sport } from '#lib/sports.ts';
 	import { page } from '$app/state';
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -91,7 +92,7 @@
 					{/if}
 				</div>
 				<div class="row wrap small">
-					{#each p.teams as t (t.id)}<a class="chip" href="/teams/{t.id}">{cap(t.sport)} · {t.name}{t.jersey ? ` #${t.jersey}` : ''}</a>{:else}<span class="faint">Not on a team yet: use the invite code from the coach on the <a href="/teams">Teams page</a>.</span>{/each}
+					{#each p.teams as t (t.id)}<a class="chip" href="/teams/{t.id}">{sport(t.sport).label} · {t.name}{t.jersey ? ` #${t.jersey}` : ''}</a>{:else}<span class="faint">Not on a team yet: use the coach's invite code on the <a href="/me">Me page</a>, or <a href="/discover">find a team</a>.</span>{/each}
 				</div>
 				{#if guardian}
 					<div class="row wrap small">

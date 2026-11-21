@@ -5,6 +5,7 @@
 	import { api } from '#lib/client/api.ts';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import Logo from '#lib/components/Logo.svelte';
+	import { mode, loadMode, setMode } from '#lib/client/mode.svelte.ts';
 
 	let { data, children } = $props();
 
@@ -22,17 +23,21 @@
 	let unreadChat = $state(0);
 
 	const nav = $derived([
-		{ href: '/', label: 'Schedule', icon: 'schedule' as IconName, badge: 0 },
-		{ href: '/chat', label: 'Chat', icon: 'chat' as IconName, badge: unreadChat, hidden: !data.user?.canMessage },
-		{ href: '/teams', label: 'Teams', icon: 'teams' as IconName, badge: 0 },
-		{ href: '/family', label: 'Family', icon: 'family' as IconName, badge: 0, hidden: !data.user?.householdId },
-		{ href: '/calendar', label: 'Calendar sync', icon: 'sync' as IconName, badge: 0 }
+		{ href: '/today', label: 'Today', icon: 'today' as IconName, badge: 0, also: ['/events/'] as string[] },
+		{ href: '/', label: 'Schedule', icon: 'schedule' as IconName, badge: 0, also: [] as string[] },
+		{ href: '/chat', label: 'Chat', icon: 'chat' as IconName, badge: unreadChat, hidden: !data.user?.canMessage, also: [] },
+		// Teams (and finding one), family, calendar sync and settings all live under Me.
+		{ href: '/me', label: 'Me', icon: 'me' as IconName, badge: unreadNotes, also: ['/teams', '/discover', '/family', '/calendar', '/settings', '/notifications', '/orgs', '/refs', '/u/', '/payments', '/forms'] }
 	].filter((n) => !n.hidden));
 
 	// Email-link pages are full-screen, signed in or not.
-	const standalone = $derived(['/verify/', '/reset/', '/consent/', '/forgot'].some((p) => page.url.pathname.startsWith(p)));
+	const standalone = $derived(['/verify/', '/reset/', '/consent/', '/forgot', '/welcome', '/l/'].some((p) => page.url.pathname.startsWith(p)));
+	const orgs = $derived(data.roles?.orgs ?? []);
+	$effect(() => loadMode(orgs.map((o) => o.id)));
+	const modeName = $derived(orgs.find((o) => o.id === mode.orgId)?.name ?? null);
 
-	const active = (href: string) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
+	const active = (href: string, also: string[] = []) =>
+		href === '/' ? page.url.pathname === '/' : [href, ...also].some((h) => page.url.pathname.startsWith(h));
 
 	async function refreshCounts() {
 		if (!data.user) return;
@@ -67,9 +72,18 @@
 	<div class="shell">
 		<aside class="sidebar">
 			<a class="brand" href="/"><Logo size={30} /></a>
+			{#if orgs.length}
+				<label class="mode">
+					<span>Viewing as</span>
+					<select value={mode.orgId} onchange={(e) => setMode(e.currentTarget.value)} aria-label="Switch between your own view and organizer mode">
+						<option value="">{data.user.name.split(' ')[0]} (you)</option>
+						{#each orgs as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
+					</select>
+				</label>
+			{/if}
 			<nav>
 				{#each nav as item (item.href)}
-					<a href={item.href} class:on={active(item.href)}>
+					<a href={item.href} class:on={active(item.href, item.also)}>
 						<Icon name={item.icon} size={20} />
 						<span class="grow">{item.label}</span>
 						{#if item.badge}<span class="count">{item.badge}</span>{/if}
@@ -87,7 +101,7 @@
 					<Icon name="bell" size={20} /><span class="grow">Notifications</span>
 					{#if unreadNotes}<span class="count">{unreadNotes}</span>{/if}
 				</a>
-				<a href="/settings" class:on={active('/settings')}>
+				<a href="/me" class:on={active('/me')}>
 					<span class="avatar" aria-hidden="true">{data.user.name.split(' ').map((w: string) => w[0]).slice(0, 2).join('')}</span>
 					<span class="grow ellipsis">{data.user.name}</span>
 				</a>
@@ -104,6 +118,18 @@
 		</header>
 
 		<main>
+			{#if orgs.length}
+				<label class="mode-mobile">
+					<Icon name="trophy" size={16} />
+					<select value={mode.orgId} onchange={(e) => setMode(e.currentTarget.value)} aria-label="Viewing as">
+						<option value="">Viewing as {data.user.name.split(' ')[0]}</option>
+						{#each orgs as o (o.id)}<option value={o.id}>Organizer: {o.name}</option>{/each}
+					</select>
+				</label>
+			{/if}
+			{#if modeName}
+				<div class="mode-banner"><Icon name="trophy" size={16} /> <span class="grow">Organizer mode: <strong>{modeName}</strong></span><button class="small ghost" onclick={() => setMode('')}>Back to my view</button></div>
+			{/if}
 			{#if !data.user.emailVerified && !page.url.pathname.startsWith('/verify')}
 				<div class="verify-banner">
 					<span>Please confirm your email: we sent a link to <strong>{data.user.email}</strong>.</span>
@@ -115,7 +141,7 @@
 
 		<nav class="tabbar">
 			{#each nav as item (item.href)}
-				<a href={item.href} class:on={active(item.href)}>
+				<a href={item.href} class:on={active(item.href, item.also)}>
 					<Icon name={item.icon} size={22} />
 					<span>{item.label === 'Calendar sync' ? 'Sync' : item.label}</span>
 					{#if item.badge}<span class="count">{item.badge}</span>{/if}
@@ -134,6 +160,10 @@
 		padding: 10px 14px; margin-bottom: 22px; font-size: .9rem;
 	}
 	.shell { display: grid; grid-template-columns: 248px 1fr; min-height: 100vh; }
+	.mode { display: flex; flex-direction: column; gap: 4px; padding: 0 10px; font-size: .75rem; color: var(--panel-muted); text-transform: uppercase; letter-spacing: .1em; font-family: var(--display); font-weight: 700; }
+	.mode select { background: rgb(255 255 255 / .07); color: var(--ink-panel-text); border-color: rgb(255 255 255 / .15); font-family: var(--body); text-transform: none; letter-spacing: 0; font-weight: 500; }
+	.mode-mobile { display: none; }
+	.mode-banner { display: flex; align-items: center; gap: 8px; background: var(--surface-2); border-left: 4px solid var(--accent); border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 18px; font-size: .9rem; }
 
 	/* The scoreboard: always dark, in both themes. */
 	.sidebar {
@@ -149,7 +179,7 @@
 	.nav-label { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .12em; font-size: .85rem; color: var(--panel-muted); padding: 16px 12px 4px; }
 	.sidebar a:not(.brand) {
 		position: relative;
-		display: flex; align-items: center; gap: 12px; padding: 10px 12px 8px;
+		display: flex; align-items: center; gap: 12px; padding: 9px 12px;
 		border-radius: var(--radius-sm);
 		color: var(--panel-muted);
 		font-family: var(--display); font-weight: 700; font-size: 1.15rem;
@@ -170,9 +200,9 @@
 	.count {
 		background: #f0521c; color: #17201b; border-radius: 3px;
 		font-family: var(--display); font-size: .85rem; font-weight: 700; line-height: 1;
-		padding: 3px 6px 1px; margin-left: auto; letter-spacing: 0;
+		padding: 2px 6px; margin-left: auto; letter-spacing: 0;
 	}
-	main { padding: 32px clamp(16px, 4vw, 48px) 100px; max-width: 1080px; width: 100%; }
+	main { padding: 32px clamp(16px, 4vw, 48px) 100px; max-width: 1080px; width: 100%; min-width: 0; }
 	.topbar, .tabbar { display: none; }
 
 	@media (max-width: 820px) {
@@ -187,6 +217,8 @@
 		.iconlink { position: relative; color: inherit; padding: 6px; display: grid; }
 		.iconlink .count { position: absolute; top: 0; right: -2px; }
 		main { padding: 20px 16px 104px; }
+		.mode-mobile { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+		.mode-mobile select { flex: 1; }
 		.tabbar {
 			display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
 			position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;

@@ -7,7 +7,7 @@ nonisolated enum Tier: String, Codable, Sendable { case child, teen, adult }
 nonisolated enum EventType: String, Codable, Sendable, CaseIterable { case game, practice, tournament, event }
 nonisolated enum RsvpStatus: String, Codable, Sendable, CaseIterable { case yes, no, maybe }
 nonisolated enum FeedScope: String, Codable, Sendable { case household, player, team, mine }
-nonisolated enum ChannelKind: String, Codable, Sendable { case team, parents, announcements, direct }
+nonisolated enum ChannelKind: String, Codable, Sendable { case team, parents, announcements, direct, org }
 
 nonisolated struct Preferences: Codable, Sendable, Hashable {
     var notifyChanges: Bool
@@ -89,6 +89,8 @@ nonisolated struct TeamSummary: Codable, Sendable, Hashable, Identifiable {
     let canManage: Bool
     let myPlayerIds: [String]
     let rosterCount: Int
+    /// Open join requests from Discover (coaches only). Optional for older servers.
+    let pendingRequests: Int?
 }
 
 nonisolated struct RosterEntry: Codable, Sendable, Hashable, Identifiable {
@@ -128,6 +130,55 @@ nonisolated struct Team: Codable, Sendable, Hashable, Identifiable {
     let staff: [StaffEntry]
     let familyInviteCode: String?
     let staffInviteCode: String?
+    // Public listing. Optional so an older server still decodes.
+    let listed: Bool?
+    let recruiting: Bool?
+    let level: TeamLevel?
+    let gender: TeamGender?
+    let city: String?
+    let about: String?
+    let pendingRequests: Int?
+}
+
+/// A team as Discover shows it: its own details, never its players.
+nonisolated struct DiscoverTeam: Codable, Sendable, Hashable, Identifiable {
+    struct Request: Codable, Sendable, Hashable { let playerId: String; let status: String }
+    let id: String
+    let name: String
+    let sport: String
+    let season: String
+    let ageGroup: String?
+    let gender: TeamGender?
+    let level: TeamLevel
+    let city: String?
+    let about: String?
+    let color: String
+    let clubName: String?
+    let recruiting: Bool
+    let rosterCount: Int
+    let coaches: [String]
+    let myPlayerIds: [String]
+    let requests: [Request]
+
+    func pending(_ playerId: String) -> Bool { requests.contains { $0.playerId == playerId && $0.status == "pending" } }
+}
+
+nonisolated struct DiscoverResponse: Codable, Sendable {
+    struct SportCount: Codable, Sendable, Hashable, Identifiable { let id: String; let label: String; let count: Int }
+    let teams: [DiscoverTeam]
+    let sports: [SportCount]
+}
+
+nonisolated struct JoinRequest: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let teamId: String
+    let playerId: String
+    let playerName: String
+    let age: Int
+    let requestedBy: String?
+    let message: String?
+    let status: String
+    let createdAt: Date
 }
 
 nonisolated struct EventPlayer: Codable, Sendable, Hashable, Identifiable {
@@ -164,6 +215,10 @@ nonisolated struct TeamEvent: Codable, Sendable, Hashable, Identifiable {
     let conflicts: [Conflict]
     let drivers: [String]
     let canManage: Bool
+    /// League game: the match this is one side of.
+    var matchId: String? = nil
+    /// One of your players is subbing on another team's event.
+    var asSub: Bool? = nil
     let updatedAt: Date
 
     var isCancelled: Bool { status == "cancelled" }
@@ -221,6 +276,8 @@ nonisolated struct EventDetail: Codable, Sendable, Hashable, Identifiable {
     let conflicts: [Conflict]
     let drivers: [String]
     let canManage: Bool
+    var matchId: String? = nil
+    var asSub: Bool? = nil
     let rsvps: [RsvpRow]
     let counts: RsvpCounts
     let rides: [Ride]
@@ -242,6 +299,10 @@ nonisolated struct Channel: Codable, Sendable, Hashable, Identifiable {
     let unread: Int
     let lastMessage: LastMessage?
     let members: [ChannelMember]?
+    /// Who else can read this, or why messages can't be removed.
+    var notice: String? = nil
+    /// Players under 18 are in it: messages can't be removed.
+    var minors: Bool? = nil
 
     var hasGuardianCopy: Bool { members?.contains { $0.reason == "guardian_copy" } ?? false }
     var title: String { kind == .direct ? name : "\(teamName ?? "") · \(name)" }
@@ -256,6 +317,7 @@ nonisolated struct Message: Codable, Sendable, Hashable, Identifiable {
     let body: String
     let system: Bool
     let createdAt: Date
+    var deleted: Bool? = nil
 }
 
 nonisolated struct Contact: Codable, Sendable, Hashable, Identifiable {
@@ -308,3 +370,310 @@ nonisolated extension Color {
 /// Typed navigation values so stacks can push both teams and events.
 nonisolated struct EventRoute: Hashable, Sendable { let id: String }
 nonisolated struct TeamRoute: Hashable, Sendable { let id: String }
+
+// MARK: - Today
+
+nonisolated struct TodayEvent: Decodable, Sendable, Hashable, Identifiable {
+    let event: TeamEvent
+    let liveStreams: Int
+    let recordings: Int
+    let canGoLive: Bool
+    let asSub: Bool
+    let score: LiveScore?
+    var id: String { event.id }
+    private enum K: String, CodingKey { case liveStreams, recordings, canGoLive, asSub, score }
+    init(from decoder: Decoder) throws {
+        event = try TeamEvent(from: decoder)
+        let c = try decoder.container(keyedBy: K.self)
+        liveStreams = try c.decode(Int.self, forKey: .liveStreams)
+        recordings = try c.decode(Int.self, forKey: .recordings)
+        canGoLive = try c.decode(Bool.self, forKey: .canGoLive)
+        asSub = try c.decode(Bool.self, forKey: .asSub)
+        score = try c.decodeIfPresent(LiveScore.self, forKey: .score)
+    }
+}
+
+nonisolated struct LiveNow: Codable, Sendable, Hashable, Identifiable {
+    var id: String { streamId }
+    let streamId: String
+    let eventId: String
+    let title: String
+    let teamName: String
+    let teamColor: String
+    let startedBy: String?
+    let startedAt: Date
+}
+
+nonisolated struct TodayResponse: Decodable, Sendable {
+    struct Pending: Codable, Sendable, Hashable { let joinRequests: Int; let subOffers: Int; let refRequests: Int; let divisionRequests: Int }
+    let events: [TodayEvent]
+    let refGames: [RefGame]
+    let liveNow: [LiveNow]
+    let openSubRequests: Int
+    let pending: Pending
+    let needs: [NeedsAnswer]
+    let kids: [KidRef]
+}
+
+// MARK: - Refs
+
+nonisolated struct RefProfile: Codable, Sendable, Hashable, Identifiable {
+    var id: String { userId }
+    let userId: String
+    let name: String
+    let sports: [String]
+    let city: String?
+    let bio: String?
+    let available: Bool
+}
+
+nonisolated struct RefGame: Codable, Sendable, Hashable, Identifiable {
+    struct RosterPlayer: Codable, Sendable, Hashable { let firstName: String; let lastName: String; let jersey: String? }
+    struct RefTeam: Codable, Sendable, Hashable, Identifiable { let id: String; let name: String; let color: String; let coaches: [String]; let roster: [RosterPlayer] }
+    struct OtherRef: Codable, Sendable, Hashable { let name: String; let role: String }
+    var id: String { assignmentId }
+    let assignmentId: String
+    let role: String
+    let status: String
+    let assignedBy: String?
+    let orgName: String?
+    let note: String?
+    let sport: String
+    let title: String
+    let startsAt: Date
+    let endsAt: Date
+    let locationName: String?
+    let address: String?
+    let mapsUrl: String?
+    let teams: [RefTeam]
+    let otherRefs: [OtherRef]
+}
+
+nonisolated struct RefsMe: Codable, Sendable { let profile: RefProfile?; let games: [RefGame] }
+
+nonisolated struct EventRef: Codable, Sendable, Hashable, Identifiable { let id: String; let userId: String; let name: String; let role: String; let status: String }
+
+// MARK: - Subs
+
+nonisolated struct SubOffer: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let playerId: String
+    let playerName: String
+    let age: Int
+    let offeredBy: String?
+    let message: String?
+    let status: String
+    let createdAt: Date
+}
+
+nonisolated struct SubRequest: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let eventId: String
+    let teamId: String
+    let teamName: String
+    let teamColor: String
+    let sport: String
+    let ageGroup: String?
+    let gender: String?
+    let city: String?
+    let title: String
+    let startsAt: Date
+    let endsAt: Date
+    let locationName: String?
+    let spots: Int
+    let filled: Int
+    let position: String?
+    let note: String?
+    let status: String
+    let offers: [SubOffer]
+    let canDecide: Bool
+}
+
+// MARK: - Game video
+
+nonisolated struct StreamMarker: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let atSeconds: Double
+    let kind: String
+    let label: String?
+    let playerId: String?
+    let playerName: String?
+    let visibility: String
+    let createdBy: String?
+    let mine: Bool
+}
+
+nonisolated struct Clip: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let streamId: String
+    let eventId: String
+    let startSeconds: Double
+    let endSeconds: Double
+    let title: String?
+    let status: String
+    let playbackUrl: String?
+    let downloadUrl: String?
+    let createdBy: String?
+    let createdAt: Date
+}
+
+nonisolated struct Ingest: Codable, Sendable, Hashable { let rtmpUrl: String?; let streamKey: String?; let whipUrl: String? }
+
+/// A parent's live stream of a game, and its recording afterwards. ("Stream" clashes with Foundation.)
+nonisolated struct GameStream: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let eventId: String
+    let title: String?
+    let startedBy: String?
+    let status: String
+    let startedAt: Date
+    let endedAt: Date?
+    let durationSeconds: Double?
+    let playbackUrl: String?
+    let ingest: Ingest?
+    let mine: Bool
+    let markers: [StreamMarker]
+    let clips: [Clip]
+}
+
+nonisolated struct GameVideo: Codable, Sendable, Hashable {
+    struct VideoPlayerRef: Codable, Sendable, Hashable, Identifiable { let id: String; let firstName: String; let mine: Bool }
+    let eventId: String
+    let title: String
+    let teamId: String
+    let sport: String
+    let startsAt: Date
+    let endsAt: Date
+    let canGoLive: Bool
+    let goLiveReason: String?
+    let canTag: Bool
+    let streamingAvailable: Bool
+    let provider: String?
+    let streams: [GameStream]
+    let players: [VideoPlayerRef]
+}
+
+nonisolated struct ProfilePost: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let userId: String
+    let userName: String
+    let caption: String?
+    let visibility: String
+    let clip: Clip
+    let eventTitle: String
+    let createdAt: Date
+    let mine: Bool
+}
+
+nonisolated struct Profile: Codable, Sendable, Hashable {
+    let userId: String
+    let name: String
+    let householdName: String?
+    let isRef: Bool
+    let posts: [ProfilePost]
+}
+
+// MARK: - Organizations and leagues
+
+nonisolated struct OrgSummary: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let kind: String
+    let city: String?
+    let about: String?
+    let roles: [String]
+    let leagueCount: Int
+}
+
+nonisolated struct DivisionTeam: Codable, Sendable, Hashable, Identifiable {
+    var id: String { teamId }
+    let teamId: String
+    let name: String
+    let color: String
+    let status: String
+    let seed: Int?
+    let wins: Int
+    let losses: Int
+    let ties: Int
+    let mine: Bool
+    var ineligible: Int? = nil
+    var fee: String? = nil
+}
+
+nonisolated struct MatchSide: Codable, Sendable, Hashable { let teamId: String?; let name: String?; let color: String?; let score: Int? }
+
+nonisolated struct LeagueMatch: Codable, Sendable, Hashable, Identifiable {
+    struct MatchRef: Codable, Sendable, Hashable { let userId: String; let name: String; let role: String; let status: String }
+    let id: String
+    let divisionId: String
+    let round: Int
+    let slot: Int
+    let roundName: String
+    let home: MatchSide
+    let away: MatchSide
+    let startsAt: Date?
+    let endsAt: Date?
+    let locationName: String?
+    let address: String?
+    let status: String
+    let winnerTeamId: String?
+    let refs: [MatchRef]
+    var bothKnown: Bool { home.teamId != nil && away.teamId != nil }
+    func label(_ side: MatchSide) -> String { side.name ?? (status == "final" && side.teamId == nil ? "Bye" : "TBD") }
+}
+
+nonisolated struct Division: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let leagueId: String
+    let name: String
+    let ageGroup: String?
+    let gender: String
+    let format: String
+    let maxTeams: Int?
+    let teams: [DivisionTeam]
+    let matches: [LeagueMatch]
+    let scheduled: Bool
+    var feeCents: Int? = nil
+    var bornAfter: String? = nil
+    var bornBefore: String? = nil
+    var standings: [StandingRow]? = nil
+    var freeAgents: Int? = nil
+}
+
+nonisolated struct League: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let orgId: String
+    let orgName: String
+    let name: String
+    let sport: String
+    let season: String
+    let registrationOpen: Bool
+    let divisions: [Division]
+    let canManage: Bool
+}
+
+nonisolated struct OrgDetail: Codable, Sendable, Hashable, Identifiable {
+    struct Staff: Codable, Sendable, Hashable { let userId: String; let name: String; let role: String }
+    let id: String
+    let name: String
+    let kind: String
+    let city: String?
+    let about: String?
+    let roles: [String]
+    let leagueCount: Int
+    let leagues: [League]
+    let canManage: Bool
+    let staff: [Staff]
+    var isAdmin: Bool? = nil
+    var slug: String? = nil
+    var `public`: Bool? = nil
+}
+
+nonisolated struct TeamDivision: Codable, Sendable, Hashable, Identifiable {
+    var id: String { divisionId }
+    let divisionId: String
+    let divisionName: String
+    let leagueName: String
+    let orgName: String
+    let status: String?
+}

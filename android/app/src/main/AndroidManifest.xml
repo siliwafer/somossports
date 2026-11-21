@@ -2,7 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "When to leave": the drive to the next game, asked for only when you tap. -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Instant sync writes events into the phone's calendar (CalendarContract). -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
@@ -33,6 +39,7 @@
                 <data android:scheme="https" android:host="teamledger.app" android:pathPrefix="/join/" />
             </intent-filter>
         </activity>
+        <receiver android:name=".push.LeaveReceiver" android:exported="false" />
         <service
             android:name=".push.PushService"
             android:exported="false">

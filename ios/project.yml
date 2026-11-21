@@ -33,6 +33,10 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Instant sync writes your family's games and practices into a TeamLedger calendar on this iPhone and keeps them up to date."
         INFOPLIST_KEY_UIBackgroundModes: remote-notification
+        INFOPLIST_KEY_NSCameraUsageDescription: "Stream your kid's game live to the team, and record it so families who can't be there can watch."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Include the sound of the game in your live stream."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Save game clips you download to your Photos."
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Work out the drive to your next game, so we can tell you when to leave."
         INFOPLIST_FILE: TeamLedger/Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: TeamLedger/Resources/TeamLedger.entitlements
 schemes:
