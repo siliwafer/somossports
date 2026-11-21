@@ -12,7 +12,7 @@ import { teamStaffRole } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
 import { insertEvent } from './events.ts';
 import { sportId } from '../sports.ts';
-import { chargeRegistration } from './payments.ts';
+import { chargeRegistration, grossUp, feePercentFor } from './payments.ts';
 import { eligibility } from './forms.ts';
 import { standings } from './scores.ts';
 import type { Division, DivisionFormat, DivisionGender, DivisionTeam, League, Match, OrgDetail, OrgRole, OrgSummary } from '../types.ts';
@@ -268,7 +268,13 @@ export async function division(user: SessionUser, divisionId: string): Promise<D
 					t.team_id
 				))?.status ?? null
 		}))),
-		feeCents: d.fee_cents === null ? null : Number(d.fee_cents),
+		// The organization sees its price; coaches entering a team see what they'd be charged.
+		feeCents:
+			d.fee_cents === null
+				? null
+				: (await orgRoles(user.id, d.org_id)).length
+					? Number(d.fee_cents)
+					: grossUp(Number(d.fee_cents), await feePercentFor({ org_id: d.org_id })).charged,
 		bornAfter: d.born_after,
 		bornBefore: d.born_before,
 		standings: d.format === 'round_robin' ? await standings(d.id) : [],

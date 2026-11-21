@@ -11,6 +11,12 @@
  *    the line paid without charging anyone; production says payments aren't
  *    set up.
  *  - Coaches and organizers can mark a line paid (cash, check) or waive it.
+ *  - Coaches and organizers set the price they want to receive. Payers are
+ *    charged that price plus our fee (PLATFORM_FEE_PERCENT, 3% by default, with
+ *    per-organization and per-team overrides set by TeamLedger) plus card
+ *    processing, grossed up so the price arrives in full. Payers only ever see
+ *    the total; coaches and organizers only ever see their price. Paid in cash,
+ *    a line is just the price.
  *  - Money goes to the TeamLedger Stripe account. Paying it out to each
  *    organization or team needs Stripe Connect, which isn't built yet.
  */
@@ -41,6 +47,7 @@ interface LineRow {
 	payer_team_name: string | null;
 	player_first: string | null;
 	amount_cents: number;
+	charged_cents: number | null;
 	status: 'due' | 'paid' | 'waived';
 	method: string | null;
 	paid_at: string | null;
@@ -61,6 +68,90 @@ async function canPayLine(user: SessionUser, l: Pick<LineRow, 'household_id' | '
 	return false;
 }
 
+// ---------- Fees ----------
+
+const pct = (name: string, fallback: number) => {
+	const n = Number(env(name));
+	return env(name) && Number.isFinite(n) && n >= 0 ? n : fallback;
+};
+/** Our fee when nothing overrides it. */
+export const defaultFeePercent = () => pct('PLATFORM_FEE_PERCENT', 3);
+/** Card processing (Stripe's US card rate). */
+const cardPercent = () => pct('STRIPE_FEE_PERCENT', 2.9);
+const cardFixedCents = () => pct('STRIPE_FEE_FIXED_CENTS', 30);
+
+/**
+ * What to charge so that, after our fee and card processing come out, the
+ * price arrives in full: charged − card(charged) − ours = price.
+ */
+export function grossUp(priceCents: number, feePercent: number) {
+	const platform = Math.round((priceCents * feePercent) / 100);
+	const charged = Math.ceil((priceCents + platform + cardFixedCents()) / (1 - cardPercent() / 100));
+	return { charged, platform, processing: charged - priceCents - platform };
+}
+
+/** Our fee for a charge: the team's override, else the organization's, else the default. */
+export async function feePercentFor(c: { team_id?: string | null; org_id?: string | null }) {
+	if (c.team_id) {
+		const t = await get<{ fee_percent: number | null }>('SELECT fee_percent FROM teams WHERE id = ?', c.team_id);
+		if (t?.fee_percent != null) return Number(t.fee_percent);
+	}
+	if (c.org_id) {
+		const o = await get<{ fee_percent: number | null }>('SELECT fee_percent FROM organizations WHERE id = ?', c.org_id);
+		if (o?.fee_percent != null) return Number(o.fee_percent);
+	}
+	return defaultFeePercent();
+}
+
+/** Insert one line, with what the payer is charged worked out now (so what they see is what they pay). */
+async function insertLine(chargeId: string, feePercent: number, line: { householdId?: string | null; payerTeamId?: string | null; playerId?: string | null; amountCents: number }) {
+	const g = grossUp(line.amountCents, feePercent);
+	await run(
+		`INSERT INTO payments (id, charge_id, household_id, payer_team_id, player_id, amount_cents, charged_cents, platform_cents, processing_cents, fee_percent, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id('pay'),
+		chargeId,
+		line.householdId ?? null,
+		line.payerTeamId ?? null,
+		line.playerId ?? null,
+		line.amountCents,
+		g.charged,
+		g.platform,
+		g.processing,
+		feePercent,
+		now()
+	);
+	return g.charged;
+}
+
+/** Lines made before fees existed: work out the charge once, with today's rate. */
+async function chargedCents(l: Pick<LineRow, 'id' | 'charge_id' | 'amount_cents' | 'charged_cents'>) {
+	if (l.charged_cents != null) return Number(l.charged_cents);
+	const c = (await get<{ team_id: string | null; org_id: string | null }>('SELECT team_id, org_id FROM charges WHERE id = ?', l.charge_id))!;
+	const fp = await feePercentFor(c);
+	const g = grossUp(Number(l.amount_cents), fp);
+	await run('UPDATE payments SET charged_cents = ?, platform_cents = ?, processing_cents = ?, fee_percent = ? WHERE id = ? AND charged_cents IS NULL', g.charged, g.platform, g.processing, fp, l.id);
+	return g.charged;
+}
+
+/** Is this person the one who pays this line (their family, or a team they coach for a league fee)? */
+async function isPayer(user: SessionUser, l: Pick<LineRow, 'household_id' | 'payer_team_id'>) {
+	if (l.household_id) return l.household_id === user.householdId;
+	if (l.payer_team_id) return !!(await teamStaffRole(user.id, l.payer_team_id));
+	return false;
+}
+
+/**
+ * The amount this person sees: the payer sees what they're charged (or what
+ * they actually paid, if it went in as cash or was waived); everyone else
+ * (coaches, organizers) sees the price.
+ */
+async function amountFor(user: SessionUser, l: LineRow) {
+	if (!(await isPayer(user, l))) return Number(l.amount_cents);
+	if (l.status !== 'due' && l.method !== 'card' && l.method !== 'test') return Number(l.amount_cents);
+	return chargedCents(l);
+}
+
 async function toLine(user: SessionUser, l: LineRow): Promise<PaymentLine> {
 	return {
 		id: l.id,
@@ -71,7 +162,7 @@ async function toLine(user: SessionUser, l: LineRow): Promise<PaymentLine> {
 		householdId: l.household_id,
 		teamId: l.payer_team_id,
 		playerName: l.player_first,
-		amountCents: Number(l.amount_cents),
+		amountCents: await amountFor(user, l),
 		status: l.status,
 		method: l.method,
 		paidAt: l.paid_at,
@@ -100,26 +191,31 @@ async function chargeDto(user: SessionUser, chargeId: string): Promise<Charge> {
 	if (!c) throw notFound('Charge not found');
 	const rows = await all<LineRow>(`${LINE_SELECT} WHERE p.charge_id = ? ORDER BY COALESCE(h.name, pt.name), pl.first_name`, chargeId);
 	const lines = await Promise.all(rows.map((r) => toLine(user, r)));
+	const manage = await canManageCharge(user, c);
+	// Coaches and organizers see the price they set; families see what they'd be charged.
+	const shown = manage ? Number(c.amount_cents) : (lines.find((l) => l.householdId === user.householdId)?.amountCents ?? grossUp(Number(c.amount_cents), await feePercentFor(c)).charged);
+	const base = (status: string) => rows.filter((r) => (status === 'due' ? r.status === 'due' : r.status === 'paid')).reduce((n, r) => n + Number(r.amount_cents), 0);
 	return {
 		id: c.id,
 		kind: c.kind,
 		title: c.title,
 		note: c.note,
-		amountCents: Number(c.amount_cents),
+		amountCents: shown,
 		dueAt: c.due_at,
 		teamId: c.team_id,
 		teamName: c.team_name,
 		orgId: c.org_id,
 		divisionId: c.division_id,
 		createdAt: c.created_at,
+		// What the team or organization collects: always the price.
 		totals: {
-			dueCents: lines.filter((l) => l.status === 'due').reduce((n, l) => n + l.amountCents, 0),
-			paidCents: lines.filter((l) => l.status === 'paid').reduce((n, l) => n + l.amountCents, 0),
+			dueCents: base('due'),
+			paidCents: base('paid'),
 			lines: lines.length,
 			paidLines: lines.filter((l) => l.status !== 'due').length
 		},
 		lines,
-		canManage: await canManageCharge(user, c)
+		canManage: manage
 	};
 }
 
@@ -177,25 +273,26 @@ export async function createTeamCharge(user: SessionUser, teamId: string, input:
 			user.id,
 			now()
 		);
+		const fp = await feePercentFor({ team_id: teamId });
 		if (kind === 'dues') {
-			for (const r of roster)
-				await run('INSERT INTO payments (id, charge_id, household_id, player_id, amount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)', id('pay'), chargeId, r.household_id, r.player_id, amount, now());
+			for (const r of roster) await insertLine(chargeId, fp, { householdId: r.household_id, playerId: r.player_id, amountCents: amount });
 		} else {
 			const families = [...new Set(roster.map((r) => r.household_id))];
 			const share = Math.floor(amount / families.length);
 			let extra = amount - share * families.length;
 			for (const h of families) {
-				await run('INSERT INTO payments (id, charge_id, household_id, amount_cents, created_at) VALUES (?, ?, ?, ?, ?)', id('pay'), chargeId, h, share + (extra > 0 ? 1 : 0), now());
+				await insertLine(chargeId, fp, { householdId: h, amountCents: share + (extra > 0 ? 1 : 0) });
 				extra--;
 			}
 		}
 	});
 	const team = (await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', teamId))!;
-	const guardians = (await all<{ id: string }>(
-		`SELECT DISTINCT u.id FROM payments p JOIN users u ON u.household_id = p.household_id AND u.player_id IS NULL WHERE p.charge_id = ?`,
-		chargeId
-	)).map((r) => r.id);
-	await notify(guardians, { kind: 'payment', title: `${team.name}: ${title}`, body: kind === 'dues' ? `${money(amount)} a player${due ? `, due ${day(due)}` : ''}.` : `Your share of ${money(amount)}${due ? `, due ${day(due)}` : ''}.` }, { except: user.id });
+	// Each family hears what they'll be charged.
+	const owed = await all<{ household_id: string; total: number }>('SELECT household_id, SUM(charged_cents)::int total FROM payments WHERE charge_id = ? GROUP BY household_id', chargeId);
+	for (const o of owed) {
+		const guardians = (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND player_id IS NULL', o.household_id)).map((r) => r.id);
+		await notify(guardians, { kind: 'payment', title: `${team.name}: ${title}`, body: `${money(Number(o.total))}${due ? `, due ${day(due)}` : ''}.` }, { except: user.id });
+	}
 	return chargeDto(user, chargeId);
 }
 
@@ -223,9 +320,9 @@ export async function chargeRegistration(divisionId: string, teamId: string) {
 		);
 	}
 	if (await get('SELECT 1 FROM payments WHERE charge_id = ? AND payer_team_id = ?', charge.id, teamId)) return;
-	await run('INSERT INTO payments (id, charge_id, payer_team_id, amount_cents, created_at) VALUES (?, ?, ?, ?, ?)', id('pay'), charge.id, teamId, d.fee_cents, now());
+	const charged = await insertLine(charge.id, await feePercentFor({ org_id: d.org_id }), { payerTeamId: teamId, amountCents: d.fee_cents });
 	const staff = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', teamId)).map((s) => s.user_id);
-	await notify(staff, { kind: 'payment', title: `${d.league_name}: registration fee`, body: `${money(d.fee_cents)} for ${d.name}. Pay it from Me → Payments.` });
+	await notify(staff, { kind: 'payment', title: `${d.league_name}: registration fee`, body: `${money(charged)} for ${d.name}. Pay it from Me → Payments.` });
 }
 
 /** Registration fees for a division (organizer view). */
@@ -297,7 +394,7 @@ export async function startCheckout(user: SessionUser, lineId: string, base: str
 		'line_items[0][price_data][currency]': 'usd',
 		'line_items[0][price_data][product_data][name]': `${l.title}${l.player_first ? ` · ${l.player_first}` : ''}`,
 		'line_items[0][price_data][product_data][description]': l.from_name,
-		'line_items[0][price_data][unit_amount]': String(l.amount_cents),
+		'line_items[0][price_data][unit_amount]': String(await chargedCents(l)),
 		'line_items[0][quantity]': '1',
 		client_reference_id: lineId,
 		'metadata[payment_id]': lineId,
@@ -363,7 +460,7 @@ export async function sendPaymentReminders() {
 			? (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND player_id IS NULL', l.household_id)).map((r) => r.id)
 			: (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', l.payer_team_id)).map((r) => r.user_id);
 		const overdue = Date.parse(l.due_at!) < Date.now();
-		await notify(to, { kind: 'payment', title: `${overdue ? 'Overdue' : 'Due soon'}: ${l.title}`, body: `${money(Number(l.amount_cents))} to ${l.from_name}${l.player_first ? ` for ${l.player_first}` : ''}, due ${day(l.due_at!)}.` });
+		await notify(to, { kind: 'payment', title: `${overdue ? 'Overdue' : 'Due soon'}: ${l.title}`, body: `${money(await chargedCents(l))} to ${l.from_name}${l.player_first ? ` for ${l.player_first}` : ''}, due ${day(l.due_at!)}.` });
 		await run('UPDATE payments SET reminded_at = ? WHERE id = ?', now(), l.id);
 	}
 }

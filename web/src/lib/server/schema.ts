@@ -680,5 +680,21 @@ ALTER TABLE events ADD COLUMN lat DOUBLE PRECISION;
 ALTER TABLE events ADD COLUMN lng DOUBLE PRECISION;
 ALTER TABLE events ADD COLUMN geocoded_at TEXT
 `
+	},
+	{
+		version: 6,
+		name: 'processing fees added to what payers are charged',
+		sql: /* sql */ `
+-- Our fee, as a percent of the price. NULL uses the global default (PLATFORM_FEE_PERCENT).
+-- Set by TeamLedger (scripts/fees.ts), never shown to organizations or coaches.
+ALTER TABLE organizations ADD COLUMN fee_percent DOUBLE PRECISION;
+ALTER TABLE teams ADD COLUMN fee_percent DOUBLE PRECISION;
+-- What the payer is charged for a line: the price plus our fee plus card processing, so the
+-- organization or team receives exactly amount_cents. Worked out when the line is created.
+ALTER TABLE payments ADD COLUMN charged_cents INTEGER;
+ALTER TABLE payments ADD COLUMN platform_cents INTEGER;
+ALTER TABLE payments ADD COLUMN processing_cents INTEGER;
+ALTER TABLE payments ADD COLUMN fee_percent DOUBLE PRECISION
+`
 	}
 ];

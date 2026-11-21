@@ -265,3 +265,48 @@ test('drive time: from the device or a saved home, with when to leave', async ()
 	assert.equal((await driveTime(ana, ev.id, {}))!.from, 'home');
 	await assert.rejects(driveTime(await as('rec.admin'), ev.id, {}), ApiError, 'not your event');
 });
+
+test('fees: payers are charged the price plus our fee and card processing; coaches and organizers only see their price', async () => {
+	const { grossUp, teamCharges } = await import('../src/lib/server/payments.ts');
+	// $85 at 3%: our $2.55, card processing 2.9% + 30¢ on the total, and $85 still arrives.
+	const g = grossUp(8500, 3);
+	assert.deepEqual(g, { charged: 9048, platform: 255, processing: 293 });
+	assert.ok(g.charged - Math.round(g.charged * 0.029 + 30) - g.platform >= 8500, 'the team receives at least its price after Stripe');
+
+	const dana = await as('coach.dana');
+	const ana = await as('ana');
+	const thunder = await teamId('Bayside Thunder U12G');
+	const c = await createTeamCharge(dana, thunder, { kind: 'dues', title: 'Fee test dues', amountCents: 8500 });
+	assert.equal(c.amountCents, 8500, 'the coach sees the price they set');
+	assert.ok(c.lines.every((l) => l.amountCents === 8500), 'and every family at that price');
+	assert.equal(c.totals.dueCents, 8500 * c.lines.length, 'collecting the full price');
+	const mine = (await myPayments(ana)).due.find((l) => l.chargeId === c.id)!;
+	assert.equal(mine.amountCents, 9048, 'the family sees only the total');
+	const asFamily = (await teamCharges(ana, thunder)).find((x) => x.id === c.id)!;
+	assert.equal(asFamily.amountCents, 9048);
+	assert.ok(asFamily.lines.every((l) => l.amountCents === 9048));
+	assert.ok(await get('SELECT 1 FROM notifications WHERE user_id = ? AND body LIKE ?', ana.id, '$90.48%'), 'told the charged amount');
+
+	// Paid in cash: it's just the price.
+	const other = c.lines.find((l) => l.householdId !== ana.householdId)!;
+	await markLine(dana, mine.id, 'paid');
+	assert.equal((await myPayments(ana)).paid.find((l) => l.id === mine.id)!.amountCents, 8500);
+	assert.ok(other);
+
+	// A team override (set by TeamLedger, not the coach): no fee from us, card processing only.
+	await run('UPDATE teams SET fee_percent = 0 WHERE id = ?', thunder);
+	const c2 = await createTeamCharge(dana, thunder, { kind: 'dues', title: 'No-fee dues', amountCents: 8500 });
+	assert.equal((await myPayments(ana)).due.find((l) => l.chargeId === c2.id)!.amountCents, 8785);
+	await run('UPDATE teams SET fee_percent = NULL WHERE id = ?', thunder);
+
+	// League fee: the organization sees its price, a coach sees what they'd pay.
+	const admin = await as('rec.admin');
+	const org = await orgId();
+	await run('UPDATE organizations SET fee_percent = 2 WHERE id = ?', org);
+	const league = await createLeague(admin, org, { name: 'Fee League', sport: 'soccer', season: 'Fall 2028' });
+	const div = (await createDivision(admin, league.id, { name: 'Open', gender: 'open', format: 'round_robin' })).divisions[0];
+	await setDivisionFee(admin, div.id, 20000);
+	assert.equal((await division(admin, div.id)).feeCents, 20000);
+	assert.equal((await division(dana, div.id)).feeCents, grossUp(20000, 2).charged);
+	await run('UPDATE organizations SET fee_percent = NULL WHERE id = ?', org);
+});

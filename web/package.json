@@ -10,7 +10,8 @@
     "start": "node build",
     "seed": "node --experimental-strip-types scripts/seed.ts",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "fees": "node --experimental-strip-types scripts/fees.ts"
   },
   "engines": {
     "node": ">=22.13 <25"
