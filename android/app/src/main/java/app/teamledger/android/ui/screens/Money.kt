@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -369,7 +370,16 @@ fun GameScore(vm: AppViewModel, eventId: String, compact: Boolean = false) {
 
 // ---------- Me: playing ----------
 
-/** Me → Playing: your own player profile, subbing for other teams, and league sign-ups. */
+/** Me → Playing, on a screen of its own: subbing for other teams and league sign-ups. */
+@Composable
+fun PlayingScreen(vm: AppViewModel, onBack: () -> Unit, onDiscover: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        BackBar(tr("Playing"), onBack)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { PlayingSection(vm, onDiscover) }
+    }
+}
+
+/** The settings behind Me → Playing. */
 @Composable
 fun PlayingSection(vm: AppViewModel, onDiscover: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -382,7 +392,7 @@ fun PlayingSection(vm: AppViewModel, onDiscover: () -> Unit) {
     suspend fun load() { avail = runCatching { vm.api.get<SubAvailability>("/me/sub-availability") }.getOrNull(); signups = runCatching { vm.api.get<List<FreeAgent>>("/me/free-agents") }.getOrDefault(emptyList()) }
     LaunchedEffect(Unit) { load() }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(tr("Playing"))
+        Text(tr("Teams that are short can ask you to sub, and leagues can put you on a team."), style = MaterialTheme.typography.bodySmall)
         ErrorText(error)
         if (vm.roles?.selfPlayerId == null && who.isEmpty()) {
             Text(tr("Do you play? Add yourself as a player so leagues can put you on a team and teams can ask you to sub."))

@@ -108,14 +108,17 @@ struct MeView: View {
                         }
                     }
 
-                    if model.roles?.roles.contains("player") == true || (model.household?.players ?? []).contains(where: { $0.age >= 13 }) {
-                        PlayingSection()
-                    }
                     Section {
+                        if model.roles?.roles.contains("player") == true || (model.household?.players ?? []).contains(where: { $0.age >= 13 }) {
+                            NavigationLink { PlayingView() } label: { Label(tr("Playing"), systemImage: "sportscourt") }
+                                .listRowBackground(Theme.card)
+                        }
                         if let pid = u.playerId ?? model.roles?.selfPlayerId {
                             NavigationLink { PlayerProfileView(playerId: pid) } label: { Label(tr("My player profile"), systemImage: "person.text.rectangle") }
+                                .listRowBackground(Theme.card)
                         }
                         NavigationLink { PaymentsView().paper() } label: { Label(tr("Payments"), systemImage: "dollarsign.circle") }
+                            .listRowBackground(Theme.card)
                         NavigationLink { ProfileView(userId: u.id) } label: { Label(tr("My highlights"), systemImage: "film") }
                             .listRowBackground(Theme.card)
                         NavigationLink { RefsView() } label: { Label(tr("Refereeing"), systemImage: "figure.run") }
@@ -127,10 +130,22 @@ struct MeView: View {
                     Section {
                         NavigationLink { CalendarSyncView().paper() } label: { Label(tr("Calendar sync"), systemImage: "calendar.badge.plus") }
                             .listRowBackground(Theme.card)
+                        // Opens a sheet, so it's a button drawn like the navigation rows around it.
                         Button { showRoles = true } label: {
-                            LabeledContent { Text(model.roles?.roles.map(trv).joined(separator: ", ") ?? "").font(.barlow(.caption)) } label: { Label(tr("What you do here"), systemImage: "person.text.rectangle") }
+                            HStack {
+                                Label {
+                                    Text(tr("What you do here")).foregroundStyle(.primary)
+                                } icon: {
+                                    Image(systemName: "person.text.rectangle").foregroundStyle(Color.accentColor)
+                                }
+                                Spacer()
+                                Text(model.roles?.roles.map(trv).joined(separator: ", ") ?? "").font(.barlow(.caption)).foregroundStyle(.secondary)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                            .contentShape(Rectangle())
                         }
-                        .foregroundStyle(.primary)
+                        .buttonStyle(.plain)
+                        .listRowBackground(Theme.card)
                         NavigationLink { SettingsView() } label: { Label(tr("Settings"), systemImage: "gearshape") }
                             .listRowBackground(Theme.card)
                     }

@@ -109,3 +109,18 @@ fun money(cents: Int): String = if (cents % 100 == 0) "$${cents / 100}" else "$%
     val id: String, val messageId: String, val channelId: String, val channelName: String, val body: String, val senderName: String? = null,
     val reporterName: String, val reason: String, val createdAt: String,
 )
+
+/** "45 min", "3 h", "12 h 30 min". */
+fun durationText(minutes: Int): String =
+    if (minutes < 60) tr("{0} min", minutes) else if (minutes % 60 == 0) tr("{0} h", minutes / 60) else tr("{0} h {1} min", minutes / 60, minutes % 60)
+
+/** Longer than this by car, "leave by" stops being useful: it's a trip. */
+const val LONG_DRIVE_MINUTES = 6 * 60
+
+/** "Leave by 5:10 PM · 25 min with traffic", or just the drive for a long one. */
+fun DriveTime.summary(): String {
+    val drive = tr(if (source == "traffic") "{0} with traffic" else "{0} drive", durationText(minutes)) + if (from == "home") tr(" from home") else ""
+    if (minutes > LONG_DRIVE_MINUTES) return drive
+    val leave = if (!java.time.Instant.parse(leaveAt).isAfter(java.time.Instant.now())) tr("Leave now") else tr("Leave by {0}", app.teamledger.android.ui.timeOf(leaveAt))
+    return "$leave · $drive"
+}

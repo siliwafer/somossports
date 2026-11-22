@@ -23,7 +23,7 @@ import kotlin.coroutines.resume
 object LeaveAlarm {
     fun schedule(context: Context, d: DriveTime, title: String) {
         val at = Instant.parse(d.leaveAt).minusSeconds(5 * 60).toEpochMilli()
-        if (at <= System.currentTimeMillis()) return
+        if (at <= System.currentTimeMillis() || d.minutes > app.teamledger.android.data.LONG_DRIVE_MINUTES) return
         val intent = Intent(context, LeaveReceiver::class.java)
             .putExtra("title", tr("Leave in 5 minutes"))
             .putExtra("body", tr(if (d.source == "traffic") "{0}: {1} min drive with traffic." else "{0}: {1} min drive.", title, d.minutes))

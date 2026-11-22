@@ -493,6 +493,8 @@ struct TripCardView: View {
                 }
             }
         }
+        // One list row with many controls: without this, a tap anywhere fires them all.
+        .buttonStyle(.borderless)
     }
 
     private func has(_ player: String, _ stage: String) -> Bool { trip.checkins.contains { $0.playerId == player && $0.stage == stage } }

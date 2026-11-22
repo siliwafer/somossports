@@ -37,7 +37,7 @@ struct DiscoverView: View {
                 if let teams = result?.teams {
                     Section {
                         ForEach(teams) { t in
-                            NavigationLink(value: t) { DiscoverCard(team: t, players: model.household?.players ?? []) }
+                            NavigationLink { DiscoverTeamView(team: t) { await load() }.paper() } label: { DiscoverCard(team: t, players: model.household?.players ?? []) }
                                 .listRowBackground(Theme.card)
                         }
                         if teams.isEmpty {
@@ -58,9 +58,6 @@ struct DiscoverView: View {
             .navigationTitle(tr("Find a team"))
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: tr("Team, club, town or age"))
-            .navigationDestination(for: DiscoverTeam.self) { t in
-                DiscoverTeamView(team: t) { await load() }.paper()
-            }
             .task(id: filterKey) {
                 // Wait for typing to settle before searching.
                 if !query.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }

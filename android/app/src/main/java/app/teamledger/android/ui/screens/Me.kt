@@ -72,6 +72,7 @@ fun MeScreen(
     onPayments: () -> Unit = {},
     onPlayerProfile: (String) -> Unit = {},
     onRoles: () -> Unit = {},
+    onPlaying: () -> Unit = {},
 ) {
     val u = vm.user ?: return
     var askingCode by remember { mutableStateOf(false) }
@@ -146,8 +147,9 @@ fun MeScreen(
                 SectionLabel(tr("Clubs"))
                 vm.clubs.forEach { c -> ListItem(colors = rowColors, headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(c.roles.joinToString { trv(it) }) }) }
             }
-            if (vm.roles?.roles?.contains("player") == true || kids.any { it.age >= 13 }) PlayingSection(vm, onDiscover)
             SectionLabel(tr("Games and leagues"))
+            if (vm.roles?.roles?.contains("player") == true || kids.any { it.age >= 13 })
+                ListItem(modifier = Modifier.clickable(onClick = onPlaying), colors = rowColors, headlineContent = { Text(tr("Playing")) })
             (vm.user?.playerId ?: vm.roles?.selfPlayerId)?.let { pid ->
                 ListItem(modifier = Modifier.clickable { onPlayerProfile(pid) }, colors = rowColors, headlineContent = { Text(tr("My player profile")) })
             }

@@ -153,10 +153,9 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
             }
             item { Armband(tr("My days"), filter == Filter.Mine) { filter = Filter.Mine } }
         }
-        val travelCount = events.count { it.travel && !it.isCancelled }
         LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(listOf("any" to tr("Anywhere"), "home" to tr("Home"), "away" to tr("Away"), "travel" to tr("Travel")), key = { it.first }) { (k, label) ->
-                Armband(if (k == "travel" && travelCount > 0) "$label $travelCount" else label, place == k) { place = k }
+                Armband(label, place == k) { place = k }
             }
         }
         if (place == "travel" && vm.roles?.homeAddress == null && events.none { it.driveMinutes != null }) {

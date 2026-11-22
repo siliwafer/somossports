@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
-	import { time, eventTypeLabel } from '#lib/format.ts';
+	import { time, eventTypeLabel, duration, LONG_DRIVE_MINUTES } from '#lib/format.ts';
 	import { sport } from '#lib/sports.ts';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { money } from '#lib/money.ts';
@@ -186,8 +186,8 @@
 				{/if}
 				{#if drives[e.id]}
 					{@const d = drives[e.id]!}
-					<span class="leave" class:soon={Date.parse(d.leaveAt) - Date.now() < 15 * 60_000}>
-						<Icon name="car" size={14} /> {Date.parse(d.leaveAt) <= Date.now() ? tr("Leave now") : tr("Leave by {0}", [time(d.leaveAt)])} · {d.source === 'traffic' ? tr("{0} min with traffic", [d.minutes]) : tr("{0} min (estimate)", [d.minutes])}{d.from === 'home' ? tr(" from home") : ''}
+					<span class="leave" class:soon={d.minutes <= LONG_DRIVE_MINUTES && Date.parse(d.leaveAt) - Date.now() < 15 * 60_000}>
+						<Icon name="car" size={14} /> {d.minutes > LONG_DRIVE_MINUTES ? '' : `${Date.parse(d.leaveAt) <= Date.now() ? tr("Leave now") : tr("Leave by {0}", [time(d.leaveAt)])} · `}{d.source === 'traffic' ? tr("{0} with traffic", [duration(d.minutes)]) : tr("{0} drive", [duration(d.minutes)])}{d.from === 'home' ? tr(" from home") : ''}
 					</span>
 				{:else if drives[e.id] === null}
 					<span class="small faint">{tr("Couldn’t work out the drive. Allow location, or add your home address in Settings.")}</span>

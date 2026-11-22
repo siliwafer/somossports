@@ -64,7 +64,6 @@
 	const todayKey = dayKey(new Date().toISOString());
 
 	const hasHome = $derived(!!data.roles?.homeAddress || data.events.some((e) => e.driveMinutes != null));
-	const travelCount = $derived(data.events.filter((e) => e.travel && e.status === 'scheduled').length);
 	const isOn = (f: Filter) => JSON.stringify(f) === JSON.stringify(filter);
 </script>
 
@@ -110,7 +109,7 @@
 	</div>
 	<div class="row wrap filters" aria-label={tr("Where")}>
 		{#each [['any', 'Anywhere'], ['home', 'Home'], ['away', 'Away'], ['travel', 'Travel']] as [k, label] (k)}
-			<button class="chip" class:sel={where === k} onclick={() => (where = k as typeof where)}>{tr(label)}{k === 'travel' && travelCount ? ` ${travelCount}` : ''}</button>
+			<button class="chip" class:sel={where === k} onclick={() => (where = k as typeof where)}>{tr(label)}</button>
 		{/each}
 		{#if where === 'travel' && !hasHome}<a class="small" href="/settings">{tr("Add your home address")}</a><span class="small faint">{tr("to spot games over 3 hours away")}</span>{/if}
 	</div>

@@ -32,6 +32,12 @@ private struct PersonalToday: View {
     @State private var locating = false
     @State private var location = OneShotLocation()
     @AppStorage("hideSetup") private var hideSetup = false
+    @State private var showNeeds = false
+
+    /// RSVPs, payments, forms and requests waiting on you, for the kid picked above.
+    private var needs: [NeedsAnswer] { (today?.needs ?? []).filter { kid.isEmpty || $0.playerId == nil || $0.playerId == kid } }
+    /// Still waiting: an RSVP answered from the sheet stops counting.
+    private var openNeeds: Int { needs.filter { answered[$0.id] == nil }.count }
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -72,14 +78,6 @@ private struct PersonalToday: View {
                             .listRowBackground(Theme.card)
                         }
                     } header: { SectionHeading(tr("Live now"), count: t.liveNow.count) }
-                }
-
-                let needs = t.needs.filter { kid.isEmpty || $0.playerId == nil || $0.playerId == kid }
-                if !needs.isEmpty {
-                    Section {
-                        ForEach(needs) { n in needRow(n) }
-                    } header: { SectionHeading(tr("Needs you"), count: needs.count) }
-                    .listRowBackground(Theme.card)
                 }
 
                 let events = t.events.filter { kid.isEmpty || $0.event.players.contains { $0.id == kid } }
@@ -125,6 +123,29 @@ private struct PersonalToday: View {
         }
         .listSectionSpacing(18)
         .navigationTitle(Date.now.formatted(.dateTime.locale(L10n.locale).weekday(.wide).month(.wide).day()))
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                if !needs.isEmpty { NeedsButton(count: openNeeds) { showNeeds = true } }
+            }
+        }
+        .sheet(isPresented: $showNeeds, onDismiss: { Task { await load() } }) {
+            NavigationStack {
+                List {
+                    ForEach(needs) { n in needRow(n).listRowBackground(Theme.card) }
+                    if needs.isEmpty {
+                        ContentUnavailableView(tr("You're all caught up"), systemImage: "checkmark.circle").listRowBackground(Color.clear)
+                    }
+                }
+                .paper()
+                .navigationTitle(tr("Needs you"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { showNeeds = false } } }
+                .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
+                .navigationDestination(for: RefRoute.self) { _ in RefsView() }
+                .navigationDestination(for: FormRoute.self) { FormFillView(formId: $0.formId, playerId: $0.playerId).paper() }
+                .navigationDestination(for: PaymentsRoute.self) { _ in PaymentsView().paper() }
+            }
+        }
         .refreshable { await load() }
         .task { await load(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(30)); await load() } }
     }
@@ -282,8 +303,8 @@ private struct TodayRow: View {
                         .font(.barlow(.subheadline, .bold)).foregroundStyle(s.isLive ? .red : .primary)
                 }
                 if let d = drive {
-                    Label([d.leaveAt <= .now ? tr("Leave now") : tr("Leave by {0}", d.leaveAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))), tr(d.source == "traffic" ? "{0} min with traffic" : "{0} min", d.minutes) + (d.from == "home" ? tr(" from home") : "")].joined(separator: " · "), systemImage: "car")
-                        .font(.barlow(.caption, .bold)).foregroundStyle(d.leaveAt.timeIntervalSinceNow < 900 ? Theme.cone : Theme.pitch)
+                    Label(d.summary, systemImage: "car")
+                        .font(.barlow(.caption, .bold)).foregroundStyle(d.minutes <= longDriveMinutes && d.leaveAt.timeIntervalSinceNow < 900 ? Theme.cone : Theme.pitch)
                 }
                 HStack(spacing: 10) {
                     if item.liveStreams > 0 { Label(tr("Live ({0})", item.liveStreams), systemImage: "dot.radiowaves.left.and.right").foregroundStyle(.red) }
@@ -295,5 +316,32 @@ private struct TodayRow: View {
         }
         .padding(.vertical, 4)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// "!" in the toolbar for what needs you, with a pulsing dot while anything is waiting.
+private struct NeedsButton: View {
+    let count: Int
+    let action: () -> Void
+    @State private var pulse = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "exclamationmark")
+                .font(.system(size: 17, weight: .heavy))
+                .frame(width: 30, height: 30)
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 {
+                        Circle().fill(Theme.cone)
+                            .frame(width: 10, height: 10)
+                            .opacity(pulse ? 0.25 : 1)
+                            .offset(x: 4, y: -2)
+                            .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
+                            .onAppear { pulse = true }
+                    }
+                }
+        }
+        .accessibilityLabel(tr("Needs you"))
+        .accessibilityValue(count > 0 ? "\(count)" : "")
     }
 }

@@ -51,7 +51,7 @@ enum LeaveAlerts {
         let id = "leave-\(d.eventId)"
         center.removePendingNotificationRequests(withIdentifiers: [id])
         let fireAt = d.leaveAt.addingTimeInterval(-5 * 60)
-        guard fireAt > .now else { return }
+        guard fireAt > .now, d.minutes <= longDriveMinutes else { return }
         let content = UNMutableNotificationContent()
         content.title = tr("Leave in 5 minutes")
         content.body = tr(d.source == "traffic" ? "{0}: {1} min drive with traffic." : "{0}: {1} min drive.", title, d.minutes)

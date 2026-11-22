@@ -1,6 +1,17 @@
 import SwiftUI
 
-/// Me → Playing: your own player profile, subbing for other teams, and league sign-ups. Goes inside a List.
+/// Me → Playing: subbing for other teams and league sign-ups, on a screen of its own.
+struct PlayingView: View {
+    var body: some View {
+        List { PlayingSection() }
+            .listSectionSpacing(18)
+            .paper()
+            .navigationTitle(tr("Playing"))
+            .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The settings behind Me → Playing. Goes inside a List.
 struct PlayingSection: View {
     @Environment(AppModel.self) private var model
     @State private var avail: SubAvailability?
@@ -46,7 +57,9 @@ struct PlayingSection: View {
             }
             NavigationLink { DiscoverView() } label: { Label(tr("Find a league to join on your own"), systemImage: "magnifyingglass") }
             ErrorBanner(message: error)
-        } header: { SectionHeading(tr("Playing")) }
+        } footer: {
+            Text(tr("Teams that are short can ask you to sub, and leagues can put you on a team.")).font(.barlow(.footnote))
+        }
         .listRowBackground(Theme.card)
         .task { await load() }
     }

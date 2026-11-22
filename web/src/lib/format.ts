@@ -40,6 +40,16 @@ export function toLocalInput(iso: string | null) {
 
 export const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
 
+/** "45 min", "3 h", "12 h 30 min". */
+export function duration(minutes: number) {
+	if (minutes < 60) return tr('{0} min', [minutes]);
+	const h = Math.floor(minutes / 60), m = minutes % 60;
+	return m ? tr('{0} h {1} min', [h, m]) : tr('{0} h', [h]);
+}
+
+/** Longer than this by car, "leave by" stops being useful: it's a trip. */
+export const LONG_DRIVE_MINUTES = 6 * 60;
+
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const typeLabel: Record<string, string> = { game: 'Game', practice: 'Practice', tournament: 'Tournament', expo: 'Expo', event: 'Event' };

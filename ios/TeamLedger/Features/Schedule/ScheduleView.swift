@@ -189,8 +189,7 @@ private struct PersonalSchedule: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(WhereFilter.allCases, id: \.self) { w in
-                            let n = w == .travel ? events.filter { $0.travel == true && !$0.isCancelled }.count : 0
-                            chip(n > 0 ? "\(w.label) \(n)" : w.label, selected: place == w) { place = w }
+                            chip(w.label, selected: place == w) { place = w }
                         }
                     }
                     .padding(.vertical, 2)

@@ -99,8 +99,9 @@ export async function driveTime(user: SessionUser, eventId: string, at: { lat?: 
 	if (!to) return null;
 	const arriveBy = e.arrive_at ?? e.starts_at;
 	const traffic = await trafficMinutes(from, to, arriveBy);
-	const dist = traffic?.km ?? km(from, to) * 1.3;
-	const minutes = traffic?.minutes ?? Math.max(5, Math.round((dist / 48) * 60) + 5);
+	// Without live traffic: city speed for the first stretch, highway speed after.
+	const dist = traffic?.km ?? km(from, to) * 1.25;
+	const minutes = traffic?.minutes ?? Math.max(5, roughMinutes(from, to));
 	return {
 		eventId,
 		minutes,

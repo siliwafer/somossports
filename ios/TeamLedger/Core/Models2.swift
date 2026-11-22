@@ -317,3 +317,23 @@ nonisolated struct MessageReport: Codable, Sendable, Hashable, Identifiable {
     let reason: String
     let createdAt: Date
 }
+
+/// "45 min", "3 h", "12 h 30 min".
+func durationText(_ minutes: Int) -> String {
+    if minutes < 60 { return tr("{0} min", minutes) }
+    let h = minutes / 60, m = minutes % 60
+    return m == 0 ? tr("{0} h", h) : tr("{0} h {1} min", h, m)
+}
+
+/// Longer than this by car, "leave by" stops being useful: it's a trip.
+let longDriveMinutes = 6 * 60
+
+extension DriveTime {
+    /// "Leave by 5:10 PM · 25 min with traffic", or just the drive for a long one.
+    var summary: String {
+        let drive = tr(source == "traffic" ? "{0} with traffic" : "{0} drive", durationText(minutes)) + (from == "home" ? tr(" from home") : "")
+        if minutes > longDriveMinutes { return drive }
+        let leave = leaveAt <= .now ? tr("Leave now") : tr("Leave by {0}", leaveAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))
+        return "\(leave) · \(drive)"
+    }
+}
