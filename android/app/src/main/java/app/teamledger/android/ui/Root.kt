@@ -39,6 +39,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.teamledger.android.push.Push
 import app.teamledger.android.ui.screens.CalendarSyncScreen
+import app.teamledger.android.ui.screens.PlayerProfileScreen
+import app.teamledger.android.ui.screens.TripEditorScreen
 import app.teamledger.android.ui.screens.ChatListScreen
 import app.teamledger.android.ui.screens.ConversationScreen
 import app.teamledger.android.ui.screens.EventDetailScreen
@@ -155,7 +157,15 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
             composable("welcome") { ScheduleBack(nav) { back -> WelcomeScreen(vm) { r -> if (r != null) vm.roles = r; back() } } }
             composable("form/{id}?player={player}") { ScheduleBack(nav) { back -> FormFillScreen(vm, it.arguments!!.getString("id")!!, it.arguments?.getString("player")?.ifEmpty { null }, back) } }
             composable("schedule") { if (vm.orgMode.isNotEmpty()) OrgScheduleScreen(vm, vm.orgMode) else ScheduleScreen(vm, onOpen = { nav.navigate("event/$it") }, onNew = { nav.navigate("event-new") }, onNotifications = { nav.navigate("notifications") }) }
-            composable("event/{id}") { ScheduleBack(nav) { back -> EventDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEdit = { id -> nav.navigate("event-edit/$id") }, onVideo = { id -> nav.navigate("video/$id") }) } }
+            composable("event/{id}") {
+                val eid = it.arguments!!.getString("id")!!
+                ScheduleBack(nav) { back -> EventDetailScreen(vm, eid, back, onEdit = { id -> nav.navigate("event-edit/$id") }, onVideo = { id -> nav.navigate("video/$id") },
+                    onTrip = { team, trip -> nav.navigate("trip-edit/$team?trip=${trip.orEmpty()}&event=$eid") }) }
+            }
+            composable("trip-edit/{team}?trip={trip}&event={event}") {
+                ScheduleBack(nav) { back -> TripEditorScreen(vm, it.arguments!!.getString("team")!!, it.arguments?.getString("trip")?.ifEmpty { null }, it.arguments?.getString("event")?.ifEmpty { null }, back) }
+            }
+            composable("player-profile/{id}") { ScheduleBack(nav) { back -> PlayerProfileScreen(vm, it.arguments!!.getString("id")!!, back) } }
             composable("event-new") { ScheduleBack(nav) { back -> EventFormScreen(vm, null, back) } }
             composable("event-edit/{id}") { ScheduleBack(nav) { back -> EventFormScreen(vm, it.arguments!!.getString("id"), back) } }
             composable("chat") { ChatListScreen(vm, onOpen = { id -> nav.navigate("chat/$id") }, onReports = { nav.navigate("reports") }) }
@@ -176,12 +186,13 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
                     onHighlights = { vm.user?.id?.let { id -> nav.navigate("profile/$id") } },
                     onNotifications = { nav.navigate("notifications") },
                     onPayments = { nav.navigate("payments") },
+                    onPlayerProfile = { id -> nav.navigate("player-profile/$id") },
                     onRoles = { nav.navigate("welcome") },
                 )
             }
-            composable("team/{id}") { ScheduleBack(nav) { back -> TeamDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEvent = { id -> nav.navigate("event/$id") }, onForm = { id -> nav.navigate("form/$id?player=") }) } }
+            composable("team/{id}") { ScheduleBack(nav) { back -> TeamDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEvent = { id -> nav.navigate("event/$id") }, onForm = { id -> nav.navigate("form/$id?player=") }, onTrip = { trip -> nav.navigate("trip-edit/${it.arguments!!.getString("id")!!}?trip=${trip.orEmpty()}&event=") }) } }
             composable("join/{code}") { ScheduleBack(nav) { back -> JoinScreen(vm, it.arguments!!.getString("code")!!, back) } }
-            composable("family") { ScheduleBack(nav) { back -> FamilyScreen(vm, back) } }
+            composable("family") { ScheduleBack(nav) { back -> FamilyScreen(vm, back, onProfile = { id -> nav.navigate("player-profile/$id") }) } }
             composable("settings") { ScheduleBack(nav) { back -> SettingsScreen(vm, back) } }
             composable("calendar") { ScheduleBack(nav) { back -> CalendarSyncScreen(vm, back) } }
             composable("notifications") { ScheduleBack(nav) { back -> NotificationsScreen(vm, back, onEvent = { id -> nav.navigate("event/$id") }) } }

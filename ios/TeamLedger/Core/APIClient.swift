@@ -67,6 +67,9 @@ nonisolated final class APIClient: Sendable {
         return data
     }
 
+    /// Raw bytes, e.g. a PDF.
+    func data(_ path: String) async throws -> Data { try await request("GET", path) }
+
     func get<T: Decodable>(_ path: String, as: T.Type = T.self) async throws -> T {
         try Self.decoder.decode(T.self, from: try await request("GET", path))
     }

@@ -11,6 +11,7 @@
 
 	type Filter = { kind: 'all' } | { kind: 'player'; id: string } | { kind: 'team'; id: string } | { kind: 'mine' };
 	let filter = $state<Filter>({ kind: 'all' });
+	let where = $state<'any' | 'home' | 'away' | 'travel'>('any');
 	let view = $state<'agenda' | 'month'>('agenda');
 	let monthOffset = $state(0);
 
@@ -19,6 +20,9 @@
 
 	const filtered = $derived(
 		data.events.filter((e: TeamEvent) => {
+			if (where === 'home' && e.homeAway !== 'home') return false;
+			if (where === 'away' && e.homeAway !== 'away' && !e.travel) return false;
+			if (where === 'travel' && !e.travel) return false;
 			if (filter.kind === 'player') { const id = filter.id; return e.players.some((p) => p.id === id); }
 			if (filter.kind === 'team') return e.teamId === filter.id;
 			if (filter.kind === 'mine') return data.mineIds.includes(e.id);
@@ -58,6 +62,8 @@
 	});
 	const todayKey = dayKey(new Date().toISOString());
 
+	const hasHome = $derived(!!data.roles?.homeAddress || data.events.some((e) => e.driveMinutes != null));
+	const travelCount = $derived(data.events.filter((e) => e.travel && e.status === 'scheduled').length);
 	const isOn = (f: Filter) => JSON.stringify(f) === JSON.stringify(filter);
 </script>
 
@@ -100,6 +106,12 @@
 			</button>
 		{/each}
 		<button class="chip" class:sel={isOn({ kind: 'mine' })} onclick={() => (filter = { kind: 'mine' })}><Icon name="car" size={16} /> My days</button>
+	</div>
+	<div class="row wrap filters" aria-label="Where">
+		{#each [['any', 'Anywhere'], ['home', 'Home'], ['away', 'Away'], ['travel', 'Travel']] as [k, label] (k)}
+			<button class="chip" class:sel={where === k} onclick={() => (where = k as typeof where)}>{label}{k === 'travel' && travelCount ? ` ${travelCount}` : ''}</button>
+		{/each}
+		{#if where === 'travel' && !hasHome}<a class="small" href="/settings">Add your home address</a><span class="small faint">to spot games over 3 hours away</span>{/if}
 	</div>
 
 	{#if !data.events.length}

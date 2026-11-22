@@ -418,6 +418,8 @@ struct TeamDetailView: View {
                     } header: { SectionHeading("Leagues") }
                 }
                 TeamExtrasSections(teamId: t.id, staff: t.canManage)
+                TeamTripsSection(teamId: t.id, staff: t.canManage, events: events, mine: t.myPlayerIds)
+                if t.familyInviteCode != nil { RosterToolsSection(teamId: t.id) }
                 if t.familyInviteCode != nil {
                     Section {
                         NavigationLink {

@@ -124,3 +124,57 @@ export async function setHomeAddress(user: SessionUser, address: unknown) {
 	await run('UPDATE users SET home_address = ?, home_lat = ?, home_lng = ? WHERE id = ?', a, p.lat, p.lng, user.id);
 	return { homeAddress: a };
 }
+
+// ---------- Travel games (the schedule's "Travel" filter) ----------
+
+/** Over this many minutes by car from home counts as travel. */
+export const TRAVEL_MINUTES = 180;
+
+/**
+ * A rough drive time for long distances, from the straight line: roads are
+ * about 1.25 times longer, the first 30 km at city speed, the rest at highway
+ * speed. Good enough to tell a local game from an overnight one.
+ */
+export function roughMinutes(from: Point, to: Point) {
+	const road = km(from, to) * 1.25;
+	return Math.round(road <= 30 ? (road / 50) * 60 + 5 : 36 + ((road - 30) / 100) * 60 + 5);
+}
+
+/** Where this person's family lives: their saved home address, else a guardian's. */
+export async function homePoint(user: SessionUser): Promise<Point | null> {
+	const row = await get<{ home_lat: number | null; home_lng: number | null }>(
+		`SELECT home_lat, home_lng FROM users WHERE id = ? AND home_lat IS NOT NULL
+		 UNION ALL SELECT home_lat, home_lng FROM users WHERE household_id = ? AND player_id IS NULL AND home_lat IS NOT NULL
+		 LIMIT 1`,
+		user.id,
+		user.householdId ?? '-'
+	);
+	return row?.home_lat != null && row.home_lng != null ? { lat: Number(row.home_lat), lng: Number(row.home_lng) } : null;
+}
+
+// Events whose address hasn't been looked up yet are looked up in the background,
+// one a second (Nominatim's limit), so the list never waits on it.
+const queue = ((globalThis as typeof globalThis & { __tlGeo?: { ids: Set<string>; running: boolean } }).__tlGeo ??= { ids: new Set(), running: false });
+
+export function geocodeLater(eventIds: string[]) {
+	if (process.env.NODE_ENV === 'test' || process.env.TEAMLEDGER_NO_GEOCODE) return;
+	for (const i of eventIds.slice(0, 20)) queue.ids.add(i);
+	if (queue.running) return;
+	queue.running = true;
+	(async () => {
+		while (queue.ids.size) {
+			const [next] = queue.ids;
+			queue.ids.delete(next);
+			const e = await get<{ id: string; address: string | null; location_name: string | null; lat: number | null; lng: number | null; geocoded_at: string | null }>(
+				'SELECT id, address, location_name, lat, lng, geocoded_at FROM events WHERE id = ?',
+				next
+			);
+			if (e && !e.geocoded_at) {
+				await eventPoint(e);
+				if (!env('GOOGLE_MAPS_API_KEY')) await new Promise((r) => setTimeout(r, 1100));
+			}
+		}
+	})()
+		.catch((err) => console.error('[travel] background geocode failed', err))
+		.finally(() => (queue.running = false));
+}

@@ -22,6 +22,8 @@ import { setDivisionFee, createTeamCharge } from '../src/lib/server/payments.ts'
 import { createForm } from '../src/lib/server/forms.ts';
 import { setScore, addStat } from '../src/lib/server/scores.ts';
 import { addSelfAsPlayer, setSubAvailability, saveRoles } from '../src/lib/server/roles.ts';
+import { updateProfile } from '../src/lib/server/profiles.ts';
+import { createTrip, addScout } from '../src/lib/server/trips.ts';
 
 export async function seedLeagues(opts: {
 	password: string;
@@ -162,6 +164,41 @@ export async function seedLeagues(opts: {
 	await addSelfAsPlayer(marcus, { birthdate: '1988-03-12' });
 	await setSubAvailability(marcus, { available: true, sports: ['basketball', 'soccer'], positions: 'Guard, midfield', city: 'San Mateo', maxMiles: 15 });
 	await saveRoles(marcus, ['ref', 'player']);
+
+	// --- Travel: a Surf Cup weekend in Del Mar with a trip posted, a college showcase with scouts ---
+	const anaU = await byEmail('ana');
+	// Ana's home, so "Travel" can tell a local game from a long drive (set directly: no lookup while seeding).
+	await run("UPDATE users SET home_address = 'San Mateo, CA', home_lat = 37.563, home_lng = -122.3255 WHERE id = ?", anaU.id);
+	const ava = (await get<{ id: string }>("SELECT id FROM players WHERE first_name = 'Ava' AND last_name = 'Chen'"))!.id;
+	const surf = await createEvent(dana, thunderId, { type: 'tournament', title: 'Surf Cup', homeAway: 'away', startsAt: opts.at(17, 16), endsAt: opts.at(18, 23), locationName: 'Surf Sports Park', address: '14989 Via de la Valle, Del Mar, CA 92014', notes: 'Group games Saturday, knockouts Sunday.' });
+	await run('UPDATE events SET lat = 32.9726, lng = -117.2228, geocoded_at = ? WHERE id = ?', now(), surf.id);
+	await createTrip(dana, thunderId, {
+		title: 'Surf Cup weekend',
+		notes: 'Pack both kits and a warm layer for the evening games. Curfew 9:30pm Saturday.',
+		hotel: { name: 'Hilton San Diego Del Mar', address: '15575 Jimmy Durante Blvd, Del Mar, CA 92014', phone: '858-792-5200', checkIn: opts.at(16, 22), checkOut: opts.at(18, 18) },
+		rooms: [
+			{ name: 'Room 412', chaperone: 'Ana Rivera', playerIds: [mia, ava] },
+			{ name: 'Room 414', chaperone: 'Wei Chen', playerIds: [] }
+		],
+		flights: [
+			{ airline: 'Southwest', number: 'WN 2215', from: 'SFO', to: 'SAN', departsAt: opts.at(16, 17), arrivesAt: opts.at(16, 18, 35), everyone: true, notes: 'Meet at Terminal 1 check-in at 3:30pm.' },
+			{ airline: 'Southwest', number: 'WN 1870', from: 'SAN', to: 'SFO', departsAt: opts.at(18, 20), arrivesAt: opts.at(18, 21, 30), everyone: true }
+		],
+		chaperones: [
+			{ name: 'Ana Rivera', phone: '650-555-0101', role: 'Team parent' },
+			{ name: 'Wei Chen', phone: '650-555-0172', role: 'Driver from the airport' }
+		],
+		eventIds: [surf.id]
+	});
+	const showcase = await createEvent(dana, thunderId, { type: 'expo', title: 'NorCal College ID Showcase', startsAt: opts.at(9, 16), endsAt: opts.at(9, 21), locationName: 'Santa Clara University, Stevens Stadium', address: '500 El Camino Real, Santa Clara, CA', notes: 'Bring your player profile: school, grad year and GPA.' });
+	await addScout(dana, showcase.id, { name: 'Jamie Ortiz', organization: 'Stanford Women’s Soccer', title: 'Assistant coach', email: 'jortiz@stanford.example.edu', notes: 'Watching 2031–2032 grads.' });
+	await addScout(dana, showcase.id, { name: 'Taylor Brooks', organization: 'UC Davis Women’s Soccer', title: 'Recruiting coordinator', email: 'tbrooks@ucdavis.example.edu' });
+	await addScout(dana, showcase.id, { name: 'Chris Alvarez', organization: 'Mustang SC ECNL', title: 'Director of coaching' });
+	await createEvent(dana, thunderId, { type: 'practice', title: 'Finishing session', startsAt: opts.at(3, 18), endsAt: opts.at(3, 19, 30), locationName: 'Bayside Park Field 3' });
+	// Private profiles: Mia's parents share hers with Thunder; Leo shares his with Hawks.
+	await updateProfile(anaU, mia, { school: 'Borel Middle School', gradDate: '2033-06', gpa: 3.9, phone: '650-555-0101', email: 'ana@demo.teamledger.app', sharedTeamIds: [thunderId] });
+	const leo = await byEmail('leo');
+	await updateProfile(leo, leo.playerId!, { school: 'Hillsdale High School', gradDate: '2030-06', gpa: 3.72, email: 'leo@demo.teamledger.app', phone: '650-555-0144', sharedTeamIds: [await team('Harbor Hawks U14B')] });
 
 	// Seeded activity shouldn't show up as unread (except the ref request waiting for Olivia).
 	await run("UPDATE notifications SET read_at = ? WHERE read_at IS NULL AND kind NOT IN ('ref_request')", now());

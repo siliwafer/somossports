@@ -20,6 +20,8 @@
 	<div class="body">
 		<div class="row wrap" style="gap:6px">
 			<span class="type type-{event.type}">{eventTypeLabel(event.type, event.sport)}</span>
+			{#if event.homeAway === 'home' || event.homeAway === 'away'}<span class="ha">{event.homeAway}</span>{/if}
+			{#if event.travel}<span class="badge brand" title={event.driveMinutes ? `About ${Math.round(event.driveMinutes / 60)} hours by car` : 'Trip posted'}>Travel{event.tripId ? ' · trip posted' : ''}</span>{/if}
 			{#if event.status === 'cancelled'}<span class="badge danger">Cancelled</span>{/if}
 			{#if event.conflicts.length}<span class="badge warn" title={event.conflicts.map((c) => c.displayTitle).join('\n')}><Icon name="alert" size={13} /> Overlaps {event.conflicts.length}</span>{/if}
 		</div>
@@ -40,6 +42,7 @@
 </a>
 
 <style>
+	.ha { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .78rem; color: var(--muted); }
 	.ev {
 		position: relative;
 		display: grid; grid-template-columns: 96px 1fr;

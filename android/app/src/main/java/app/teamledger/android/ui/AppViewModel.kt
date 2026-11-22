@@ -160,6 +160,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** Save a PDF from the API (a roster sheet) to Downloads; the notification opens it. */
+    fun downloadPdf(context: android.content.Context, path: String, filename: String) {
+        val req = android.app.DownloadManager.Request(android.net.Uri.parse(server.trimEnd('/') + "/api/v1" + path))
+            .setTitle(filename)
+            .setMimeType("application/pdf")
+            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, filename)
+        token?.let { req.addRequestHeader("authorization", "Bearer $it") }
+        (context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager).enqueue(req)
+    }
+
     suspend fun resendVerification() { api.call("POST", "/auth/verification") }
 
     /** Signs out every other device; this one stays signed in. */

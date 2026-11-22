@@ -55,7 +55,7 @@ private val swatches = listOf("#e11d48", "#2563eb", "#16a34a", "#d97706", "#7c3a
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit) {
+fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Unit = {}) {
     val h = vm.household
     var error by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
@@ -87,6 +87,7 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit) {
                             }
                         }
                         Text(p.teams.joinToString(" · ") { it.name }.ifEmpty { "Not on a team yet" }, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { onProfile(p.id) }) { Text("🔒 Private details: contact, school, GPA, photo") }
                         if (guardian) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 swatches.forEach { s ->

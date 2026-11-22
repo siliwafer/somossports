@@ -99,6 +99,11 @@ struct PlayerDetailView: View {
                         }
                     }
                 }
+                Section {
+                    NavigationLink { PlayerProfileView(playerId: p.id) } label: {
+                        Label("Private details", systemImage: "lock.fill")
+                    }
+                } footer: { Text("Contact, school, graduation, GPA and photo. Only shared with the teams you pick.") }
                 Section("Teams") {
                     ForEach(p.teams) { t in LabeledContent(t.name, value: t.jersey.map { "#\($0)" } ?? Sport.of(t.sport).label) }
                     if p.teams.isEmpty { Text("On the Me tab, use a team invite code or find a team near you.").foregroundStyle(.secondary) }

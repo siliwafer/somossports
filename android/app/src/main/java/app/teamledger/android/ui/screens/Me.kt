@@ -64,6 +64,7 @@ fun MeScreen(
     onOrgs: () -> Unit = {},
     onHighlights: () -> Unit = {},
     onPayments: () -> Unit = {},
+    onPlayerProfile: (String) -> Unit = {},
     onRoles: () -> Unit = {},
 ) {
     val u = vm.user ?: return
@@ -141,6 +142,9 @@ fun MeScreen(
             }
             if (vm.roles?.roles?.contains("player") == true || kids.any { it.age >= 13 }) PlayingSection(vm, onDiscover)
             SectionLabel("Games and leagues")
+            (vm.user?.playerId ?: vm.roles?.selfPlayerId)?.let { pid ->
+                ListItem(modifier = Modifier.clickable { onPlayerProfile(pid) }, colors = rowColors, headlineContent = { Text("My player profile") })
+            }
             ListItem(modifier = Modifier.clickable(onClick = onPayments), colors = rowColors, headlineContent = { Text("Payments") })
             ListItem(modifier = Modifier.clickable(onClick = onHighlights), colors = rowColors, headlineContent = { Text("My highlights") })
             ListItem(modifier = Modifier.clickable(onClick = onRefs), colors = rowColors, headlineContent = { Text("Refereeing") })

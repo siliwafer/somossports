@@ -12,7 +12,7 @@ const MAX_BODY = 64 * 1024;
  * the JSON body, applies a per-user write limit, and turns ApiErrors into
  * `{ error: { code, message } }`.
  */
-export function api(fn: (ctx: Ctx) => unknown, opts: { public?: boolean } = {}): RequestHandler {
+export function api(fn: (ctx: Ctx) => unknown, opts: { public?: boolean; maxBody?: number } = {}): RequestHandler {
 	return async (event) => {
 		try {
 			if (!opts.public && !event.locals.user) throw unauthorized();
@@ -20,7 +20,7 @@ export function api(fn: (ctx: Ctx) => unknown, opts: { public?: boolean } = {}):
 			if (!['GET', 'HEAD', 'DELETE'].includes(event.request.method)) {
 				if (event.locals.user) await limit(`write:${event.locals.user.id}`, LIMITS.writesPerUser);
 				const text = await event.request.text();
-				if (text.length > MAX_BODY) throw new ApiError(413, 'too_large', 'Request body is too large');
+				if (text.length > (opts.maxBody ?? MAX_BODY)) throw new ApiError(413, 'too_large', 'Request body is too large');
 				if (text) {
 					try {
 						body = JSON.parse(text);

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import TeamExtras from '#lib/components/TeamExtras.svelte';
+	import TeamTrips from '#lib/components/TeamTrips.svelte';
+	import RosterTools from '#lib/components/RosterTools.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { page } from '$app/state';
 	import { refreshAll } from '$app/navigation';
@@ -132,6 +134,8 @@
 	{/if}
 
 	<TeamExtras teamId={t.id} staff={t.canManage} />
+	<TeamTrips teamId={t.id} staff={t.canManage} events={data.events} mine={t.myPlayerIds} />
+	{#if t.familyInviteCode}<RosterTools teamId={t.id} />{/if}
 
 	{#if t.familyInviteCode}
 		<section class="card pad stack">

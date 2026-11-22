@@ -23,7 +23,9 @@ export type NotificationKind =
 	| 'score'
 	| 'form'
 	| 'free_agent'
-	| 'leave';
+	| 'leave'
+	| 'trip'
+	| 'scout';
 
 /** Everyone connected to a team: staff, guardians of rostered players, player logins. */
 export async function teamAudience(teamId: string): Promise<string[]> {

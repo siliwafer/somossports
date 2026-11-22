@@ -70,7 +70,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onEdit: (String) -> Unit, onVideo: (String) -> Unit = {}) {
+fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onEdit: (String) -> Unit, onVideo: (String) -> Unit = {}, onTrip: (String, String?) -> Unit = { _, _ -> }) {
     var event by remember { mutableStateOf<EventDetail?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attendance by remember { mutableStateOf(false) }
@@ -120,6 +120,7 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
             }
 
             if (e.type == "game" || e.type == "tournament") GameScore(vm, e.id)
+            EventTravel(vm, e) { tripId -> onTrip(e.teamId, tripId) }
             EventExtras(vm, e) { onVideo(e.id) }
 
             if (e.players.isNotEmpty() && !e.isCancelled) {
@@ -277,7 +278,7 @@ fun EventFormScreen(vm: AppViewModel, eventId: String?, onBack: () -> Unit) {
                     teams.forEach { t -> androidx.compose.material3.FilterChip(teamId == t.id, { teamId = t.id }, label = { Text(t.name) }) }
                 }
             }
-            val types = listOf("game", "practice", "tournament", "event")
+            val types = listOf("game", "practice", "tournament", "expo", "event")
             // The chosen team's sport, so a swim team schedules a "Meet" rather than a "Game".
             val teamSport = vm.teams.firstOrNull { it.id == teamId }?.sport.orEmpty()
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -291,7 +292,17 @@ fun EventFormScreen(vm: AppViewModel, eventId: String?, onBack: () -> Unit) {
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     ha.forEachIndexed { i, h -> SegmentedButton(homeAway == h, { homeAway = h }, SegmentedButtonDefaults.itemShape(i, ha.size)) { Text(h.replaceFirstChar(Char::uppercase)) } }
                 }
-            } else OutlinedTextField(title, { title = it }, label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
+            } else {
+                OutlinedTextField(title, { title = it }, label = { Text(if (type == "expo") "Title, e.g. College ID Showcase" else "Title") }, modifier = Modifier.fillMaxWidth())
+                if (type == "tournament") {
+                    val ha = listOf("home", "away", "neutral")
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        ha.forEachIndexed { i, h -> SegmentedButton(homeAway == h, { homeAway = h }, SegmentedButtonDefaults.itemShape(i, ha.size)) { Text(h.replaceFirstChar(Char::uppercase)) } }
+                    }
+                }
+                if (type == "expo" || type == "practice") Text("On the schedule only: never in standings or brackets. Add the scouts coming once it's saved.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             OutlinedTextField(start, { start = it }, label = { Text("Starts (YYYY-MM-DD HH:MM)") }, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(duration, { duration = it.filter(Char::isDigit) }, label = { Text("Length (min)") }, modifier = Modifier.weight(1f),
@@ -313,7 +324,7 @@ fun EventFormScreen(vm: AppViewModel, eventId: String?, onBack: () -> Unit) {
                             "type" to type,
                             "title" to if (type == "game") null else title,
                             "opponent" to if (type == "game") opponent else null,
-                            "homeAway" to if (type == "game") homeAway else null,
+                            "homeAway" to if (type == "game" || type == "tournament") homeAway else null,
                             "startsAt" to s.toString(),
                             "endsAt" to s.plusSeconds(mins * 60).toString(),
                             "arriveAt" to if (early > 0) s.minusSeconds(early * 60).toString() else null,

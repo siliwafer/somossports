@@ -4,6 +4,11 @@ enum ScheduleFilter: Hashable {
     case all, player(String), team(String), mine
 }
 
+/// Where the game is: home, away, or far enough to travel for (a trip, or over three hours' drive).
+enum WhereFilter: String, CaseIterable { case any, home, away, travel
+    var label: String { self == .any ? "Anywhere" : rawValue.capitalized }
+}
+
 struct ScheduleView: View {
     @Environment(AppModel.self) private var model
     var body: some View {
@@ -24,6 +29,7 @@ private struct PersonalSchedule: View {
     @State private var events: [TeamEvent] = []
     @State private var mineIds: Set<String> = []
     @State private var filter: ScheduleFilter = .all
+    @State private var place: WhereFilter = .any
     @State private var error: String?
     @State private var loaded = false
     @State private var showNewEvent = false
@@ -34,7 +40,13 @@ private struct PersonalSchedule: View {
 
     private var filtered: [TeamEvent] {
         events.filter { e in
-            switch filter {
+            switch place {
+            case .home: if e.homeAway != "home" { return false }
+            case .away: if e.homeAway != "away" && e.travel != true { return false }
+            case .travel: if e.travel != true { return false }
+            case .any: break
+            }
+            return switch filter {
             case .all: true
             case .player(let id): e.players.contains { $0.id == id }
             case .team(let id): e.teamId == id
@@ -150,6 +162,10 @@ private struct PersonalSchedule: View {
     }
 
     private var filterBar: some View {
+        VStack(alignment: .leading, spacing: 4) { whoBar; whereBar }
+    }
+
+    private var whoBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip("Everyone", selected: filter == .all) { filter = .all }
@@ -163,6 +179,24 @@ private struct PersonalSchedule: View {
             }
             .padding(.vertical, 4)
         }
+    }
+
+    private var whereBar: some View {
+            VStack(alignment: .leading, spacing: 4) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(WhereFilter.allCases, id: \.self) { w in
+                            let n = w == .travel ? events.filter { $0.travel == true && !$0.isCancelled }.count : 0
+                            chip(n > 0 ? "\(w.label) \(n)" : w.label, selected: place == w) { place = w }
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                if place == .travel && model.roles?.homeAddress == nil && !events.contains(where: { $0.driveMinutes != nil }) {
+                    Text("Add your home address in Settings to spot games over 3 hours away.")
+                        .font(.barlow(.caption)).foregroundStyle(.secondary)
+                }
+            }
     }
 
     private func chip(_ title: String, color: String? = nil, symbol: String? = nil, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -229,8 +263,15 @@ struct EventRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Kicker(event.type.label(for: event.sport), color: event.type == .game || event.type == .tournament ? Theme.cone : .secondary, size: 13)
+                        .fixedSize()
+                    if event.homeAway == "home" || event.homeAway == "away" { Kicker(event.homeAway!, size: 12).fixedSize() }
                     if event.isCancelled { badge("Cancelled", Theme.out) }
-                    if !event.conflicts.isEmpty { badge("Overlaps \(event.conflicts.count)", Theme.maybe, symbol: "exclamationmark.triangle.fill") }
+                }
+                if event.travel == true || !event.conflicts.isEmpty {
+                    HStack(spacing: 6) {
+                        if event.travel == true { badge(event.tripId != nil ? "Trip posted" : "Travel", Theme.cone, symbol: "airplane") }
+                        if !event.conflicts.isEmpty { badge("Overlaps \(event.conflicts.count)", Theme.maybe, symbol: "exclamationmark.triangle.fill") }
+                    }
                 }
                 Text(event.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: ""))
                     .font(.barlow(.subheadline, .semibold))

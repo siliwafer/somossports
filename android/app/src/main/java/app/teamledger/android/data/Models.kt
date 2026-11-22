@@ -165,6 +165,12 @@ import kotlinx.serialization.Serializable
     val matchId: String? = null,
     /** One of your players is subbing on another team's event. */
     val asSub: Boolean = false,
+    /** The trip (hotel, rooms, flights) the team posted for this event. */
+    val tripId: String? = null,
+    /** A trip was posted, or it's over three hours' drive from home. */
+    val travel: Boolean = false,
+    /** Rough drive from home in minutes, when both addresses are known. */
+    val driveMinutes: Int? = null,
     val updatedAt: String,
 ) {
     val isCancelled get() = status == "cancelled"
@@ -211,6 +217,9 @@ import kotlinx.serialization.Serializable
     val canDrive: Boolean,
     val matchId: String? = null,
     val asSub: Boolean = false,
+    val tripId: String? = null,
+    val travel: Boolean = false,
+    val driveMinutes: Int? = null,
 ) {
     val isCancelled get() = status == "cancelled"
 }

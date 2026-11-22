@@ -696,5 +696,71 @@ ALTER TABLE payments ADD COLUMN platform_cents INTEGER;
 ALTER TABLE payments ADD COLUMN processing_cents INTEGER;
 ALTER TABLE payments ADD COLUMN fee_percent DOUBLE PRECISION
 `
+	},
+	{
+		version: 7,
+		name: 'private player profiles, trips, expos and scouts',
+		sql: /* sql */ `
+-- A player's private details. Only the player, their guardians, and the staff of
+-- teams the player chose to share with (profile_shares) can see them.
+CREATE TABLE player_profiles (
+  player_id      TEXT PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+  email          TEXT,
+  phone          TEXT,
+  school         TEXT,
+  grad_date      TEXT,
+  gpa            DOUBLE PRECISION,
+  photo          TEXT,
+  photo_at       TEXT,
+  updated_at     TEXT NOT NULL
+);
+CREATE TABLE profile_shares (
+  player_id  TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  team_id    TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (player_id, team_id)
+);
+CREATE INDEX profile_shares_team ON profile_shares(team_id);
+
+-- Trips: hotel, rooming list, flights and chaperones for away travel. Rooms, flights
+-- and chaperones are small lists edited together, kept as JSON.
+CREATE TABLE trips (
+  id              TEXT PRIMARY KEY,
+  team_id         TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  title           TEXT NOT NULL,
+  notes           TEXT,
+  hotel_name      TEXT,
+  hotel_address   TEXT,
+  hotel_phone     TEXT,
+  check_in        TEXT,
+  check_out       TEXT,
+  rooms           TEXT NOT NULL DEFAULT '[]',
+  flights         TEXT NOT NULL DEFAULT '[]',
+  chaperones      TEXT NOT NULL DEFAULT '[]',
+  created_by      TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL
+);
+CREATE INDEX trips_team ON trips(team_id);
+ALTER TABLE events ADD COLUMN trip_id TEXT REFERENCES trips(id) ON DELETE SET NULL;
+
+-- Expos and showcases: on the schedule, never in standings or brackets.
+ALTER TABLE events DROP CONSTRAINT IF EXISTS events_type_check;
+ALTER TABLE events ADD CONSTRAINT events_type_check CHECK (type IN ('game','practice','tournament','event','expo'));
+
+-- Scouts and recruiters coming to an event.
+CREATE TABLE event_scouts (
+  id           TEXT PRIMARY KEY,
+  event_id     TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  organization TEXT,
+  title        TEXT,
+  email        TEXT,
+  notes        TEXT,
+  added_by     TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at   TEXT NOT NULL
+);
+CREATE INDEX event_scouts_event ON event_scouts(event_id)
+`
 	}
 ];

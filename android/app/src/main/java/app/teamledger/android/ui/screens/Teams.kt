@@ -158,7 +158,7 @@ fun JoinScreen(vm: AppViewModel, code: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEvent: (String) -> Unit, onForm: (String) -> Unit = {}) {
+fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEvent: (String) -> Unit, onForm: (String) -> Unit = {}, onTrip: (String?) -> Unit = {}) {
     var team by remember { mutableStateOf<Team?>(null) }
     var events by remember { mutableStateOf<List<TeamEvent>>(emptyList()) }
     var requests by remember { mutableStateOf<List<JoinRequest>>(emptyList()) }
@@ -219,6 +219,8 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                 }
             }
             TeamExtras(vm, t.id, t.canManage, onForm)
+            TeamTrips(vm, t.id, t.canManage, t.myPlayerIds, onTrip)
+            if (t.familyInviteCode != null) RosterTools(vm, t.id, t.name)
             if (t.familyInviteCode != null) {
                 SectionLabel("Finding players")
                 ListItem(

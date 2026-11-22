@@ -16,6 +16,7 @@ import {
 } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
 import { sport } from '../sports.ts';
+import { geocodeLater, homePoint, roughMinutes, TRAVEL_MINUTES } from './travel.ts';
 import type { EventDetail, EventType, Ride, RsvpRow, RsvpStatus, TeamEvent } from '../types.ts';
 
 export interface EventRow {
@@ -40,6 +41,10 @@ export interface EventRow {
 	team_color: string;
 	sport: string;
 	match_id?: string | null;
+	trip_id?: string | null;
+	lat?: number | null;
+	lng?: number | null;
+	geocoded_at?: string | null;
 }
 
 const EVENT_SELECT = `SELECT e.*, t.name team_name, t.color team_color, t.sport
@@ -187,6 +192,7 @@ export async function listEvents(user: SessionUser, opts: ListOptions = {}): Pro
 
 	const manageable = await manageableTeams(user, rows.map((r) => r.team_id));
 	const dtos = rows.map((e) => toDto(user, e, byTeam.get(e.team_id) ?? [], rsvps, drivers.get(e.id) ?? [], manageable.has(e.team_id)));
+	await markTravel(user, rows, dtos);
 
 	// Overlaps across the family schedule (only scheduled events count).
 	const active = rows
@@ -231,6 +237,7 @@ export async function listEvents(user: SessionUser, opts: ListOptions = {}): Pro
 		}
 		subDtos.push({ ...toDto(user, r, p ? [p] : [], rsvps, [], false), asSub: true });
 	}
+	await markTravel(user, subRows, subDtos);
 
 	const want = new Set(teamIds);
 	return [...dtos.filter((d) => {
@@ -250,6 +257,25 @@ export async function listEvents(user: SessionUser, opts: ListOptions = {}): Pro
 		}
 		return d;
 	}), ...subDtos].sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+}
+
+/** Travel: the team posted a trip for it, or it's over three hours' drive from home. */
+async function markTravel(user: SessionUser, rows: EventRow[], dtos: TeamEvent[]) {
+	if (!rows.length) return;
+	const home = await homePoint(user);
+	const byId = new Map(rows.map((r) => [r.id, r]));
+	const missing: string[] = [];
+	for (const d of dtos) {
+		const r = byId.get(d.id);
+		if (!r || !home) continue;
+		// Only a street address is trusted for this: a venue name alone ("Field 3") can match a place anywhere.
+		if (!r.address) continue;
+		if (r.lat != null && r.lng != null) {
+			d.driveMinutes = roughMinutes(home, { lat: Number(r.lat), lng: Number(r.lng) });
+			if (d.driveMinutes > TRAVEL_MINUTES) d.travel = true;
+		} else if (!r.geocoded_at && Date.parse(r.ends_at) > Date.now()) missing.push(r.id);
+	}
+	if (missing.length) geocodeLater(missing);
 }
 
 function toDto(
@@ -291,6 +317,9 @@ function toDto(
 		drivers,
 		canManage,
 		matchId: e.match_id ?? null,
+		tripId: e.trip_id ?? null,
+		travel: !!e.trip_id,
+		driveMinutes: null,
 		updatedAt: e.updated_at
 	};
 }
@@ -393,11 +422,11 @@ export interface EventInput {
 	notes?: string | null;
 }
 
-const TYPES: EventType[] = ['game', 'practice', 'tournament', 'event'];
+const TYPES: EventType[] = ['game', 'practice', 'tournament', 'expo', 'event'];
 
 function validate(input: Partial<EventInput>, partial = false) {
 	if (!partial || input.type !== undefined) {
-		if (!input.type || !TYPES.includes(input.type)) throw badRequest('type must be game, practice, tournament or event');
+		if (!input.type || !TYPES.includes(input.type)) throw badRequest('type must be game, practice, tournament, expo or event');
 	}
 	for (const k of ['startsAt', 'endsAt', 'arriveAt'] as const) {
 		const v = input[k];

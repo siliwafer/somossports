@@ -48,7 +48,7 @@
 			type: f.type,
 			title: f.title || null,
 			opponent: f.type === 'game' ? f.opponent || null : null,
-			homeAway: f.type === 'game' ? f.homeAway : null,
+			homeAway: f.type === 'game' || f.type === 'tournament' ? f.homeAway : null,
 			startsAt,
 			endsAt: new Date(s + f.durationMin * 60000).toISOString(),
 			arriveAt: f.arriveMin > 0 ? new Date(s - f.arriveMin * 60000).toISOString() : null,
@@ -68,7 +68,7 @@
 		</label>
 	{/if}
 	<div class="segmented" role="radiogroup" aria-label="Event type">
-		{#each ['game', 'practice', 'tournament', 'event'] as t}
+		{#each ['game', 'practice', 'tournament', 'expo', 'event'] as t}
 			<button type="button" class:on={f.type === t} onclick={() => (f.type = t as EventType)}>{eventTypeLabel(t, teamSport)}</button>
 		{/each}
 	</div>
@@ -80,7 +80,15 @@
 			</label>
 		</div>
 	{:else}
-		<label class="field">Title <input bind:value={f.title} placeholder={f.type === 'practice' ? 'Optional, e.g. Scrimmage' : 'e.g. Spring Cup'} /></label>
+		<div class="grid-2">
+			<label class="field">Title <input bind:value={f.title} placeholder={f.type === 'practice' ? 'Optional, e.g. Scrimmage' : f.type === 'expo' ? 'e.g. College ID Showcase' : 'e.g. Spring Cup'} /></label>
+			{#if f.type === 'tournament'}
+				<label class="field">Home / away
+					<select bind:value={f.homeAway}><option value="home">Home</option><option value="away">Away</option><option value="neutral">Neutral</option></select>
+				</label>
+			{/if}
+		</div>
+		{#if f.type === 'expo' || f.type === 'practice'}<p class="tiny faint">On the schedule only: never in standings or brackets. Add the scouts coming once it’s saved.</p>{/if}
 	{/if}
 	<div class="grid-2">
 		<label class="field">Starts <input type="datetime-local" bind:value={f.start} required /></label>

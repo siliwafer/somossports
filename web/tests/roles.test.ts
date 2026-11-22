@@ -260,6 +260,7 @@ test('drive time: from the device or a saved home, with when to leave', async ()
 	assert.equal(d.source, 'estimate');
 	assert.ok(d.minutes > 10 && d.minutes < 60, `${d.minutes} minutes from Daly City`);
 	assert.equal(Date.parse(d.arriveBy) - Date.parse(d.leaveAt), d.minutes * 60_000);
+	await run('UPDATE users SET home_address = NULL, home_lat = NULL, home_lng = NULL WHERE id = ?', ana.id);
 	assert.equal(await driveTime(ana, ev.id, {}), null, 'no location and no home saved');
 	await run('UPDATE users SET home_lat = 37.55, home_lng = -122.30 WHERE id = ?', ana.id);
 	assert.equal((await driveTime(ana, ev.id, {}))!.from, 'home');

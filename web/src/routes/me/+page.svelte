@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 	import Playing from '#lib/components/Playing.svelte';
+	import PlayerProfile from '#lib/components/PlayerProfile.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { SPORTS, LEVELS, GENDERS, sport } from '#lib/sports.ts';
 	import type { Team } from '#lib/types.ts';
@@ -52,6 +53,13 @@
 		</div>
 		<a class="btn small" href="/notifications"><Icon name="bell" size={16} /> Notifications</a>
 	</div>
+
+	{#if user.playerId ?? data.roles?.selfPlayerId}
+		<section class="card pad stack">
+			<h2>Your player profile</h2>
+			<PlayerProfile playerId={(user.playerId ?? data.roles?.selfPlayerId)!} />
+		</section>
+	{/if}
 
 	<section class="stack">
 		<div class="row between wrap">

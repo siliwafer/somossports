@@ -35,14 +35,22 @@ struct EventFormView: View {
                 Picker("Type", selection: $type) {
                     ForEach(EventType.allCases, id: \.self) { Text($0.label(for: sport)).tag($0) }
                 }
-                .pickerStyle(.segmented)
                 if type == .game {
                     TextField(Sport.of(sport).solo ? "Opponent or meet name (optional)" : "Opponent", text: $opponent)
                     Picker("Home or away", selection: $homeAway) {
                         Text("Home").tag("home"); Text("Away").tag("away"); Text("Neutral").tag("neutral")
                     }
                 } else {
-                    TextField(type == .practice ? "Title (optional)" : "Title", text: $title)
+                    TextField(type == .practice ? "Title (optional)" : type == .expo ? "Title, e.g. College ID Showcase" : "Title", text: $title)
+                    if type == .tournament {
+                        Picker("Home or away", selection: $homeAway) {
+                            Text("Home").tag("home"); Text("Away").tag("away"); Text("Neutral").tag("neutral")
+                        }
+                    }
+                    if type == .expo || type == .practice {
+                        Text("On the schedule only: never in standings or brackets. Add the scouts coming once it's saved.")
+                            .font(.barlow(.caption)).foregroundStyle(.secondary)
+                    }
                 }
                 Section("Time") {
                     DatePicker("Starts", selection: $start)
@@ -94,7 +102,7 @@ struct EventFormView: View {
             "type": .string(type.rawValue),
             "title": type == .game ? .null : .opt(title),
             "opponent": type == .game ? .opt(opponent) : .null,
-            "homeAway": type == .game ? .string(homeAway) : .null,
+            "homeAway": type == .game || type == .tournament ? .string(homeAway) : .null,
             "startsAt": .date(start),
             "endsAt": .date(start.addingTimeInterval(Double(duration) * 60)),
             "arriveAt": arriveEarly > 0 ? .date(start.addingTimeInterval(Double(-arriveEarly) * 60)) : .null,

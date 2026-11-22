@@ -84,6 +84,7 @@ struct EventDetailView: View {
             }
 
             if e.type == .game || e.type == .tournament { GameScoreSection(eventId: e.id) }
+            EventTravelSections(event: e)
             EventExtrasSections(event: e)
 
             if !e.players.isEmpty && !e.isCancelled {

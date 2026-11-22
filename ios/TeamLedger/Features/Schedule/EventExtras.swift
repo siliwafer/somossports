@@ -118,6 +118,8 @@ struct EventExtrasSections: View {
             async let s: [SubRequest] = model.api.get("/events/\(event.id)/subs")
             async let r: [EventRef] = model.api.get("/events/\(event.id)/refs")
             (subs, refs) = try await (s, r)
+        } catch is CancellationError {
+        } catch let e as URLError where e.code == .cancelled {
         } catch { self.error = error.localizedDescription }
     }
     private func act(_ op: @escaping () async throws -> Void) {

@@ -4,6 +4,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { ago, cap } from '#lib/format.ts';
+	import PlayerProfile from '#lib/components/PlayerProfile.svelte';
 	import type { Player } from '#lib/types.ts';
 
 	let { data } = $props();
@@ -17,6 +18,7 @@
 	let loginFor = $state<string | null>(null);
 	let login = $state({ email: '', password: '', parentalConsent: false });
 	let activity = $state<{ id: string; data: any } | null>(null);
+	let detailsFor = $state<string | null>(null);
 
 	async function run(fn: () => Promise<unknown>) {
 		error = '';
@@ -107,9 +109,11 @@
 						{:else}
 							<button class="small" onclick={() => (loginFor = loginFor === p.id ? null : p.id)}>Give {p.firstName} a login</button>
 						{/if}
+						<button class="small" onclick={() => (detailsFor = detailsFor === p.id ? null : p.id)}>{detailsFor === p.id ? 'Hide private details' : 'Private details'}</button>
 						<button class="small ghost danger" onclick={() => removePlayer(p)}>Remove</button>
 					</div>
 				{/if}
+				{#if detailsFor === p.id}<div class="sub"><PlayerProfile playerId={p.id} color={p.color} /></div>{/if}
 				{#if loginFor === p.id}
 					<form class="stack sub" onsubmit={(e) => createLogin(e, p)}>
 						{#if p.tier === 'child'}

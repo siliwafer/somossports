@@ -4,7 +4,7 @@
  */
 
 export type Tier = 'child' | 'teen' | 'adult';
-export type EventType = 'game' | 'practice' | 'tournament' | 'event';
+export type EventType = 'game' | 'practice' | 'tournament' | 'expo' | 'event';
 export type RsvpStatus = 'yes' | 'no' | 'maybe';
 export type FeedScope = 'household' | 'player' | 'team' | 'mine';
 export type ChannelKind = 'team' | 'parents' | 'announcements' | 'direct' | 'org';
@@ -138,6 +138,12 @@ export interface TeamEvent {
 	matchId?: string | null;
 	/** One of your players is subbing in on another team's event. */
 	asSub?: boolean;
+	/** The trip (hotel, rooms, flights) the team posted for this event. */
+	tripId: string | null;
+	/** A trip was posted, or it's over three hours' drive from home. */
+	travel: boolean;
+	/** Rough drive from home in minutes, when both addresses are known. */
+	driveMinutes: number | null;
 	updatedAt: string;
 }
 
@@ -884,4 +890,84 @@ export interface DriveTime {
 	arriveBy: string;
 	source: 'traffic' | 'estimate';
 	from: 'device' | 'home';
+}
+
+// ---------- Private profiles, trips, scouts ----------
+
+/** A player's private details. Only the player, their guardians and staff of teams they shared with see these. */
+export interface PlayerProfile {
+	playerId: string;
+	firstName: string;
+	lastName: string;
+	email: string | null;
+	phone: string | null;
+	school: string | null;
+	/** YYYY-MM or YYYY-MM-DD */
+	gradDate: string | null;
+	gpa: number | null;
+	photoUrl: string | null;
+	canEdit: boolean;
+	/** The player's teams and whether each can see these details (family side only). */
+	teams: { id: string; name: string; sport: string; color: string; shared: boolean }[];
+}
+
+/** A roster row with private details for staff; empty unless the player shared with this team. */
+export interface RosterProfile {
+	playerId: string;
+	firstName: string;
+	lastName: string;
+	jersey: string | null;
+	position: string | null;
+	birthdate: string;
+	shared: boolean;
+	email: string | null;
+	phone: string | null;
+	school: string | null;
+	gradDate: string | null;
+	gpa: number | null;
+	photoUrl: string | null;
+}
+
+export interface TripPerson { playerId: string; name: string }
+export interface TripRoom { id: string; name: string; chaperone: string | null; playerIds: string[]; people: TripPerson[] }
+export interface TripFlight {
+	id: string;
+	airline: string | null;
+	number: string | null;
+	from: string | null;
+	to: string | null;
+	departsAt: string | null;
+	arrivesAt: string | null;
+	notes: string | null;
+	/** The whole team is on this flight. */
+	everyone: boolean;
+	playerIds: string[];
+	people: TripPerson[];
+}
+export interface TripChaperone { name: string; phone: string | null; role: string | null }
+export interface Trip {
+	id: string;
+	teamId: string;
+	title: string;
+	notes: string | null;
+	hotel: { name: string | null; address: string | null; phone: string | null; checkIn: string | null; checkOut: string | null } | null;
+	rooms: TripRoom[];
+	flights: TripFlight[];
+	chaperones: TripChaperone[];
+	eventIds: string[];
+	events: { id: string; startsAt: string; label: string }[];
+	/** Everyone on the team, for picking rooms and flights. */
+	roster: TripPerson[];
+	canEdit: boolean;
+	updatedAt: string;
+}
+
+export interface Scout {
+	id: string;
+	eventId: string;
+	name: string;
+	organization: string | null;
+	title: string | null;
+	email: string | null;
+	notes: string | null;
 }

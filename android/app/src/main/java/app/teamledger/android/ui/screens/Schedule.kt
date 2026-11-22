@@ -88,6 +88,8 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
     var events by remember { mutableStateOf<List<TeamEvent>>(emptyList()) }
     var mine by remember { mutableStateOf<Set<String>>(emptySet()) }
     var filter by remember { mutableStateOf<Filter>(Filter.All) }
+    // Where: home, away, or travel (a trip was posted, or it's over three hours' drive from home).
+    var place by remember { mutableStateOf("any") }
     var refreshing by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -106,6 +108,11 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
     LaunchedEffect(Unit) { load() }
 
     val shown = events.filter { e ->
+        when (place) {
+            "home" -> if (e.homeAway != "home") return@filter false
+            "away" -> if (e.homeAway != "away" && !e.travel) return@filter false
+            "travel" -> if (!e.travel) return@filter false
+        }
         when (val f = filter) {
             Filter.All -> true
             Filter.Mine -> e.id in mine
@@ -140,6 +147,16 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
                 Armband(t.name, filter == Filter.Team(t.id), hex(t.color)) { filter = Filter.Team(t.id) }
             }
             item { Armband("My days", filter == Filter.Mine) { filter = Filter.Mine } }
+        }
+        val travelCount = events.count { it.travel && !it.isCancelled }
+        LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(listOf("any" to "Anywhere", "home" to "Home", "away" to "Away", "travel" to "Travel"), key = { it.first }) { (k, label) ->
+                Armband(if (k == "travel" && travelCount > 0) "$label $travelCount" else label, place == k) { place = k }
+            }
+        }
+        if (place == "travel" && vm.roles?.homeAddress == null && events.none { it.driveMinutes != null }) {
+            Text("Add your home address in Settings to spot games over 3 hours away.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
         }
         Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(error) }
         PullToRefreshBox(isRefreshing = refreshing, onRefresh = { scope.launch { refreshing = true; load(sync = true); refreshing = false } }) {
@@ -241,7 +258,11 @@ fun EventCard(vm: AppViewModel, e: TeamEvent, onClick: () -> Unit, onChange: (Te
         Column(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text((if (e.type == "game") app.teamledger.android.data.Sport.of(e.sport).game else e.type).uppercase(), style = kicker(13), color = if (e.type == "game" || e.type == "tournament") MaterialTheme.colorScheme.secondary else muted)
+                if (e.homeAway == "home" || e.homeAway == "away") Text(e.homeAway.uppercase(), style = kicker(12), color = muted)
                 if (e.isCancelled) Pill("Cancelled", MaterialTheme.colorScheme.error)
+            }
+            if (e.travel || e.conflicts.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (e.travel) Pill(if (e.tripId != null) "✈ Trip posted" else "✈ Travel", MaterialTheme.colorScheme.secondary)
                 if (e.conflicts.isNotEmpty()) Pill("Overlaps ${e.conflicts.size}", app.teamledger.android.ui.Maybe)
             }
             Text(

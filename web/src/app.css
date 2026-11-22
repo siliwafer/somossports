@@ -206,6 +206,7 @@ label.field > :is(input, select, textarea) { font-family: var(--font); text-tran
 	background: var(--surface); color: var(--text);
 	border: 1.5px solid var(--border);
 }
+.chip.sel { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
 .badge {
 	font-family: var(--display); font-size: 0.82rem; font-weight: 700;

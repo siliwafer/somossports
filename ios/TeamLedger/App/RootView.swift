@@ -73,6 +73,7 @@ extension EventType {
         case .game: "trophy"
         case .practice: "figure.run"
         case .tournament: "flag.2.crossed"
+        case .expo: "binoculars"
         case .event: "party.popper"
         }
     }

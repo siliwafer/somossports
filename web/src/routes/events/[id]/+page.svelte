@@ -1,5 +1,6 @@
 <script lang="ts">
 	import EventExtras from '#lib/components/EventExtras.svelte';
+	import EventTravel from '#lib/components/EventTravel.svelte';
 	import GameScore from '#lib/components/GameScore.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { untrack } from 'svelte';
@@ -105,6 +106,7 @@
 	</div>
 
 	{#if ev.type === 'game' || ev.type === 'tournament'}<GameScore eventId={ev.id} />{/if}
+	<EventTravel {ev} />
 	<EventExtras {ev} />
 
 	{#if ev.players.length && ev.status === 'scheduled'}

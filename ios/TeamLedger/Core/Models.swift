@@ -4,7 +4,7 @@ import SwiftUI
 // Mirrors web/src/lib/types.ts and docs/API.md.
 
 nonisolated enum Tier: String, Codable, Sendable { case child, teen, adult }
-nonisolated enum EventType: String, Codable, Sendable, CaseIterable { case game, practice, tournament, event }
+nonisolated enum EventType: String, Codable, Sendable, CaseIterable { case game, practice, tournament, expo, event }
 nonisolated enum RsvpStatus: String, Codable, Sendable, CaseIterable { case yes, no, maybe }
 nonisolated enum FeedScope: String, Codable, Sendable { case household, player, team, mine }
 nonisolated enum ChannelKind: String, Codable, Sendable { case team, parents, announcements, direct, org }
@@ -219,6 +219,12 @@ nonisolated struct TeamEvent: Codable, Sendable, Hashable, Identifiable {
     var matchId: String? = nil
     /// One of your players is subbing on another team's event.
     var asSub: Bool? = nil
+    /// The trip (hotel, rooms, flights) the team posted for this event.
+    var tripId: String? = nil
+    /// A trip was posted, or it's over three hours' drive from home.
+    var travel: Bool? = nil
+    /// Rough drive from home in minutes, when both addresses are known.
+    var driveMinutes: Int? = nil
     let updatedAt: Date
 
     var isCancelled: Bool { status == "cancelled" }
@@ -278,6 +284,9 @@ nonisolated struct EventDetail: Codable, Sendable, Hashable, Identifiable {
     let canManage: Bool
     var matchId: String? = nil
     var asSub: Bool? = nil
+    var tripId: String? = nil
+    var travel: Bool? = nil
+    var driveMinutes: Int? = nil
     let rsvps: [RsvpRow]
     let counts: RsvpCounts
     let rides: [Ride]

@@ -112,6 +112,9 @@ struct MeView: View {
                         PlayingSection()
                     }
                     Section {
+                        if let pid = u.playerId ?? model.roles?.selfPlayerId {
+                            NavigationLink { PlayerProfileView(playerId: pid) } label: { Label("My player profile", systemImage: "person.text.rectangle") }
+                        }
                         NavigationLink { PaymentsView().paper() } label: { Label("Payments", systemImage: "dollarsign.circle") }
                         NavigationLink { ProfileView(userId: u.id) } label: { Label("My highlights", systemImage: "film") }
                             .listRowBackground(Theme.card)

@@ -55,6 +55,16 @@ class Api(private val baseUrl: String, private val token: String?) {
         }
     }
 
+    /** Raw bytes, e.g. a PDF. */
+    suspend fun bytes(path: String): ByteArray = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(baseUrl.trimEnd('/') + "/api/v1" + path).header("x-client", "android")
+            .apply { token?.let { header("authorization", "Bearer $it") } }.build()
+        http.newCall(req).execute().use { res ->
+            if (!res.isSuccessful) throw ApiException(res.code, "http_${res.code}", "Server error (${res.code})")
+            res.body.bytes()
+        }
+    }
+
     suspend inline fun <reified T> get(path: String): T = json.decodeFromString(raw("GET", path))
     suspend inline fun <reified T> send(method: String, path: String, body: JsonElement? = null): T =
         json.decodeFromString(raw(method, path, body))
