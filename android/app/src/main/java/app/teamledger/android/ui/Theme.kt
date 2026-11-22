@@ -110,23 +110,23 @@ fun hex(s: String): Color = runCatching { Color(android.graphics.Color.parseColo
 
 private val zone get() = ZoneId.systemDefault()
 fun instant(iso: String): Instant = Instant.parse(iso)
-fun timeOf(iso: String): String = DateTimeFormatter.ofPattern("h:mm a").withZone(zone).format(instant(iso))
-fun dayOf(iso: String): String = DateTimeFormatter.ofPattern("EEEE, MMM d").withZone(zone).format(instant(iso))
-fun dateTimeOf(iso: String): String = DateTimeFormatter.ofPattern("EEE, MMM d · h:mm a").withZone(zone).format(instant(iso))
+fun timeOf(iso: String): String = DateTimeFormatter.ofPattern("h:mm a", L10n.locale).withZone(zone).format(instant(iso))
+fun dayOf(iso: String): String = DateTimeFormatter.ofPattern("EEEE, MMM d", L10n.locale).withZone(zone).format(instant(iso))
+fun dateTimeOf(iso: String): String = DateTimeFormatter.ofPattern("EEE, MMM d · h:mm a", L10n.locale).withZone(zone).format(instant(iso))
 fun dayKey(iso: String): String = instant(iso).atZone(zone).toLocalDate().toString()
 fun ago(iso: String): String {
     val mins = ChronoUnit.MINUTES.between(instant(iso), Instant.now())
     return when {
-        mins < 1 -> "just now"
-        mins < 60 -> "${mins}m ago"
-        mins < 1440 -> "${mins / 60}h ago"
-        mins < 10080 -> "${mins / 1440}d ago"
-        else -> DateTimeFormatter.ofPattern("MMM d").withZone(zone).format(instant(iso))
+        mins < 1 -> tr("just now")
+        mins < 60 -> tr("{0}m ago", mins)
+        mins < 1440 -> tr("{0}h ago", mins / 60)
+        mins < 10080 -> tr("{0}d ago", mins / 1440)
+        else -> DateTimeFormatter.ofPattern("MMM d", L10n.locale).withZone(zone).format(instant(iso))
     }
 }
 
-fun rsvpLabel(s: String?) = when (s) { "yes" -> "Going"; "no" -> "Can't go"; "maybe" -> "Maybe"; else -> "Reply" }
+fun rsvpLabel(s: String?) = when (s) { "yes" -> tr("Going"); "no" -> tr("Can't go"); "maybe" -> tr("Maybe"); else -> tr("Reply") }
 fun rsvpColor(s: String?) = when (s) { "yes" -> Going; "no" -> Out; "maybe" -> Maybe; else -> Cone }
 /** "10:30" and "AM" apart, for scoreboard-style times. */
-fun clockOf(iso: String): String = DateTimeFormatter.ofPattern("h:mm").withZone(zone).format(instant(iso))
-fun periodOf(iso: String): String = DateTimeFormatter.ofPattern("a").withZone(zone).format(instant(iso))
+fun clockOf(iso: String): String = DateTimeFormatter.ofPattern("h:mm", L10n.locale).withZone(zone).format(instant(iso))
+fun periodOf(iso: String): String = DateTimeFormatter.ofPattern("a", L10n.locale).withZone(zone).format(instant(iso))

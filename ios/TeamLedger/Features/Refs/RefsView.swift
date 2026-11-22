@@ -15,7 +15,7 @@ struct RefsView: View {
                     if let p = d.profile {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(tr("You ref {0}", p.sports.map { Sport.of($0).label }.joined(separator: ", "))).font(.barlow(.body, .semibold))
-                            Text("\(p.city ?? "") · \(p.available ? "taking new games" : "not taking new games")").font(.barlow(.caption)).foregroundStyle(.secondary)
+                            Text("\(p.city ?? "") · \(p.available ? tr("taking new games") : tr("not taking new games"))").font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
                         Button(tr("Edit profile"), systemImage: "pencil") { editing = true }
                     } else {
@@ -30,12 +30,12 @@ struct RefsView: View {
                     ForEach(d.games) { g in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Kicker("\(Sport.of(g.sport).label) · \(g.role)\(g.orgName.map { " · \($0)" } ?? "")", color: Theme.cone, size: 12)
+                                Kicker([Sport.of(g.sport).label, trv(g.role), g.orgName].compactMap { $0 }.joined(separator: " · "), color: Theme.cone, size: 12)
                                 Spacer()
                                 Kicker(g.status == "requested" ? tr("Asked") : tr("Confirmed"), color: g.status == "requested" ? Theme.maybe : Theme.going, size: 11)
                             }
                             Text(g.title).font(Theme.display(19, relativeTo: .headline))
-                            Text("\(g.startsAt.formatted(.dateTime.weekday().month().day().hour().minute())) – \(g.endsAt.formatted(date: .omitted, time: .shortened))").font(.barlow(.subheadline))
+                            Text("\(g.startsAt.formatted(.dateTime.locale(L10n.locale).weekday().month().day().hour().minute())) – \(g.endsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))").font(.barlow(.subheadline))
                             if let loc = g.locationName {
                                 if let m = g.mapsUrl, let url = URL(string: m) { Link("\(loc) ↗", destination: url).font(.barlow(.caption)) } else { Text(loc).font(.barlow(.caption)) }
                             }

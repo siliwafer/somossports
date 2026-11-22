@@ -83,8 +83,8 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
                                 Text(p.firstName.take(1), color = Color.White, fontWeight = FontWeight.Bold)
                             }
                             Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                                Text("${p.firstName} ${p.lastName} · age ${p.age}", fontWeight = FontWeight.SemiBold)
-                                Text(when (p.tier) { "child" -> tr("Under 13 · parent-managed"); "teen" -> "13–17 · own login allowed"; else -> "18+ · full account" },
+                                Text("${p.firstName} ${p.lastName} · " + tr("age {0}", p.age), fontWeight = FontWeight.SemiBold)
+                                Text(when (p.tier) { "child" -> tr("Under 13 · parent-managed"); "teen" -> tr("13–17 · own login allowed"); else -> tr("18+ · full account") },
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }
@@ -118,7 +118,7 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
 
             SectionLabel(tr("Parents & guardians"))
             h?.guardians.orEmpty().forEach { g ->
-                Column { Text(g.name + if (g.id == vm.user?.id) " (you)" else "", fontWeight = FontWeight.SemiBold); Text(g.email, style = MaterialTheme.typography.bodySmall) }
+                Column { Text(g.name + if (g.id == vm.user?.id) tr(" (you)") else "", fontWeight = FontWeight.SemiBold); Text(g.email, style = MaterialTheme.typography.bodySmall) }
             }
             if (guardian) OutlinedButton(onClick = {
                 act {
@@ -160,7 +160,7 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (p.tier == "child") (if (vm.user?.emailVerified == false) tr("Confirm your own email address first (Settings): the consent request is sent there.")
                          else tr("Under 13: schedule only, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link, and create the login when you confirm."))
-                         else "13–17: team chat and RSVPs. You can see their activity, and you're copied on any message from an adult.",
+                         else tr("13–17: team chat and RSVPs. You can see their activity, and you're copied on any message from an adult."),
                         style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(email, { email = it }, label = { Text(tr("Email")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                     OutlinedTextField(password, { password = it }, label = { Text(tr("Password (8+)")) }, visualTransformation = PasswordVisualTransformation())

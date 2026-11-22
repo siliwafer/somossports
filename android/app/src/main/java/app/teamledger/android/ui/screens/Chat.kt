@@ -188,7 +188,7 @@ private fun TeamHeader(name: String, color: String, unread: Int) {
     Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(width = 5.dp, height = 22.dp).background(hex(color), RoundedCornerShape(2.dp)))
         Text(name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (unread > 0) Text("$unread NEW", style = kicker(14), color = MaterialTheme.colorScheme.secondary)
+        if (unread > 0) Text(tr("{0} new", unread).uppercase(), style = kicker(14), color = MaterialTheme.colorScheme.secondary)
     }
 }
 
@@ -259,7 +259,7 @@ private fun NewMessageDialog(vm: AppViewModel, onDismiss: () -> Unit, onCreated:
                         Row(Modifier.fillMaxWidth().clickable { chosen = if (c.id in chosen) chosen - c.id else chosen + c.id }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(c.id in chosen, null)
                             Column {
-                                Text(c.name + if (c.tier == "teen") "  · under 18" else "")
+                                Text(c.name + if (c.tier == "teen") "  · " + tr("Under 18") else "")
                                 Text(c.relation, style = MaterialTheme.typography.bodySmall)
                             }
                         }
@@ -389,7 +389,7 @@ private fun RoomIntro(c: Channel) {
         "parents" -> tr("Parents, guardians and coaches. No players.")
         "announcements" -> tr("Everyone on the team, including players 13+. Coaches and managers post.")
         "org" -> tr("Coaches and staff across the organization's leagues")
-        else -> c.members?.joinToString { it.name.substringBefore(' ') + if (it.reason == "guardian_copy") " (guardian)" else "" }.orEmpty()
+        else -> c.members?.joinToString { it.name.substringBefore(' ') + if (it.reason == "guardian_copy") tr(" (guardian)") else "" }.orEmpty()
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))
         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)).padding(12.dp)) {

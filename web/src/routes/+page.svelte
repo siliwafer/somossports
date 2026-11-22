@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr, dateLocale } from '#lib/i18n/index.svelte.ts';
+	import { tr, dateLocale, familyName } from '#lib/i18n/index.svelte.ts';
 	import EventCard from '#lib/components/EventCard.svelte';
 	import { dayKey, dayParts, time } from '#lib/format.ts';
 	import Icon from '#lib/components/Icon.svelte';
@@ -77,7 +77,7 @@
 	<div class="page-head">
 		<div class="stack" style="gap:8px">
 			<span class="kicker">{tr("Schedule")}</span>
-			<h1>{data.household ? `${data.household.name.replace(/ family$/i, '')} family` : tr("Upcoming")}</h1>
+			<h1>{data.household ? familyName(data.household.name) : tr("Upcoming")}</h1>
 		</div>
 		<div class="row">
 			<div class="segmented">
@@ -91,7 +91,7 @@
 	<div class="tally">
 		<div><span class="display-num">{filtered.length}</span><span>{tr("Upcoming")}</span></div>
 		<div class:hot={needsReply > 0}><span class="display-num">{needsReply}</span><span>{tr("Need a reply")}</span></div>
-		<div class:hot={conflicts >= 1}><span class="display-num">{Math.ceil(conflicts)}</span><span>{tr("Overlap{0}", [Math.ceil(conflicts) === 1 ? '' : 's'])}</span></div>
+		<div class:hot={conflicts >= 1}><span class="display-num">{Math.ceil(conflicts)}</span><span>{(Math.ceil(conflicts) === 1 ? tr("Overlap") : tr("Overlaps"))}</span></div>
 	</div>
 
 	<div class="row wrap filters">

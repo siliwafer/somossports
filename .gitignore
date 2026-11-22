@@ -8,3 +8,4 @@ DerivedData/
 ios/build/
 .kotlin/
 ios/build-device/
+ios/build-sim/

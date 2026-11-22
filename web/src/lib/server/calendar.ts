@@ -7,6 +7,7 @@
  * household, or only "my days". New teams and seasons show up in the same
  * feed automatically because the feed is computed on every fetch.
  */
+import { t } from './locale.ts';
 import { all, get, run, now, id, secretToken, inList } from './db.ts';
 import { loadUser, type SessionUser } from './auth.ts';
 import { badRequest, notFound } from './errors.ts';
@@ -53,11 +54,11 @@ export async function listFeeds(user: SessionUser, origin: string) {
 }
 
 async function defaultName(user: SessionUser, scope: FeedScope, scopeId: string | null) {
-	if (scope === 'player') return `${(await get<{ first_name: string }>('SELECT first_name FROM players WHERE id = ?', scopeId!))?.first_name ?? 'Player'} – TeamLedger`;
-	if (scope === 'team') return `${(await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', scopeId!))?.name ?? 'Team'} – TeamLedger`;
-	if (scope === 'mine') return `${user.name.split(' ')[0]}'s days – TeamLedger`;
+	if (scope === 'player') return `${(await get<{ first_name: string }>('SELECT first_name FROM players WHERE id = ?', scopeId!))?.first_name ?? t('Player')} – TeamLedger`;
+	if (scope === 'team') return `${(await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', scopeId!))?.name ?? t('Team')} – TeamLedger`;
+	if (scope === 'mine') return t("{0}'s days – TeamLedger", [user.name.split(' ')[0]]);
 	const h = user.householdId ? await get<{ name: string }>('SELECT name FROM households WHERE id = ?', user.householdId) : null;
-	return `${h?.name ?? 'Family'} – TeamLedger`;
+	return `${h?.name ?? t('Family')} – TeamLedger`;
 }
 
 export async function createFeed(

@@ -5,13 +5,13 @@
  * edit it; everyone on the team sees it. Families see first names and last
  * initials in the rooming list and on flights, like the RSVP list.
  */
-import { tl } from './locale.ts';
+import { tl, t, t as tt } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { canManageSchedule, requireScheduleManager, requireTeamAccess } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
-import { requireEvent } from './events.ts';
+import { requireEvent, titleText } from './events.ts';
 import { myPlayerIds, guardianIdsForPlayer, teamStaffRole } from './policy.ts';
 import { geocode, roughMinutes } from './travel.ts';
 import { createTeamCharge, money } from './payments.ts';
@@ -92,12 +92,12 @@ async function tripDto(user: SessionUser, t: TripRow): Promise<Trip> {
 		})),
 		chaperones: parse<TripChaperone>(t.chaperones).map((c) => ({ name: c.name, phone: c.phone ?? null, role: c.role ?? null })),
 		eventIds: events.map((e) => e.id),
-		events: events.map((e) => ({ id: e.id, startsAt: e.starts_at, label: e.opponent ? `vs. ${e.opponent}` : e.title ?? e.type })),
+		events: events.map((e) => ({ id: e.id, startsAt: e.starts_at, label: e.opponent ? tt('vs. {0}', [e.opponent]) : e.title ?? tt(e.type.charAt(0).toUpperCase() + e.type.slice(1)) })),
 		roster: [...names.entries()].map(([playerId, name]) => ({ playerId, name })),
 		travelers: people(travelerIds),
 		checklist: checklist.map((c) => ({
 			id: c.id,
-			label: c.label,
+			label: tt(c.label),
 			done: checks.filter((x) => x.item_id === c.id && travelerIds.includes(x.player_id)).length,
 			mine: travelerIds.filter((p) => mine.has(p)).map((p) => ({ playerId: p, name: names.get(p)!, checked: checks.some((x) => x.item_id === c.id && x.player_id === p) }))
 		})),
@@ -272,7 +272,7 @@ export async function addScout(user: SessionUser, eventId: string, body: Record<
 	);
 	const count = (await get<{ n: number }>('SELECT COUNT(*)::int n FROM event_scouts WHERE event_id = ?', eventId))!.n;
 	if (count === 1 && Date.parse(e.ends_at) > Date.now()) {
-		await notify(await teamAudience(e.team_id), { kind: 'scout', title: tl("Scouts are coming"), body: tl("{0} will be at {1}.", [str(body.organization, 120) ?? name, e.title ?? e.opponent ?? 'the ' + e.type]), eventId }, { except: user.id });
+		await notify(await teamAudience(e.team_id), { kind: 'scout', title: tl("Scouts are coming"), body: tl("{0} will be at {1}.", [str(body.organization, 120) ?? name, e.title ?? e.opponent ?? titleText(e)]), eventId }, { except: user.id });
 	}
 	return eventScouts(user, eventId);
 }
@@ -301,19 +301,19 @@ async function itinerary(t: TripRow, events: EvRow[]): Promise<ItineraryItem[]> 
 	}
 	const items: ItineraryItem[] = [];
 	for (const f of parse<{ id: string; airline?: string; number?: string; from?: string; to?: string; departsAt?: string; arrivesAt?: string }>(t.flights)) {
-		const name = [f.airline, f.number].filter(Boolean).join(' ') || 'Flight';
-		if (f.departsAt) items.push({ kind: 'depart', at: f.departsAt, title: `${name} departs ${f.from ?? ''}`.trim(), detail: f.to ? `to ${f.to}` : null, eventId: null, driveMinutes: null, leaveAt: null });
-		if (f.arrivesAt) items.push({ kind: 'land', at: f.arrivesAt, title: `${name} lands ${f.to ?? ''}`.trim(), detail: null, eventId: null, driveMinutes: null, leaveAt: null });
+		const name = [f.airline, f.number].filter(Boolean).join(' ') || tt('Flight');
+		if (f.departsAt) items.push({ kind: 'depart', at: f.departsAt, title: tt('{0} departs {1}', [name, f.from ?? '']).trim(), detail: f.to ? tt('to {0}', [f.to]) : null, eventId: null, driveMinutes: null, leaveAt: null });
+		if (f.arrivesAt) items.push({ kind: 'land', at: f.arrivesAt, title: tt('{0} lands {1}', [name, f.to ?? '']).trim(), detail: null, eventId: null, driveMinutes: null, leaveAt: null });
 	}
-	if (t.check_in) items.push({ kind: 'checkin', at: t.check_in, title: `Check in: ${t.hotel_name ?? 'hotel'}`, detail: t.hotel_address, eventId: null, driveMinutes: null, leaveAt: null });
-	if (t.check_out) items.push({ kind: 'checkout', at: t.check_out, title: `Check out: ${t.hotel_name ?? 'hotel'}`, detail: null, eventId: null, driveMinutes: null, leaveAt: null });
+	if (t.check_in) items.push({ kind: 'checkin', at: t.check_in, title: tt('Check in: {0}', [t.hotel_name ?? tt('hotel')]), detail: t.hotel_address, eventId: null, driveMinutes: null, leaveAt: null });
+	if (t.check_out) items.push({ kind: 'checkout', at: t.check_out, title: tt('Check out: {0}', [t.hotel_name ?? tt('hotel')]), detail: null, eventId: null, driveMinutes: null, leaveAt: null });
 	for (const e of events) {
 		const drive = hotel && e.lat != null && e.lng != null ? roughMinutes(hotel, { lat: Number(e.lat), lng: Number(e.lng) }) : null;
 		const arrive = e.arrive_at ?? e.starts_at;
 		items.push({
 			kind: 'event',
 			at: e.starts_at,
-			title: e.opponent ? `vs. ${e.opponent}` : e.title ?? e.type,
+			title: e.opponent ? tt('vs. {0}', [e.opponent]) : e.title ?? tt(e.type.charAt(0).toUpperCase() + e.type.slice(1)),
 			detail: e.location_name ?? e.address,
 			eventId: e.id,
 			driveMinutes: drive,

@@ -42,7 +42,7 @@ struct EventExtrasSections: View {
                         ForEach(r.offers) { o in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(o.playerName) · \(o.age)").font(.barlow(.subheadline, .semibold))
-                                Text(tr("Offered by {0}{1}", o.offeredBy ?? "a family", o.message.map { ": “\($0)”" } ?? "")).font(.barlow(.caption)).foregroundStyle(.secondary)
+                                Text(tr("Offered by {0}{1}", o.offeredBy ?? tr("a family"), o.message.map { ": “\($0)”" } ?? "")).font(.barlow(.caption)).foregroundStyle(.secondary)
                                 if o.status == "pending" && r.canDecide {
                                     HStack {
                                         Button(tr("Accept")) { act { try await model.api.send("POST", "/subs/offers/\(o.id)", body: ["action": "accept"]) } }.buttonStyle(.borderedProminent)
@@ -92,7 +92,7 @@ struct EventExtrasSections: View {
                 ForEach(refs) { r in
                     HStack {
                         Text(r.name).font(.barlow(.body, .semibold))
-                        Text(r.role).font(.barlow(.caption)).foregroundStyle(.secondary)
+                        Text(trv(r.role)).font(.barlow(.caption)).foregroundStyle(.secondary)
                         Spacer()
                         Kicker(r.status == "requested" ? tr("Asked") : tr("Confirmed"), color: r.status == "requested" ? Theme.maybe : Theme.going, size: 11)
                     }

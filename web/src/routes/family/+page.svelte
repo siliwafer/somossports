@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '#lib/i18n/index.svelte.ts';
+	import { tr, familyName } from '#lib/i18n/index.svelte.ts';
 	import { sport } from '#lib/sports.ts';
 	import { page } from '$app/state';
 	import { refreshAll } from '$app/navigation';
@@ -51,20 +51,20 @@
 			login = { email: '', password: '', parentalConsent: false };
 		});
 	};
-	const removeLogin = (p: Player) => confirm(p.hasLogin ? `Remove ${p.firstName}'s login? Their profile stays.` : `Cancel the consent request for ${p.firstName}'s login?`) && run(() => api.del(`/household/players/${p.id}/login`));
+	const removeLogin = (p: Player) => confirm(p.hasLogin ? tr("Remove {0}'s login? Their profile stays.", [p.firstName]) : tr("Cancel the consent request for {0}'s login?", [p.firstName])) && run(() => api.del(`/household/players/${p.id}/login`));
 	async function showActivity(p: Player) {
 		if (activity?.id === p.id) return (activity = null);
 		activity = { id: p.id, data: await api.get(`/household/players/${p.id}/activity`) };
 	}
 
-	const tierText = { child: 'Under 13 · parent-managed', teen: '13–17 · own login allowed', adult: '18+ · full account' };
+	const tierText = { child: tr("Under 13 · parent-managed"), teen: tr("13–17 · own login allowed"), adult: tr("18+ · full account") };
 	const swatches = ['#e11d48', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#4d7c0f'];
 </script>
 
 <svelte:head><title>{tr("Family · TeamLedger")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:860px">
-	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px"><span class="kicker">{tr("Household")}</span><h1>{h.name}</h1></div>
+	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px"><span class="kicker">{tr("Household")}</span><h1>{familyName(h.name)}</h1></div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 
 	<section class="card pad stack">

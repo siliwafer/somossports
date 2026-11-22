@@ -127,7 +127,7 @@ class InstantSync(private val context: Context) {
                 put(Events.EVENT_TIMEZONE, "UTC")
                 put(Events.EVENT_LOCATION, listOfNotNull(e.locationName, e.address).joinToString(", "))
                 put(Events.DESCRIPTION, buildList {
-                    if (e.isCancelled) add("CANCELLED" + (e.cancelReason?.let { ": $it" } ?: ""))
+                    if (e.isCancelled) add(e.cancelReason?.let { tr("Cancelled: {0}", it) } ?: tr("CANCELLED"))
                     e.arriveAt?.let { add(tr("Arrive {0} · Starts {1}", formatTime(it), formatTime(e.startsAt))) }
                     e.notes?.let(::add)
                     if (e.drivers.isNotEmpty()) add(tr("Driving: {0}", e.drivers.joinToString()))

@@ -16,7 +16,8 @@ import {
 } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
 import { sport } from '../sports.ts';
-import { t, tl } from './locale.ts';
+import { t, tl, withLocale, joined, type Msg } from './locale.ts';
+import { dateLocaleFor, type Locale } from '../i18n/core.ts';
 import { geocodeLater, homePoint, roughMinutes, TRAVEL_MINUTES } from './travel.ts';
 import type { EventDetail, EventType, Ride, RsvpRow, RsvpStatus, TeamEvent } from '../types.ts';
 
@@ -306,7 +307,7 @@ function toDto(
 		mapsUrl: mapsUrl(e.address, e.location_name),
 		notes: e.notes,
 		status: e.status,
-		cancelReason: e.cancel_reason,
+		cancelReason: e.cancel_reason ? t(e.cancel_reason) : null,
 		displayTitle: displayTitle(e, players.map((p) => p.first_name)),
 		players: players.map((p) => ({
 			id: p.id,
@@ -488,7 +489,7 @@ export async function insertEvent(teamId: string, input: EventInput, byUserId: s
 	const e = (await eventRow(eventId))!;
 	await notify(
 		await teamAudience(teamId),
-		{ kind: 'event_created', title: tl("New on {0}'s schedule", [e.team_name]), body: `${displayTitle(e, [])} · ${whenText(e)}`, eventId },
+		{ kind: 'event_created', title: tl("New on {0}'s schedule", [e.team_name]), body: joined([titleText(e), whenText(e)]), eventId },
 		{ except: byUserId ?? undefined }
 	);
 	return eventId;
@@ -532,7 +533,7 @@ export async function updateEvent(user: SessionUser, eventId: string, input: Par
 	if (changes) {
 		await notify(
 			await teamAudience(after.team_id),
-			{ kind: 'event_changed', title: tl("Changed: {0}", [displayTitle(after, [])]), body: changes, eventId },
+			{ kind: 'event_changed', title: tl("Changed: {0}", [titleText(after)]), body: changes, eventId },
 			{ except: user.id }
 		);
 	}
@@ -553,8 +554,8 @@ export async function cancelEvent(user: SessionUser, eventId: string, reason: st
 		await teamAudience(e.team_id),
 		{
 			kind: weather ? 'weather' : 'event_cancelled',
-			title: weather ? `Weather cancellation: ${displayTitle(e, [])}` : `Cancelled: ${displayTitle(e, [])}`,
-			body: `${whenText(e)}${reason ? ` · ${reason}` : ''}`,
+			title: weather ? tl('Weather cancellation: {0}', [titleText(e)]) : tl('Cancelled: {0}', [titleText(e)]),
+			body: reason ? joined([whenText(e), reason]) : tl('{0}', [whenText(e)]),
 			eventId
 		},
 		{ except: user.id }
@@ -572,7 +573,7 @@ export async function restoreEvent(user: SessionUser, eventId: string) {
 	);
 	await notify(
 		await teamAudience(e.team_id),
-		{ kind: 'event_changed', title: tl("Back on: {0}", [displayTitle({ ...e, status: 'scheduled' }, [])]), body: whenText(e), eventId },
+		{ kind: 'event_changed', title: tl("Back on: {0}", [titleText({ ...e, status: 'scheduled' })]), body: tl('{0}', [whenText(e)]), eventId },
 		{ except: user.id }
 	);
 	return eventDetail(user, eventId);
@@ -584,9 +585,9 @@ export async function deleteEvent(user: SessionUser, eventId: string) {
 	await run('DELETE FROM events WHERE id = ?', eventId);
 }
 
-function whenText(e: Pick<EventRow, 'starts_at'>) {
-	// Server-side text has no viewer timezone; clients format times themselves.
-	return new Date(e.starts_at).toLocaleString('en-US', {
+/** When an event starts, written for someone reading in `locale` (Pacific time: server text has no viewer timezone). */
+function whenIn(e: Pick<EventRow, 'starts_at'>, locale: Locale) {
+	return new Date(e.starts_at).toLocaleString(dateLocaleFor(locale), {
 		weekday: 'short',
 		month: 'short',
 		day: 'numeric',
@@ -596,17 +597,19 @@ function whenText(e: Pick<EventRow, 'starts_at'>) {
 		timeZoneName: 'short'
 	});
 }
+/** For notifications: rendered in each recipient's language. */
+export const whenText = (e: Pick<EventRow, 'starts_at'>) => (l: Locale) => whenIn(e, l);
+export const titleText = (e: Parameters<typeof displayTitle>[0], who: string[] = []) => (l: Locale) => withLocale(l, () => displayTitle(e, who));
 
-function describeChanges(a: EventRow, b: EventRow) {
-	const parts: string[] = [];
-	if (a.starts_at !== b.starts_at || a.ends_at !== b.ends_at) parts.push(`Now ${whenText(b)}`);
-	if (a.arrive_at !== b.arrive_at && b.arrive_at) parts.push('New arrival time');
-	if (a.location_name !== b.location_name || a.address !== b.address)
-		parts.push(`Location: ${b.location_name ?? b.address ?? 'TBD'}`);
-	if (a.opponent !== b.opponent && b.opponent) parts.push(`Opponent: ${b.opponent}`);
-	if (a.notes !== b.notes && b.notes) parts.push(`Note: ${b.notes}`);
-	if (a.type !== b.type || a.title !== b.title || a.home_away !== b.home_away) parts.push('Details updated');
-	return parts.join(' · ');
+function describeChanges(a: EventRow, b: EventRow): Msg | null {
+	const parts: Msg[] = [];
+	if (a.starts_at !== b.starts_at || a.ends_at !== b.ends_at) parts.push(tl('Now {0}', [whenText(b)]));
+	if (a.arrive_at !== b.arrive_at && b.arrive_at) parts.push(tl('New arrival time'));
+	if (a.location_name !== b.location_name || a.address !== b.address) parts.push(tl('Location: {0}', [b.location_name ?? b.address ?? 'TBD']));
+	if (a.opponent !== b.opponent && b.opponent) parts.push(tl('Opponent: {0}', [b.opponent]));
+	if (a.notes !== b.notes && b.notes) parts.push(tl('Note: {0}', [b.notes]));
+	if (a.type !== b.type || a.title !== b.title || a.home_away !== b.home_away) parts.push(tl('Details updated'));
+	return parts.length ? joined(parts) : null;
 }
 
 // ---------- RSVPs and attendance ----------
@@ -714,7 +717,7 @@ export async function offerRide(
 	});
 	await notify(
 		(await teamAudience(e.team_id)).filter((u) => u !== user.id),
-		{ kind: 'ride', title: tl("{0} is driving", [user.name]), body: tl("{0} · {1} seat{2}", [displayTitle(e, []), seats, seats === 1 ? '' : 's']), eventId }
+		{ kind: 'ride', title: tl("{0} is driving", [user.name]), body: seats === 1 ? tl('{0} · 1 seat', [titleText(e)]) : tl('{0} · {1} seats', [titleText(e), seats]), eventId }
 	);
 	return eventDetail(user, eventId);
 }
@@ -741,7 +744,7 @@ export async function joinRide(user: SessionUser, rideId: string, playerId: stri
 	await notify([ride.driver_id], {
 		kind: 'ride',
 		title: tl("{0} is riding with you", [p.first_name]),
-		body: tl("{0} · booked by {1}", [displayTitle(e, []), user.name]),
+		body: tl("{0} · booked by {1}", [titleText(e), user.name]),
 		eventId: e.id
 	}, { except: user.id });
 	return eventDetail(user, ride.event_id);
@@ -767,6 +770,6 @@ export async function cancelRide(user: SessionUser, rideId: string) {
 		rideId
 	)).map((r) => r.id);
 	await run('DELETE FROM rides WHERE id = ?', rideId);
-	await notify(families, { kind: 'ride', title: tl("{0} can no longer drive", [user.name]), body: tl("{0} · find another ride", [displayTitle(e, [])]), eventId: e.id }, { except: user.id });
+	await notify(families, { kind: 'ride', title: tl("{0} can no longer drive", [user.name]), body: tl("{0} · find another ride", [titleText(e)]), eventId: e.id }, { except: user.id });
 	return eventDetail(user, ride.event_id);
 }

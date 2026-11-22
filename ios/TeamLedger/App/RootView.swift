@@ -4,11 +4,16 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if model.isSignedIn {
-            MainTabs()
-        } else {
-            LoginView()
+        Group {
+            if model.isSignedIn {
+                MainTabs()
+            } else {
+                LoginView()
+            }
         }
+        // A new language redraws everything, and dates follow it.
+        .id(model.languageVersion)
+        .environment(\.locale, L10n.locale)
     }
 }
 

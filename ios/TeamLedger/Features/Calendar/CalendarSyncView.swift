@@ -52,7 +52,7 @@ struct CalendarSyncView: View {
                     }
                     HStack {
                         if sync.isSyncing { ProgressView().padding(.trailing, 4) }
-                        Text(sync.lastSync.map { tr("Last synced {0}", $0.formatted(.relative(presentation: .named))) } ?? tr("Not synced yet"))
+                        Text(sync.lastSync.map { tr("Last synced {0}", $0.formatted(.relative(presentation: .named).locale(L10n.locale))) } ?? tr("Not synced yet"))
                             .font(.barlow(.footnote)).foregroundStyle(.secondary)
                         Spacer()
                         Button(tr("Sync now")) { Task { await sync.sync(using: model.api) } }.font(.barlow(.footnote, .bold))
@@ -67,7 +67,7 @@ struct CalendarSyncView: View {
                 ForEach(feeds) { f in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(f.name).font(.barlow(.headline))
-                        Text(f.lastFetchedAt.map { tr("Checked by a calendar app {0}", $0.formatted(.relative(presentation: .named))) } ?? tr("Not subscribed anywhere yet"))
+                        Text(f.lastFetchedAt.map { tr("Checked by a calendar app {0}", $0.formatted(.relative(presentation: .named).locale(L10n.locale))) } ?? tr("Not subscribed anywhere yet"))
                             .font(.barlow(.caption)).foregroundStyle(.secondary)
                         HStack {
                             Button(tr("Apple Calendar")) { if let u = URL(string: f.webcalUrl) { openURL(u) } }

@@ -6,7 +6,7 @@
  * is not that minor's guardian, all of the minor's guardians are added to the
  * conversation ("guardian copy"). Under-13 logins cannot message at all.
  */
-import { tl } from './locale.ts';
+import { tl, t } from './locale.ts';
 import { EventEmitter } from 'node:events';
 import { all, get, run, now, id, inList, publish, listen, tx } from './db.ts';
 import type { SessionUser } from './auth.ts';
@@ -175,18 +175,19 @@ async function toChannel(user: SessionUser, c: ChannelRow): Promise<Channel> {
 	const minors = await hasMinor(await channelMemberIds(c));
 	const copied = members?.filter((m) => m.reason === 'guardian_copy').map((m) => m.name.split(' ')[0]) ?? [];
 	const notice = copied.length
-		? `${copied.join(', ')} ${copied.length === 1 ? 'is' : 'are'} included because a player under 18 is in this conversation. Messages can't be deleted.`
+		? t(copied.length === 1 ? "{0} is included because a player under 18 is in this conversation. Messages can't be deleted." : "{0} are included because a player under 18 is in this conversation. Messages can't be deleted.", [copied.join(', ')])
 		: minors
-			? 'Players under 18 are in this conversation, so messages can’t be deleted. Report anything that worries you.'
+			? t('Players under 18 are in this conversation, so messages can’t be deleted. Report anything that worries you.')
 			: c.kind === 'org'
-				? `Everyone coaching in ${c.team_name}’s leagues, and its staff.`
+				? t('Everyone coaching in {0}’s leagues, and its staff.', [c.team_name])
 				: null;
 	return {
 		id: c.id,
 		teamId: c.team_id,
 		teamName: c.team_name,
 		kind: c.kind,
-		name: c.kind === 'direct' ? directName(user, members!) : c.name,
+		// Built-in room names (Team chat, Parents, Announcements, Coaches) in the reader's language.
+		name: c.kind === 'direct' ? directName(user, members!) : t(c.name),
 		canPost: await canPost(user, c),
 		unread,
 		lastMessage: last ? { body: last.body, senderName: last.sender_name, createdAt: last.created_at } : null,
@@ -198,7 +199,7 @@ async function toChannel(user: SessionUser, c: ChannelRow): Promise<Channel> {
 
 function directName(user: SessionUser, members: { id: string; name: string; reason: string }[]) {
 	const others = members.filter((m) => m.id !== user.id && m.reason === 'member').map((m) => m.name.split(' ')[0]);
-	return others.length ? others.join(', ') : 'Conversation';
+	return others.length ? others.join(', ') : t('Conversation');
 }
 
 export async function listChannels(user: SessionUser): Promise<Channel[]> {
@@ -244,19 +245,19 @@ export async function contacts(user: SessionUser): Promise<Contact[]> {
 			'SELECT u.id, u.name, s.role FROM team_staff s JOIN users u ON u.id = s.user_id WHERE s.team_id = ?',
 			teamId
 		))
-			out.set(s.id, { id: s.id, name: s.name, relation: `${s.role === 'coach' ? 'Coach' : 'Manager'} · ${team.name}`, tier: 'adult' });
+			out.set(s.id, { id: s.id, name: s.name, relation: t(s.role === 'coach' ? 'Coach · {0}' : 'Manager · {0}', [team.name]), tier: 'adult' });
 		for (const g of await all<{ id: string; name: string; kids: string }>(
 			`SELECT u.id, u.name, string_agg(p.first_name, ' & ' ORDER BY p.first_name) kids FROM roster r JOIN players p ON p.id = r.player_id
 			 JOIN users u ON u.household_id = p.household_id AND u.player_id IS NULL WHERE r.team_id = ? GROUP BY u.id, u.name`,
 			teamId
 		))
-			if (!out.has(g.id)) out.set(g.id, { id: g.id, name: g.name, relation: `${g.kids}'s family · ${team.name}`, tier: 'adult' });
+			if (!out.has(g.id)) out.set(g.id, { id: g.id, name: g.name, relation: t("{0}'s family · {1}", [g.kids, team.name]), tier: 'adult' });
 		for (const p of await all<{ id: string; name: string; birthdate: string }>(
 			'SELECT u.id, u.name, pl.birthdate FROM roster r JOIN users u ON u.player_id = r.player_id JOIN players pl ON pl.id = r.player_id WHERE r.team_id = ?',
 			teamId
 		)) {
 			const tier = tierForAge(ageOn(p.birthdate));
-			if (tier !== 'child' && !out.has(p.id)) out.set(p.id, { id: p.id, name: p.name, relation: `Player · ${team.name}`, tier });
+			if (tier !== 'child' && !out.has(p.id)) out.set(p.id, { id: p.id, name: p.name, relation: t('Player · {0}', [team.name]), tier });
 		}
 	}
 	out.delete(user.id);
@@ -451,7 +452,7 @@ export async function listReports(user: SessionUser): Promise<MessageReport[]> {
 			id: r.id,
 			messageId: r.message_id,
 			channelId: r.channel_id,
-			channelName: c.kind === 'direct' ? 'Private conversation' : `${c.team_name} · ${c.name}`,
+			channelName: c.kind === 'direct' ? t('Private conversation') : `${c.team_name} · ${t(c.name)}`,
 			body: r.body,
 			senderName: r.sender_name,
 			reporterName: r.reporter_name,

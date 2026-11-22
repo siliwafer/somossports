@@ -70,7 +70,7 @@
 	<section class="card pad"><TripCard {trip} {mine} onedit={startTrip} /></section>
 {:else if ev.canManage && ev.status === 'scheduled' && (ev.travel || ev.homeAway === 'away' || ev.type === 'tournament' || ev.type === 'expo')}
 	<section class="card pad row between wrap">
-		<span class="small muted">{tr("{0} Post the hotel, rooms, flights and chaperones.", [ev.travel ? 'This one’s a long way from home.' : 'Traveling for this one?'])}</span>
+		<span class="small muted">{(ev.travel ? tr("This one's a long way from home. Post the hotel, rooms, flights and chaperones.") : tr("Traveling for this one? Post the hotel, rooms, flights and chaperones."))}</span>
 		<button class="small" onclick={startTrip}><Icon name="plus" size={14} /> {tr("Plan a trip")}</button>
 	</section>
 {/if}
@@ -81,7 +81,7 @@
 			<h2>{tr("Roster sheet")}</h2>
 			{#if !mail.open}<button class="small" onclick={() => (mail.open = true)}>{tr("Email the roster")}</button>{/if}
 		</div>
-		{#if mail.sent && !mail.open}<p class="small badge ok" style="padding:6px 10px; width:fit-content">{tr("Sent to {0} address{1}", [mail.sent, mail.sent === 1 ? '' : 'es'])}</p>{/if}
+		{#if mail.sent && !mail.open}<p class="small badge ok" style="padding:6px 10px; width:fit-content">{(mail.sent === 1 ? tr("Sent to 1 address") : tr("Sent to {0} addresses", [mail.sent]))}</p>{/if}
 		{#if mail.open}
 			<form class="stack sub" onsubmit={sendRoster}>
 				<label class="field">{tr("To")} <input bind:value={mail.to} required placeholder={tr("scorer@tournament.org, coach@eagles.org")} /></label>

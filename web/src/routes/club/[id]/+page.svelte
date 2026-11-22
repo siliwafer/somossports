@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '#lib/i18n/index.svelte.ts';
+	import { tr, trv } from '#lib/i18n/index.svelte.ts';
 	import { sport } from '#lib/sports.ts';
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -30,7 +30,7 @@
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px">
 		<span class="kicker">{tr("Club")}</span>
 		<h1>{c.name}</h1>
-		<p class="muted small">{tr("Your roles: {0}", [c.roles.map(cap).join(', ')])}</p>
+		<p class="muted small">{tr("Your roles: {0}", [c.roles.map(trv).join(', ')])}</p>
 	</div>
 	<div class="stats">
 		{#each [['Teams', c.totals.teams], ['Players', c.totals.players], ['Coaches', c.totals.coaches], ['Upcoming events', c.totals.events]] as [label, n]}
@@ -57,7 +57,7 @@
 	<section class="card pad stack">
 		<h2>{tr("Club staff")}</h2>
 		{#each c.staff as s (s.userId + s.role)}
-			<div class="row"><span class="grow"><span class="bold">{s.name}</span> <span class="small muted">{s.email}</span></span><span class="badge brand">{cap(s.role)}</span></div>
+			<div class="row"><span class="grow"><span class="bold">{s.name}</span> <span class="small muted">{s.email}</span></span><span class="badge brand">{trv(s.role)}</span></div>
 		{/each}
 		{#if c.roles.includes('owner')}
 			{#if error}<div class="error-box">{error}</div>{/if}

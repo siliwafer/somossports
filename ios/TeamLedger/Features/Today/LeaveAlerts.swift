@@ -54,7 +54,7 @@ enum LeaveAlerts {
         guard fireAt > .now else { return }
         let content = UNMutableNotificationContent()
         content.title = tr("Leave in 5 minutes")
-        content.body = "\(title): \(d.minutes) min drive\(d.source == "traffic" ? " with traffic" : "")."
+        content.body = tr(d.source == "traffic" ? "{0}: {1} min drive with traffic." : "{0}: {1} min drive.", title, d.minutes)
         content.sound = .default
         content.userInfo = ["eventId": d.eventId]
         let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fireAt)

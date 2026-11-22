@@ -19,6 +19,8 @@ export interface User {
 	tier: Tier;
 	isGuardian: boolean;
 	canMessage: boolean;
+	/** Chosen language (en, es, zh), or null to follow the device. */
+	locale: string | null;
 	preferences: { notifyChanges: boolean; notifyChat: boolean; notifyReminders: boolean };
 }
 

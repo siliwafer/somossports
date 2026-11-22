@@ -29,6 +29,12 @@ struct SettingsView: View {
                 } footer: {
                     Text(tr("\"When to leave\" uses your phone's location when you allow it. If you don't, it starts from this address, which is looked up once on a map service and isn't shown to anyone."))
                 }
+                Section(tr("Language")) {
+                    Picker(tr("Language"), selection: Binding(get: { L10n.chosen ?? "" }, set: { model.setLanguage($0.isEmpty ? nil : $0) })) {
+                        Text(tr("Same as this device")).tag("")
+                        ForEach(L10n.choices, id: \.id) { Text($0.label).tag($0.id) }
+                    }
+                }
                 Section(tr("Account")) {
                     NavigationLink(tr("Change password")) { ChangePasswordView().paper() }
                     Button(tr("Download my data")) { openURL(model.webURL("settings")) }

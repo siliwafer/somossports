@@ -280,7 +280,7 @@ struct ConversationView: View {
         case .parents: tr("Parents, guardians and coaches. No players.")
         case .announcements: tr("Everyone on the team, including players 13+. Coaches and managers post.")
         case .org: tr("Coaches and staff across the organization's leagues")
-        case .direct: channel.members?.map { $0.name.split(separator: " ").first.map(String.init)! + ($0.reason == "guardian_copy" ? " (guardian)" : "") }.joined(separator: ", ") ?? ""
+        case .direct: channel.members?.map { $0.name.split(separator: " ").first.map(String.init)! + ($0.reason == "guardian_copy" ? tr(" (guardian)") : "") }.joined(separator: ", ") ?? ""
         }
     }
 
@@ -435,7 +435,7 @@ private struct DayDivider: View {
     private var label: String {
         if Calendar.current.isDateInToday(date) { return tr("Today") }
         if Calendar.current.isDateInYesterday(date) { return tr("Yesterday") }
-        return date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+        return date.formatted(.dateTime.locale(L10n.locale).weekday(.wide).month(.abbreviated).day())
     }
     var body: some View {
         HStack(spacing: 10) {
@@ -551,7 +551,7 @@ struct ReportsView: View {
                 ForEach(reports ?? []) { r in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(tr("{0} · reported by {1}", r.channelName, r.reporterName)).font(.barlow(.caption)).foregroundStyle(.secondary)
-                        Text("\(r.senderName ?? "Someone"): \(r.body)").font(.barlow(.body))
+                        Text("\(r.senderName ?? tr("Someone")): \(r.body)").font(.barlow(.body))
                         Text(tr("Why: {0}", r.reason)).font(.barlow(.callout, .semibold))
                     }
                     .swipeActions { Button(tr("Handled")) { resolve(r) }.tint(Theme.going) }

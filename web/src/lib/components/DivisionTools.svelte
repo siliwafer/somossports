@@ -54,7 +54,7 @@
 		· {d.bornAfter || d.bornBefore ? `Born ${d.bornAfter ? `on or after ${d.bornAfter}` : ''}${d.bornAfter && d.bornBefore ? ' and ' : ''}${d.bornBefore ? `on or before ${d.bornBefore}` : ''}` : tr("Any age")}
 	</span>
 	{#if manage}<button class="small ghost" onclick={() => (editing = !editing)}>{tr("Fee and ages")}</button>{/if}
-	{#if d.teams.some((t) => t.ineligible)}<span class="badge accent">{tr("{0} team{1} players outside the age range", [d.teams.filter((t) => t.ineligible).length, d.teams.filter((t) => t.ineligible).length === 1 ? ' has' : 's have'])}</span>{/if}
+	{#if d.teams.some((t) => t.ineligible)}<span class="badge accent">{(d.teams.filter((t) => t.ineligible).length === 1 ? tr("1 team has players outside the age range") : tr("{0} teams have players outside the age range", [d.teams.filter((t) => t.ineligible).length]))}</span>{/if}
 </div>
 {#if editing}
 	<form class="row wrap rules" onsubmit={(e) => (e.preventDefault(), saveRules())}>
@@ -89,7 +89,7 @@
 
 {#if manage && d.freeAgents}
 	{#if !agents}
-		<button class="small" onclick={loadAgents}>{tr("{0} player{1} looking for a team", [d.freeAgents, d.freeAgents === 1 ? '' : 's'])}</button>
+		<button class="small" onclick={loadAgents}>{(d.freeAgents === 1 ? tr("1 player looking for a team") : tr("{0} players looking for a team", [d.freeAgents]))}</button>
 	{:else}
 		<div class="stack agents">
 			{#each agents as f (f.id)}

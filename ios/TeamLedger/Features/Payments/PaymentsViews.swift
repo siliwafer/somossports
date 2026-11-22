@@ -74,9 +74,9 @@ struct LineRow<Trailing: View>: View {
         var parts = [line.from]
         if line.teamId != nil { parts.append(line.payer) }
         switch line.status {
-        case "paid": parts.append("paid\(line.method == "cash" ? " in cash or check" : "") \(line.paidAt?.formatted(date: .abbreviated, time: .omitted) ?? "")")
-        case "waived": parts.append("waived")
-        default: if let d = line.dueAt { parts.append("due \(d.formatted(date: .abbreviated, time: .omitted))") }
+        case "paid": parts.append(tr(line.method == "cash" ? "paid in cash or check {0}" : "paid {0}", line.paidAt?.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(L10n.locale)) ?? ""))
+        case "waived": parts.append(tr("waived"))
+        default: if let d = line.dueAt { parts.append(tr("due {0}", d.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(L10n.locale)))) }
         }
         return parts.joined(separator: " · ")
     }
@@ -124,7 +124,7 @@ struct FormFillView: View {
                                     ForEach(form.fields) { f in
                                         if let a = r.answers[f.id] { LabeledContent(f.label, value: a).font(.barlow(.caption)) }
                                     }
-                                    LabeledContent(tr("Signed"), value: "\(r.signedName), \(r.signedAt.formatted(date: .abbreviated, time: .shortened))").font(.barlow(.caption))
+                                    LabeledContent(tr("Signed"), value: "\(r.signedName), \(r.signedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale)))").font(.barlow(.caption))
                                 } else { Text(tr("Not filled in yet")).font(.barlow(.caption)).foregroundStyle(.secondary) }
                             } label: {
                                 HStack { Text(p.name); Spacer(); Text(p.response == nil ? tr("Missing") : tr("Signed")).font(.barlow(.caption, .bold)).foregroundStyle(p.response == nil ? Theme.cone : Theme.going) }

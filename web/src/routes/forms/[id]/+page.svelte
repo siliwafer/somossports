@@ -48,7 +48,7 @@
 	const who = $derived(todos.find((t) => t.playerId === player)?.playerName ?? status?.players.find((p) => p.playerId === player)?.name ?? '');
 </script>
 
-<svelte:head><title>{tr("{0} · TeamLedger", [form?.title ?? 'Form'])}</title></svelte:head>
+<svelte:head><title>{tr("{0} · TeamLedger", [form?.title ?? tr("Form")])}</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:720px">
 	<a href="/today" class="back">{tr("← Today")}</a>
@@ -58,7 +58,7 @@
 
 		{#if todos.length || player}
 			<form class="card pad stack" onsubmit={submit}>
-				{#if done}<div class="ok-box">{tr("Signed. Thank you.{0}", [todos.length ? ' One more to go below.' : ''])}</div>{/if}
+				{#if done}<div class="ok-box">{(todos.length ? tr("Signed. Thank you. One more to go below.") : tr("Signed. Thank you."))}</div>{/if}
 				{#if todos.length}
 					{#if todos.length > 1}
 						<label class="field">{tr("For")} <select bind:value={player}>{#each todos as t (t.playerId)}<option value={t.playerId}>{t.playerName}</option>{/each}</select></label>

@@ -465,6 +465,6 @@ export async function orgSchedule(user: SessionUser, orgId: string, range: { fro
 	const to = range.to && !Number.isNaN(Date.parse(range.to)) ? new Date(range.to).toISOString() : new Date(Date.parse(from) + 7 * 86400_000).toISOString();
 	const rows = await all<MatchRow>(`${MATCH_SELECT} WHERE l.org_id = ? AND m.starts_at >= ? AND m.starts_at < ? ORDER BY m.starts_at, m.location_name`, orgId, from, to);
 	const games = await toGames(rows);
-	return { from, to, locations: [...new Set(games.map((g) => g.locationName ?? 'No field set'))].sort(), games };
+	return { from, to, locations: [...new Set(games.map((g) => g.locationName ?? t('No field set')))].sort(), games };
 }
 

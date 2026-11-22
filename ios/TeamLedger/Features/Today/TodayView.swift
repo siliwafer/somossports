@@ -64,7 +64,7 @@ private struct PersonalToday: View {
                                     Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.red).symbolEffect(.pulse)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(s.title).font(.barlow(.body, .semibold))
-                                        Text(tr("{0} is streaming · since {1}", s.startedBy ?? tr("Someone"), s.startedAt.formatted(date: .omitted, time: .shortened)))
+                                        Text(tr("{0} is streaming · since {1}", s.startedBy ?? tr("Someone"), s.startedAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))))
                                             .font(.barlow(.caption)).foregroundStyle(.secondary)
                                     }
                                 }
@@ -101,9 +101,9 @@ private struct PersonalToday: View {
                         ForEach(t.refGames) { g in
                             NavigationLink(value: RefRoute()) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Kicker("\(Sport.of(g.sport).label) · \(g.role)\(g.status == "requested" ? " · needs your answer" : "")", color: Theme.cone, size: 12)
+                                    Kicker([Sport.of(g.sport).label, trv(g.role), g.status == "requested" ? tr("needs your answer") : nil].compactMap { $0 }.joined(separator: " · "), color: Theme.cone, size: 12)
                                     Text(g.title).font(.barlow(.body, .semibold))
-                                    Text("\(g.startsAt.formatted(date: .omitted, time: .shortened)) · \(g.locationName ?? "")").font(.barlow(.caption)).foregroundStyle(.secondary)
+                                    Text("\(g.startsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))) · \(g.locationName ?? "")").font(.barlow(.caption)).foregroundStyle(.secondary)
                                 }
                             }
                             .listRowBackground(Theme.card)
@@ -113,7 +113,7 @@ private struct PersonalToday: View {
 
                 if t.openSubRequests > 0 {
                     NavigationLink { DiscoverView() } label: {
-                        Label(tr("{0} team{1} looking for subs this week", t.openSubRequests, t.openSubRequests == 1 ? " is" : "s are"), systemImage: "hand.raised")
+                        Label(trn(t.openSubRequests, "1 team is looking for subs this week", "{0} teams are looking for subs this week"), systemImage: "hand.raised")
                             .font(.barlow(.body, .medium))
                     }
                     .listRowBackground(Theme.card)
@@ -124,15 +124,15 @@ private struct PersonalToday: View {
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .listSectionSpacing(18)
-        .navigationTitle(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+        .navigationTitle(Date.now.formatted(.dateTime.locale(L10n.locale).weekday(.wide).month(.wide).day()))
         .refreshable { await load() }
         .task { await load(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(30)); await load() } }
     }
 
     @ViewBuilder private func needRow(_ n: NeedsAnswer) -> some View {
         let sub = n.kind == "rsvp"
-            ? "\(n.title) · \(n.startsAt?.formatted(.dateTime.weekday().month().day().hour().minute()) ?? "")"
-            : n.detail + (n.startsAt.map { " · \(n.kind == "payment" ? "due " : "")\($0.formatted(.dateTime.month().day()))" } ?? "")
+            ? "\(n.title) · \(n.startsAt?.formatted(.dateTime.locale(L10n.locale).weekday().month().day().hour().minute()) ?? "")"
+            : n.detail + (n.startsAt.map { " · " + (n.kind == "payment" ? tr("due {0}", $0.formatted(.dateTime.locale(L10n.locale).month().day())) : $0.formatted(.dateTime.locale(L10n.locale).month().day())) } ?? "")
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: needSymbol(n.kind)).frame(width: 28, height: 28)
@@ -273,16 +273,16 @@ private struct TodayRow: View {
                     if happening { Kicker(tr("Happening now"), color: Theme.going, size: 12) }
                     if item.asSub { Kicker(tr("Subbing"), color: Theme.maybe, size: 12) }
                     Spacer()
-                    Text("\(e.startsAt.formatted(date: .omitted, time: .shortened))").font(.barlow(.subheadline, .bold))
+                    Text("\(e.startsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))").font(.barlow(.subheadline, .bold))
                 }
                 Text(e.displayTitle).font(Theme.display(19, relativeTo: .headline)).strikethrough(e.isCancelled)
                 Text(e.locationName ?? tr("Location TBD")).font(.barlow(.caption)).foregroundStyle(.secondary)
                 if let s = item.score {
-                    Text("\(s.isLive ? "● Live" : "Final") · \(s.us)–\(s.them)\(s.isLive ? s.period.map { " · \($0)" } ?? "" : "")")
+                    Text("\(s.isLive ? tr("● Live") : tr("Final")) · \(s.us)–\(s.them)\(s.isLive ? s.period.map { " · \(tr($0))" } ?? "" : "")")
                         .font(.barlow(.subheadline, .bold)).foregroundStyle(s.isLive ? .red : .primary)
                 }
                 if let d = drive {
-                    Label(tr("{0} · {1} min{2}{3}", d.leaveAt <= .now ? tr("Leave now") : tr("Leave by {0}", d.leaveAt.formatted(date: .omitted, time: .shortened)), d.minutes, d.source == "traffic" ? " with traffic" : "", d.from == "home" ? " from home" : ""), systemImage: "car")
+                    Label([d.leaveAt <= .now ? tr("Leave now") : tr("Leave by {0}", d.leaveAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))), tr(d.source == "traffic" ? "{0} min with traffic" : "{0} min", d.minutes) + (d.from == "home" ? tr(" from home") : "")].joined(separator: " · "), systemImage: "car")
                         .font(.barlow(.caption, .bold)).foregroundStyle(d.leaveAt.timeIntervalSinceNow < 900 ? Theme.cone : Theme.pitch)
                 }
                 HStack(spacing: 10) {

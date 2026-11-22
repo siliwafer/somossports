@@ -2,6 +2,10 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.trv
+import app.teamledger.android.ui.familyName
+import app.teamledger.android.ui.trn
+
 import app.teamledger.android.ui.tr
 
 import androidx.compose.foundation.background
@@ -79,7 +83,7 @@ fun MeScreen(
     val rowColors = ListItemDefaults.colors(containerColor = Color.Transparent)
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Me", fontWeight = FontWeight.Bold) })
+        TopAppBar(title = { Text(tr("Me"), fontWeight = FontWeight.Bold) })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(54.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
@@ -88,7 +92,7 @@ fun MeScreen(
                 Column {
                     Text(u.name, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
                     Text(u.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    vm.household?.let { Text(it.name.uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.primary) }
+                    vm.household?.let { Text(familyName(it.name).uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.primary) }
                 }
             }
             ListItem(modifier = Modifier.clickable(onClick = onNotifications), colors = rowColors, headlineContent = { Text(tr("Notifications")) },
@@ -110,7 +114,7 @@ fun MeScreen(
                             if (mine.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 mine.forEach { k -> Row(verticalAlignment = Alignment.CenterVertically) { Dot(hex(k.color), 8.dp); Text(" ${k.firstName}", style = MaterialTheme.typography.labelMedium) } }
                             }
-                            if (t.pendingRequests > 0) Text("${t.pendingRequests} request${if (t.pendingRequests == 1) "" else "s"} to join",
+                            if (t.pendingRequests > 0) Text(trn(t.pendingRequests, "1 request to join", "{0} requests to join"),
                                 color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                         }
                         Text(when (t.access) { "staff" -> tr("You coach"); "club" -> tr("Club staff"); "player" -> tr("You play"); else -> tr("Family") },
@@ -140,7 +144,7 @@ fun MeScreen(
             }
             if (vm.clubs.isNotEmpty()) {
                 SectionLabel(tr("Clubs"))
-                vm.clubs.forEach { c -> ListItem(colors = rowColors, headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(c.roles.joinToString { it.replaceFirstChar(Char::uppercase) }) }) }
+                vm.clubs.forEach { c -> ListItem(colors = rowColors, headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(c.roles.joinToString { trv(it) }) }) }
             }
             if (vm.roles?.roles?.contains("player") == true || kids.any { it.age >= 13 }) PlayingSection(vm, onDiscover)
             SectionLabel(tr("Games and leagues"))
@@ -153,7 +157,7 @@ fun MeScreen(
             ListItem(modifier = Modifier.clickable(onClick = onOrgs), colors = rowColors, headlineContent = { Text(tr("Leagues and organizations")) })
             SectionLabel(tr("More"))
             ListItem(modifier = Modifier.clickable(onClick = onCalendar), colors = rowColors, headlineContent = { Text(tr("Calendar sync")) })
-            ListItem(modifier = Modifier.clickable(onClick = onRoles), colors = rowColors, headlineContent = { Text(tr("What you do here")) }, supportingContent = { Text(vm.roles?.roles?.joinToString().orEmpty()) })
+            ListItem(modifier = Modifier.clickable(onClick = onRoles), colors = rowColors, headlineContent = { Text(tr("What you do here")) }, supportingContent = { Text(vm.roles?.roles?.joinToString { trv(it) }.orEmpty()) })
             ListItem(modifier = Modifier.clickable(onClick = onSettings), colors = rowColors, headlineContent = { Text(tr("Settings")) })
             ErrorText(error)
         }

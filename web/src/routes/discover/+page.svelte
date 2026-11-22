@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '#lib/i18n/index.svelte.ts';
+	import { tr, trv } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import OpenLeagues from '#lib/components/OpenLeagues.svelte';
@@ -82,10 +82,10 @@
 
 	function standing(t: DiscoverTeam) {
 		const on = kids.filter((k) => t.myPlayerIds.includes(k.id)).map((k) => k.firstName);
-		if (on.length) return { text: `${on.join(' & ')} ${on.length === 1 ? 'plays' : 'play'} here`, cls: 'ok' };
+		if (on.length) return { text: (on.length === 1 ? tr("{0} plays here", [on.join(' & ')]) : tr("{0} play here", [on.join(' & ')])), cls: 'ok' };
 		const asked = kids.filter((k) => pending(t, k.id)).map((k) => k.firstName);
-		if (asked.length) return { text: `Asked for ${asked.join(' & ')}`, cls: 'accent' };
-		return t.recruiting ? { text: 'Taking new players', cls: 'ok' } : { text: 'Full for now', cls: '' };
+		if (asked.length) return { text: tr("Asked for {0}", [asked.join(' & ')]), cls: 'accent' };
+		return t.recruiting ? { text: tr("Taking new players"), cls: 'ok' } : { text: tr("Full for now"), cls: '' };
 	}
 
 	function toggle(t: DiscoverTeam) {
@@ -155,7 +155,7 @@
 			{#each subs as r (r.id)}
 				{@const mine = r.offers.filter((o) => o.status !== 'withdrawn')}
 				<article class="card pad stack listing" style="--c:{r.teamColor}">
-					<span class="kick">{tr("{0} {1}{2}{3} · {4} spot{5}{6}", [sport(r.sport).emoji, sport(r.sport).label, r.ageGroup ? ` · ${r.ageGroup}` : '', r.gender ? ` · ${r.gender}` : '', r.spots - r.filled, r.spots - r.filled === 1 ? '' : 's', r.position ? ` · ${r.position}` : ''])}</span>
+					<span class="kick">{tr("{0} {1}{2}{3} · {4} spot{5}{6}", [sport(r.sport).emoji, tr(sport(r.sport).label), r.ageGroup ? ` · ${r.ageGroup}` : '', r.gender ? ` · ${trv(r.gender)}` : '', r.spots - r.filled === 1 ? tr("1 spot") : tr("{0} spots", [r.spots - r.filled]), '', r.position ? ` · ${r.position}` : ''])}</span>
 					<span class="name">{r.teamName}</span>
 					<span class="small">{shortDate(r.startsAt)}, {time(r.startsAt)} · {r.locationName ?? ''}{r.city ? `, ${r.city}` : ''}</span>
 					{#if r.note}<span class="small muted">{r.note}</span>{/if}

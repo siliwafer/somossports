@@ -104,8 +104,8 @@ final class InstantSync {
                 ek.location = [e.locationName, e.address].compactMap { $0 }.joined(separator: ", ")
                 ek.url = e.mapsUrl.flatMap(URL.init(string:))
                 var notes: [String] = []
-                if e.isCancelled { notes.append("CANCELLED\(e.cancelReason.map { ": \($0)" } ?? "")") }
-                if let arrive = e.arriveAt { notes.append(tr("Arrive {0} · Starts {1}", arrive.formatted(date: .omitted, time: .shortened), e.startsAt.formatted(date: .omitted, time: .shortened))) }
+                if e.isCancelled { notes.append(e.cancelReason.map { tr("Cancelled: {0}", $0) } ?? tr("CANCELLED")) }
+                if let arrive = e.arriveAt { notes.append(tr("Arrive {0} · Starts {1}", arrive.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)), e.startsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))) }
                 if let n = e.notes { notes.append(n) }
                 if !e.drivers.isEmpty { notes.append(tr("Driving: {0}", e.drivers.joined(separator: ", "))) }
                 notes.append(tr("Team: {0}", e.teamName))

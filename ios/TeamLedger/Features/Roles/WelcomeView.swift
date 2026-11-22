@@ -10,13 +10,13 @@ struct WelcomeView: View {
     @State private var busy = false
     @State private var error: String?
 
-    static let choices: [(id: String, title: String, detail: String, symbol: String)] = [
-        ("parent", "I'm a parent or guardian", tr("Schedules, RSVPs, rides and payments for my kids"), "figure.and.child.holdinghands"),
-        ("player", "I play", tr("Rec leagues, pickup teams, subbing for teams that are short"), "figure.run"),
-        ("coach", "I coach or manage a team", tr("Schedule, roster, dues, live scores"), "person.3"),
-        ("ref", "I ref", tr("See my games and answer requests from leagues"), "flag.checkered"),
-        ("organizer", "I run a league or rec center", tr("Divisions, brackets, fields, refs, registration fees"), "trophy")
-    ]
+    static var choices: [(id: String, title: String, detail: String, symbol: String)] { [
+        ("parent", tr("I'm a parent or guardian"), tr("Schedules, RSVPs, rides and payments for my kids"), "figure.and.child.holdinghands"),
+        ("player", tr("I play"), tr("Rec leagues, pickup teams, subbing for teams that are short"), "figure.run"),
+        ("coach", tr("I coach or manage a team"), tr("Schedule, roster, dues, live scores"), "person.3"),
+        ("ref", tr("I ref"), tr("See my games and answer requests from leagues"), "flag.checkered"),
+        ("organizer", tr("I run a league or rec center"), tr("Divisions, brackets, fields, refs, registration fees"), "trophy")
+    ] }
 
     var body: some View {
         NavigationStack {

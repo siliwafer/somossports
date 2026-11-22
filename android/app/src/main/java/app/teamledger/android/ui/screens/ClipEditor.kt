@@ -136,7 +136,7 @@ fun ClipEditor(
                     IconButton(onClick = onCancel, colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0xFF1F2421))) {
                         Icon(Icons.Default.Close, contentDescription = tr("Cancel"))
                     }
-                    Text("NEW CLIP", Modifier.weight(1f), fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Text(tr("New clip").uppercase(), Modifier.weight(1f), fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     FilledIconButton(
                         onClick = {
                             saving = true; error = null

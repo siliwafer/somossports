@@ -13,10 +13,10 @@
 
 	type Option = { scope: FeedScope; scopeId: string | null; label: string; hint: string; color?: string };
 	const options = $derived<Option[]>([
-		...(data.household?.players.length ? [{ scope: 'household' as const, scopeId: null, label: 'Whole family', hint: 'Every kid, every team' }] : []),
-		...(data.household?.players ?? []).map((p) => ({ scope: 'player' as const, scopeId: p.id, label: p.firstName, hint: 'Just their games and practices', color: p.color })),
-		...data.teams.map((t) => ({ scope: 'team' as const, scopeId: t.id, label: t.name, hint: 'The whole team schedule', color: t.color })),
-		{ scope: 'mine', scopeId: null, label: 'My days', hint: 'Only events you coach or drive' }
+		...(data.household?.players.length ? [{ scope: 'household' as const, scopeId: null, label: tr("Whole family"), hint: tr("Every kid, every team") }] : []),
+		...(data.household?.players ?? []).map((p) => ({ scope: 'player' as const, scopeId: p.id, label: p.firstName, hint: tr("Just their games and practices"), color: p.color })),
+		...data.teams.map((t) => ({ scope: 'team' as const, scopeId: t.id, label: t.name, hint: tr("The whole team schedule"), color: t.color })),
+		{ scope: 'mine', scopeId: null, label: tr("My days"), hint: tr("Only events you coach or drive") }
 	]);
 	const has = (o: Option) => data.feeds.find((f) => f.scope === o.scope && f.scopeId === o.scopeId);
 	const focusTeam = page.url.searchParams.get('team');

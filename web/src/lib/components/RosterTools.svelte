@@ -49,7 +49,7 @@
 			</div>
 			<label class="field">{tr("Note at the top")} <input bind:value={note} maxlength="200" placeholder={tr("For the scorer's table at the Surf Cup")} /></label>
 			{#if fields.some((f) => !['position', 'birthdate'].includes(f))}
-				<p class="tiny faint">{tr("Private details print only for the {0} player{1} who shared them with the team.", [sharedCount, sharedCount === 1 ? '' : 's'])}</p>
+				<p class="tiny faint">{(sharedCount === 1 ? tr("Private details print only for the 1 player who shared them with the team.") : tr("Private details print only for the {0} players who shared them with the team.", [sharedCount]))}</p>
 			{/if}
 			<div class="row"><a class="btn primary small" href={pdfUrl} target="_blank" rel="noopener">{tr("Open PDF")}</a><a class="btn small" href="{pdfUrl}&download=1">{tr("Download")}</a></div>
 		</div>

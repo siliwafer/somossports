@@ -34,17 +34,25 @@ const scan = (dir: string, ext: string[], re: RegExp) => {
 	for (const f of files(dir, ext)) {
 		for (const m of readFileSync(f, 'utf8').matchAll(re)) {
 			try {
-				used.set(JSON.parse(`"${m[1]}"`), f.replace(root + '/', ''));
+				used.set(JSON.parse(`"${m[1].replace(/\\'/g, "'").replace(/"/g, '\\"')}"`), f.replace(root + '/', ''));
 			} catch {
 				/* not a plain literal */
 			}
 		}
 	}
 };
-scan(join(web, 'src'), ['.svelte', '.ts'], /\b(?:tr|tl)\(\s*"((?:[^"\\]|\\.)*)"/g);
-scan(join(web, 'src/lib/server'), ['.ts'], /\b(?:t|tl)\(\s*'((?:[^'\\]|\\.)*)'/g);
+scan(join(web, 'src'), ['.svelte', '.ts'], /\b(?:tr|tl|tt|t|L)\(\s*"((?:[^"\\]|\\.)*)"/g);
+scan(join(web, 'src'), ['.svelte', '.ts'], /\b(?:tr|tl|tt|t|L)\(\s*'((?:[^'\\]|\\.)*)'/g);
 scan(join(root, 'ios/TeamLedger'), ['.swift'], /\btr\("((?:[^"\\]|\\.)*)"/g);
 scan(join(root, 'android/app/src/main/java'), ['.kt'], /\btr\("((?:[^"\\]|\\.)*)"/g);
+// Plural pairs, trn(n, "1 player", "{0} players"), and either side of tr(cond ? "a" : "b").
+const Q = '"((?:[^"\\\\]|\\\\.)*)"', SKIP = '"(?:[^"\\\\]|\\\\.)*"';
+for (const [dir, ext] of [[join(root, 'ios/TeamLedger'), '.swift'], [join(root, 'android/app/src/main/java'), '.kt']] as const) {
+	scan(dir, [ext], new RegExp(`\\btrn\\([^,"]+,\\s*${Q}`, 'g'));
+	scan(dir, [ext], new RegExp(`\\btrn\\([^,"]+,\\s*${SKIP},\\s*${Q}`, 'g'));
+	scan(dir, [ext], new RegExp(`\\btr\\([^()"]*(?:"[^"]*"[^()"]*)*\\?\\s*${Q}`, 'g'));
+	scan(dir, [ext], new RegExp(`\\btr\\([^()"]*(?:"[^"]*"[^()"]*)*\\?\\s*${SKIP}\\s*:\\s*${Q}`, 'g'));
+}
 
 let missing = 0;
 for (const [key, where] of used) {

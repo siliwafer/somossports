@@ -9,11 +9,11 @@
 	let { data } = $props();
 
 	const CHOICES: { id: Role; title: string; detail: string; icon: IconName }[] = [
-		{ id: 'parent', title: 'I’m a parent or guardian', detail: 'Schedules, RSVPs, rides and payments for my kids', icon: 'family' },
-		{ id: 'player', title: 'I play', detail: 'Rec leagues, pickup teams, subbing for teams that are short', icon: 'me' },
-		{ id: 'coach', title: 'I coach or manage a team', detail: 'Schedule, roster, dues, live scores', icon: 'teams' },
-		{ id: 'ref', title: 'I ref', detail: 'See my games and answer requests from leagues', icon: 'whistle' },
-		{ id: 'organizer', title: 'I run a league or rec center', detail: 'Divisions, brackets, fields, refs, registration fees', icon: 'trophy' }
+		{ id: 'parent', title: tr("I’m a parent or guardian"), detail: tr("Schedules, RSVPs, rides and payments for my kids"), icon: 'family' },
+		{ id: 'player', title: tr("I play"), detail: tr("Rec leagues, pickup teams, subbing for teams that are short"), icon: 'me' },
+		{ id: 'coach', title: tr("I coach or manage a team"), detail: tr("Schedule, roster, dues, live scores"), icon: 'teams' },
+		{ id: 'ref', title: tr("I ref"), detail: tr("See my games and answer requests from leagues"), icon: 'whistle' },
+		{ id: 'organizer', title: tr("I run a league or rec center"), detail: tr("Divisions, brackets, fields, refs, registration fees"), icon: 'trophy' }
 	];
 
 	let picked = $state<Role[]>(data.roles?.picked ?? []);

@@ -42,7 +42,7 @@ export class Msg {
 		this.args = args;
 	}
 	in(locale: Locale): string {
-		return translate(locale, this.key, this.args.map((a) => (a instanceof Msg ? a.in(locale) : a)));
+		return translate(locale, this.key, this.args.map((a) => (a instanceof Msg ? a.in(locale) : typeof a === 'function' ? (a as (l: Locale) => string)(locale) : a)));
 	}
 	toString() {
 		return this.in('en');
@@ -50,3 +50,8 @@ export class Msg {
 }
 export const tl = (key: string, args: unknown[] = []) => new Msg(key, args);
 export const textIn = (v: string | Msg, locale: Locale) => (typeof v === 'string' ? v : v.in(locale));
+
+/** A value worked out in each recipient's language, e.g. an event title or a date. */
+export const inEach = (fn: (locale: Locale) => string) => fn;
+/** Join pieces, each rendered in the recipient's language. */
+export const joined = (parts: unknown[], sep = ' · ') => tl(parts.map((_, i) => `{${i}}`).join(sep), parts);

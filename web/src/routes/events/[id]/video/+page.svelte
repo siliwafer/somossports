@@ -33,8 +33,8 @@
 	let busy = $state(false);
 
 	const COACH_KINDS: { kind: MarkerKind; label: string }[] = [
-		{ kind: 'score', label: 'Score' }, { kind: 'save', label: 'Save' }, { kind: 'penalty', label: 'Penalty' },
-		{ kind: 'foul', label: 'Foul' }, { kind: 'substitution', label: 'Sub' }, { kind: 'highlight', label: 'Highlight' }, { kind: 'note', label: 'Note' }
+		{ kind: 'score', label: tr("Score") }, { kind: 'save', label: tr("Save") }, { kind: 'penalty', label: tr("Penalty") },
+		{ kind: 'foul', label: tr("Foul") }, { kind: 'substitution', label: tr("Sub") }, { kind: 'highlight', label: tr("Highlight") }, { kind: 'note', label: tr("Note") }
 	];
 	let markKind = $state<MarkerKind>('moment');
 	let markLabel = $state('');
@@ -72,7 +72,7 @@
 			setTimeout(done, 3000);
 		});
 		const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/sdp' }, body: pc.localDescription!.sdp });
-		if (!res.ok) throw new Error(`The stream server said ${res.status}`);
+		if (!res.ok) throw new Error(tr("The stream server said {0}", [res.status]));
 		await pc.setRemoteDescription({ type: 'answer', sdp: await res.text() });
 	}
 

@@ -19,6 +19,8 @@ import kotlinx.serialization.Serializable
     val tier: String,
     val isGuardian: Boolean,
     val canMessage: Boolean,
+    /** Chosen language (en, es, zh), or null to follow the device. */
+    val locale: String? = null,
     val preferences: Preferences,
 )
 
@@ -339,7 +341,7 @@ import kotlinx.serialization.Serializable
     val status: String, val winnerTeamId: String? = null, val refs: List<MatchRef>,
 ) {
     val bothKnown get() = home.teamId != null && away.teamId != null
-    fun label(side: MatchSide) = side.name ?: if (status == "final" && side.teamId == null) tr("Bye") else "TBD"
+    fun label(side: MatchSide) = side.name ?: if (status == "final" && side.teamId == null) tr("Bye") else tr("TBD")
 }
 @Serializable data class Division(
     val id: String, val leagueId: String, val name: String, val ageGroup: String? = null, val gender: String, val format: String,

@@ -51,7 +51,7 @@ struct TeamRow: View {
                 if let n = team.pendingRequests, n > 0 {
                     HStack(spacing: 4) {
                         Image(systemName: "hand.raised.fill").font(.caption)
-                        Text(n == 1 ? "1 request to join" : "\(n) requests to join").font(.barlow(.caption, .bold))
+                        Text(trn(n, "1 request to join", "{0} requests to join")).font(.barlow(.caption, .bold))
                     }
                     .foregroundStyle(Theme.cone)
                 }
@@ -343,15 +343,15 @@ struct TeamDetailView: View {
                         NavigationLink(value: EventRoute(id: e.id)) {
                             HStack(spacing: 14) {
                                 VStack(spacing: 0) {
-                                    Text(e.startsAt.formatted(.dateTime.month(.abbreviated)).uppercased())
+                                    Text(e.startsAt.formatted(.dateTime.locale(L10n.locale).month(.abbreviated)).uppercased())
                                         .font(.barlow(.caption2, .bold)).foregroundStyle(Theme.cone)
-                                    Text(e.startsAt.formatted(.dateTime.day())).font(Theme.display(24, relativeTo: .title2))
+                                    Text(e.startsAt.formatted(.dateTime.locale(L10n.locale).day())).font(Theme.display(24, relativeTo: .title2))
                                 }
                                 .frame(width: 40)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(e.displayTitle).font(.barlow(.body, .semibold)).strikethrough(e.isCancelled)
                                         .foregroundStyle(e.isCancelled ? .secondary : .primary)
-                                    Text(e.startsAt.formatted(.dateTime.weekday(.wide).hour().minute()))
+                                    Text(e.startsAt.formatted(.dateTime.locale(L10n.locale).weekday(.wide).hour().minute()))
                                         .font(.barlow(.subheadline)).foregroundStyle(.secondary)
                                 }
                             }

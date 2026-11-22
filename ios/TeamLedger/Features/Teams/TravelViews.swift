@@ -234,7 +234,7 @@ private struct RosterPdfView: View {
                     }
                 } header: { Text(tr("Include")) } footer: {
                     if fields.contains(where: { !["position", "birthdate"].contains($0) }) {
-                        Text(tr("Private details print only for the {0} player{1} who shared them with the team.", sharedCount, sharedCount == 1 ? "" : "s"))
+                        Text(trn(sharedCount, "Private details print only for the 1 player who shared them with the team.", "Private details print only for the {0} players who shared them with the team."))
                     }
                 }
                 Section(tr("Note at the top")) { TextField(tr("For the scorer's table at the Surf Cup"), text: $note) }
@@ -297,7 +297,7 @@ struct TeamTripsSection: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(t.title).font(.barlow(.body, .semibold))
-                            Text([t.hotel?.name, t.flights.isEmpty ? nil : "\(t.flights.count) flight\(t.flights.count == 1 ? "" : "s")", t.rooms.isEmpty ? nil : "\(t.rooms.count) rooms"].compactMap { $0 }.joined(separator: " · "))
+                            Text([t.hotel?.name, t.flights.isEmpty ? nil : trn(t.flights.count, "1 flight", "{0} flights"), t.rooms.isEmpty ? nil : trn(t.rooms.count, "1 room", "{0} rooms")].compactMap { $0 }.joined(separator: " · "))
                                 .font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
                     }
@@ -352,8 +352,8 @@ struct TripCardView: View {
                 block(tr("Hotel")) {
                     Text(h.name ?? tr("Hotel")).font(.barlow(.body, .semibold))
                     if let a = h.address, let u = URL(string: "https://maps.apple.com/?q=\(a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")") { Link(a, destination: u).font(.barlow(.caption)) }
-                    if let d = h.checkIn { Text(tr("Check in {0}", d.formatted(.dateTime.weekday().month().day().hour().minute()))).font(.barlow(.caption)).foregroundStyle(.secondary) }
-                    if let d = h.checkOut { Text(tr("Check out {0}", d.formatted(.dateTime.weekday().month().day().hour().minute()))).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                    if let d = h.checkIn { Text(tr("Check in {0}", d.formatted(.dateTime.locale(L10n.locale).weekday().month().day().hour().minute()))).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                    if let d = h.checkOut { Text(tr("Check out {0}", d.formatted(.dateTime.locale(L10n.locale).weekday().month().day().hour().minute()))).font(.barlow(.caption)).foregroundStyle(.secondary) }
                     if let ph = h.phone, let u = URL(string: "tel:\(ph.filter { $0.isNumber || $0 == "+" })") { Link(ph, destination: u).font(.barlow(.caption)) }
                 }
             }
@@ -366,7 +366,7 @@ struct TripCardView: View {
                                 Spacer()
                                 Text("\(f.from ?? "?") → \(f.to ?? "?")").font(.barlow(.subheadline, .bold))
                             }
-                            let when = [f.departsAt.map { tr("Departs {0}", $0.formatted(.dateTime.weekday().month().day().hour().minute())) }, f.arrivesAt.map { "arrives \($0.formatted(date: .omitted, time: .shortened))" }].compactMap { $0 }
+                            let when = [f.departsAt.map { tr("Departs {0}", $0.formatted(.dateTime.locale(L10n.locale).weekday().month().day().hour().minute())) }, f.arrivesAt.map { tr("arrives {0}", $0.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))) }].compactMap { $0 }
                             if !when.isEmpty { Text(when.joined(separator: " · ")).font(.barlow(.caption)).foregroundStyle(.secondary) }
                             Text(f.everyone ? tr("Whole team") : f.people.map(\.name).joined(separator: ", ").ifEmpty(tr("No one assigned yet"))).font(.barlow(.caption))
                             if let n = f.notes { Text(n).font(.barlow(.caption2)).foregroundStyle(.tertiary) }
@@ -407,15 +407,15 @@ struct TripCardView: View {
                 block(tr("Weekend plan")) {
                     ForEach(Array(trip.itinerary.enumerated()), id: \.offset) { i, it in
                         if i == 0 || !Calendar.current.isDate(it.at, inSameDayAs: trip.itinerary[i - 1].at) {
-                            Kicker(it.at.formatted(.dateTime.weekday(.wide).month().day()), size: 12).padding(.top, 4)
+                            Kicker(it.at.formatted(.dateTime.locale(L10n.locale).weekday(.wide).month().day()), size: 12).padding(.top, 4)
                         }
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(it.at.formatted(date: .omitted, time: .shortened)).font(.barlow(.caption)).foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
+                            Text(it.at.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))).font(.barlow(.caption)).foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(it.title).font(.barlow(.subheadline, .semibold))
                                 if let d = it.detail { Text(d).font(.barlow(.caption)).foregroundStyle(.secondary) }
                                 if let leave = it.leaveAt, let m = it.driveMinutes {
-                                    Text(tr("Leave the hotel by {0} · about {1} min drive", leave.formatted(date: .omitted, time: .shortened), m)).font(.barlow(.caption, .bold)).foregroundStyle(Theme.cone)
+                                    Text(tr("Leave the hotel by {0} · about {1} min drive", leave.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)), m)).font(.barlow(.caption, .bold)).foregroundStyle(Theme.cone)
                                 }
                             }
                         }
@@ -448,7 +448,7 @@ struct TripCardView: View {
                         Text(tr("Each player's parents get a notification as you tick them off.")).font(.barlow(.caption2)).foregroundStyle(.secondary)
                     } else {
                         ForEach(trip.travelers.filter { mine.contains($0.playerId) }) { p in
-                            Text("\(p.name): \(stages.last { has(p.playerId, $0.0) }?.1 ?? "not checked in yet")").font(.barlow(.subheadline))
+                            Text("\(p.name): \(stages.last { has(p.playerId, $0.0) }?.1 ?? tr("not checked in yet"))").font(.barlow(.subheadline))
                         }
                     }
                 }
@@ -548,8 +548,8 @@ struct TripEditorView: View {
                         ForEach(pick) { e in
                             Toggle(isOn: Binding(get: { eventIds.contains(e.id) }, set: { on in if on { eventIds.insert(e.id) } else { eventIds.remove(e.id) } })) {
                                 VStack(alignment: .leading) {
-                                    Text(e.opponent.map { "vs. \($0)" } ?? e.title ?? e.type.label).font(.barlow(.subheadline))
-                                    Text(e.startsAt.formatted(.dateTime.weekday().month().day())).font(.barlow(.caption)).foregroundStyle(.secondary)
+                                    Text(e.opponent.map { tr("vs. {0}", $0) } ?? e.title ?? e.type.label).font(.barlow(.subheadline))
+                                    Text(e.startsAt.formatted(.dateTime.locale(L10n.locale).weekday().month().day())).font(.barlow(.caption)).foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -571,7 +571,7 @@ struct TripEditorView: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text([f.airline, f.number].compactMap { $0 }.joined(separator: " ").ifEmpty(tr("New flight"))).font(.barlow(.subheadline, .semibold))
-                                Text("\(f.from ?? "?") → \(f.to ?? "?") · \(f.everyone ? "whole team" : "\(f.playerIds.count) players")").font(.barlow(.caption)).foregroundStyle(.secondary)
+                                Text("\(f.from ?? "?") → \(f.to ?? "?") · \(f.everyone ? tr("whole team") : trn(f.playerIds.count, "1 player", "{0} players"))").font(.barlow(.caption)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -790,7 +790,7 @@ struct EventTravelSections: View {
                     }
                     if scouts.isEmpty { Text(tr("Know which colleges or clubs are sending someone? Add them so players know who's watching.")).font(.barlow(.callout)).foregroundStyle(.secondary) }
                     if canEditScouts { Button(tr("Add a scout"), systemImage: "plus") { addingScout = true } }
-                } header: { SectionHeading(tr("Scouts coming{0}", scouts.isEmpty ? "" : " · \(scouts.count)")) }
+                } header: { SectionHeading(tr("Scouts coming") + (scouts.isEmpty ? "" : " · \(scouts.count)")) }
                 .listRowBackground(Theme.card)
             }
             // Always here, so the .task has a view to run on before anything else shows.
@@ -882,7 +882,7 @@ struct ShareLinksSection: View {
             ForEach(links) { l in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(l.recipientName).font(.barlow(.body, .semibold)) + Text(l.recipientOrg.map { " · \($0)" } ?? "").font(.barlow(.caption)).foregroundColor(.secondary)
-                    Text(!l.active ? tr("Turned off") : l.views > 0 ? tr("Opened {0} time{1}{2}", l.views, l.views == 1 ? "" : "s", l.lastViewedAt.map { " · last \($0.formatted(.relative(presentation: .named)))" } ?? "") : tr("Not opened yet"))
+                    Text(!l.active ? tr("Turned off") : l.views > 0 ? trn(l.views, "Opened once · last {0}", "Opened {0} times · last {1}", l.lastViewedAt?.formatted(.relative(presentation: .named).locale(L10n.locale)) ?? "—") : tr("Not opened yet"))
                         .font(.barlow(.caption)).foregroundStyle(l.views > 0 && l.active ? Theme.pitch : .secondary)
                     if l.active, let u = URL(string: l.url) {
                         HStack { ShareLink(tr("Send link"), item: u).font(.barlow(.caption, .bold)); Spacer() }
@@ -952,7 +952,7 @@ private struct NewShareLinkView: View {
                             Toggle(isOn: Binding(get: { clipIds.contains(c.id) }, set: { on in if on { clipIds.insert(c.id) } else { clipIds.remove(c.id) } })) {
                                 VStack(alignment: .leading) {
                                     Text(c.title).font(.barlow(.subheadline))
-                                    Text("\(c.eventLabel) · \(c.seconds)s\(c.tagged ? " · \(firstName) tagged" : "")").font(.barlow(.caption)).foregroundStyle(.secondary)
+                                    Text("\(c.eventLabel) · \(c.seconds)s\(c.tagged ? " · " + tr("{0} tagged", firstName) : "")").font(.barlow(.caption)).foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -1013,7 +1013,7 @@ struct RosterEmailView: View {
                 }
                 Section(tr("Note")) { TextField(tr("See you at field 4"), text: $note) }
                 ErrorBanner(message: error)
-                if let sent { Label(tr("Sent to {0} address{1}", sent, sent == 1 ? "" : "es"), systemImage: "checkmark.circle.fill").foregroundStyle(Theme.pitch) }
+                if let sent { Label(trn(sent, "Sent to 1 address", "Sent to {0} addresses"), systemImage: "checkmark.circle.fill").foregroundStyle(Theme.pitch) }
             }
             .navigationTitle(tr("Email the roster"))
             .navigationBarTitleDisplayMode(.inline)

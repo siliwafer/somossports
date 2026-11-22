@@ -18,7 +18,7 @@ struct MeView: View {
             List {
                 if let u = model.user {
                     Section {
-                        ProfileHeader(user: u, household: model.household?.name)
+                        ProfileHeader(user: u, household: model.household.map { familyName($0.name) })
                             .listRowBackground(Theme.card)
                         if u.emailVerified == false {
                             Button(verificationSent ? tr("Sent: check your inbox") : tr("Email not confirmed · Resend"), systemImage: "exclamationmark.circle") {
@@ -128,7 +128,7 @@ struct MeView: View {
                         NavigationLink { CalendarSyncView().paper() } label: { Label(tr("Calendar sync"), systemImage: "calendar.badge.plus") }
                             .listRowBackground(Theme.card)
                         Button { showRoles = true } label: {
-                            LabeledContent { Text(model.roles?.roles.joined(separator: ", ") ?? "").font(.barlow(.caption)) } label: { Label(tr("What you do here"), systemImage: "person.text.rectangle") }
+                            LabeledContent { Text(model.roles?.roles.map(trv).joined(separator: ", ") ?? "").font(.barlow(.caption)) } label: { Label(tr("What you do here"), systemImage: "person.text.rectangle") }
                         }
                         .foregroundStyle(.primary)
                         NavigationLink { SettingsView() } label: { Label(tr("Settings"), systemImage: "gearshape") }

@@ -67,7 +67,7 @@ struct OrgTodayView: View {
                         ForEach(t.scoresToEnter) { g in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(g.label).font(.barlow(.body, .semibold))
-                                Text("\(g.divisionName) · \(g.startsAt?.formatted(date: .abbreviated, time: .omitted) ?? "")").font(.barlow(.caption)).foregroundStyle(.secondary)
+                                Text("\(g.divisionName) · \(g.startsAt?.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(L10n.locale)) ?? "")").font(.barlow(.caption)).foregroundStyle(.secondary)
                                 HStack {
                                     TextField(g.home?.name ?? tr("Home"), text: binding(g.matchId, home: true)).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
                                     TextField(g.away?.name ?? tr("Away"), text: binding(g.matchId, home: false)).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
@@ -85,7 +85,7 @@ struct OrgTodayView: View {
                             NavigationLink(value: OrgRoute(id: t.org.id)) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(g.label).font(.barlow(.body, .semibold))
-                                    Text("\(g.startsAt?.formatted(date: .abbreviated, time: .shortened) ?? "TBD") · \(g.locationName ?? "")").font(.barlow(.caption)).foregroundStyle(.secondary)
+                                    Text("\(g.startsAt?.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(L10n.locale)) ?? tr("TBD")) · \(g.locationName ?? "")").font(.barlow(.caption)).foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -115,7 +115,7 @@ struct OrgTodayView: View {
                             NavigationLink(value: OrgRoute(id: t.org.id)) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("\(f.playerName) · \(f.age)").font(.barlow(.body, .semibold))
-                                    Text("\(f.leagueName) · \(f.divisionName) · \(f.positions ?? "Any position")").font(.barlow(.caption)).foregroundStyle(.secondary)
+                                    Text("\(f.leagueName) · \(f.divisionName) · \(f.positions ?? tr("Any position"))").font(.barlow(.caption)).foregroundStyle(.secondary)
                                 }
                             }
                         }
@@ -194,7 +194,7 @@ struct OrgGameRow: View {
     let game: OrgGame
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Text(game.startsAt?.formatted(date: .omitted, time: .shortened) ?? "TBD").font(.barlow(.subheadline, .bold)).frame(width: 72, alignment: .leading)
+            Text(game.startsAt?.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)) ?? tr("TBD")).font(.barlow(.subheadline, .bold)).frame(width: 72, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
                 Text(game.label).font(.barlow(.body, .semibold))
                 Text("\(Sport.of(game.sport).label) · \(game.leagueName) · \(game.divisionName)").font(.barlow(.caption)).foregroundStyle(.secondary)
@@ -230,8 +230,8 @@ struct OrgScheduleView: View {
                     ForEach(Array(days.enumerated()), id: \.offset) { i, d in
                         Button { selected = i } label: {
                             VStack(spacing: 2) {
-                                Text(d.formatted(.dateTime.weekday(.abbreviated))).font(.barlow(.caption2))
-                                Text(d.formatted(.dateTime.day())).font(.barlow(.headline, .bold))
+                                Text(d.formatted(.dateTime.locale(L10n.locale).weekday(.abbreviated))).font(.barlow(.caption2))
+                                Text(d.formatted(.dateTime.locale(L10n.locale).day())).font(.barlow(.headline, .bold))
                                 Text(games(on: d).isEmpty ? " " : "\(games(on: d).count)").font(.barlow(.caption2, .bold)).foregroundStyle(i == selected ? Theme.onFill : Theme.cone)
                             }
                             .frame(maxWidth: .infinity).padding(.vertical, 6)
@@ -247,7 +247,7 @@ struct OrgScheduleView: View {
             let today = games(on: days[selected])
             let fields = Dictionary(grouping: today) { $0.locationName ?? tr("No field set") }
             if today.isEmpty {
-                Text(tr("No games on {0}.", days[selected].formatted(.dateTime.weekday(.wide).month().day()))).foregroundStyle(.secondary).listRowBackground(Theme.card)
+                Text(tr("No games on {0}.", days[selected].formatted(.dateTime.locale(L10n.locale).weekday(.wide).month().day()))).foregroundStyle(.secondary).listRowBackground(Theme.card)
             }
             ForEach(fields.keys.sorted(), id: \.self) { f in
                 Section {

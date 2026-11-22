@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '#lib/i18n/index.svelte.ts';
+	import { tr, familyName } from '#lib/i18n/index.svelte.ts';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 	import VideoPlayer from '#lib/components/VideoPlayer.svelte';
@@ -28,7 +28,7 @@
 	<a href="/me" class="back">{tr("← Me")}</a>
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:4px">
 		<h1>{p.name}</h1>
-		<p class="muted small">{p.householdName ?? ''}{p.isRef ? tr(" · Referee") : ''}</p>
+		<p class="muted small">{familyName(p.householdName)}{p.isRef ? tr(" · Referee") : ''}</p>
 	</div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	{#each p.posts as post (post.id)}
@@ -39,12 +39,12 @@
 			</div>
 			{#if post.caption}<p>{post.caption}</p>{/if}
 			{#if post.clip.playbackUrl}
-				{#if playing === post.id}<VideoPlayer src={post.clip.playbackUrl} />{:else}<button class="play" onclick={() => (playing = post.id)}><Icon name="video" size={28} /> {tr("Play {0}", [post.clip.title ?? 'clip'])}</button>{/if}
+				{#if playing === post.id}<VideoPlayer src={post.clip.playbackUrl} />{:else}<button class="play" onclick={() => (playing = post.id)}><Icon name="video" size={28} /> {tr("Play {0}", [post.clip.title ?? tr("clip")])}</button>{/if}
 			{/if}
 			<div class="row wrap">
 				{#if post.clip.downloadUrl}<a class="btn small" href={post.clip.downloadUrl} download><Icon name="download" size={14} /> {tr("Download")}</a>{/if}
 				{#if post.mine}
-					<button class="small" onclick={() => run(() => api.patch(`/posts/${post.id}`, { visibility: post.visibility === 'public' ? 'family' : 'public' }))}>{tr("Make {0}", [post.visibility === 'public' ? 'family only' : 'public'])}</button>
+					<button class="small" onclick={() => run(() => api.patch(`/posts/${post.id}`, { visibility: post.visibility === 'public' ? 'family' : 'public' }))}>{(post.visibility === 'public' ? tr("Make family only") : tr("Make public"))}</button>
 					<button class="small ghost danger" onclick={() => confirm(tr("Remove this post?")) && run(() => api.del(`/posts/${post.id}`))}>{tr("Remove")}</button>
 				{/if}
 			</div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr, dateLocale } from '#lib/i18n/index.svelte.ts';
+	import { tr, dateLocale, trv } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -47,9 +47,9 @@
 
 	// Games by field, for the day.
 	const byField = $derived(
-		t ? [...new Set(t.games.map((g) => g.locationName ?? 'No field set'))].map((f) => ({ field: f, games: t!.games.filter((g) => (g.locationName ?? 'No field set') === f) })) : []
+		t ? [...new Set(t.games.map((g) => g.locationName ?? tr("No field set")))].map((f) => ({ field: f, games: t!.games.filter((g) => (g.locationName ?? tr("No field set")) === f) })) : []
 	);
-	const label = (g: OrgGame) => `${g.home?.name ?? 'TBD'} vs. ${g.away?.name ?? 'TBD'}`;
+	const label = (g: OrgGame) => tr("{0} vs. {1}", [g.home?.name ?? 'TBD', g.away?.name ?? 'TBD']);
 	const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' }) : '');
 
 	onMount(() => {
@@ -90,7 +90,7 @@
 						<div class="game row wrap">
 							<span class="when">{g.startsAt ? time(g.startsAt) : 'TBD'}</span>
 							<span class="grow"><span class="bold">{label(g)}</span><br /><span class="small muted">{sport(g.sport).emoji} {g.leagueName} · {g.divisionName}</span></span>
-							{#if g.live}<span class="badge accent">{tr("Live {0}–{1}{2}", [g.live.home, g.live.away, g.live.period ? ` · ${g.live.period}` : ''])}</span>{/if}
+							{#if g.live}<span class="badge accent">{tr("Live {0}–{1}{2}", [g.live.home, g.live.away, g.live.period ? ` · ${tr(g.live.period)}` : ''])}</span>{/if}
 							{#if g.status === 'final'}<span class="badge">{tr("Final {0}–{1}", [g.homeScore, g.awayScore])}</span>{/if}
 							<span class="small" class:missing={!g.refs.length}>{g.refs.length ? g.refs.map((r) => r.name).join(', ') : tr("No ref")}</span>
 						</div>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr, dateLocale } from '#lib/i18n/index.svelte.ts';
+	import { tr, dateLocale, trv } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
@@ -127,7 +127,7 @@
 			{#each t.liveNow as s (s.streamId)}
 				<a class="card pad row live" href="/events/{s.eventId}/video" style="--c:{s.teamColor}">
 					<Icon name="live" size={22} />
-					<span class="grow"><span class="bold">{s.title}</span><br /><span class="small muted">{tr("{0} is streaming · since {1}", [s.startedBy ?? 'Someone', time(s.startedAt)])}</span></span>
+					<span class="grow"><span class="bold">{s.title}</span><br /><span class="small muted">{tr("{0} is streaming · since {1}", [s.startedBy ?? tr("Someone"), time(s.startedAt)])}</span></span>
 					<span class="btn btn-primary small">{tr("Watch")}</span>
 				</a>
 			{/each}
@@ -182,12 +182,12 @@
 				<a class="title" href="/events/{e.id}">{e.displayTitle}</a>
 				<span class="small muted">{e.locationName ?? tr("Location TBD")}{e.arriveAt ? ` · arrive ${time(e.arriveAt)}` : ''}</span>
 				{#if e.score}
-					<span class="scoreline" class:live={e.score.status === 'live'}>{e.score.status === 'live' ? tr("● Live") : tr("Final")} · {e.teamName.split(' ').slice(0, 2).join(' ')} {e.score.us}, {e.opponent ?? tr("Opponent")} {e.score.them}{e.score.period && e.score.status === 'live' ? ` · ${e.score.period}` : ''}</span>
+					<span class="scoreline" class:live={e.score.status === 'live'}>{e.score.status === 'live' ? tr("● Live") : tr("Final")} · {e.teamName.split(' ').slice(0, 2).join(' ')} {e.score.us}, {e.opponent ?? tr("Opponent")} {e.score.them}{e.score.period && e.score.status === 'live' ? ` · ${tr(e.score.period)}` : ''}</span>
 				{/if}
 				{#if drives[e.id]}
 					{@const d = drives[e.id]!}
 					<span class="leave" class:soon={Date.parse(d.leaveAt) - Date.now() < 15 * 60_000}>
-						<Icon name="car" size={14} /> {tr("{0} · {1} min{2}{3}", [Date.parse(d.leaveAt) <= Date.now() ? 'Leave now' : `Leave by ${time(d.leaveAt)}`, d.minutes, d.source === 'traffic' ? ' with traffic' : ' (estimate)', d.from === 'home' ? ' from home' : ''])}
+						<Icon name="car" size={14} /> {Date.parse(d.leaveAt) <= Date.now() ? tr("Leave now") : tr("Leave by {0}", [time(d.leaveAt)])} · {d.source === 'traffic' ? tr("{0} min with traffic", [d.minutes]) : tr("{0} min (estimate)", [d.minutes])}{d.from === 'home' ? tr(" from home") : ''}
 					</span>
 				{:else if drives[e.id] === null}
 					<span class="small faint">{tr("Couldn’t work out the drive. Allow location, or add your home address in Settings.")}</span>
@@ -209,7 +209,7 @@
 			<h2><Icon name="whistle" size={20} /> {tr("You're reffing")}</h2>
 			{#each t.refGames as g (g.assignmentId)}
 				<a class="card pad stack" href="/refs#{g.assignmentId}">
-					<span class="kicker">{tr(sport(g.sport).label)} · {g.role}{g.status === 'requested' ? tr(" · needs your answer") : ''}</span>
+					<span class="kicker">{tr(sport(g.sport).label)} · {trv(g.role)}{g.status === 'requested' ? tr(" · needs your answer") : ''}</span>
 					<span class="bold">{g.title}</span>
 					<span class="small muted">{time(g.startsAt)} · {g.locationName ?? ''}</span>
 				</a>
@@ -218,7 +218,7 @@
 	{/if}
 
 	{#if t.openSubRequests}
-		<a class="card pad row" href="/discover#subs"><Icon name="hand" size={20} /> <span class="grow">{tr("{0} team{1} looking for subs this week", [t.openSubRequests, t.openSubRequests === 1 ? ' is' : 's are'])}</span><span class="faint">›</span></a>
+		<a class="card pad row" href="/discover#subs"><Icon name="hand" size={20} /> <span class="grow">{(t.openSubRequests === 1 ? tr("1 team is looking for subs this week") : tr("{0} teams are looking for subs this week", [t.openSubRequests]))}</span><span class="faint">›</span></a>
 	{/if}
 </div>
 {/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '#lib/i18n/index.svelte.ts';
+	import { tr, trv } from '#lib/i18n/index.svelte.ts';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -53,7 +53,7 @@
 			<div class="row"><button class="primary" onclick={save}>{tr("Save")}</button><button class="ghost" onclick={() => (editing = false)}>{tr("Cancel")}</button></div>
 		{:else if data.profile}
 			<div class="row between wrap">
-				<div><h2>{tr("You ref {0}", [data.profile.sports.map((s) => sport(s).label).join(', ') || 'no sports yet'])}</h2><p class="small muted">{data.profile.city ?? ''}{data.profile.available ? tr(" · taking new games") : tr(" · not taking new games")}</p></div>
+				<div><h2>{tr("You ref {0}", [data.profile.sports.map((s) => tr(sport(s).label)).join(', ') || tr("no sports yet")])}</h2><p class="small muted">{data.profile.city ?? ''}{data.profile.available ? tr(" · taking new games") : tr(" · not taking new games")}</p></div>
 				<div class="row"><button class="small" onclick={edit}>{tr("Edit")}</button><button class="small ghost danger" onclick={turnOff}>{tr("Turn off")}</button></div>
 			</div>
 		{:else}
@@ -68,26 +68,26 @@
 		{#each data.games as g (g.assignmentId)}
 			<article class="card pad stack" id={g.assignmentId}>
 				<div class="row between wrap">
-					<span class="kick">{sport(g.sport).emoji} {tr(sport(g.sport).label)} · {g.role}{g.orgName ? ` · ${g.orgName}` : ''}</span>
+					<span class="kick">{sport(g.sport).emoji} {tr(sport(g.sport).label)} · {trv(g.role)}{g.orgName ? ` · ${g.orgName}` : ''}</span>
 					<span class="badge {g.status === 'requested' ? 'warn' : 'ok'}">{g.status === 'requested' ? tr("Asked") : tr("Confirmed")}</span>
 				</div>
 				<span class="name">{g.title}</span>
 				<span>{dateTime(g.startsAt)} – {time(g.endsAt)}</span>
 				<span class="small muted">{g.locationName ?? ''}{g.address ? ` · ${g.address}` : ''} {#if g.mapsUrl}<a href={g.mapsUrl} target="_blank" rel="noopener">{tr("Maps ↗")}</a>{/if}</span>
 				{#if g.note}<p class="small">“{g.note}” · {g.assignedBy}</p>{/if}
-				{#if g.otherRefs.length}<p class="small muted">{tr("Also reffing: {0}", [g.otherRefs.map((r) => `${r.name} (${r.role})`).join(', ')])}</p>{/if}
+				{#if g.otherRefs.length}<p class="small muted">{tr("Also reffing: {0}", [g.otherRefs.map((r) => `${r.name} (${trv(r.role)})`).join(', ')])}</p>{/if}
 				{#if g.status === 'requested'}
 					<div class="row"><button class="primary small" onclick={() => answer(g.assignmentId, 'accept')}>{tr("I'll ref it")}</button><button class="small" onclick={() => answer(g.assignmentId, 'decline')}>{tr("Can't make it")}</button></div>
 				{:else}
 					<div class="row"><button class="small ghost" onclick={() => answer(g.assignmentId, 'decline')}>{tr("Back out")}</button></div>
 				{/if}
-				<button class="small ghost" style="align-self:flex-start" onclick={() => (open = open === g.assignmentId ? null : g.assignmentId)}>{tr("{0} teams and rosters", [open === g.assignmentId ? 'Hide' : 'Show'])}</button>
+				<button class="small ghost" style="align-self:flex-start" onclick={() => (open = open === g.assignmentId ? null : g.assignmentId)}>{(open === g.assignmentId ? tr("Hide teams and rosters") : tr("Show teams and rosters"))}</button>
 				{#if open === g.assignmentId}
 					<div class="teams">
 						{#each g.teams as t (t.id)}
 							<div class="stack team" style="--c:{t.color}">
 								<span class="bold">{t.name}</span>
-								<span class="small muted">{tr("Coach{0}: {1}", [t.coaches.length === 1 ? '' : 'es', t.coaches.join(', ')])}</span>
+								<span class="small muted">{(t.coaches.length === 1 ? tr("Coach: {0}", [t.coaches.join(', ')]) : tr("Coaches: {0}", [t.coaches.join(', ')]))}</span>
 								{#each t.roster as p}<span class="small"><span class="jersey">{p.jersey ?? '–'}</span> {p.firstName} {p.lastName}</span>{/each}
 							</div>
 						{/each}
@@ -95,7 +95,7 @@
 				{/if}
 			</article>
 		{:else}
-			<div class="card empty">{tr("No games yet. {0}", [data.profile ? 'When someone assigns you, it shows up here.' : ''])}</div>
+			<div class="card empty">{(data.profile ? tr("No games yet. When someone assigns you, it shows up here.") : tr("No games yet."))}</div>
 		{/each}
 	</section>
 </div>

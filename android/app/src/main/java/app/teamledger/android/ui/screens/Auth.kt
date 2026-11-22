@@ -172,7 +172,7 @@ private fun PitchHeader() {
             Text(buildAnnotatedString { append("TEAM"); withStyle(SpanStyle(color = Cone)) { append("LEDGER") } }, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = paper)
         }
         Text(
-            buildAnnotatedString { append("EVERY KID.\nEVERY GAME.\n"); withStyle(SpanStyle(color = Cone)) { append("ONE CALENDAR.") } },
+            buildAnnotatedString { append(tr("EVERY KID.\nEVERY GAME.") + "\n"); withStyle(SpanStyle(color = Cone)) { append(tr("ONE CALENDAR.")) } },
             fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 38.sp, lineHeight = 40.sp, color = paper,
         )
     }

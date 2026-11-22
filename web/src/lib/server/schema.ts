@@ -822,5 +822,14 @@ CREATE TABLE trip_checkins (
 ALTER TABLE users ADD COLUMN locale TEXT;
 ALTER TABLE users ADD COLUMN device_locale TEXT
 `
+	},
+	{
+		version: 10,
+		name: 'notification_languages',
+		sql: /* sql */ `
+-- {"en":[title, body], "es":[…], "zh":[…]} for notices written by the app, so the
+-- feed follows the reader's current language. NULL for text people wrote themselves.
+ALTER TABLE notifications ADD COLUMN texts TEXT
+`
 	}
 ];

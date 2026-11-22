@@ -33,7 +33,7 @@
 		e.preventDefault();
 		error = '';
 		const amountCents = toCents(ask.amount);
-		if (!amountCents) return (error = 'Enter an amount, like 85 or 12.50');
+		if (!amountCents) return (error = tr("Enter an amount, like 85 or 12.50"));
 		try {
 			await api.post(`/teams/${teamId}/charges`, { kind: ask.kind, title: ask.title, amountCents, dueAt: ask.dueAt ? new Date(`${ask.dueAt}T23:59`).toISOString() : null, note: ask.note || null });
 			asking = false;
@@ -64,9 +64,9 @@
 		try {
 			let body: Record<string, unknown> = { kind };
 			if (kind === 'custom') {
-				const title = prompt('Form title');
+				const title = prompt(tr("Form title"));
 				if (!title) return;
-				const questions = prompt('Questions, separated by semicolons (e.g. Jersey size; T-shirt size)') ?? '';
+				const questions = prompt(tr("Questions, separated by semicolons (e.g. Jersey size; T-shirt size)")) ?? '';
 				body = { kind, title, fields: questions.split(';').map((q) => q.trim()).filter(Boolean).map((label) => ({ label, type: 'text', required: true })) };
 			}
 			await api.post(`/teams/${teamId}/forms`, body);

@@ -13,11 +13,11 @@
 		iso ? new Date(iso).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'TBD';
 	const rounds = (d: PublicDivision) => [...new Set(d.games.map((g) => g.round))].sort((a, b) => a - b);
 	const roundName = (d: PublicDivision, r: number) => {
-		if (d.format === 'round_robin') return `Week ${r}`;
+		if (d.format === 'round_robin') return tr("Week {0}", [r]);
 		const last = Math.max(...d.games.map((g) => g.round));
-		return r === last ? 'Final' : r === last - 1 ? 'Semifinals' : r === last - 2 ? 'Quarterfinals' : `Round ${r}`;
+		return r === last ? tr("Final") : r === last - 1 ? tr("Semifinals") : r === last - 2 ? tr("Quarterfinals") : tr("Round {0}", [r]);
 	};
-	const gender = (g: string) => ({ coed: 'Coed', girls: 'Girls', boys: 'Boys', women: 'Women', men: 'Men', open: 'Open' })[g] ?? g;
+	const gender = (g: string) => ({ coed: tr("Coed"), girls: tr("Girls"), boys: tr("Boys"), women: tr("Women"), men: tr("Men"), open: tr("Open") })[g] ?? g;
 </script>
 
 <svelte:head>

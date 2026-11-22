@@ -6,13 +6,14 @@
  * can cut clips to download, and post them to their profile for their family
  * or the public.
  */
+import { t as tt } from './locale.ts';
 import { tl } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { canManageSchedule, isGuardian, myPlayerIds, teamAccess, userTier } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
-import { displayTitle, eventRow, guestAccess } from './events.ts';
+import { displayTitle, eventRow, guestAccess, titleText } from './events.ts';
 import * as media from './media.ts';
 import type { Clip, GameVideo, MarkerKind, Profile, ProfilePost, Stream, StreamMarker } from '../types.ts';
 
@@ -62,9 +63,9 @@ async function eventFor(user: SessionUser, eventId: string) {
 /** Within an hour of the start or the end, and the event is on. */
 function liveWindow(e: { starts_at: string; ends_at: string; status: string }) {
 	const t = Date.now();
-	if (e.status === 'cancelled') return 'This event is cancelled.';
-	if (t < Date.parse(e.starts_at) - HOUR) return 'You can go live from an hour before the start.';
-	if (t > Date.parse(e.ends_at) + HOUR) return 'Going live closes an hour after the end.';
+	if (e.status === 'cancelled') return tt('This event is cancelled.');
+	if (t < Date.parse(e.starts_at) - HOUR) return tt('You can go live from an hour before the start.');
+	if (t > Date.parse(e.ends_at) + HOUR) return tt('Going live closes an hour after the end.');
 	return null;
 }
 
@@ -153,7 +154,7 @@ export async function gameVideo(user: SessionUser, eventId: string): Promise<Gam
 		startsAt: e.starts_at,
 		endsAt: e.ends_at,
 		canGoLive: allowed && !windowReason && !!mode,
-		goLiveReason: !allowed ? 'Parents and coaches on the team can go live.' : windowReason ?? (mode ? null : media.mediaUnavailableReason()),
+		goLiveReason: !allowed ? tt('Parents and coaches on the team can go live.') : windowReason ?? (mode ? null : media.mediaUnavailableReason()),
 		canTag: await canManageSchedule(user, e.team_id),
 		streamingAvailable: !!mode,
 		provider: mode,
@@ -189,7 +190,7 @@ export async function startStream(user: SessionUser, eventId: string, input: { t
 		now(),
 		now()
 	);
-	await notify(await teamAudience(e.team_id), { kind: 'live', title: tl("{0} is live", [e.team_name]), body: tl("{0} is streaming {1}. Tap to watch.", [user.name, displayTitle(e, [])]), eventId }, { except: user.id });
+	await notify(await teamAudience(e.team_id), { kind: 'live', title: tl("{0} is live", [e.team_name]), body: tl("{0} is streaming {1}. Tap to watch.", [user.name, titleText(e, [])]), eventId }, { except: user.id });
 	return getStream(user, sid);
 }
 
@@ -248,7 +249,7 @@ export async function processStreams() {
 				s.id
 			);
 			await media.cleanupLive(s.provider, s.provider_ref ?? s.id).catch(() => {});
-			await notify(await teamAudience(e.team_id), { kind: 'video_ready', title: tl("Game video is ready"), body: tl("{0}: watch, mark moments and make clips.", [displayTitle(e, [])]), eventId: e.id });
+			await notify(await teamAudience(e.team_id), { kind: 'video_ready', title: tl("Game video is ready"), body: tl("{0}: watch, mark moments and make clips.", [titleText(e, [])]), eventId: e.id });
 		} catch (err) {
 			console.error('processStreams', s.id, err);
 		}

@@ -6,7 +6,7 @@ enum ScheduleFilter: Hashable {
 
 /// Where the game is: home, away, or far enough to travel for (a trip, or over three hours' drive).
 enum WhereFilter: String, CaseIterable { case any, home, away, travel
-    var label: String { tr(self == .any ? tr("Anywhere") : rawValue.capitalized) }
+    var label: String { self == .any ? tr("Anywhere") : tr(rawValue.capitalized) }
 }
 
 struct ScheduleView: View {
@@ -67,16 +67,17 @@ private struct PersonalSchedule: View {
     var body: some View {
         NavigationStack(path: $path) {
             List {
+                // In the header, not in rows: iOS clips rows to the section's rounded card,
+                // which cut off the tally's and the chips' edges.
                 Section {
-                    if loaded && !events.isEmpty {
-                        tally
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
+                    if error != nil { ErrorBanner(message: error).listRowBackground(Color.clear) }
+                } header: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if loaded && !events.isEmpty { tally }
+                        filterBar
                     }
-                    filterBar
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                    ErrorBanner(message: error).listRowBackground(Color.clear)
+                    .textCase(nil)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
                 }
                 .listRowSeparator(.hidden)
                 ForEach(days, id: \.0) { day, items in
@@ -107,7 +108,7 @@ private struct PersonalSchedule: View {
                     }
                 }
             }
-            .navigationTitle(model.household.map { "\($0.name.replacingOccurrences(of: " family", with: "")) family" } ?? tr("Schedule"))
+            .navigationTitle(model.household.map { familyName($0.name.hasSuffix(" family") ? $0.name : "\($0.name) family") } ?? tr("Schedule"))
             .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
             .onChange(of: model.pendingEventId, initial: true) { _, id in
                 guard let id else { return }
@@ -178,7 +179,9 @@ private struct PersonalSchedule: View {
                 chip(tr("My days"), symbol: "car.fill", selected: filter == .mine) { filter = .mine }
             }
             .padding(.vertical, 4)
+            .padding(.horizontal, 2)
         }
+        .scrollClipDisabled()
     }
 
     private var whereBar: some View {
@@ -191,7 +194,9 @@ private struct PersonalSchedule: View {
                         }
                     }
                     .padding(.vertical, 2)
+                    .padding(.horizontal, 2)
                 }
+                .scrollClipDisabled()
                 if place == .travel && model.roles?.homeAddress == nil && !events.contains(where: { $0.driveMinutes != nil }) {
                     Text(tr("Add your home address in Settings to spot games over 3 hours away."))
                         .font(.barlow(.caption)).foregroundStyle(.secondary)
@@ -256,7 +261,7 @@ struct EventRow: View {
                     .foregroundStyle(event.isCancelled ? .secondary : .primary)
                 if !period.isEmpty { Kicker(period, size: 13) }
                 if let arrive = event.arriveAt {
-                    Text(tr("Arrive {0}", arrive.formatted(date: .omitted, time: .shortened))).font(.barlow(.caption2)).foregroundStyle(.tertiary).padding(.top, 4)
+                    Text(tr("Arrive {0}", arrive.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))).font(.barlow(.caption2)).foregroundStyle(.tertiary).padding(.top, 4)
                 }
             }
             .frame(width: 68, alignment: .leading)
@@ -273,7 +278,7 @@ struct EventRow: View {
                         if !event.conflicts.isEmpty { badge(tr("Overlaps {0}", event.conflicts.count), Theme.maybe, symbol: "exclamationmark.triangle.fill") }
                     }
                 }
-                Text(event.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: ""))
+                Text(event.displayTitle.replacingOccurrences(of: tr("CANCELLED") + ": ", with: ""))
                     .font(.barlow(.subheadline, .semibold))
                     .strikethrough(event.isCancelled)
                     .foregroundStyle(event.isCancelled ? .secondary : .primary)
@@ -303,7 +308,7 @@ struct EventRow: View {
 
     /// "10:00" and "AM" apart, so the time can be big and the period small.
     private var timeParts: (String, String) {
-        let full = event.startsAt.formatted(date: .omitted, time: .shortened)
+        let full = event.startsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))
         let parts = full.split(whereSeparator: { $0 == " " || $0 == "\u{202F}" || $0 == "\u{00A0}" })
         if parts.count > 1, let last = parts.last, !last.contains(where: \.isNumber) {
             return (parts.dropLast().joined(separator: " "), String(last))
@@ -378,10 +383,10 @@ struct DayHeader: View {
         let cal = Calendar.current
         let rel: String? = cal.isDateInToday(day) ? tr("Today") : cal.isDateInTomorrow(day) ? tr("Tomorrow") : nil
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text((rel ?? day.formatted(.dateTime.weekday(.wide))).uppercased())
+            Text((rel ?? day.formatted(.dateTime.locale(L10n.locale).weekday(.wide))).uppercased())
                 .font(Theme.display(24))
-                .foregroundStyle(rel == "Today" ? Theme.cone : .primary)
-            Text((rel != nil ? day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()) : day.formatted(.dateTime.month(.abbreviated).day())).uppercased())
+                .foregroundStyle(cal.isDateInToday(day) ? Theme.cone : .primary)
+            Text((rel != nil ? day.formatted(.dateTime.locale(L10n.locale).weekday(.wide).month(.abbreviated).day()) : day.formatted(.dateTime.locale(L10n.locale).month(.abbreviated).day())).uppercased())
                 .font(Theme.display(16)).tracking(0.6)
                 .foregroundStyle(.secondary)
             Rectangle().fill(Theme.rule).frame(height: 1.5).alignmentGuide(.firstTextBaseline) { d in d[.bottom] + 6 }

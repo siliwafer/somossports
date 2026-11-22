@@ -31,7 +31,7 @@
 	}
 	const GENDER = { coed: 'Coed', girls: 'Girls', boys: 'Boys', women: 'Women', men: 'Men', open: 'Open' } as Record<string, string>;
 	const rounds = (d: Division) => [...new Set(d.matches.map((m) => m.round))].map((r) => ({ round: r, matches: d.matches.filter((m) => m.round === r) }));
-	const label = (m: Match, side: 'home' | 'away') => m[side].name ?? (m.status === 'final' && !m[side].teamId ? 'Bye' : 'TBD');
+	const label = (m: Match, side: 'home' | 'away') => m[side].name ?? (m.status === 'final' && !m[side].teamId ? tr("Bye") : 'TBD');
 </script>
 
 <svelte:head><title>{tr("{0} · TeamLedger", [o.name])}</title></svelte:head>
@@ -103,9 +103,9 @@
 				{@const accepted = d.teams.filter((t) => t.status === 'accepted')}
 				<article class="card pad stack">
 					<div class="row between wrap" id={d.id}>
-						<h3>{d.name} <span class="small muted">{tr("{0}{1} · {2} · {3}{4} teams", [GENDER[d.gender], d.ageGroup ? ` · ${d.ageGroup}` : '', d.format === 'single_elim' ? 'Bracket' : 'Round robin', accepted.length, d.maxTeams ? `/${d.maxTeams}` : ''])}</span></h3>
+						<h3>{d.name} <span class="small muted">{tr("{0}{1} · {2} · {3}{4} teams", [tr(GENDER[d.gender] ?? d.gender), d.ageGroup ? ` · ${d.ageGroup}` : '', d.format === 'single_elim' ? tr("Bracket") : tr("Round robin"), accepted.length, d.maxTeams ? `/${d.maxTeams}` : ''])}</span></h3>
 						{#if l.canManage && !d.scheduled && accepted.length >= 2}
-							<button class="small primary" onclick={() => (scheduling = { divisionId: d.id, firstGameAt: '', gameMinutes: 60, daysBetweenRounds: 7, locationName: '', address: '' })}>{tr("Make the {0}", [d.format === 'single_elim' ? 'bracket' : 'schedule'])}</button>
+							<button class="small primary" onclick={() => (scheduling = { divisionId: d.id, firstGameAt: '', gameMinutes: 60, daysBetweenRounds: 7, locationName: '', address: '' })}>{(d.format === 'single_elim' ? tr("Make the bracket") : tr("Make the schedule"))}</button>
 						{/if}
 					</div>
 					<DivisionTools {d} manage={l.canManage} admin={o.isAdmin} />
@@ -140,7 +140,7 @@
 								<label class="field">{tr("Venue")} <input bind:value={scheduling.locationName} placeholder={tr("Recreation Center Gym")} /></label>
 								<label class="field">{tr("Address")} <input bind:value={scheduling.address} /></label>
 							</div>
-							<p class="small muted">{tr("Games go on each team's schedule and families are notified. {0}", [d.format === 'single_elim' ? 'Top seeds get byes when the count isn’t a power of two; winners move on automatically.' : 'Everyone plays everyone once.'])}</p>
+							<p class="small muted">{(d.format === 'single_elim' ? tr("Games go on each team's schedule and families are notified. Top seeds get byes when the count isn’t a power of two; winners move on automatically.") : tr("Games go on each team's schedule and families are notified. Everyone plays everyone once."))}</p>
 							<div class="row"><button class="primary small">{tr("Make it")}</button><button type="button" class="small ghost" onclick={() => (scheduling = null)}>{tr("Cancel")}</button></div>
 						</form>
 					{/if}

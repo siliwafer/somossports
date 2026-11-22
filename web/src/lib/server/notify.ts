@@ -1,5 +1,6 @@
 import { all, run, now, id, inList } from './db.ts';
-import { localeOf, textIn, type Msg } from './locale.ts';
+import { localeOf, textIn, t, requestLocale, type Msg } from './locale.ts';
+import { LOCALES } from '../i18n/core.ts';
 
 export type NotificationKind =
 	| 'event_created'
@@ -64,20 +65,24 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 	// Cancellations and weather always go out: families must not miss them.
 	const recipients = notice.kind === 'event_cancelled' || notice.kind === 'weather' ? unique : wanting;
 	const ts = now();
+	const translated = typeof notice.title !== 'string' || typeof notice.body !== 'string';
+	// Every language, so the feed can follow a reader who switches later.
+	const texts = translated ? JSON.stringify(Object.fromEntries(LOCALES.map((l) => [l.id, [textIn(notice.title, l.id), textIn(notice.body, l.id)]]))) : null;
 	for (const userId of recipients) {
-		const locale = typeof notice.title === 'string' && typeof notice.body === 'string' ? 'en' : await localeOf(userId);
+		const locale = translated ? await localeOf(userId) : 'en';
 		const title = textIn(notice.title, locale);
 		const body = textIn(notice.body, locale);
 		// Chat messages are not stored in the notification feed (the chat list shows unread counts).
 		if (notice.kind !== 'chat') {
 			await run(
-				`INSERT INTO notifications (id, user_id, kind, title, body, event_id, channel_id, created_at)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+				`INSERT INTO notifications (id, user_id, kind, title, body, texts, event_id, channel_id, created_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				id('ntf'),
 				userId,
 				notice.kind,
 				title,
 				body,
+				texts,
 				notice.eventId ?? null,
 				notice.channelId ?? null,
 				ts
@@ -103,4 +108,14 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 			);
 		}
 	}
+}
+
+/** A stored notice in the language of this request: its saved translation, or the catalog for older rows. */
+export function noticeText(n: { title: string; body: string; texts?: string | null }): { title: string; body: string } {
+	const locale = requestLocale();
+	if (n.texts) {
+		const pair = (JSON.parse(n.texts) as Record<string, [string, string]>)[locale];
+		if (pair) return { title: pair[0], body: pair[1] };
+	}
+	return { title: t(n.title), body: t(n.body) };
 }

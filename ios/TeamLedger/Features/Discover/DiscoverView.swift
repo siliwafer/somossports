@@ -135,7 +135,7 @@ private struct Filters: View {
                         Text(tr("Boys (and coed)")).tag(TeamGender?.some(.boys))
                     }
                 } label: {
-                    MenuPill(title: gender.map { "\($0.label) & coed" } ?? tr("Anyone"), on: gender != nil)
+                    MenuPill(title: gender.map { tr("{0} & coed", $0.label) } ?? tr("Anyone"), on: gender != nil)
                 }
                 if level != nil || gender != nil || sport != nil {
                     Button(tr("Clear")) { level = nil; gender = nil; sport = nil }
@@ -199,7 +199,7 @@ private struct Standing {
         let on = players.filter { t.myPlayerIds.contains($0.id) }
         let asked = players.filter { t.pending($0.id) }
         if !on.isEmpty {
-            text = on.map(\.firstName).joined(separator: " & ") + (on.count == 1 ? " plays here" : " play here"); color = Theme.pitch
+            text = tr(on.count == 1 ? "{0} plays here" : "{0} play here", on.map(\.firstName).joined(separator: " & ")); color = Theme.pitch
         } else if !asked.isEmpty {
             text = tr("Asked for ") + asked.map(\.firstName).joined(separator: " & "); color = Theme.cone
         } else if !t.recruiting {
@@ -445,9 +445,9 @@ private struct OpenSubRow: View {
     var body: some View {
         let r = request
         VStack(alignment: .leading, spacing: 4) {
-            Kicker([Sport.of(r.sport).label, r.ageGroup, r.gender?.capitalized, "\(r.spots - r.filled) spot\(r.spots - r.filled == 1 ? "" : "s")", r.position].compactMap { $0 }.joined(separator: " · "), color: Theme.cone, size: 11)
+            Kicker([Sport.of(r.sport).label, r.ageGroup, r.gender.map(trv), trn(r.spots - r.filled, "1 spot", "{0} spots"), r.position].compactMap { $0 }.joined(separator: " · "), color: Theme.cone, size: 11)
             Text(r.teamName).font(Theme.display(19, relativeTo: .headline))
-            Text("\(r.startsAt.formatted(.dateTime.weekday().month().day().hour().minute())) · \([r.locationName, r.city].compactMap { $0 }.joined(separator: ", "))")
+            Text("\(r.startsAt.formatted(.dateTime.locale(L10n.locale).weekday().month().day().hour().minute())) · \([r.locationName, r.city].compactMap { $0 }.joined(separator: ", "))")
                 .font(.barlow(.caption)).foregroundStyle(.secondary)
             if let n = r.note { Text(n).font(.barlow(.callout)) }
             ForEach(r.offers.filter { $0.status != "withdrawn" }) { o in

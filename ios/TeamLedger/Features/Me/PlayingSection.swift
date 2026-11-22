@@ -40,7 +40,7 @@ struct PlayingSection: View {
             ForEach(signups) { f in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(f.leagueName) · \(f.divisionName)").font(.barlow(.body, .semibold))
-                    Text("\(f.orgName) · \(f.playerName) · \(f.status == "placed" ? "on \(f.teamName ?? "a team")" : "waiting for a team")").font(.barlow(.caption)).foregroundStyle(.secondary)
+                    Text("\(f.orgName) · \(f.playerName) · \(f.status == "placed" ? tr("on {0}", f.teamName ?? tr("a team")) : tr("waiting for a team"))").font(.barlow(.caption)).foregroundStyle(.secondary)
                 }
                 .swipeActions { if f.status == "waiting" { Button(tr("Withdraw"), role: .destructive) { withdraw(f) } } }
             }

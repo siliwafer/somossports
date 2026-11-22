@@ -92,7 +92,7 @@
 			<div class="grow">
 				<b>{l.recipientName}</b>{#if l.recipientOrg}<span class="muted small"> · {l.recipientOrg}</span>{/if}
 				<div class="small" class:muted={!l.views}>
-					{#if !l.active}{tr("Turned off")}{:else if l.views}{tr("Opened {0} time{1} · last {2}", [l.views, l.views === 1 ? '' : 's', ago(l.lastViewedAt!)])}{:else}{tr("Not opened yet")}{/if}
+					{#if !l.active}{tr("Turned off")}{:else if l.views}{(l.views === 1 ? tr("Opened once · last {0}", [ago(l.lastViewedAt!)]) : tr("Opened {0} times · last {1}", [l.views, ago(l.lastViewedAt!)]))}{:else}{tr("Not opened yet")}{/if}
 				</div>
 			</div>
 			{#if l.active}

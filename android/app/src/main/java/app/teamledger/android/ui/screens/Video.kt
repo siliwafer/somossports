@@ -2,6 +2,9 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.trv
+import app.teamledger.android.ui.familyName
+
 import app.teamledger.android.ui.tr
 
 import android.Manifest
@@ -141,7 +144,7 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
             } else v.goLiveReason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
             if (v.streams.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                v.streams.forEach { s -> FilterChip(selected?.id == s.id, { selectedId = s.id; playOverride = null }, label = { Text("${if (s.status == "live") "● " else ""}${s.startedBy ?: "Stream"} ${timeOf(s.startedAt)}") }) }
+                v.streams.forEach { s -> FilterChip(selected?.id == s.id, { selectedId = s.id; playOverride = null }, label = { Text("${if (s.status == "live") "● " else ""}${s.startedBy ?: tr("Stream")} ${timeOf(s.startedAt)}") }) }
             }
             if (selected == null) {
                 if (!v.canGoLive) Text(tr("No one has streamed this game."), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -151,7 +154,7 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
             if (url != null) {
                 HlsPlayer(vm.absolute(url), seekTo, onTime = { now = it })
             } else Text(if (selected.status == "processing") tr("The recording is being processed. It'll be ready in a few minutes.") else tr("Waiting for video…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (selected.status == "live") tr("Live · {0}", selected.startedBy ?: "") else tr("Recorded by {0} · {1}", selected.startedBy ?: "a parent", fmt(selected.durationSeconds ?: 0.0)), style = MaterialTheme.typography.labelMedium)
+            Text(if (selected.status == "live") tr("Live · {0}", selected.startedBy ?: "") else tr("Recorded by {0} · {1}", selected.startedBy ?: tr("a parent"), fmt(selected.durationSeconds ?: 0.0)), style = MaterialTheme.typography.labelMedium)
             if (playOverride != null) TextButton(onClick = { playOverride = null }) { Text(tr("Back to full game")) }
 
             if (selected.status == "ready") {
@@ -166,7 +169,7 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(markKind == "moment", { markKind = "moment" }, label = { Text(tr("My family's moment")) })
-                    if (v.canTag) listOf("score", "save", "penalty", "foul", "substitution", "highlight", "note").forEach { k -> FilterChip(markKind == k, { markKind = k }, label = { Text(k.replaceFirstChar(Char::uppercase)) }) }
+                    if (v.canTag) listOf("score", "save", "penalty", "foul", "substitution", "highlight", "note").forEach { k -> FilterChip(markKind == k, { markKind = k }, label = { Text(trv(k)) }) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     v.players.filter { v.canTag || it.mine }.forEach { p -> FilterChip(markPlayer == p.id, { markPlayer = if (markPlayer == p.id) null else p.id }, label = { Text(p.firstName) }) }
@@ -178,7 +181,7 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
                 Text(tr("Coaches tag the game for everyone. Your family's moments are only for your family."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
                 SectionLabel(tr("Clips · {0}", selected.clips.size))
-                if (selected.playbackUrl != null) Button(onClick = { playOverride = null; editing = true }) { Text("✂  Make a clip") }
+                if (selected.playbackUrl != null) Button(onClick = { playOverride = null; editing = true }) { Text("✂  " + tr("Make a clip")) }
                 if (editing && selected.playbackUrl != null) {
                     ClipEditor(
                         url = vm.absolute(selected.playbackUrl),
@@ -211,8 +214,8 @@ fun ClipItem(c: Clip, onPlay: () -> Unit, onSave: () -> Unit, onPost: (() -> Uni
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(c.title ?: tr("Clip"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text("${fmt(c.startSeconds)}–${fmt(c.endSeconds)}", style = MaterialTheme.typography.labelSmall)
-            if (c.status == "pending") Text("  Cutting…", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
-            if (c.status == "failed") Text("  Failed", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+            if (c.status == "pending") Text("  " + tr("Cutting…"), color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
+            if (c.status == "failed") Text("  " + tr("Failed"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
         }
         if (c.status == "ready") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(onClick = onPlay) { Text(tr("Play")) }
@@ -336,12 +339,12 @@ fun ProfileScreen(vm: AppViewModel, userId: String, onBack: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(error)
             val p = profile ?: return@Column
-            Text(listOfNotNull(p.householdName, if (p.isRef) tr("Referee") else null).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(listOfNotNull(p.householdName?.let(::familyName), if (p.isRef) tr("Referee") else null).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
             playing?.let { HlsPlayer(vm.absolute(it)) }
             p.posts.forEach { post ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${post.eventTitle} · ${ago(post.createdAt)} · ${if (post.visibility == "public") "Public" else "Family"}", style = MaterialTheme.typography.labelSmall)
+                        Text("${post.eventTitle} · ${ago(post.createdAt)} · ${if (post.visibility == "public") tr("Public") else tr("Family")}", style = MaterialTheme.typography.labelSmall)
                         post.caption?.let { Text(it) }
                         ClipItem(post.clip, onPlay = { playing = post.clip.playbackUrl }, onSave = { vm.downloadClip(ctx, post.clip) }, onPost = null)
                         if (post.mine) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

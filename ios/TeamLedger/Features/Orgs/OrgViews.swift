@@ -15,7 +15,7 @@ struct OrgsView: View {
                     NavigationLink { OrgDetailView(orgId: o.id).paper() } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(o.name).font(.barlow(.body, .semibold))
-                            Text([o.city, "\(o.leagueCount) league\(o.leagueCount == 1 ? "" : "s")", o.roles.isEmpty ? tr("Your team plays here") : o.roles.joined(separator: ", ")].compactMap { $0 }.joined(separator: " · "))
+                            Text([o.city, trn(o.leagueCount, "1 league", "{0} leagues"), o.roles.isEmpty ? tr("Your team plays here") : o.roles.map(trv).joined(separator: ", ")].compactMap { $0 }.joined(separator: " · "))
                                 .font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
                     }
@@ -178,16 +178,16 @@ struct OrgDetailView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(d.name).font(Theme.display(20, relativeTo: .title3))
-                Text("\(genders[d.gender] ?? d.gender)\(d.ageGroup.map { " · \($0)" } ?? "") · \(d.format == "single_elim" ? "Bracket" : "Round robin") · \(accepted.count)\(d.maxTeams.map { "/\($0)" } ?? "")")
+                Text("\(genders[d.gender] ?? d.gender)\(d.ageGroup.map { " · \($0)" } ?? "") · \(d.format == "single_elim" ? tr("Bracket") : tr("Round robin")) · \(accepted.count)\(d.maxTeams.map { "/\($0)" } ?? "")")
                     .font(.barlow(.caption)).foregroundStyle(.secondary)
             }
             HStack {
-                Text("\(d.feeCents.map { "\(money($0)) a team" } ?? "No fee") · \(ageWindow(d))").font(.barlow(.caption)).foregroundStyle(.secondary)
+                Text("\(d.feeCents.map { tr("{0} a team", money($0)) } ?? tr("No fee")) · \(ageWindow(d))").font(.barlow(.caption)).foregroundStyle(.secondary)
                 Spacer()
                 if l.canManage { Button(tr("Fee and ages")) { rulesFor = d }.font(.barlow(.caption, .bold)).buttonStyle(.borderless) }
             }
             if l.canManage, let n = d.freeAgents, n > 0 {
-                Button(tr("{0} player{1} looking for a team", n, n == 1 ? "" : "s"), systemImage: "person.badge.plus") { agentsFor = d }
+                Button(trn(n, "1 player looking for a team", "{0} players looking for a team"), systemImage: "person.badge.plus") { agentsFor = d }
                     .font(.barlow(.caption, .bold)).buttonStyle(.bordered)
             }
             if let table = d.standings, table.contains(where: { $0.played > 0 }) {
@@ -255,8 +255,8 @@ struct OrgDetailView: View {
                     Text(side.score.map(String.init) ?? "").font(.barlow(.caption, .bold))
                 }
             }
-            if let s = m.startsAt, m.bothKnown { Text(s.formatted(.dateTime.month().day().hour().minute())).font(.barlow(.caption2)).foregroundStyle(.secondary) }
-            if !m.refs.isEmpty { Label(m.refs.map { $0.name + ($0.status == "requested" ? " (asked)" : "") }.joined(separator: ", "), systemImage: "figure.run").font(.barlow(.caption2)) }
+            if let s = m.startsAt, m.bothKnown { Text(s.formatted(.dateTime.locale(L10n.locale).month().day().hour().minute())).font(.barlow(.caption2)).foregroundStyle(.secondary) }
+            if !m.refs.isEmpty { Label(m.refs.map { $0.name + ($0.status == "requested" ? tr(" (asked)") : "") }.joined(separator: ", "), systemImage: "figure.run").font(.barlow(.caption2)) }
             if m.bothKnown && (l.canManage || org?.roles.contains("ref_coordinator") == true) {
                 HStack {
                     if l.canManage { Button(tr("Score")) { scoring = m } }
@@ -496,7 +496,7 @@ private struct FreeAgentsSheet: View {
                         Text("\(f.playerName) · \(f.age)").font(.barlow(.body, .semibold))
                         Text([f.positions ?? tr("Any position"), f.note].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.caption)).foregroundStyle(.secondary)
                         if f.status == "placed" {
-                            Kicker(tr("On {0}", f.teamName ?? "a team"), color: Theme.going, size: 11)
+                            Kicker(tr("On {0}", f.teamName ?? tr("a team")), color: Theme.going, size: 11)
                         } else {
                             Menu(tr("Place on a team")) {
                                 ForEach(division.teams.filter { $0.status == "accepted" }) { t in

@@ -2,6 +2,10 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.trv
+import app.teamledger.android.ui.trn
+import app.teamledger.android.ui.L10n
+
 import app.teamledger.android.ui.tr
 
 import android.Manifest
@@ -86,7 +90,7 @@ fun TodayScreen(
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { today?.let { driveTimes(it.events) } }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(DateTimeFormatter.ofPattern("EEEE, MMMM d").format(LocalDate.now()), fontWeight = FontWeight.Bold) }, actions = { OrgModeMenu(vm) })
+        TopAppBar(title = { Text(DateTimeFormatter.ofPattern(if (L10n.language == "zh") "M月d日 EEEE" else if (L10n.language == "es") "EEEE, d 'de' MMMM" else "EEEE, MMMM d", L10n.locale).format(LocalDate.now()), fontWeight = FontWeight.Bold) }, actions = { OrgModeMenu(vm) })
         LazyColumn(Modifier.fillMaxSize()) {
             item { ErrorText(error) }
             val t = today ?: return@LazyColumn
@@ -107,7 +111,7 @@ fun TodayScreen(
                 items(t.liveNow, key = { it.streamId }) { s ->
                     TodayCard(hex(s.teamColor), Modifier.clickable { onVideo(s.eventId) }) {
                         Text(s.title, fontWeight = FontWeight.SemiBold)
-                        Text("${s.startedBy ?: "Someone"} is streaming · since ${timeOf(s.startedAt)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFFE11D48))
+                        Text(tr("{0} is streaming · since {1}", s.startedBy ?: tr("Someone"), timeOf(s.startedAt)), style = MaterialTheme.typography.bodySmall, color = Color(0xFFE11D48))
                     }
                 }
             }
@@ -135,21 +139,21 @@ fun TodayScreen(
             if (events.isEmpty()) item { Text(tr("Nothing on today. Enjoy the day off."), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else if (events.any { it.status == "scheduled" && Instant.parse(it.startsAt).isAfter(Instant.now()) }) item {
                 TextButton(onClick = { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, enabled = !locating, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text(if (locating) tr("Checking the drive…") else "🚗  When to leave")
+                    Text(if (locating) tr("Checking the drive…") else "🚗  " + tr("When to leave"))
                 }
             }
             if (t.refGames.isNotEmpty()) {
                 item { SectionLabel(tr("You're reffing")) }
                 items(t.refGames, key = { it.assignmentId }) { g ->
                     TodayCard(MaterialTheme.colorScheme.secondary, Modifier.clickable(onClick = onRefs)) {
-                        Text("${Sport.of(g.sport).label} · ${g.role}${if (g.status == "requested") " · needs your answer" else ""}".uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.secondary)
+                        Text(listOfNotNull(Sport.of(g.sport).label, trv(g.role), if (g.status == "requested") tr("needs your answer") else null).joinToString(" · ").uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.secondary)
                         Text(g.title, fontWeight = FontWeight.SemiBold)
                         Text("${timeOf(g.startsAt)} · ${g.locationName ?: ""}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
             if (t.openSubRequests > 0) item {
-                Text("${t.openSubRequests} team${if (t.openSubRequests == 1) " is" else "s are"} looking for subs this week ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
+                Text(trn(t.openSubRequests, "1 team is looking for subs this week", "{0} teams are looking for subs this week") + " ›", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.fillMaxWidth().clickable(onClick = onSubs).padding(16.dp))
             }
         }
@@ -160,7 +164,7 @@ fun TodayScreen(
 private fun NeedCard(n: NeedsAnswer, answered: String?, onRsvp: (String) -> Unit, onPay: () -> Unit, onOpen: () -> Unit) {
     TodayCard(n.color?.let { hex(it) } ?: MaterialTheme.colorScheme.outlineVariant, Modifier) {
         Text(if (n.kind == "rsvp") n.detail else n.title, fontWeight = FontWeight.SemiBold)
-        val sub = if (n.kind == "rsvp") "${n.title} · ${n.startsAt?.let { dayTime(it) } ?: ""}" else n.detail + (n.startsAt?.let { " · ${if (n.kind == "payment") "due " else ""}${dayTime(it).substringBeforeLast(',')}" } ?: "")
+        val sub = if (n.kind == "rsvp") "${n.title} · ${n.startsAt?.let { dayTime(it) } ?: ""}" else n.detail + (n.startsAt?.let { " · " + dayTime(it).substringBeforeLast(',').let { d -> if (n.kind == "payment") tr("due {0}", d) else d } } ?: "")
         Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             when (n.kind) {
@@ -195,18 +199,18 @@ private fun TodayEventCard(e: TodayEvent, drive: DriveTime?, onClick: () -> Unit
     TodayCard(hex(e.players.firstOrNull()?.color ?: e.teamColor), Modifier.clickable(onClick = onClick)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text((if (e.type == "game") Sport.of(e.sport).game else e.type).uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.secondary)
-            if (happening) Text("HAPPENING NOW", style = kicker(12), color = MaterialTheme.colorScheme.primary)
-            if (e.asSub) Text("SUBBING", style = kicker(12), color = MaterialTheme.colorScheme.tertiary)
+            if (happening) Text(tr("Happening now").uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.primary)
+            if (e.asSub) Text(tr("Subbing").uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.tertiary)
             Text(timeOf(e.startsAt), fontWeight = FontWeight.Bold)
         }
         Text(e.displayTitle, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         Text(e.locationName ?: tr("Location TBD"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         e.score?.let { s ->
-            Text("${if (s.isLive) "● Live" else "Final"} · ${s.us}–${s.them}${if (s.isLive) s.period?.let { " · $it" } ?: "" else ""}", fontWeight = FontWeight.Bold, color = if (s.isLive) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurface)
+            Text("${if (s.isLive) tr("● Live") else tr("Final")} · ${s.us}–${s.them}${if (s.isLive) s.period?.let { " · " + tr(it) } ?: "" else ""}", fontWeight = FontWeight.Bold, color = if (s.isLive) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurface)
         }
         drive?.let { d ->
             val leave = Instant.parse(d.leaveAt)
-            Text("🚗 ${if (!leave.isAfter(now)) "Leave now" else "Leave by ${timeOf(d.leaveAt)}"} · ${d.minutes} min${if (d.source == "traffic") " with traffic" else ""}${if (d.from == "home") " from home" else ""}",
+            Text("🚗 ${if (!leave.isAfter(now)) tr("Leave now") else tr("Leave by {0}", timeOf(d.leaveAt))} · ${tr(if (d.source == "traffic") "{0} min with traffic" else "{0} min", d.minutes)}${if (d.from == "home") tr(" from home") else ""}",
                 fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium,
                 color = if (leave.epochSecond - now.epochSecond < 900) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary)
         }

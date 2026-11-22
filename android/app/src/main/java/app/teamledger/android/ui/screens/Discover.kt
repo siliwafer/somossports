@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.trv
+
 import app.teamledger.android.ui.tr
 
 import androidx.compose.foundation.background
@@ -68,13 +70,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.net.URLEncoder
 
-private fun levelLabel(id: String) = LEVELS.firstOrNull { it.first == id }?.second ?: id.replaceFirstChar(Char::uppercase)
-private fun facts(t: DiscoverTeam) = listOfNotNull(levelLabel(t.level), t.ageGroup, t.gender?.replaceFirstChar(Char::uppercase)).joinToString(" · ")
+private fun levelLabel(id: String) = LEVELS.firstOrNull { it.first == id }?.second ?: trv(id)
+private fun facts(t: DiscoverTeam) = listOfNotNull(levelLabel(t.level), t.ageGroup, t.gender?.let(::trv)).joinToString(" · ")
 
 /** Where your family stands with a team, or null when it's simply open. */
 private fun standing(t: DiscoverTeam, kids: List<Player>): Pair<String, Boolean>? {
     val on = kids.filter { it.id in t.myPlayerIds }.map { it.firstName }
-    if (on.isNotEmpty()) return "${on.joinToString(" & ")} ${if (on.size == 1) "plays" else "play"} here" to true
+    if (on.isNotEmpty()) return tr(if (on.size == 1) "{0} plays here" else "{0} play here", on.joinToString(" & ")) to true
     val asked = kids.filter { t.pending(it.id) }.map { it.firstName }
     if (asked.isNotEmpty()) return tr("Asked for {0}", asked.joinToString(" & ")) to false
     return if (!t.recruiting) tr("Full for now") to false else null

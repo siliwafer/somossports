@@ -73,13 +73,14 @@ private data class TabItem(val route: String, val label: String, val icon: Image
 fun TeamLedgerRoot(initialInvite: String?) {
     TeamLedgerTheme {
         val vm: AppViewModel = viewModel()
-        when {
+        // A new language redraws everything.
+        androidx.compose.runtime.key(vm.languageVersion) { when {
             !vm.ready -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             !vm.signedIn -> LoginScreen(vm)
             // New accounts first say what brought them here.
             vm.roles?.onboarded == false -> WelcomeScreen(vm) { r -> if (r != null) vm.roles = r }
             else -> MainNav(vm, initialInvite)
-        }
+        } }
     }
 }
 
@@ -112,7 +113,7 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
         add(TabItem("schedule", tr("Schedule"), Icons.Filled.DateRange))
         if (vm.user?.canMessage == true) add(TabItem("chat", tr("Chat"), Icons.Filled.Email))
         // Teams, family, calendar sync and settings live under Me.
-        add(TabItem("me", "Me", Icons.Filled.Person))
+        add(TabItem("me", tr("Me"), Icons.Filled.Person))
     }
 
     Scaffold(

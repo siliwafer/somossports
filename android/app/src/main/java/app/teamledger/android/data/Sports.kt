@@ -5,7 +5,7 @@ import app.teamledger.android.ui.tr
 /** Every sport TeamLedger knows by name; the same list as web/src/lib/sports.ts. */
 data class Sport(val id: String, val label: String, val emoji: String, val game: String, val solo: Boolean) {
     companion object {
-        val all by lazy { listOf(
+        private val raw = listOf(
         Sport("soccer", "Soccer", "⚽", "Game", false),
         Sport("basketball", "Basketball", "🏀", "Game", false),
         Sport("baseball", "Baseball", "⚾", "Game", false),
@@ -45,21 +45,23 @@ data class Sport(val id: String, val label: String, val emoji: String, val game:
         Sport("equestrian", "Equestrian", "🏇", "Show", true),
         Sport("bowling", "Bowling", "🎳", "Match", false),
         Sport("esports", "Esports", "🎮", "Match", false),
-        ).map { it.copy(label = tr(it.label), game = tr(it.game)) } }
-        private val byId = all.associateBy { it.id }
+        )
+        /** In the app's current language. */
+        val all: List<Sport> get() = raw.map { it.copy(label = tr(it.label), game = tr(it.game)) }
+        private val byId = raw.associateBy { it.id }
 
         /** The catalogue entry, or a generic one for a sport typed by hand. */
-        fun of(id: String): Sport = byId[id]
-            ?: Sport(id, id.replaceFirstChar(Char::uppercase).replace('-', ' ').ifBlank { tr("Sport") }, "🏅", tr("Game"), false)
+        fun of(id: String): Sport = byId[id]?.let { it.copy(label = tr(it.label), game = tr(it.game)) }
+            ?: Sport(id, tr(id.replaceFirstChar(Char::uppercase).replace('-', ' ')).ifBlank { tr("Sport") }, "🏅", tr("Game"), false)
     }
 }
 
 /** Discover filters. */
-val LEVELS = listOf("rec" to tr("Rec"), "club" to tr("Club"), "school" to tr("School"), "adult" to tr("Adult"))
-val LEVEL_HINTS = mapOf(
+val LEVELS get() = listOf("rec" to tr("Rec"), "club" to tr("Club"), "school" to tr("School"), "adult" to tr("Adult"))
+val LEVEL_HINTS get() = mapOf(
     "rec" to tr("Community league: everyone plays, no tryouts"),
     "club" to tr("Competitive or travel, usually with tryouts"),
     "school" to tr("A school or after-school team"),
     "adult" to tr("Grown-ups league"),
 )
-val GENDERS = listOf("coed" to tr("Coed"), "girls" to tr("Girls"), "boys" to tr("Boys"))
+val GENDERS get() = listOf("coed" to tr("Coed"), "girls" to tr("Girls"), "boys" to tr("Boys"))

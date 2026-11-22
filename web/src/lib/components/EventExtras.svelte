@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '#lib/i18n/index.svelte.ts';
+	import { tr, trv } from '#lib/i18n/index.svelte.ts';
 	/** Game video link, subs and refs for an event page. Loads its own data. */
 	import { onMount } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -87,7 +87,7 @@
 		{#each subs as r (r.id)}
 			<div class="stack req">
 				<div class="row between wrap">
-					<span><span class="bold">{tr("{0}/{1} filled", [r.filled, r.spots])}</span>{r.position ? ` · ${r.position}` : ''} <span class="badge {r.status === 'open' ? 'warn' : 'ok'}">{r.status}</span></span>
+					<span><span class="bold">{tr("{0}/{1} filled", [r.filled, r.spots])}</span>{r.position ? ` · ${r.position}` : ''} <span class="badge {r.status === 'open' ? 'warn' : 'ok'}">{trv(r.status)}</span></span>
 					{#if ev.canManage && r.status !== 'cancelled'}<button class="small ghost" onclick={() => cancelReq(r.id)}>{tr("Stop looking")}</button>{/if}
 				</div>
 				{#if r.note}<p class="small muted">{r.note}</p>{/if}
@@ -98,7 +98,7 @@
 							<button class="small primary" onclick={() => decide(o.id, 'accept')}>{tr("Accept")}</button>
 							<button class="small" onclick={() => decide(o.id, 'decline')}>{tr("Decline")}</button>
 						{:else}
-							<span class="badge {o.status === 'accepted' ? 'ok' : ''}">{o.status}</span>
+							<span class="badge {o.status === 'accepted' ? 'ok' : ''}">{trv(o.status)}</span>
 						{/if}
 					</div>
 				{:else}
@@ -130,7 +130,7 @@
 			{#if ev.canManage && upcoming}<button class="small" onclick={openRefs}>{pickingRef ? tr("Close") : tr("Request a ref")}</button>{/if}
 		</div>
 		{#each refs as r (r.id)}
-			<div class="row"><span class="grow bold">{r.name}</span><span class="small muted">{r.role}</span><span class="badge {r.status === 'requested' ? 'warn' : 'ok'}">{r.status === 'requested' ? 'asked' : 'confirmed'}</span>{#if ev.canManage}<button class="small ghost" onclick={() => removeRef(r.id)}>×</button>{/if}</div>
+			<div class="row"><span class="grow bold">{r.name}</span><span class="small muted">{trv(r.role)}</span><span class="badge {r.status === 'requested' ? 'warn' : 'ok'}">{r.status === 'requested' ? tr('Asked') : tr('Confirmed')}</span>{#if ev.canManage}<button class="small ghost" onclick={() => removeRef(r.id)}>×</button>{/if}</div>
 		{:else}
 			<p class="small muted">{tr("No refs on this game yet.")}</p>
 		{/each}

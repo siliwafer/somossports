@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.trv
+
 import app.teamledger.android.ui.tr
 
 import android.content.Intent
@@ -95,7 +97,7 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
         }
         val e = event ?: run { ErrorText(error); return@Column }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(e.displayTitle.removePrefix("CANCELLED: "), style = MaterialTheme.typography.headlineMedium,
+            Text(e.displayTitle.removePrefix(tr("CANCELLED") + ": "), style = MaterialTheme.typography.headlineMedium,
                 textDecoration = if (e.isCancelled) TextDecoration.LineThrough else null)
             if (e.isCancelled) Text(tr("Cancelled") + (e.cancelReason?.let { " · $it" } ?: ""), color = Color(0xFFDC2626), fontWeight = FontWeight.SemiBold)
             Labeled(tr("When"), "${dateTimeOf(e.startsAt)} – ${timeOf(e.endsAt)}")
@@ -105,7 +107,7 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
                     ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(e.address ?: e.locationName))))
                 }) {
                     Labeled(tr("Where"), e.locationName ?: "")
-                    e.address?.let { Text("$it  ›  Open in Maps", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                    e.address?.let { Text("$it  ›  " + tr("Open in Maps"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                 }
             }
             e.notes?.let { Text(it, modifier = Modifier.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(3.dp)).padding(horizontal = 8.dp, vertical = 4.dp)) }
@@ -155,7 +157,7 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
                         if (attendance) {
                             val mark = { present: Boolean -> act { vm.api.send("PUT", "/events/$eventId/attendance", body("marks" to listOf(mapOf("playerId" to r.playerId, "present" to present)))) } }
                             TextButton(onClick = { mark(true) }) { Text(if (r.present == true) tr("Present ✓") else tr("Present")) }
-                            TextButton(onClick = { mark(false) }) { Text(if (r.present == false) "✗ Absent" else tr("Absent")) }
+                            TextButton(onClick = { mark(false) }) { Text(if (r.present == false) "✗ " + tr("Absent") else tr("Absent")) }
                         } else {
                             r.present?.let { Text(if (it) tr("Attended  ") else tr("Absent  "), color = if (it) Color(0xFF16A34A) else Color(0xFFDC2626)) }
                             Text(if (r.status == null) "—" else rsvpLabel(r.status), color = rsvpColor(r.status))
@@ -167,7 +169,7 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
             SectionLabel(tr("Rides"))
             e.rides.forEach { RideCard(vm, it, e) { updated -> event = updated } }
             if (e.rides.isEmpty()) Text(tr("No one has offered a ride yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (e.canDrive && !e.isCancelled && e.rides.none { it.isMine }) Button(onClick = { rideDialog = true }) { Text("🚗 I can drive") }
+            if (e.canDrive && !e.isCancelled && e.rides.none { it.isMine }) Button(onClick = { rideDialog = true }) { Text("🚗 " + tr("I can drive")) }
             Spacer(Modifier.padding(24.dp))
         }
 
@@ -223,7 +225,7 @@ private fun RideCard(vm: AppViewModel, ride: Ride, e: EventDetail, onUpdate: (Ev
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(ride.driverName, fontWeight = FontWeight.Bold)
-                Text(" · $dir · ${ride.seatsLeft} of ${ride.seats} free", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                Text(" · $dir · " + tr("{0} of {1} free", ride.seatsLeft, ride.seats), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                 if (ride.isMine) TextButton(onClick = { go { vm.api.send("DELETE", "/rides/${ride.id}") } }) { Text(tr("Can't drive")) }
             }
             ride.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
@@ -285,21 +287,21 @@ fun EventFormScreen(vm: AppViewModel, eventId: String?, onBack: () -> Unit) {
             val teamSport = vm.teams.firstOrNull { it.id == teamId }?.sport.orEmpty()
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 types.forEachIndexed { i, t ->
-                    SegmentedButton(type == t, { type = t }, SegmentedButtonDefaults.itemShape(i, types.size)) { Text(if (t == "game") app.teamledger.android.data.Sport.of(teamSport).game else t.replaceFirstChar(Char::uppercase)) }
+                    SegmentedButton(type == t, { type = t }, SegmentedButtonDefaults.itemShape(i, types.size)) { Text(if (t == "game") app.teamledger.android.data.Sport.of(teamSport).game else trv(t)) }
                 }
             }
             if (type == "game") {
                 OutlinedTextField(opponent, { opponent = it }, label = { Text(if (app.teamledger.android.data.Sport.of(teamSport).solo) tr("Opponent or meet name (optional)") else tr("Opponent")) }, modifier = Modifier.fillMaxWidth())
                 val ha = listOf("home", "away", "neutral")
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    ha.forEachIndexed { i, h -> SegmentedButton(homeAway == h, { homeAway = h }, SegmentedButtonDefaults.itemShape(i, ha.size)) { Text(h.replaceFirstChar(Char::uppercase)) } }
+                    ha.forEachIndexed { i, h -> SegmentedButton(homeAway == h, { homeAway = h }, SegmentedButtonDefaults.itemShape(i, ha.size)) { Text(trv(h)) } }
                 }
             } else {
                 OutlinedTextField(title, { title = it }, label = { Text(if (type == "expo") tr("Title, e.g. College ID Showcase") else tr("Title")) }, modifier = Modifier.fillMaxWidth())
                 if (type == "tournament") {
                     val ha = listOf("home", "away", "neutral")
                     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        ha.forEachIndexed { i, h -> SegmentedButton(homeAway == h, { homeAway = h }, SegmentedButtonDefaults.itemShape(i, ha.size)) { Text(h.replaceFirstChar(Char::uppercase)) } }
+                        ha.forEachIndexed { i, h -> SegmentedButton(homeAway == h, { homeAway = h }, SegmentedButtonDefaults.itemShape(i, ha.size)) { Text(trv(h)) } }
                     }
                 }
                 if (type == "expo" || type == "practice") Text(tr("On the schedule only: never in standings or brackets. Add the scouts coming once it's saved."),

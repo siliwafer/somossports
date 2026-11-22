@@ -81,9 +81,25 @@ final class AppModel {
         await registerPushIfNeeded()
     }
 
+    /// Bumped when the language changes, so every screen redraws in it.
+    var languageVersion = 0
+
+    /// Pick the app's language (nil follows the device). Saved to the account too, so
+    /// notifications and emails come in it.
+    func setLanguage(_ code: String?) {
+        L10n.chosen = code
+        languageVersion += 1
+        Task { try? await api.send("PUT", "/me/locale", body: ["locale": code.map { JSONValue.string($0) } ?? .null]) }
+    }
+
     func refreshMe() async throws {
         let me: MeResponse = try await api.get("/me")
         user = me.user
+        // A language chosen on the web (or another device) applies here too.
+        if let l = me.user.locale, L10n.chosen != l, ["en", "es", "zh"].contains(l) {
+            L10n.chosen = l
+            languageVersion += 1
+        }
         clubs = me.clubs
         async let teamsTask: [TeamSummary] = api.get("/teams")
         if me.user.householdId != nil {

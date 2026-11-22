@@ -35,9 +35,9 @@
 		const session = page.url.searchParams.get('session');
 		if (session) {
 			const r = await api.post<{ status: string | null }>('/payments/confirm', { sessionId: session }).catch(() => null);
-			notice = r?.status === 'paid' ? 'Payment received. Thank you!' : 'We’re confirming your payment with the bank. It’ll show as paid shortly.';
-		} else if (page.url.searchParams.get('paid')) notice = 'Paid. Thank you!';
-		else if (page.url.searchParams.get('cancelled')) notice = 'Payment cancelled. Nothing was charged.';
+			notice = r?.status === 'paid' ? tr("Payment received. Thank you!") : tr("We’re confirming your payment with the bank. It’ll show as paid shortly.");
+		} else if (page.url.searchParams.get('paid')) notice = tr("Paid. Thank you!");
+		else if (page.url.searchParams.get('cancelled')) notice = tr("Payment cancelled. Nothing was charged.");
 		await load();
 	});
 

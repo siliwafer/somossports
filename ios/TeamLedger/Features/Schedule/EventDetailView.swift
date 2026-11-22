@@ -45,20 +45,20 @@ struct EventDetailView: View {
                         Kicker(e.type.label(for: e.sport), color: e.type == .game || e.type == .tournament ? Theme.cone : .secondary)
                         Kicker(e.teamName)
                     }
-                    Text(e.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: ""))
+                    Text(e.displayTitle.replacingOccurrences(of: tr("CANCELLED") + ": ", with: ""))
                         .font(Theme.display(30, relativeTo: .title))
                         .strikethrough(e.isCancelled)
                     if e.isCancelled {
-                        Label(tr("Cancelled{0}", e.cancelReason.map { " · \($0)" } ?? ""), systemImage: "xmark.octagon.fill")
+                        Label(e.cancelReason.map { tr("Cancelled: {0}", $0) } ?? tr("Cancelled"), systemImage: "xmark.octagon.fill")
                             .foregroundStyle(Theme.out).font(.barlow(.subheadline, .semibold))
                     }
                 }
                 .padding(.vertical, 4)
                 LabeledContent(tr("When")) {
-                    Text("\(e.startsAt.formatted(.dateTime.weekday().month().day().hour().minute())) – \(e.endsAt.formatted(date: .omitted, time: .shortened))")
+                    Text("\(e.startsAt.formatted(.dateTime.locale(L10n.locale).weekday().month().day().hour().minute())) – \(e.endsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))")
                 }
                 if let arrive = e.arriveAt {
-                    LabeledContent(tr("Arrive by"), value: arrive.formatted(date: .omitted, time: .shortened))
+                    LabeledContent(tr("Arrive by"), value: arrive.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))
                 }
                 if e.locationName != nil || e.address != nil {
                     Button {

@@ -102,5 +102,5 @@
 	</div>
 	<label class="field">{tr("Notes for families")} <input bind:value={f.notes} placeholder={tr("White jersey, bring water")} /></label>
 	<div class="row"><button class="primary" disabled={busy}>{initial ? tr("Save changes") : tr("Add to schedule")}</button>
-		<span class="small muted">{tr("Families are notified{0}.", [initial ? ' of what changed' : ''])}</span></div>
+		<span class="small muted">{(initial ? tr("Families are notified of what changed.") : tr("Families are notified."))}</span></div>
 </form>

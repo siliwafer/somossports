@@ -12,7 +12,7 @@ struct GuardiansView: View {
                 Section {
                     ForEach(h.guardians) { g in
                         VStack(alignment: .leading) {
-                            Text(g.name + (g.id == model.user?.id ? " (you)" : "")).font(.barlow(.body, .medium))
+                            Text(g.name + (g.id == model.user?.id ? tr(" (you)") : "")).font(.barlow(.body, .medium))
                             Text(g.email).font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
                     }
@@ -157,7 +157,7 @@ struct PlayerDetailView: View {
                             } else {
                                 Text(p.tier == .child
                                      ? tr("Under 13: schedule only, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link, and create the login when you confirm.")
-                                     : "13–17: team chat and RSVPs. You can see their activity, and you're copied on any message from an adult.")
+                                     : tr("13–17: team chat and RSVPs. You can see their activity, and you're copied on any message from an adult."))
                             }
                         }
                     }
@@ -199,8 +199,8 @@ struct PlayerDetailView: View {
     private func tierText(_ t: Tier) -> String {
         switch t {
         case .child: tr("Under 13 · parent-managed")
-        case .teen: "13–17 · own login allowed"
-        case .adult: "18+ · full account"
+        case .teen: tr("13–17 · own login allowed")
+        case .adult: tr("18+ · full account")
         }
     }
 

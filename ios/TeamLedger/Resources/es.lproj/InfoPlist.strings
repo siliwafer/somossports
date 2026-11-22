@@ -1,0 +1,6 @@
+/* Spanish system prompts. Being here also makes iOS offer a per-app Language choice in Settings. */
+"NSCalendarsFullAccessUsageDescription" = "La sincronización instantánea escribe los partidos y entrenamientos de tu familia en un calendario TeamLedger de este iPhone y los mantiene al día.";
+"NSCameraUsageDescription" = "Transmite en vivo el partido de tu hijo al equipo y grábalo para las familias que no puedan ir.";
+"NSMicrophoneUsageDescription" = "Incluye el sonido del partido en tu transmisión.";
+"NSPhotoLibraryAddUsageDescription" = "Guarda en Fotos los clips de partidos que descargues.";
+"NSLocationWhenInUseUsageDescription" = "Calcula el trayecto a tu próximo partido para avisarte de cuándo salir.";

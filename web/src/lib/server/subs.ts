@@ -10,7 +10,7 @@ import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { ageOn, canManageSchedule, isGuardian, myPlayerIds, teamAccess, userTier } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
-import { displayTitle, eventRow } from './events.ts';
+import { displayTitle, eventRow, titleText } from './events.ts';
 import type { SubOffer, SubRequest } from '../types.ts';
 
 const clean = (s: unknown, max = 100) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
@@ -114,7 +114,7 @@ export async function createSubRequest(user: SessionUser, eventId: string, input
 		user.id,
 		now()
 	);
-	await notify(await teamAudience(e.team_id), { kind: 'sub_request', title: tl("{0} needs {1}", [e.team_name, spots === 1 ? 'a sub' : `${spots} subs`]), body: tl("{0}. Know someone? They can offer on Find a team.", [displayTitle(e, [])]), eventId }, { except: user.id });
+	await notify(await teamAudience(e.team_id), { kind: 'sub_request', title: spots === 1 ? tl('{0} needs a sub', [e.team_name]) : tl('{0} needs {1} subs', [e.team_name, spots]), body: tl("{0}. Know someone? They can offer on Find a team.", [titleText(e)]), eventId }, { except: user.id });
 	return getSubRequest(user, rid);
 }
 
@@ -212,7 +212,7 @@ export async function decideOffer(user: SessionUser, offerId: string, action: un
 	await notify(family, {
 		kind: 'sub_decision',
 		title: r.team_name,
-		body: action === 'accept' ? `${player.first_name} is subbing: ${r.title}. It's on your schedule with the address.` : `${r.team_name} found enough subs for ${r.title}. Thanks for offering!`,
+		body: action === 'accept' ? tl("{0} is subbing: {1}. It's on your schedule with the address.", [player.first_name, r.title]) : tl('{0} found enough subs for {1}. Thanks for offering!', [r.team_name, r.title]),
 		eventId: action === 'accept' ? r.event_id : undefined
 	});
 	return getSubRequest(user, o.request_id);

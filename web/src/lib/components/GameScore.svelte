@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '#lib/i18n/index.svelte.ts';
+	import { tr, trv } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -64,7 +64,7 @@
 				<div class="side"><span class="team">{s.teamName}</span><span class="num">{s.us}</span></div>
 				<div class="mid">
 					{#if s.status === 'live'}<span class="live"><span class="dot"></span> {tr("Live")}</span>{:else}<span class="final">{tr("Final")}</span>{/if}
-					{#if s.period}<span class="small muted">{s.period}</span>{/if}
+					{#if s.period}<span class="small muted">{tr(s.period)}</span>{/if}
 				</div>
 				<div class="side right"><span class="team">{s.opponent ?? tr("Opponent")}</span><span class="num">{s.them}</span></div>
 			</div>
@@ -78,7 +78,7 @@
 			{:else if s.status === 'live'}
 				<div class="row wrap">
 					<select value={s.period ?? ''} onchange={(e) => setScore({ period: e.currentTarget.value })} aria-label={tr("Period")} style="width:auto">
-						{#each sheet.periods as p}<option value={p}>{p}</option>{/each}
+						{#each sheet.periods as p}<option value={p}>{tr(p)}</option>{/each}
 					</select>
 					<span class="grow"></span>
 					<button class="small" disabled={busy || !s.us} onclick={() => setScore({ us: s.us - 1 })} aria-label={tr("Take a point off us")}>{tr("−1 us")}</button>
@@ -125,7 +125,7 @@
 				<ul class="log">
 					{#each [...(sheet.canKeep ? sheet.stats : scoring)].reverse() as x (x.id)}
 						<li class="row">
-							<span class="small faint">{x.period ?? ''} {time(x.createdAt)}</span>
+							<span class="small faint">{x.period ? tr(x.period) : ''} {time(x.createdAt)}</span>
 							<span class="grow">{x.side === 'them' ? (s?.opponent ?? tr("Them")) : (x.playerName ?? tr("Team"))}: {kindLabel(x.stat)}</span>
 							{#if sheet.canKeep && s?.status === 'live'}<button class="small ghost" aria-label={tr("Undo")} onclick={() => undo(x.id)}>×</button>{/if}
 						</li>

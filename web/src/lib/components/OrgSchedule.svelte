@@ -25,12 +25,12 @@
 	let selected = $state(0);
 	const sameDay = (iso: string | null, d: Date) => !!iso && startOfDay(new Date(iso)).getTime() === d.getTime();
 	const games = $derived((week?.games ?? []).filter((g) => sameDay(g.startsAt, days[selected])));
-	const fields = $derived([...new Set(games.map((g) => g.locationName ?? 'No field set'))].sort());
+	const fields = $derived([...new Set(games.map((g) => g.locationName ?? tr("No field set")))].sort());
 	const slots = $derived([...new Set(games.map((g) => g.startsAt!))].sort());
-	const at = (slot: string, field: string) => games.filter((g) => g.startsAt === slot && (g.locationName ?? 'No field set') === field);
+	const at = (slot: string, field: string) => games.filter((g) => g.startsAt === slot && (g.locationName ?? tr("No field set")) === field);
 	const count = (d: Date) => (week?.games ?? []).filter((g) => sameDay(g.startsAt, d)).length;
 	const move = (n: number) => ((dayStart = new Date(dayStart.getTime() + n * 86400_000)), (selected = 0));
-	const label = (g: OrgGame) => `${g.home?.name ?? 'TBD'} vs. ${g.away?.name ?? 'TBD'}`;
+	const label = (g: OrgGame) => tr("{0} vs. {1}", [g.home?.name ?? 'TBD', g.away?.name ?? 'TBD']);
 </script>
 
 <div class="stack" style="gap:16px">

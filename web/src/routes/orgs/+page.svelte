@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '#lib/i18n/index.svelte.ts';
+	import { tr, trv } from '#lib/i18n/index.svelte.ts';
 	import { goto } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -49,8 +49,8 @@
 		{#each data.orgs as o (o.id)}
 			<a class="card pad row org" href="/orgs/{o.id}">
 				<Icon name="club" size={22} />
-				<span class="grow"><span class="bold">{o.name}</span><br /><span class="small muted">{tr("{0}{1} · {2} league{3}", [KIND[o.kind], o.city ? ` · ${o.city}` : '', o.leagueCount, o.leagueCount === 1 ? '' : 's'])}</span></span>
-				<span class="small">{o.roles.length ? o.roles.join(', ') : tr("Your team plays here")}</span>
+				<span class="grow"><span class="bold">{o.name}</span><br /><span class="small muted">{tr(KIND[o.kind])}{o.city ? ` · ${o.city}` : ''} · {o.leagueCount === 1 ? tr("1 league") : tr("{0} leagues", [o.leagueCount])}</span></span>
+				<span class="small">{o.roles.length ? o.roles.map(trv).join(', ') : tr("Your team plays here")}</span>
 			</a>
 		{:else}
 			<div class="card empty">{tr("You don't run an organization, and none of your teams are in a league yet.")}</div>

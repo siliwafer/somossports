@@ -26,6 +26,8 @@ nonisolated struct User: Codable, Sendable, Hashable, Identifiable {
     let tier: Tier
     let isGuardian: Bool
     let canMessage: Bool
+    /// Chosen language (en, es, zh), or nil to follow the device.
+    var locale: String? = nil
     var preferences: Preferences
 }
 
@@ -628,7 +630,7 @@ nonisolated struct LeagueMatch: Codable, Sendable, Hashable, Identifiable {
     let winnerTeamId: String?
     let refs: [MatchRef]
     var bothKnown: Bool { home.teamId != nil && away.teamId != nil }
-    func label(_ side: MatchSide) -> String { side.name ?? (status == "final" && side.teamId == nil ? tr("Bye") : "TBD") }
+    func label(_ side: MatchSide) -> String { side.name ?? (status == "final" && side.teamId == nil ? tr("Bye") : tr("TBD")) }
 }
 
 nonisolated struct Division: Codable, Sendable, Hashable, Identifiable {

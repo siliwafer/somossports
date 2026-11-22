@@ -18,7 +18,7 @@ struct TeamExtrasSections: View {
                     NavigationLink { ChargeView(charge: c) { updated in charges = charges.map { $0.id == updated.id ? updated : $0 } }.paper() } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c.title).font(.barlow(.body, .semibold))
-                            Text("\(c.kind == "dues" ? "\(money(c.amountCents)) a player" : "\(money(c.amountCents)) split")\(c.dueAt.map { " · due \($0.formatted(.dateTime.month().day()))" } ?? "")\(c.canManage ? " · \(c.totals.paidLines)/\(c.totals.lines) paid" : "")")
+                            Text([c.kind == "dues" ? tr("{0} a player", money(c.amountCents)) : tr("{0} split", money(c.amountCents)), c.dueAt.map { tr("due {0}", $0.formatted(.dateTime.locale(L10n.locale).month().day())) }, c.canManage ? tr("{0}/{1} paid", c.totals.paidLines, c.totals.lines) : nil].compactMap { $0 }.joined(separator: " · "))
                                 .font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
                     }
@@ -154,7 +154,7 @@ struct ChargeView: View {
         List {
             Section {
                 if let n = charge.note { Text(n).font(.barlow(.callout)) }
-                if charge.canManage { LabeledContent(tr("Collected"), value: "\(money(charge.totals.paidCents)) · \(charge.totals.paidLines)/\(charge.totals.lines) paid") }
+                if charge.canManage { LabeledContent(tr("Collected"), value: "\(money(charge.totals.paidCents)) · \(tr("{0}/{1} paid", charge.totals.paidLines, charge.totals.lines))") }
             }
             .listRowBackground(Theme.card)
             Section {

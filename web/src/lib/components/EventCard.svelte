@@ -22,7 +22,7 @@
 		<div class="row wrap" style="gap:6px">
 			<span class="type type-{event.type}">{eventTypeLabel(event.type, event.sport)}</span>
 			{#if event.homeAway === 'home' || event.homeAway === 'away'}<span class="ha">{tr(event.homeAway === 'home' ? 'Home' : 'Away')}</span>{/if}
-			{#if event.travel}<span class="badge brand" title={event.driveMinutes ? `About ${Math.round(event.driveMinutes / 60)} hours by car` : tr("Trip posted")}>{tr("Travel{0}", [event.tripId ? ' · trip posted' : ''])}</span>{/if}
+			{#if event.travel}<span class="badge brand" title={event.driveMinutes ? tr("About {0} hours by car", [Math.round(event.driveMinutes / 60)]) : tr("Trip posted")}>{(event.tripId ? tr("Travel · trip posted") : tr("Travel"))}</span>{/if}
 			{#if event.status === 'cancelled'}<span class="badge danger">{tr("Cancelled")}</span>{/if}
 			{#if event.conflicts.length}<span class="badge warn" title={event.conflicts.map((c) => c.displayTitle).join('\n')}><Icon name="alert" size={13} /> {tr("Overlaps {0}", [event.conflicts.length])}</span>{/if}
 		</div>

@@ -1,5 +1,8 @@
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.trv
+import app.teamledger.android.ui.trn
+
 import app.teamledger.android.ui.tr
 
 import android.content.Intent
@@ -290,7 +293,7 @@ fun TeamTrips(vm: AppViewModel, teamId: String, staff: Boolean, mine: List<Strin
                 if (open == t.id) TripCard(t, mine, vm) { onEdit(t.id) }
                 else {
                     Text(t.title, fontWeight = FontWeight.SemiBold)
-                    Text(listOfNotNull(t.hotel?.name, t.flights.size.takeIf { it > 0 }?.let { "$it flight${if (it == 1) "" else "s"}" }, t.rooms.size.takeIf { it > 0 }?.let { "$it rooms" }).joinToString(" · "),
+                    Text(listOfNotNull(t.hotel?.name, t.flights.size.takeIf { it > 0 }?.let { trn(it, "1 flight", "{0} flights") }, t.rooms.size.takeIf { it > 0 }?.let { trn(it, "1 room", "{0} rooms") }).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -320,14 +323,14 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("TRAVEL", style = kicker(13), color = MaterialTheme.colorScheme.secondary)
+                Text(tr("Travel").uppercase(), style = kicker(13), color = MaterialTheme.colorScheme.secondary)
                 Text(trip.title, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
             }
             if (trip.canEdit && onEdit != null) OutlinedButton(onClick = onEdit) { Text(tr("Edit")) }
         }
         trip.notes?.let { Text(it, modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp)).padding(10.dp)) }
         trip.hotel?.let { h ->
-            HorizontalDivider(); Text("HOTEL", style = kicker(13), color = muted)
+            HorizontalDivider(); Text(tr("Hotel").uppercase(), style = kicker(13), color = muted)
             Text(h.name ?: tr("Hotel"), fontWeight = FontWeight.SemiBold)
             h.address?.let { a -> Text(a, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(a)))) }) }
@@ -337,7 +340,7 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
                 modifier = Modifier.clickable { ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$ph"))) }) }
         }
         if (trip.flights.isNotEmpty()) {
-            HorizontalDivider(); Text("FLIGHTS", style = kicker(13), color = muted)
+            HorizontalDivider(); Text(tr("Flights").uppercase(), style = kicker(13), color = muted)
             trip.flights.forEach { f ->
                 Row { Text(listOfNotNull(f.airline, f.number).joinToString(" ").ifEmpty { tr("Flight") }, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); Text("${f.from ?: "?"} → ${f.to ?: "?"}", fontWeight = FontWeight.Bold) }
                 val whenText = listOfNotNull(f.departsAt?.let { tr("Departs {0}", dateTimeOf(it)) }, f.arrivesAt?.let { "arrives ${app.teamledger.android.ui.timeOf(it)}" }).joinToString(" · ")
@@ -347,7 +350,7 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
             }
         }
         if (trip.rooms.isNotEmpty()) {
-            HorizontalDivider(); Text("ROOMS", style = kicker(13), color = muted)
+            HorizontalDivider(); Text(tr("Rooms").uppercase(), style = kicker(13), color = muted)
             myRoom?.let { Text(tr("Your player is in {0}", it.name), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
             trip.rooms.forEach { r ->
                 Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
@@ -359,7 +362,7 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
             }
         }
         if (trip.chaperones.isNotEmpty()) {
-            HorizontalDivider(); Text("CHAPERONES", style = kicker(13), color = muted)
+            HorizontalDivider(); Text(tr("Chaperones").uppercase(), style = kicker(13), color = muted)
             trip.chaperones.forEach { c ->
                 Row {
                     Text(c.name + (c.role?.let { " · $it" } ?: ""), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -370,7 +373,7 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
         }
         ErrorText(err)
         if (trip.itinerary.isNotEmpty()) {
-            HorizontalDivider(); Text("WEEKEND PLAN", style = kicker(13), color = muted)
+            HorizontalDivider(); Text(tr("Weekend plan").uppercase(), style = kicker(13), color = muted)
             trip.itinerary.forEachIndexed { i, it ->
                 if (i == 0 || app.teamledger.android.ui.dayOf(it.at) != app.teamledger.android.ui.dayOf(trip.itinerary[i - 1].at))
                     Text(app.teamledger.android.ui.dayOf(it.at).uppercase(), style = kicker(12), color = muted, modifier = Modifier.padding(top = 4.dp))
@@ -386,7 +389,7 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
             }
         }
         if (vm != null && trip.travelers.isNotEmpty() && (trip.canEdit || trip.checkins.any { it.playerId in mine })) {
-            HorizontalDivider(); Text("CHECK-IN", style = kicker(13), color = muted)
+            HorizontalDivider(); Text(tr("Check-in").uppercase(), style = kicker(13), color = muted)
             if (trip.canEdit) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     stages.forEach { (s, label) -> OutlinedButton(onClick = { act { vm.api.send("POST", "/trips/${trip.id}/checkins", body("stage" to s)) } }) { Text(tr("Everyone: {0}", label.lowercase())) } }
@@ -404,11 +407,11 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
                 }
                 Text(tr("Each player's parents get a notification as you tick them off."), style = MaterialTheme.typography.labelSmall, color = muted)
             } else trip.travelers.filter { it.playerId in mine }.forEach { p ->
-                Text("${p.name}: ${stages.lastOrNull { has(p.playerId, it.first) }?.second ?: "not checked in yet"}")
+                Text("${p.name}: ${stages.lastOrNull { has(p.playerId, it.first) }?.second ?: tr("not checked in yet")}")
             }
         }
         if (vm != null && trip.checklist.isNotEmpty()) {
-            HorizontalDivider(); Text("PACKING LIST", style = kicker(13), color = muted)
+            HorizontalDivider(); Text(tr("Packing list").uppercase(), style = kicker(13), color = muted)
             trip.checklist.forEach { c ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(c.label, modifier = Modifier.weight(1f))
@@ -423,7 +426,7 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
             }
         }
         if (vm != null && trip.canEdit) {
-            HorizontalDivider(); Text("COSTS", style = kicker(13), color = muted)
+            HorizontalDivider(); Text(tr("Costs").uppercase(), style = kicker(13), color = muted)
             when {
                 trip.chargeId != null -> Text(tr("Families have been asked to pay. See who's paid under Dues and costs."), style = MaterialTheme.typography.bodySmall, color = muted)
                 asking -> {
@@ -534,7 +537,7 @@ fun TripEditorScreen(vm: AppViewModel, teamId: String, tripId: String?, eventId:
                 SectionLabel(tr("Events on this trip"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     pick.forEach { e -> FilterChip(selected = e.id in eventIds, onClick = { if (e.id in eventIds) eventIds.remove(e.id) else eventIds.add(e.id) },
-                        label = { Text("${app.teamledger.android.ui.dayOf(e.startsAt).substringAfter(", ")} · ${e.opponent?.let { "vs. $it" } ?: e.title ?: e.type}") }) }
+                        label = { Text("${app.teamledger.android.ui.dayOf(e.startsAt).substringAfter(", ")} · ${e.opponent?.let { tr("vs. {0}", it) } ?: e.title ?: trv(e.type)}") }) }
                 }
             }
             SectionLabel(tr("Hotel"))
@@ -556,7 +559,7 @@ fun TripEditorScreen(vm: AppViewModel, teamId: String, tripId: String?, eventId:
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(f.from, { f.from = it }, label = { Text(tr("From")) }, singleLine = true, modifier = Modifier.weight(1f))
-                            OutlinedTextField(f.to, { f.to = it }, label = { Text("To") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(f.to, { f.to = it }, label = { Text(tr("To")) }, singleLine = true, modifier = Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedTextField(f.departs, { f.departs = it }, label = { Text(tr("Departs")) }, placeholder = { Text("2026-12-08 17:00") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -592,7 +595,7 @@ fun TripEditorScreen(vm: AppViewModel, teamId: String, tripId: String?, eventId:
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { rooms.add(RoomDraft(key(), tr("Room {0}", rooms.size + 1), "", emptyList())) }) { Text(tr("+ Add a room")) }
-                if (rooms.isNotEmpty() && roster.size > roomed.size) Text("${roster.size - roomed.size} not in a room yet", style = MaterialTheme.typography.bodySmall)
+                if (rooms.isNotEmpty() && roster.size > roomed.size) Text(trn(roster.size - roomed.size, "1 not in a room yet", "{0} not in a room yet"), style = MaterialTheme.typography.bodySmall)
             }
 
             SectionLabel(tr("Chaperones"))

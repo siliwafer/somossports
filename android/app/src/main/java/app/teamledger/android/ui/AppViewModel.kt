@@ -89,6 +89,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshMe()
     }
 
+    /** Bumped when the language changes, so the whole UI redraws in it. */
+    var languageVersion by mutableStateOf(0); private set
+
+    /** Pick the app's language (null follows the device). Saved to the account too, so notifications follow it. */
+    fun setLanguage(code: String?) {
+        L10n.chosen = code
+        languageVersion++
+        viewModelScope.launch { runCatching { api.call("PUT", "/me/locale", app.teamledger.android.data.body("locale" to code)) } }
+    }
+
     suspend fun refreshMe() {
         // Fetch everything first, then publish. Setting `user` can recompose away the caller
         // (e.g. the login screen), cancelling this coroutine, so it goes last.
@@ -98,6 +108,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         clubs = me.clubs
         household = h
         teams = t
+        // A language chosen on the web (or another device) applies here too.
+        me.user.locale?.let { l -> if (l in listOf("en", "es", "zh") && L10n.chosen != l) { L10n.chosen = l; languageVersion++ } }
         user = me.user
         viewModelScope.launch { refreshRoles() }
         viewModelScope.launch { refreshBadges() }

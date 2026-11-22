@@ -2,6 +2,9 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.familyName
+import app.teamledger.android.ui.L10n
+
 import app.teamledger.android.ui.tr
 
 import androidx.compose.foundation.background
@@ -126,7 +129,7 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(vm.household?.name?.removeSuffix(" family")?.let { "$it family" } ?: tr("Schedule")) },
+            title = { Text(vm.household?.name?.let { familyName(if (it.endsWith(" family")) it else "$it family") } ?: tr("Schedule")) },
             actions = {
                 IconButton(onClick = onNotifications) {
                     BadgedBox(badge = { if (vm.unreadNotifications > 0) Badge { Text("${vm.unreadNotifications}") } }) {
@@ -223,8 +226,8 @@ private fun DayHeader(iso: String) {
     val today = java.time.LocalDate.now()
     val rel = when (date) { today -> tr("Today"); today.plusDays(1) -> tr("Tomorrow"); else -> null }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)) {
-        Text((rel ?: date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE"))).uppercase(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp,
-            color = if (rel == "Today") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface)
+        Text((rel ?: date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE", L10n.locale))).uppercase(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp,
+            color = if (date == today) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface)
         Text(date.format(java.time.format.DateTimeFormatter.ofPattern(if (rel != null) "EEE MMM d" else "MMM d")).uppercase(), style = kicker(16),
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(Modifier.weight(1f).height(1.5.dp).background(MaterialTheme.colorScheme.outline))
@@ -268,7 +271,7 @@ fun EventCard(vm: AppViewModel, e: TeamEvent, onClick: () -> Unit, onChange: (Te
                 if (e.conflicts.isNotEmpty()) Pill(tr("Overlaps {0}", e.conflicts.size), app.teamledger.android.ui.Maybe)
             }
             Text(
-                e.displayTitle.removePrefix("CANCELLED: "), fontWeight = FontWeight.SemiBold,
+                e.displayTitle.removePrefix(tr("CANCELLED") + ": "), fontWeight = FontWeight.SemiBold,
                 textDecoration = if (e.isCancelled) TextDecoration.LineThrough else null,
             )
             Text(e.locationName ?: e.address ?: tr("Location TBD"), style = MaterialTheme.typography.bodySmall,

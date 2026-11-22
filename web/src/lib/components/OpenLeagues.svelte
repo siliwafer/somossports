@@ -34,7 +34,7 @@
 			error = errorText(e);
 		}
 	}
-	const gender = (g: string) => ({ coed: 'Coed', girls: 'Girls', boys: 'Boys', women: 'Women', men: 'Men', open: 'Open' })[g] ?? g;
+	const gender = (g: string) => ({ coed: tr("Coed"), girls: tr("Girls"), boys: tr("Boys"), women: tr("Women"), men: tr("Men"), open: tr("Open") })[g] ?? g;
 </script>
 
 {#if leagues.length}

@@ -62,13 +62,13 @@
 		error = '';
 		pwMessage = '';
 		if (pw.next !== pw.confirm) {
-			error = "The new passwords don't match";
+			error = tr("The new passwords don't match");
 			return;
 		}
 		try {
 			await api.post('/me/password', { current: pw.current, password: pw.next });
 			pw = { current: '', next: '', confirm: '' };
-			pwMessage = 'Password changed. Your other devices were signed out.';
+			pwMessage = tr("Password changed. Your other devices were signed out.");
 		} catch (err) {
 			error = errorText(err);
 		}
@@ -159,7 +159,7 @@
 	{/if}
 	<section class="card pad stack">
 		<h2>{tr("Your data")}</h2>
-		<p class="small muted">{tr("Download everything TeamLedger holds about you{0}, as a JSON file.", [u.isGuardian ? ' and your children' : ''])}</p>
+		<p class="small muted">{u.isGuardian ? tr("Download everything TeamLedger holds about you and your children, as a JSON file.") : tr("Download everything TeamLedger holds about you, as a JSON file.")}</p>
 		<a class="btn" style="align-self:flex-start" href="/api/v1/me/export" download>{tr("Download my data")}</a>
 		{#if !deleting}
 			<button class="danger" style="align-self:flex-start" onclick={() => (deleting = true)}>{tr("Delete my account…")}</button>

@@ -10,6 +10,11 @@ import { badRequest } from './errors.ts';
 import { ageOn } from './policy.ts';
 import { rosterProfiles, sharedPhoto } from './profiles.ts';
 import { Pdf } from './pdf.ts';
+import { requestLocale } from './locale.ts';
+import { translate } from '../i18n/core.ts';
+
+// The PDF's built-in fonts cover Latin text, so Chinese readers get it in English.
+const L = (key: string, args: unknown[] = []) => translate(requestLocale() === 'es' ? 'es' : 'en', key, args);
 import { sport } from '../sports.ts';
 
 export const ROSTER_FIELDS = ['photo', 'position', 'birthdate', 'school', 'grad', 'gpa', 'email', 'phone'] as const;
@@ -49,12 +54,12 @@ export async function rosterPdf(user: SessionUser, teamId: string, fields: Roste
 	// Columns after the jersey and name, with fixed widths; the name takes what's left.
 	const contact = fields.includes('email') || fields.includes('phone');
 	const cols: { key: RosterField | 'contact'; label: string; w: number; align?: 'right' }[] = [];
-	if (fields.includes('position')) cols.push({ key: 'position', label: 'Position', w: 72 });
-	if (fields.includes('birthdate')) cols.push({ key: 'birthdate', label: 'Born', w: 74 });
-	if (fields.includes('school')) cols.push({ key: 'school', label: 'School', w: 120 });
-	if (fields.includes('grad')) cols.push({ key: 'grad', label: 'Grad', w: 56 });
+	if (fields.includes('position')) cols.push({ key: 'position', label: L('Position'), w: 72 });
+	if (fields.includes('birthdate')) cols.push({ key: 'birthdate', label: L('Born'), w: 74 });
+	if (fields.includes('school')) cols.push({ key: 'school', label: L('School'), w: 120 });
+	if (fields.includes('grad')) cols.push({ key: 'grad', label: L('Grad'), w: 56 });
 	if (fields.includes('gpa')) cols.push({ key: 'gpa', label: 'GPA', w: 40, align: 'right' });
-	if (contact) cols.push({ key: 'contact', label: fields.includes('email') && fields.includes('phone') ? 'Email / phone' : fields.includes('email') ? 'Email' : 'Phone', w: 160 });
+	if (contact) cols.push({ key: 'contact', label: fields.includes('email') && fields.includes('phone') ? L('Email / phone') : fields.includes('email') ? L('Email') : L('Phone'), w: 160 });
 	const fixed = cols.reduce((sum, c) => sum + c.w, 0);
 	const photos = fields.includes('photo');
 	// Lots of columns: turn the page sideways so names keep their room.
@@ -74,11 +79,11 @@ export async function rosterPdf(user: SessionUser, teamId: string, fields: Roste
 			pdf.text(team.name, M + 16, y + 20, { size: 20, font: 'bold' });
 			const sub = [sport(team.sport).label, team.age_group, team.season, team.club].filter(Boolean).join(' · ');
 			pdf.text(sub, M + 16, y + 38, { size: 10, color: MUTED });
-			pdf.text('Roster', right, y + 20, { size: 11, font: 'bold', align: 'right', color: MUTED });
-			pdf.text(new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), right, y + 38, { size: 9, align: 'right', color: MUTED });
+			pdf.text(L('Roster'), right, y + 20, { size: 11, font: 'bold', align: 'right', color: MUTED });
+			pdf.text(new Date().toLocaleDateString(requestLocale() === 'es' ? 'es' : 'en-US', { month: 'long', day: 'numeric', year: 'numeric' }), right, y + 38, { size: 9, align: 'right', color: MUTED });
 			y += 62;
 			if (staff.length) {
-				const line = staff.map((s) => `${s.role === 'coach' ? 'Coach' : 'Manager'} ${s.name}${s.phone ? ` ${s.phone}` : ''}`).join('   ·   ');
+				const line = staff.map((s) => `${s.role === 'coach' ? L('Coach') : L('Manager')} ${s.name}${s.phone ? ` ${s.phone}` : ''}`).join('   ·   ');
 				pdf.text(line, M, y, { size: 9, color: INK, maxWidth: right - M });
 				y += 14;
 			}
@@ -88,14 +93,14 @@ export async function rosterPdf(user: SessionUser, teamId: string, fields: Roste
 			}
 			y += 6;
 		} else {
-			pdf.text(`${team.name} · Roster (continued)`, M, y + 10, { size: 10, font: 'bold', color: MUTED });
+			pdf.text(L('{0} · Roster (continued)', [team.name]), M, y + 10, { size: 10, font: 'bold', color: MUTED });
 			y += 24;
 		}
 		pdf.rect(M, y, right - M, 18, BAND);
 		let x = M + 6;
 		pdf.text('#', x, y + 12.5, { size: 8, font: 'bold', color: MUTED });
 		x = M + jerseyW + photoW;
-		pdf.text('NAME', x, y + 12.5, { size: 8, font: 'bold', color: MUTED });
+		pdf.text(L('Name').toUpperCase(), x, y + 12.5, { size: 8, font: 'bold', color: MUTED });
 		x += nameW;
 		for (const c of cols) {
 			pdf.text(c.label.toUpperCase(), c.align === 'right' ? x + c.w - 6 : x, y + 12.5, { size: 8, font: 'bold', color: MUTED, align: c.align ?? 'left' });
@@ -143,13 +148,13 @@ export async function rosterPdf(user: SessionUser, teamId: string, fields: Roste
 		y += rowH;
 		pdf.line(M, y, right, y, RULE);
 	}
-	if (!rows.length) pdf.text('No players on the roster yet.', M, y + 20, { size: 10, color: MUTED });
+	if (!rows.length) pdf.text(L('No players on the roster yet.'), M, y + 20, { size: 10, color: MUTED });
 
 	const privateCols = fields.some((f) => f !== 'position' && f !== 'birthdate');
 	const pages = pdf.pageCount;
-	const footer = `${rows.length} player${rows.length === 1 ? '' : 's'}${privateCols ? ' · Details appear only for players who chose to share them with the team' : ''} · TeamLedger`;
+	const footer = `${rows.length === 1 ? L('1 player') : L('{0} players', [rows.length])}${privateCols ? ` · ${L('Details appear only for players who chose to share them with the team')}` : ''} · TeamLedger`;
 	// Footer on the last page only (we don't revisit earlier pages).
-	pdf.text(pages > 1 ? `${footer} · ${pages} pages` : footer, M, pdf.height - M + 4, { size: 8, color: MUTED, maxWidth: right - M });
+	pdf.text(pages > 1 ? `${footer} · ${L('{0} pages', [pages])}` : footer, M, pdf.height - M + 4, { size: 8, color: MUTED, maxWidth: right - M });
 	return { bytes: pdf.toBuffer({ title: `${team.name} roster` }), filename: `${team.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-')}-roster.pdf` };
 }
 

@@ -5,7 +5,7 @@
  * or a round-robin schedule, assigns refs and records scores. Each game shows
  * up on both teams' schedules as an ordinary event linked to the match.
  */
-import { tl } from './locale.ts';
+import { tl, t } from './locale.ts';
 import { all, get, run, now, id, tx, inList } from './db.ts';
 import { findUserByEmail, type SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -200,9 +200,9 @@ export async function league(user: SessionUser, leagueId: string): Promise<Leagu
 }
 
 const roundName = (round: number, rounds: number, format: DivisionFormat) => {
-	if (format === 'round_robin') return `Week ${round}`;
+	if (format === 'round_robin') return t('Week {0}', [round]);
 	const fromEnd = rounds - round;
-	return fromEnd === 0 ? 'Final' : fromEnd === 1 ? 'Semifinal' : fromEnd === 2 ? 'Quarterfinal' : `Round ${round}`;
+	return fromEnd === 0 ? t('Final') : fromEnd === 1 ? t('Semifinal') : fromEnd === 2 ? t('Quarterfinal') : t('Round {0}', [round]);
 };
 
 export async function division(user: SessionUser, divisionId: string): Promise<Division> {
@@ -345,7 +345,7 @@ export async function decideRegistration(user: SessionUser, divisionId: string, 
 	if (!res.changes) throw notFound('That team has not registered');
 	if (action === 'accept') await chargeRegistration(divisionId, teamId);
 	const staff = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', teamId)).map((s) => s.user_id);
-	await notify(staff, { kind: 'league', title: d.league_name, body: action === 'accept' ? `You're in ${d.name}. The schedule comes when the division is set.` : `${d.name} couldn't take your team.` });
+	await notify(staff, { kind: 'league', title: d.league_name, body: action === 'accept' ? tl("You're in {0}. The schedule comes when the division is set.", [d.name]) : tl("{0} couldn't take your team.", [d.name]) });
 	return division(user, divisionId);
 }
 

@@ -27,9 +27,9 @@
 	}
 
 	const opts: { s: RsvpStatus; label: string }[] = [
-		{ s: 'yes', label: 'Going' },
-		{ s: 'maybe', label: 'Maybe' },
-		{ s: 'no', label: "Can't go" }
+		{ s: 'yes', label: tr("Going") },
+		{ s: 'maybe', label: tr("Maybe") },
+		{ s: 'no', label: tr("Can't go") }
 	];
 </script>
 

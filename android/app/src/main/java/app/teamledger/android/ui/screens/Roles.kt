@@ -2,6 +2,10 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.trn
+
+import app.teamledger.android.ui.L10n
+
 import app.teamledger.android.ui.tr
 
 import androidx.compose.foundation.background
@@ -119,7 +123,7 @@ fun OrgModeMenu(vm: AppViewModel) {
     Box {
         TextButton(onClick = { open = true }) { Text(orgs.firstOrNull { it.id == vm.orgMode }?.name ?: tr("Viewing as you"), maxLines = 1) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text("${vm.user?.name?.substringBefore(' ') ?: "Me"} (you)") }, onClick = { vm.chooseOrgMode(""); open = false })
+            DropdownMenuItem(text = { Text((vm.user?.name?.substringBefore(' ') ?: tr("Me")) + tr(" (you)")) }, onClick = { vm.chooseOrgMode(""); open = false })
             orgs.forEach { o -> DropdownMenuItem(text = { Text(tr("Organizer: {0}", o.name)) }, onClick = { vm.chooseOrgMode(o.id); open = false }) }
         }
     }
@@ -145,10 +149,10 @@ fun OrgTodayScreen(vm: AppViewModel, orgId: String, onOrg: (String) -> Unit, onC
             val d = t ?: return@LazyColumn
             item {
                 FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Tile("${d.games.size}", "games today")
-                    Tile("${d.scoresToEnter.size}", "scores to enter", d.scoresToEnter.isNotEmpty())
-                    Tile("${d.needRefs.size}", "games without a ref", d.needRefs.isNotEmpty())
-                    Tile(money(d.unpaid.cents), "${d.unpaid.count} league fees unpaid", d.unpaid.count > 0)
+                    Tile("${d.games.size}", tr("games today"))
+                    Tile("${d.scoresToEnter.size}", tr("scores to enter"), d.scoresToEnter.isNotEmpty())
+                    Tile("${d.needRefs.size}", tr("games without a ref"), d.needRefs.isNotEmpty())
+                    Tile(money(d.unpaid.cents), trn(d.unpaid.count, "1 league fee unpaid", "{0} league fees unpaid"), d.unpaid.count > 0)
                 }
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onOrg(d.org.id) }) { Text(tr("Leagues")) }
@@ -185,7 +189,7 @@ fun OrgTodayScreen(vm: AppViewModel, orgId: String, onOrg: (String) -> Unit, onC
                 items(d.needRefs, key = { "r" + it.matchId }) { g ->
                     Column(Modifier.fillMaxWidth().clickable { onOrg(d.org.id) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Text(g.label, fontWeight = FontWeight.SemiBold)
-                        Text("${g.startsAt?.let { dayTime(it) } ?: "TBD"} · ${g.locationName ?: ""}", style = MaterialTheme.typography.bodySmall)
+                        Text("${g.startsAt?.let { dayTime(it) } ?: tr("TBD")} · ${g.locationName ?: ""}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -204,7 +208,7 @@ fun OrgTodayScreen(vm: AppViewModel, orgId: String, onOrg: (String) -> Unit, onC
                 items(d.freeAgents, key = { it.id }) { f ->
                     Column(Modifier.fillMaxWidth().clickable { onOrg(d.org.id) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Text("${f.playerName} · ${f.age}", fontWeight = FontWeight.SemiBold)
-                        Text("${f.leagueName} · ${f.divisionName} · ${f.positions ?: "Any position"}", style = MaterialTheme.typography.bodySmall)
+                        Text("${f.leagueName} · ${f.divisionName} · ${f.positions ?: tr("Any position")}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
@@ -227,7 +231,7 @@ private fun Tile(value: String, label: String, warn: Boolean = false) {
 @Composable
 fun OrgGameRow(g: OrgGame) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(g.startsAt?.let { timeOf(it) } ?: "TBD", fontWeight = FontWeight.Bold, modifier = Modifier.width(72.dp))
+        Text(g.startsAt?.let { timeOf(it) } ?: tr("TBD"), fontWeight = FontWeight.Bold, modifier = Modifier.width(72.dp))
         Column(Modifier.weight(1f)) {
             Text(g.label, fontWeight = FontWeight.SemiBold)
             Text("${Sport.of(g.sport).label} · ${g.leagueName} · ${g.divisionName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -266,7 +270,7 @@ fun OrgScheduleScreen(vm: AppViewModel, orgId: String) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val c = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                    Text(d.format(DateTimeFormatter.ofPattern("EEE")), color = c, fontSize = 12.sp)
+                    Text(d.format(DateTimeFormatter.ofPattern("EEE", L10n.locale)), color = c, fontSize = 12.sp)
                     Text("${d.dayOfMonth}", color = c, fontWeight = FontWeight.Bold)
                     Text(on(d).size.takeIf { it > 0 }?.toString() ?: " ", color = if (sel) c else MaterialTheme.colorScheme.secondary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
@@ -276,7 +280,7 @@ fun OrgScheduleScreen(vm: AppViewModel, orgId: String) {
         ErrorText(error)
         val games = on(days[selected])
         LazyColumn(Modifier.fillMaxSize()) {
-            if (games.isEmpty()) item { Text(tr("No games on {0}.", days[selected].format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (games.isEmpty()) item { Text(tr("No games on {0}.", days[selected].format(DateTimeFormatter.ofPattern("EEEE, MMMM d", L10n.locale))), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             games.groupBy { it.locationName ?: tr("No field set") }.toSortedMap().forEach { (field, gs) ->
                 item { SectionLabel(field) }
                 items(gs.sortedBy { it.startsAt }, key = { it.matchId }) { OrgGameRow(it) }
@@ -285,4 +289,4 @@ fun OrgScheduleScreen(vm: AppViewModel, orgId: String) {
     }
 }
 
-fun dayTime(iso: String): String = DateTimeFormatter.ofPattern("EEE MMM d, h:mm a").withZone(ZoneId.systemDefault()).format(Instant.parse(iso))
+fun dayTime(iso: String): String = DateTimeFormatter.ofPattern("EEE MMM d, h:mm a", L10n.locale).withZone(ZoneId.systemDefault()).format(Instant.parse(iso))

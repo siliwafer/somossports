@@ -2,6 +2,9 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.trv
+import app.teamledger.android.ui.trn
+
 import app.teamledger.android.ui.tr
 
 import androidx.compose.material3.DropdownMenu
@@ -104,12 +107,12 @@ fun EventExtras(vm: AppViewModel, e: EventDetail, onVideo: () -> Unit) {
         SectionLabel(tr("Subs"))
         subs.forEach { r ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${r.filled}/${r.spots} filled${r.position?.let { " · $it" } ?: ""} · ${r.status}", fontWeight = FontWeight.SemiBold)
+                Text(listOfNotNull(tr("{0}/{1} filled", r.filled, r.spots), r.position, trv(r.status)).joinToString(" · "), fontWeight = FontWeight.SemiBold)
                 r.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 r.offers.forEach { o ->
                     Column(Modifier.padding(start = 8.dp)) {
                         Text("${o.playerName} · ${o.age}", fontWeight = FontWeight.SemiBold)
-                        Text(tr("Offered by {0}{1}", o.offeredBy ?: "a family", o.message?.let { ": “$it”" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Offered by {0}{1}", o.offeredBy ?: tr("a family"), o.message?.let { ": “$it”" } ?: ""), style = MaterialTheme.typography.bodySmall)
                         if (o.status == "pending" && r.canDecide) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { act { vm.api.call("POST", "/subs/offers/${o.id}", body("action" to "accept")) } }) { Text(tr("Accept")) }
                             OutlinedButton(onClick = { act { vm.api.call("POST", "/subs/offers/${o.id}", body("action" to "decline")) } }) { Text(tr("Decline")) }
@@ -140,7 +143,7 @@ fun EventExtras(vm: AppViewModel, e: EventDetail, onVideo: () -> Unit) {
         refs.forEach { r ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text("${r.role} · ${if (r.status == "requested") "asked" else "confirmed"}", style = MaterialTheme.typography.labelMedium)
+                Text("${trv(r.role)} · ${if (r.status == "requested") tr("Asked") else tr("Confirmed")}", style = MaterialTheme.typography.labelMedium)
                 if (e.canManage) TextButton(onClick = { act { vm.api.call("DELETE", "/refs/assignments/${r.id}") } }) { Text("×") }
             }
         }
@@ -211,13 +214,13 @@ fun OpenSubs(vm: AppViewModel) {
         subs.forEach { r ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(listOfNotNull(Sport.of(r.sport).label, r.ageGroup, r.gender, "${r.spots - r.filled} spot${if (r.spots - r.filled == 1) "" else "s"}", r.position).joinToString(" · ").uppercase(), style = kicker(11), color = MaterialTheme.colorScheme.secondary)
+                    Text(listOfNotNull(Sport.of(r.sport).label, r.ageGroup, r.gender?.let(::trv), trn(r.spots - r.filled, "1 spot", "{0} spots"), r.position).joinToString(" · ").uppercase(), style = kicker(11), color = MaterialTheme.colorScheme.secondary)
                     Text(r.teamName, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     Text("${dateTimeOf(r.startsAt)} · ${listOfNotNull(r.locationName, r.city).joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
                     r.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                     r.offers.filter { it.status != "withdrawn" }.forEach { o ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${o.playerName}: ${when (o.status) { "pending" -> "offered, waiting for the team"; "accepted" -> "subbing! It's on your schedule"; else -> "not needed this time" }}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Text("${o.playerName}: ${when (o.status) { "pending" -> tr("offered, waiting for the team"); "accepted" -> tr("subbing! It's on your schedule"); else -> tr("not needed this time") }}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             if (o.status == "pending") TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/subs/offers/${o.id}") }; load() } }) { Text(tr("Withdraw")) }
                         }
                     }
@@ -281,7 +284,7 @@ fun RefsScreen(vm: AppViewModel, onBack: () -> Unit) {
             val p = d.profile
             if (p != null) {
                 Text(tr("You ref {0}", p.sports.joinToString { Sport.of(it).label }), fontWeight = FontWeight.SemiBold)
-                Text("${p.city ?: ""} · ${if (p.available) "taking new games" else "not taking new games"}", style = MaterialTheme.typography.bodySmall)
+                Text("${p.city ?: ""} · ${if (p.available) tr("taking new games") else tr("not taking new games")}", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = { editing = true }) { Text(tr("Edit profile")) }
             } else {
                 Text(tr("Turn on a ref profile and rec centers, leagues and coaches can assign you to games or ask you to ref. You'll see each game's time, place, teams and rosters here."))
@@ -291,7 +294,7 @@ fun RefsScreen(vm: AppViewModel, onBack: () -> Unit) {
             d.games.forEach { g ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("${Sport.of(g.sport).label} · ${g.role}${g.orgName?.let { " · $it" } ?: ""} · ${if (g.status == "requested") "asked" else "confirmed"}".uppercase(), style = kicker(11), color = MaterialTheme.colorScheme.secondary)
+                        Text(listOfNotNull(Sport.of(g.sport).label, trv(g.role), g.orgName, if (g.status == "requested") tr("Asked") else tr("Confirmed")).joinToString(" · ").uppercase(), style = kicker(11), color = MaterialTheme.colorScheme.secondary)
                         Text(g.title, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                         Text("${dateTimeOf(g.startsAt)} – ${timeOf(g.endsAt)}")
                         g.locationName?.let { loc -> Text(if (g.mapsUrl != null) "$loc ↗" else loc, style = MaterialTheme.typography.bodySmall, modifier = Modifier.clickable(enabled = g.mapsUrl != null) { g.mapsUrl?.let(uri::openUri) }) }
@@ -368,7 +371,7 @@ fun OrgsScreen(vm: AppViewModel, onOrg: (String) -> Unit, onBack: () -> Unit) {
             SectionLabel(tr("Yours"))
             orgs.forEach { o ->
                 ListItem(modifier = Modifier.clickable { onOrg(o.id) }, headlineContent = { Text(o.name, fontWeight = FontWeight.SemiBold) },
-                    supportingContent = { Text(listOfNotNull(o.city, "${o.leagueCount} league${if (o.leagueCount == 1) "" else "s"}", if (o.roles.isEmpty()) tr("Your team plays here") else o.roles.joinToString()).joinToString(" · ")) })
+                    supportingContent = { Text(listOfNotNull(o.city, trn(o.leagueCount, "1 league", "{0} leagues"), if (o.roles.isEmpty()) tr("Your team plays here") else o.roles.joinToString { trv(it) }).joinToString(" · ")) })
             }
             if (orgs.isEmpty()) Text(tr("You don't run an organization, and none of your teams are in a league yet."), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { creating = true }) { Text(tr("New organization")) }
@@ -426,7 +429,7 @@ fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit) {
             o.leagues.forEach { l ->
                 SectionLabel("${Sport.of(l.sport).emoji} ${l.name} · ${l.season}")
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (l.registrationOpen) "TAKING TEAMS" else "REGISTRATION CLOSED", style = kicker(11), color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                    Text(if (l.registrationOpen) tr("Taking teams").uppercase() else tr("Registration closed").uppercase(), style = kicker(11), color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                     if (l.canManage) {
                         TextButton(onClick = { act { vm.api.call("PATCH", "/leagues/${l.id}", body("registrationOpen" to !l.registrationOpen)) } }) { Text(if (l.registrationOpen) tr("Close") else tr("Open")) }
                         TextButton(onClick = { target = l; dialog = "division" }) { Text(tr("+ Division")) }
@@ -461,7 +464,7 @@ private fun DivisionCard(vm: AppViewModel, l: League, d: Division, refs: List<Re
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(d.name, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text("${d.gender.replaceFirstChar(Char::uppercase)}${d.ageGroup?.let { " · $it" } ?: ""} · ${if (d.format == "single_elim") "Bracket" else "Round robin"} · ${accepted.size}${d.maxTeams?.let { "/$it" } ?: ""} teams", style = MaterialTheme.typography.bodySmall)
+            Text(listOfNotNull(trv(d.gender), d.ageGroup, if (d.format == "single_elim") tr("Bracket") else tr("Round robin"), tr("{0} teams", "${accepted.size}${d.maxTeams?.let { "/$it" } ?: ""}")).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             DivisionTools(vm, l, d, act)
             d.teams.forEach { t ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -471,10 +474,10 @@ private fun DivisionCard(vm: AppViewModel, l: League, d: Division, refs: List<Re
                         if (l.canManage) {
                             TextButton(onClick = { act { vm.api.call("POST", "/divisions/${d.id}/teams/${t.teamId}", body("action" to "accept")) } }) { Text(tr("Accept")) }
                             TextButton(onClick = { act { vm.api.call("POST", "/divisions/${d.id}/teams/${t.teamId}", body("action" to "decline")) } }) { Text(tr("Decline")) }
-                        } else Text("WAITING", style = kicker(11))
-                    } else if (t.status == "declined") Text("DECLINED", style = kicker(11))
-                    t.fee?.let { f -> Text(when (f) { "paid" -> "PAID"; "due" -> "FEE DUE"; else -> "WAIVED" }, style = kicker(10), color = if (f == "due") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary) }
-                    if (t.ineligible > 0) Text("${t.ineligible} OVER AGE", style = kicker(10), color = MaterialTheme.colorScheme.error)
+                        } else Text(tr("Waiting").uppercase(), style = kicker(11))
+                    } else if (t.status == "declined") Text(tr("Declined").uppercase(), style = kicker(11))
+                    t.fee?.let { f -> Text(when (f) { "paid" -> tr("Paid"); "due" -> tr("Fee due"); else -> tr("Waived") }.uppercase(), style = kicker(10), color = if (f == "due") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary) }
+                    if (t.ineligible > 0) Text(tr("{0} over age", t.ineligible).uppercase(), style = kicker(10), color = MaterialTheme.colorScheme.error)
                 }
             }
             if (l.registrationOpen && !d.scheduled) vm.teams.filter { it.sport == l.sport && it.access == "staff" && d.teams.none { x -> x.teamId == it.id } }.forEach { t ->
@@ -497,7 +500,7 @@ private fun DivisionCard(vm: AppViewModel, l: League, d: Division, refs: List<Re
                                         }
                                     }
                                     if (m.bothKnown) m.startsAt?.let { Text(dateTimeOf(it), style = MaterialTheme.typography.labelSmall) }
-                                    if (m.refs.isNotEmpty()) Text(tr("Refs: ") + m.refs.joinToString { it.name + if (it.status == "requested") " (asked)" else "" }, style = MaterialTheme.typography.labelSmall)
+                                    if (m.refs.isNotEmpty()) Text(tr("Refs: ") + m.refs.joinToString { it.name + if (it.status == "requested") tr(" (asked)") else "" }, style = MaterialTheme.typography.labelSmall)
                                     if (m.bothKnown && (l.canManage || canRefs)) Row {
                                         if (l.canManage) TextButton(onClick = { onScore(m) }) { Text(tr("Score")) }
                                         TextButton(onClick = { refFor = if (refFor == m.id) null else m.id }) { Text(tr("Refs")) }
@@ -550,7 +553,7 @@ private fun DivisionDialog(onDismiss: () -> Unit, onSave: (kotlinx.serialization
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 OutlinedTextField(name, { name = it }, label = { Text(tr("Division name, e.g. U10 Coed")) })
                 OutlinedTextField(ages, { ages = it }, label = { Text(tr("Ages, e.g. U10")) })
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf("coed", "girls", "boys", "women", "men", "open").forEach { g -> FilterChip(gender == g, { gender = g }, label = { Text(g.replaceFirstChar(Char::uppercase)) }) } }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { listOf("coed", "girls", "boys", "women", "men", "open").forEach { g -> FilterChip(gender == g, { gender = g }, label = { Text(trv(g)) }) } }
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     FilterChip(format == "single_elim", { format = "single_elim" }, label = { Text(tr("Bracket")) })
                     FilterChip(format == "round_robin", { format = "round_robin" }, label = { Text(tr("Round robin")) })
@@ -577,7 +580,7 @@ private fun DivisionTools(vm: AppViewModel, l: League, d: Division, act: (suspen
         else -> tr("Any age")
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("${d.feeCents?.let { "${app.teamledger.android.data.money(it)} a team" } ?: "No fee"} · $window", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        Text("${d.feeCents?.let { tr("{0} a team", app.teamledger.android.data.money(it)) } ?: tr("No fee")} · $window", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
         if (l.canManage) TextButton(onClick = { editing = true }) { Text(tr("Fee and ages")) }
     }
     if (d.standings.any { it.played > 0 }) d.standings.forEachIndexed { i, r ->

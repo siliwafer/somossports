@@ -26,7 +26,7 @@ object LeaveAlarm {
         if (at <= System.currentTimeMillis()) return
         val intent = Intent(context, LeaveReceiver::class.java)
             .putExtra("title", tr("Leave in 5 minutes"))
-            .putExtra("body", "$title: ${d.minutes} min drive${if (d.source == "traffic") " with traffic" else ""}.")
+            .putExtra("body", tr(if (d.source == "traffic") "{0}: {1} min drive with traffic." else "{0}: {1} min drive.", title, d.minutes))
             .putExtra("eventId", d.eventId)
         val pi = PendingIntent.getBroadcast(context, d.eventId.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         // Inexact is fine (a minute or two), and needs no exact-alarm permission.

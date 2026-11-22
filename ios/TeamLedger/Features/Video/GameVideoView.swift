@@ -45,7 +45,7 @@ struct GameVideoView: View {
                         } else {
                             Label(tr("Streaming a test pattern (development server)"), systemImage: "tv").font(.barlow(.callout))
                         }
-                        if !cameraStatus.isEmpty { Text(cameraStatus.capitalized).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                        if !cameraStatus.isEmpty { Text(trv(cameraStatus)).font(.barlow(.caption)).foregroundStyle(.secondary) }
                         Button(tr("End stream"), systemImage: "stop.circle.fill", role: .destructive) { act { try await model.api.send("DELETE", "/streams/\(mine.id)") } }
                             .font(.barlow(.body, .bold))
                     } header: {
@@ -72,7 +72,7 @@ struct GameVideoView: View {
 
                 if v.streams.count > 1 {
                     Picker(tr("Stream"), selection: Binding(get: { selected?.id ?? "" }, set: { selectedId = $0; loadPlayer() })) {
-                        ForEach(v.streams) { s in Text("\(s.status == "live" ? "● " : "")\(s.startedBy ?? "Stream") \(s.startedAt.formatted(date: .omitted, time: .shortened))").tag(s.id) }
+                        ForEach(v.streams) { s in Text("\(s.status == "live" ? "● " : "")\(s.startedBy ?? tr("Stream")) \(s.startedAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))").tag(s.id) }
                     }
                     .listRowBackground(Theme.card)
                 }
@@ -87,7 +87,7 @@ struct GameVideoView: View {
                             Text(s.status == "processing" ? tr("The recording is being processed. It'll be ready in a few minutes.") : tr("Waiting for video…"))
                                 .font(.barlow(.callout)).foregroundStyle(.secondary)
                         }
-                        Text(s.status == "live" ? tr("Live · {0}", s.startedBy ?? "") : tr("Recorded by {0} · {1}", s.startedBy ?? "a parent", fmt(s.durationSeconds ?? 0)))
+                        Text(s.status == "live" ? tr("Live · {0}", s.startedBy ?? "") : tr("Recorded by {0} · {1}", s.startedBy ?? tr("a parent"), fmt(s.durationSeconds ?? 0)))
                             .font(.barlow(.caption)).foregroundStyle(.secondary)
                     }
                     .listRowBackground(Theme.card)
@@ -109,7 +109,7 @@ struct GameVideoView: View {
                             }
                             Picker(tr("Kind"), selection: $markKind) {
                                 Text(tr("My family's moment")).tag("moment")
-                                if v.canTag { ForEach(["score", "save", "penalty", "foul", "substitution", "highlight", "note"], id: \.self) { Text(tr("{0} (team)", $0.capitalized)).tag($0) } }
+                                if v.canTag { ForEach(["score", "save", "penalty", "foul", "substitution", "highlight", "note"], id: \.self) { Text(tr("{0} (team)", trv($0))).tag($0) } }
                             }
                             Picker(tr("Player"), selection: $markPlayer) {
                                 Text(tr("No player")).tag("")
@@ -326,7 +326,7 @@ struct ProfileView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).font(Theme.display(26, relativeTo: .title2))
-                        Text([p.householdName, p.isRef ? tr("Referee") : nil].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.subheadline)).foregroundStyle(.secondary)
+                        Text([p.householdName.map(familyName), p.isRef ? tr("Referee") : nil].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.subheadline)).foregroundStyle(.secondary)
                     }
                 }
                 .listRowBackground(Theme.card)

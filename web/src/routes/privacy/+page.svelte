@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tr } from '#lib/i18n/index.svelte.ts';
 	// DRAFT: have a lawyer review before launch. Replace every [bracketed] item.
-	const updated = 'November 18, 2026';
+	const updated = tr("November 18, 2026");
 </script>
 
 <svelte:head><title>{tr("Privacy policy · TeamLedger")}</title></svelte:head>

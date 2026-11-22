@@ -203,7 +203,7 @@ export async function decideRequest(user: SessionUser, teamId: string, requestId
 	await notify(guardians, {
 		kind: 'join_decision',
 		title: team.name,
-		body: action === 'accept' ? `${player.first_name} is on the team. Their schedule is in TeamLedger now.` : `The coach couldn't take ${player.first_name} this time.`
+		body: action === 'accept' ? tl('{0} is on the team. Their schedule is in TeamLedger now.', [player.first_name]) : tl("The coach couldn't take {0} this time.", [player.first_name])
 	});
 	return listRequests(user, teamId);
 }

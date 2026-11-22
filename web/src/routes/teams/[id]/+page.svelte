@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '#lib/i18n/index.svelte.ts';
+	import { tr, trv } from '#lib/i18n/index.svelte.ts';
 	import TeamExtras from '#lib/components/TeamExtras.svelte';
 	import TeamTrips from '#lib/components/TeamTrips.svelte';
 	import RosterTools from '#lib/components/RosterTools.svelte';
@@ -207,7 +207,7 @@
 			</ul>
 			<h3 class="section-title">{tr("Staff")}</h3>
 			<ul class="list">
-				{#each t.staff as s (s.userId)}<li class="row"><span class="grow">{s.name}</span><span class="badge brand">{cap(s.role)}</span></li>{/each}
+				{#each t.staff as s (s.userId)}<li class="row"><span class="grow">{s.name}</span><span class="badge brand">{trv(s.role)}</span></li>{/each}
 			</ul>
 		</section>
 

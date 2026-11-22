@@ -1,5 +1,7 @@
 package app.teamledger.android.data
 
+import app.teamledger.android.ui.tr
+
 import kotlinx.serialization.Serializable
 
 // Roles and organizer mode, payments, live scores, forms, public league pages,
@@ -39,7 +41,7 @@ import kotlinx.serialization.Serializable
     val startsAt: String? = null, val endsAt: String? = null, val locationName: String? = null, val address: String? = null,
     val home: OrgSide? = null, val away: OrgSide? = null, val homeScore: Int? = null, val awayScore: Int? = null, val status: String,
     val refs: List<OrgRefName> = emptyList(), val live: OrgLive? = null,
-) { val label get() = "${home?.name ?: "TBD"} vs. ${away?.name ?: "TBD"}" }
+) { val label get() = tr("{0} vs. {1}", home?.name ?: tr("TBD"), away?.name ?: tr("TBD")) }
 @Serializable data class OrgInfo(val id: String, val name: String, val slug: String? = null, val public: Boolean)
 @Serializable data class OrgRegistration(val divisionId: String, val divisionName: String, val leagueName: String, val teamId: String, val teamName: String)
 @Serializable data class Unpaid(val count: Int, val cents: Int)

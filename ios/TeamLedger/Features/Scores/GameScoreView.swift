@@ -27,8 +27,8 @@ struct GameScoreSection: View {
                         let log = sheet.canKeep ? sheet.stats : sheet.stats.filter { $0.points > 0 }
                         ForEach(log.reversed()) { x in
                             HStack {
-                                Text("\(x.period ?? "") \(x.createdAt.formatted(date: .omitted, time: .shortened))").font(.barlow(.caption)).foregroundStyle(.secondary)
-                                Text("\(x.side == "them" ? (s?.opponent ?? "Them") : (x.playerName ?? "Team")): \(label(x.stat))").font(.barlow(.subheadline))
+                                Text("\(x.period.map { tr($0) } ?? "") \(x.createdAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))").font(.barlow(.caption)).foregroundStyle(.secondary)
+                                Text("\(x.side == "them" ? (s?.opponent ?? tr("Them")) : (x.playerName ?? tr("Team"))): \(label(x.stat))").font(.barlow(.subheadline))
                                 Spacer()
                             }
                             .swipeActions {
@@ -64,7 +64,7 @@ struct GameScoreSection: View {
             Spacer()
             VStack(spacing: 2) {
                 if s.isLive { Label(tr("Live"), systemImage: "circle.fill").font(.barlow(.caption, .bold)).foregroundStyle(.red).symbolEffect(.pulse) } else { Text(tr("FINAL")).font(.barlow(.caption, .bold)) }
-                if let p = s.period { Text(p).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                if let p = s.period { Text(tr(p)).font(.barlow(.caption)).foregroundStyle(.secondary) }
             }
             Spacer()
             VStack(alignment: .trailing) {
@@ -82,7 +82,7 @@ struct GameScoreSection: View {
             Text(tr("Everyone on the team sees the score live, and gets the final with a recap.")).font(.barlow(.caption)).foregroundStyle(.secondary)
         } else if s?.isLive == true {
             Picker(tr("Period"), selection: Binding(get: { s?.period ?? "" }, set: { set(["period": .string($0)]) })) {
-                ForEach(sheet.periods, id: \.self) { Text($0).tag($0) }
+                ForEach(sheet.periods, id: \.self) { Text(tr($0)).tag($0) }
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {

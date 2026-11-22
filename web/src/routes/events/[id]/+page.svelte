@@ -36,7 +36,7 @@
 
 	const reload = () => act(() => api.get<EventDetail>(`/events/${ev.id}`));
 	const cancel = (weather: boolean) => {
-		const reason = prompt(weather ? 'Add a note for families (optional)' : 'Reason for cancelling (optional)') ;
+		const reason = prompt(weather ? tr("Add a note for families (optional)") : tr("Reason for cancelling (optional)")) ;
 		if (reason === null) return;
 		act(() => api.post<EventDetail>(`/events/${ev.id}/cancel`, { reason: reason || null, weather }));
 	};
@@ -59,7 +59,7 @@
 	const leave = (rideId: string, playerId: string) => act(() => api.del<EventDetail>(`/rides/${rideId}/passengers/${playerId}`));
 	const dropRide = (rideId: string) => confirm(tr("Cancel your ride? Families riding with you will be notified.")) && act(() => api.del<EventDetail>(`/rides/${rideId}`));
 
-	const dirLabel = { to: 'There', from: 'Home', both: 'There & back' };
+	const dirLabel = { to: tr("There"), from: tr("Home"), both: tr("There & back") };
 	const statusLabel = { yes: 'Going', no: "Can't go", maybe: 'Maybe' } as const;
 </script>
 
@@ -146,7 +146,7 @@
 						<button class="small" class:danger={r.present === false} onclick={() => mark(r.playerId, false)}>{tr("Absent")}</button>
 					{:else}
 						{#if r.present !== null}<span class="badge {r.present ? 'ok' : 'danger'}">{r.present ? tr("Attended") : tr("Absent")}</span>{/if}
-						<span class="small {r.status === 'yes' ? 'ok' : r.status === 'no' ? 'no' : r.status === 'maybe' ? 'maybe' : 'faint'}">{r.status ? statusLabel[r.status] : '—'}</span>
+						<span class="small {r.status === 'yes' ? 'ok' : r.status === 'no' ? 'no' : r.status === 'maybe' ? 'maybe' : 'faint'}">{r.status ? tr(statusLabel[r.status]) : '—'}</span>
 					{/if}
 				</li>
 			{/each}

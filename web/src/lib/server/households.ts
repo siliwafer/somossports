@@ -32,6 +32,7 @@ export async function publicUser(user: SessionUser): Promise<User> {
 		tier: userTier(user),
 		isGuardian: isGuardian(user),
 		canMessage: canMessage(user),
+		locale: user.locale ?? null,
 		preferences: {
 			notifyChanges: !!prefs.notify_changes,
 			notifyChat: !!prefs.notify_chat,

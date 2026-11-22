@@ -10,7 +10,7 @@
 	const trip = $derived(override?.id === initial.id && override.updatedAt >= initial.updatedAt ? override : initial);
 	let error = $state('');
 	let cost = $state({ open: false, amount: '', split: false, title: '' });
-	const STAGES: [TripCheckin['stage'], string][] = [['departed', 'On the way'], ['landed', 'Landed'], ['hotel', 'At the hotel'], ['home', 'Home']];
+	const STAGES: [TripCheckin['stage'], string][] = [['departed', tr("On the way")], ['landed', tr("Landed")], ['hotel', tr("At the hotel")], ['home', tr("Home")]];
 
 	async function act(fn: () => Promise<Trip>) {
 		error = '';

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tr } from '#lib/i18n/index.svelte.ts';
+	import { tr, trv, familyName } from '#lib/i18n/index.svelte.ts';
 	import { goto } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 	import Playing from '#lib/components/Playing.svelte';
@@ -50,7 +50,7 @@
 		<span class="avatar" aria-hidden="true">{initials}</span>
 		<div class="grow">
 			<h1>{user.name}</h1>
-			<p class="muted small">{user.email}{data.household ? ` · ${data.household.name}` : ''}</p>
+			<p class="muted small">{user.email}{data.household ? ` · ${familyName(data.household.name)}` : ''}</p>
 		</div>
 		<a class="btn small" href="/notifications"><Icon name="bell" size={16} /> {tr("Notifications")}</a>
 	</div>
@@ -105,14 +105,14 @@
 				<a class="card pad team" href="/teams/{t.id}" style="--c:{t.color}">
 					<div class="row between">
 						<span class="kick">{sport(t.sport).emoji} {tr(sport(t.sport).label)}{t.ageGroup ? ` · ${t.ageGroup}` : ''}</span>
-						<span class="badge {t.access === 'staff' ? 'accent' : 'brand'}">{accessLabel[t.access]}</span>
+						<span class="badge {t.access === 'staff' ? 'accent' : 'brand'}">{tr(accessLabel[t.access])}</span>
 					</div>
 					<h3>{t.name}</h3>
 					<p class="small muted">{t.season}{t.clubName ? ` · ${t.clubName}` : ''}</p>
 					{#if kidsOn(t.myPlayerIds).length}
 						<div class="row small">{#each kidsOn(t.myPlayerIds) as k (k.id)}<span class="row" style="gap:5px"><span class="dot" style="background:{k.color}"></span>{k.firstName}</span>{/each}</div>
 					{/if}
-					{#if t.pendingRequests}<span class="small req"><Icon name="hand" size={14} /> {tr("{0} request{1} to join", [t.pendingRequests, t.pendingRequests === 1 ? '' : 's'])}</span>{/if}
+					{#if t.pendingRequests}<span class="small req"><Icon name="hand" size={14} /> {(t.pendingRequests === 1 ? tr("1 request to join") : tr("{0} requests to join", [t.pendingRequests]))}</span>{/if}
 				</a>
 			{:else}
 				<div class="card empty">{tr("Not on a team yet. Enter your coach's invite code below, or")} <a href="/discover">{tr("find a team")}</a>.</div>
@@ -128,7 +128,7 @@
 
 	{#if data.household}
 		<section class="stack">
-			<div class="row between"><h2>{data.household.name}</h2><a class="small" href="/family">{tr("Manage family →")}</a></div>
+			<div class="row between"><h2>{familyName(data.household.name)}</h2><a class="small" href="/family">{tr("Manage family →")}</a></div>
 			<div class="card">
 				{#each data.household.players as p (p.id)}
 					<a class="kid row" href="/family#{p.id}">
@@ -148,7 +148,7 @@
 		<section class="stack">
 			<h2>{tr("Clubs")}</h2>
 			<div class="card">
-				{#each data.clubs as c (c.id)}<a class="kid row" href="/club/{c.id}"><Icon name="club" size={18} /><span class="grow bold">{c.name}</span><span class="small muted">{c.roles.join(', ')}</span></a>{/each}
+				{#each data.clubs as c (c.id)}<a class="kid row" href="/club/{c.id}"><Icon name="club" size={18} /><span class="grow bold">{c.name}</span><span class="small muted">{c.roles.map(trv).join(', ')}</span></a>{/each}
 			</div>
 		</section>
 	{/if}
@@ -166,7 +166,7 @@
 
 	<div class="card">
 		<a class="kid row" href="/calendar"><Icon name="sync" size={18} /><span class="grow">{tr("Calendar sync")}</span><span class="faint">›</span></a>
-		<a class="kid row" href="/welcome"><Icon name="me" size={18} /><span class="grow">{tr("What you do here")}</span><span class="small muted">{data.roles?.roles.join(', ')}</span><span class="faint">›</span></a>
+		<a class="kid row" href="/welcome"><Icon name="me" size={18} /><span class="grow">{tr("What you do here")}</span><span class="small muted">{data.roles?.roles.map(trv).join(', ')}</span><span class="faint">›</span></a>
 		<a class="kid row" href="/settings"><Icon name="settings" size={18} /><span class="grow">{tr("Settings")}</span><span class="faint">›</span></a>
 	</div>
 </div>

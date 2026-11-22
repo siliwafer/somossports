@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.trv
+
 import app.teamledger.android.ui.tr
 
 import android.content.Intent
@@ -212,7 +214,7 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                             Text(d.orgName, style = MaterialTheme.typography.bodySmall)
                         }
                         when (d.status) {
-                            "accepted" -> Text("In", color = MaterialTheme.colorScheme.primary)
+                            "accepted" -> Text(tr("In"), color = MaterialTheme.colorScheme.primary)
                             "pending" -> Text(tr("Waiting"), color = MaterialTheme.colorScheme.tertiary)
                             "declined" -> Text(tr("Declined"))
                             else -> OutlinedButton(onClick = { scope.launch { try { vm.api.call("POST", "/divisions/${d.divisionId}/teams", body("teamId" to t.id)); load() } catch (e: Exception) { error = e.message } } }) { Text(tr("Enter")) }
@@ -262,7 +264,7 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                 )
             }
             SectionLabel(tr("Staff"))
-            t.staff.forEach { s -> ListItem(headlineContent = { Text(s.name) }, trailingContent = { Text(s.role.replaceFirstChar(Char::uppercase)) }) }
+            t.staff.forEach { s -> ListItem(headlineContent = { Text(s.name) }, trailingContent = { Text(trv(s.role)) }) }
         }
     }
     val t = team

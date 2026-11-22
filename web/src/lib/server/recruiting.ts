@@ -4,7 +4,7 @@
  * school, GPA, photo, stats, chosen clips) and see when it's opened. Links
  * expire after 90 days and can be revoked.
  */
-import { tl } from './locale.ts';
+import { tl, t } from './locale.ts';
 import { randomBytes } from 'node:crypto';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
@@ -74,8 +74,8 @@ export async function shareableClips(user: SessionUser, playerId: string): Promi
 	);
 	return rows.map((r) => ({
 		id: r.id,
-		title: r.title ?? (r.opponent ? `vs. ${r.opponent}` : r.e_title ?? 'Clip'),
-		eventLabel: `${r.team_name}${r.opponent ? ` vs. ${r.opponent}` : ''}`,
+		title: r.title ?? (r.opponent ? t('vs. {0}', [r.opponent]) : r.e_title ?? t('Clip')),
+		eventLabel: `${r.team_name}${r.opponent ? ` ${t('vs.')} ${r.opponent}` : ''}`,
 		date: r.starts_at,
 		seconds: Math.round(r.end_seconds - r.start_seconds),
 		tagged: !!r.tagged
@@ -189,8 +189,8 @@ export async function openShareLink(token: string, opts: { count?: boolean } = {
 		teams: teams.map((t) => ({ name: t.name, sport: sport(t.sport).label, season: t.season, jersey: t.jersey, position: t.position, stats: stats.find((s) => s.teamId === t.id) ?? null })).map(({ stats: s, ...t }) => ({ ...t, games: s?.games ?? null, totals: s?.totals ?? [] })),
 		clips: clips.map((c) => ({
 			id: c.id,
-			title: c.title ?? (c.opponent ? `vs. ${c.opponent}` : 'Highlight'),
-			label: `${c.team_name}${c.opponent ? ` vs. ${c.opponent}` : ''}`,
+			title: c.title ?? (c.opponent ? t('vs. {0}', [c.opponent]) : t('Highlight')),
+			label: `${c.team_name}${c.opponent ? ` ${t('vs.')} ${c.opponent}` : ''}`,
 			date: c.starts_at,
 			playbackUrl: c.playback_url ? (c.playback_url.startsWith('/media/') ? `${c.playback_url}?t=${mediaToken(`clip:${c.id}`, 24 * 3600)}` : c.playback_url) : null
 		})),

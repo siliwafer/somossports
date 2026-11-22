@@ -94,11 +94,27 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 })
             }
             Text(tr("Cancellations and weather alerts are always sent."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            SectionLabel(tr("Language"))
+            var langOpen by remember { mutableStateOf(false) }
+            val current = app.teamledger.android.ui.L10n.chosen
+            ListItem(
+                modifier = Modifier.clickable { langOpen = true },
+                headlineContent = { Text(tr("Language")) },
+                trailingContent = {
+                    Text(app.teamledger.android.ui.L10n.choices.firstOrNull { it.first == current }?.second ?: tr("Same as this device"), color = MaterialTheme.colorScheme.primary)
+                    androidx.compose.material3.DropdownMenu(expanded = langOpen, onDismissRequest = { langOpen = false }) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(tr("Same as this device")) }, onClick = { langOpen = false; vm.setLanguage(null) })
+                        app.teamledger.android.ui.L10n.choices.forEach { (id, label) ->
+                            androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { langOpen = false; vm.setLanguage(id) })
+                        }
+                    }
+                },
+            )
             SectionLabel(tr("Drive times"))
             var home by remember { mutableStateOf(vm.roles?.homeAddress ?: "") }
             var homeMsg by remember { mutableStateOf<String?>(null) }
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("\"When to leave\" uses your phone's location when you allow it. If you don't, it starts from this address, which is looked up once on a map service and isn't shown to anyone.", style = MaterialTheme.typography.bodySmall)
+                Text(tr("\"When to leave\" uses your phone's location when you allow it. If you don't, it starts from this address, which is looked up once on a map service and isn't shown to anyone."), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(home, { home = it }, Modifier.fillMaxWidth(), label = { Text(tr("Home address (optional)")) }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { scope.launch { homeMsg = runCatching { vm.api.call("PUT", "/me/home", app.teamledger.android.data.body("address" to home)); vm.refreshRoles(); if (home.isBlank()) tr("Removed.") else tr("Saved.") }.getOrElse { it.message } } }) { Text(tr("Save address")) }
@@ -160,8 +176,8 @@ private fun DeleteAccountDialog(vm: AppViewModel, onClose: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("This can't be undone. Your account is deleted straight away.") +
-                    (if (vm.user?.isGuardian == true) " If you're the last guardian in your household, your children's profiles and logins are deleted too." else "") +
-                    " Messages you posted in team chats stay, without your name.", style = MaterialTheme.typography.bodySmall)
+                    (if (vm.user?.isGuardian == true) " " + tr("If you're the last guardian in your household, your children's profiles and logins are deleted too.") else "") +
+                    " " + tr("Messages you posted in team chats stay, without your name."), style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(password, { password = it }, label = { Text(tr("Your password")) }, visualTransformation = PasswordVisualTransformation())
                 ErrorText(error)
             }
@@ -238,7 +254,7 @@ fun CalendarSyncScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("⚡ Instant sync", fontWeight = FontWeight.Bold)
+                            Text("⚡ " + tr("Instant sync"), fontWeight = FontWeight.Bold)
                             Text(tr("Writes events straight into your phone's calendar, so changes show up in seconds instead of hours."),
                                 style = MaterialTheme.typography.bodySmall)
                         }

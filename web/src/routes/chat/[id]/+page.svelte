@@ -79,17 +79,17 @@
 	}
 	async function report(m: Message) {
 		menu = null;
-		const reason = prompt('What’s wrong with this message? It goes to the people responsible for this conversation.');
+		const reason = prompt(tr("What’s wrong with this message? It goes to the people responsible for this conversation."));
 		if (!reason?.trim()) return;
 		try {
 			await api.post(`/messages/${m.id}/report`, { reason });
-			alert('Thanks. It’s been reported.');
+			alert(tr("Thanks. It’s been reported."));
 		} catch (err) {
 			error = errorText(err);
 		}
 	}
 
-	const label = { team: 'Everyone on the team, including players 13+', parents: 'Parents, guardians and staff only', announcements: 'Only coaches and managers can post', direct: '', org: 'Coaches and staff across the organization’s leagues' };
+	const label = { team: tr("Everyone on the team, including players 13+"), parents: tr("Parents, guardians and staff only"), announcements: tr("Only coaches and managers can post"), direct: '', org: tr("Coaches and staff across the organization’s leagues") };
 </script>
 
 <div class="card convo">

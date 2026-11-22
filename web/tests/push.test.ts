@@ -107,3 +107,14 @@ test('APNs provider token is a valid ES256 JWT', async () => {
 	assert.ok(verify('sha256', Buffer.from(`${h}.${c}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url')));
 	delete process.env.APNS_KEY;
 });
+
+test('the notification feed follows the reader’s current language', async () => {
+	const { tl, withLocale } = await import('../src/lib/server/locale.ts');
+	const { noticeText } = await import('../src/lib/server/notify.ts');
+	await run('DELETE FROM notifications WHERE user_id = ?', anaId);
+	await notify([anaId], { kind: 'event_cancelled', title: tl('Cancelled: {0}', ['Practice']), body: tl('Families are notified.') });
+	const row = (await get<{ title: string; body: string; texts: string | null }>('SELECT title, body, texts FROM notifications WHERE user_id = ?', anaId))!;
+	assert.equal(withLocale('es', () => noticeText(row)).title, 'Cancelado: Practice');
+	assert.equal(withLocale('zh', () => noticeText(row)).body, '会通知各家庭。');
+	assert.equal(withLocale('en', () => noticeText(row)).title, 'Cancelled: Practice');
+});

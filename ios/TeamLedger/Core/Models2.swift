@@ -104,7 +104,7 @@ nonisolated struct OrgGame: Codable, Sendable, Hashable, Identifiable {
     let status: String
     let refs: [Ref]
     let live: Live?
-    var label: String { "\(home?.name ?? "TBD") vs. \(away?.name ?? "TBD")" }
+    var label: String { tr("{0} vs. {1}", home?.name ?? tr("TBD"), away?.name ?? tr("TBD")) }
 }
 
 nonisolated struct OrgToday: Codable, Sendable {

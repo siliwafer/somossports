@@ -20,7 +20,7 @@
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		if (password !== confirm) {
-			error = "The passwords don't match";
+			error = tr("The passwords don't match");
 			return;
 		}
 		busy = true;

@@ -24,17 +24,17 @@
 			await api.post('/auth/verification');
 			verifySent = true;
 		} catch (err) {
-			alert(err instanceof Error ? err.message : 'Could not send the email');
+			alert(err instanceof Error ? err.message : tr("Could not send the email"));
 		}
 	}
 	let unreadChat = $state(0);
 
 	const nav = $derived([
-		{ href: '/today', label: 'Today', icon: 'today' as IconName, badge: 0, also: ['/events/'] as string[] },
-		{ href: '/', label: 'Schedule', icon: 'schedule' as IconName, badge: 0, also: [] as string[] },
-		{ href: '/chat', label: 'Chat', icon: 'chat' as IconName, badge: unreadChat, hidden: !data.user?.canMessage, also: [] },
+		{ href: '/today', label: tr("Today"), icon: 'today' as IconName, badge: 0, also: ['/events/'] as string[] },
+		{ href: '/', label: tr("Schedule"), icon: 'schedule' as IconName, badge: 0, also: [] as string[] },
+		{ href: '/chat', label: tr("Chat"), icon: 'chat' as IconName, badge: unreadChat, hidden: !data.user?.canMessage, also: [] },
 		// Teams (and finding one), family, calendar sync and settings all live under Me.
-		{ href: '/me', label: 'Me', icon: 'me' as IconName, badge: unreadNotes, also: ['/teams', '/discover', '/family', '/calendar', '/settings', '/notifications', '/orgs', '/refs', '/u/', '/payments', '/forms'] }
+		{ href: '/me', label: tr("Me"), icon: 'me' as IconName, badge: unreadNotes, also: ['/teams', '/discover', '/family', '/calendar', '/settings', '/notifications', '/orgs', '/refs', '/u/', '/payments', '/forms'] }
 	].filter((n) => !n.hidden));
 
 	// Email-link pages are full-screen, signed in or not.
