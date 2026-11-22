@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -14,7 +15,7 @@
 <div class="card empty" style="height:100%; display:grid; place-items:center">
 	<div class="stack" style="align-items:center">
 		<span class="faint"><Icon name="chat" size={40} /></span>
-		<p class="display" style="font-size:1.5rem">Pick a conversation</p>
-		<p class="small faint" style="max-width:340px">Adults can never message a player under 18 privately. Their parents or guardians are always copied.</p>
+		<p class="display" style="font-size:1.5rem">{tr("Pick a conversation")}</p>
+		<p class="small faint" style="max-width:340px">{tr("Adults can never message a player under 18 privately. Their parents or guardians are always copied.")}</p>
 	</div>
 </div>

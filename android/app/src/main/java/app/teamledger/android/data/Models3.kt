@@ -36,8 +36,18 @@ import kotlinx.serialization.Serializable
     val hotel: TripHotel? = null, val rooms: List<TripRoom> = emptyList(), val flights: List<TripFlight> = emptyList(),
     val chaperones: List<TripChaperone> = emptyList(), val eventIds: List<String> = emptyList(),
     val events: List<TripEventRef> = emptyList(), val roster: List<TripPerson> = emptyList(),
+    val travelers: List<TripPerson> = emptyList(), val checklist: List<TripCheckItem> = emptyList(),
+    val checkins: List<TripCheckin> = emptyList(), val chargeId: String? = null, val itinerary: List<ItineraryItem> = emptyList(),
     val canEdit: Boolean = false, val updatedAt: String,
 )
+@Serializable data class TripCheckMine(val playerId: String, val name: String, val checked: Boolean)
+@Serializable data class TripCheckItem(val id: String, val label: String, val done: Int, val mine: List<TripCheckMine> = emptyList())
+@Serializable data class TripCheckin(val playerId: String, val name: String, val stage: String, val at: String)
+@Serializable data class ItineraryItem(val kind: String, val at: String, val title: String, val detail: String? = null, val eventId: String? = null, val driveMinutes: Int? = null, val leaveAt: String? = null)
+@Serializable data class ProfileLink(val id: String, val url: String, val recipientName: String, val recipientOrg: String? = null, val recipientEmail: String? = null, val views: Int = 0, val lastViewedAt: String? = null, val active: Boolean = true)
+@Serializable data class ShareableClip(val id: String, val title: String, val eventLabel: String, val seconds: Int, val tagged: Boolean = false)
+@Serializable data class ScoutOption(val id: String, val name: String, val organization: String? = null, val email: String? = null, val event: String)
+@Serializable data class SentCount(val sent: Int)
 @Serializable data class TripEnvelope(val trip: Trip? = null)
 
 @Serializable data class Scout(

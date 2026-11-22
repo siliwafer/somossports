@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { untrack } from 'svelte';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { fromLocalInput, shortDate, toLocalInput } from '#lib/format.ts';
@@ -54,18 +55,18 @@
 		}
 	}
 	async function remove() {
-		if (!trip || !confirm(`Delete “${trip.title}”? Families won’t see the hotel, rooms or flights any more.`)) return;
+		if (!trip || !confirm(tr("Delete “{0}”? Families won’t see the hotel, rooms or flights any more.", [trip.title]))) return;
 		await api.del(`/trips/${trip.id}`);
 		onsaved(null);
 	}
 </script>
 
 <form class="stack editor" onsubmit={save}>
-	<h3>{trip ? 'Edit trip' : 'Plan a trip'}</h3>
-	<label class="field">Name <input bind:value={f.title} required placeholder="Surf Cup weekend" /></label>
+	<h3>{trip ? tr("Edit trip") : tr("Plan a trip")}</h3>
+	<label class="field">{tr("Name")} <input bind:value={f.title} required placeholder={tr("Surf Cup weekend")} /></label>
 	{#if upcoming.length}
 		<div class="stack" style="gap:6px">
-			<span class="section-title">Events on this trip</span>
+			<span class="section-title">{tr("Events on this trip")}</span>
 			<div class="row wrap">
 				{#each upcoming as e (e.id)}
 					<button type="button" class="chip" class:sel={f.eventIds.includes(e.id)} onclick={() => (f.eventIds = toggle(f.eventIds, e.id))}>{shortDate(e.startsAt)} · {e.opponent ? `vs. ${e.opponent}` : e.title ?? e.type}</button>
@@ -75,48 +76,48 @@
 	{/if}
 
 	<fieldset class="stack">
-		<legend class="section-title">Hotel</legend>
+		<legend class="section-title">{tr("Hotel")}</legend>
 		<div class="grid">
-			<label class="field">Name <input bind:value={f.hotel.name} placeholder="Hilton Del Mar" /></label>
-			<label class="field">Phone <input type="tel" bind:value={f.hotel.phone} /></label>
+			<label class="field">{tr("Name")} <input bind:value={f.hotel.name} placeholder={tr("Hilton Del Mar")} /></label>
+			<label class="field">{tr("Phone")} <input type="tel" bind:value={f.hotel.phone} /></label>
 		</div>
-		<label class="field">Address <input bind:value={f.hotel.address} placeholder="Street, city" /></label>
+		<label class="field">{tr("Address")} <input bind:value={f.hotel.address} placeholder={tr("Street, city")} /></label>
 		<div class="grid">
-			<label class="field">Check in <input type="datetime-local" bind:value={f.hotel.checkIn} /></label>
-			<label class="field">Check out <input type="datetime-local" bind:value={f.hotel.checkOut} /></label>
+			<label class="field">{tr("Check in")} <input type="datetime-local" bind:value={f.hotel.checkIn} /></label>
+			<label class="field">{tr("Check out")} <input type="datetime-local" bind:value={f.hotel.checkOut} /></label>
 		</div>
 	</fieldset>
 
 	<fieldset class="stack">
-		<legend class="section-title">Flights</legend>
+		<legend class="section-title">{tr("Flights")}</legend>
 		{#each f.flights as x, i (x.id)}
 			<div class="item stack">
 				<div class="grid">
-					<label class="field">Airline <input bind:value={x.airline} placeholder="Southwest" /></label>
-					<label class="field">Flight <input bind:value={x.number} placeholder="WN 1432" /></label>
-					<label class="field">From <input bind:value={x.from} placeholder="SFO" /></label>
-					<label class="field">To <input bind:value={x.to} placeholder="SAN" /></label>
-					<label class="field">Departs <input type="datetime-local" bind:value={x.departsAt} /></label>
-					<label class="field">Arrives <input type="datetime-local" bind:value={x.arrivesAt} /></label>
+					<label class="field">{tr("Airline")} <input bind:value={x.airline} placeholder={tr("Southwest")} /></label>
+					<label class="field">{tr("Flight")} <input bind:value={x.number} placeholder={tr("WN 1432")} /></label>
+					<label class="field">{tr("From")} <input bind:value={x.from} placeholder={tr("SFO")} /></label>
+					<label class="field">{tr("To")} <input bind:value={x.to} placeholder={tr("SAN")} /></label>
+					<label class="field">{tr("Departs")} <input type="datetime-local" bind:value={x.departsAt} /></label>
+					<label class="field">{tr("Arrives")} <input type="datetime-local" bind:value={x.arrivesAt} /></label>
 				</div>
-				<label class="field">Notes <input bind:value={x.notes} placeholder="Meet at gate B12 an hour early" /></label>
-				<label class="row small"><input type="checkbox" bind:checked={x.everyone} style="width:auto" /> Whole team on this flight</label>
+				<label class="field">{tr("Notes")} <input bind:value={x.notes} placeholder={tr("Meet at gate B12 an hour early")} /></label>
+				<label class="row small"><input type="checkbox" bind:checked={x.everyone} style="width:auto" /> {tr("Whole team on this flight")}</label>
 				{#if !x.everyone}
 					<div class="row wrap">{#each roster as p (p.playerId)}<button type="button" class="chip" class:sel={x.playerIds.includes(p.playerId)} onclick={() => (x.playerIds = toggle(x.playerIds, p.playerId))}>{p.name}</button>{/each}</div>
 				{/if}
-				<div><button type="button" class="small ghost danger" onclick={() => f.flights.splice(i, 1)}>Remove flight</button></div>
+				<div><button type="button" class="small ghost danger" onclick={() => f.flights.splice(i, 1)}>{tr("Remove flight")}</button></div>
 			</div>
 		{/each}
-		<div><button type="button" class="small" onclick={() => f.flights.push({ id: key(), airline: '', number: '', from: '', to: '', departsAt: '', arrivesAt: '', notes: '', everyone: true, playerIds: [] })}>+ Add a flight</button></div>
+		<div><button type="button" class="small" onclick={() => f.flights.push({ id: key(), airline: '', number: '', from: '', to: '', departsAt: '', arrivesAt: '', notes: '', everyone: true, playerIds: [] })}>{tr("+ Add a flight")}</button></div>
 	</fieldset>
 
 	<fieldset class="stack">
-		<legend class="section-title">Rooms</legend>
+		<legend class="section-title">{tr("Rooms")}</legend>
 		{#each f.rooms as r, i (r.id)}
 			<div class="item stack">
 				<div class="grid">
-					<label class="field">Room <input bind:value={r.name} placeholder="Room 214" /></label>
-					<label class="field">Chaperone in the room <input bind:value={r.chaperone} placeholder="Optional" /></label>
+					<label class="field">{tr("Room")} <input bind:value={r.name} placeholder={tr("Room 214")} /></label>
+					<label class="field">{tr("Chaperone in the room")} <input bind:value={r.chaperone} placeholder={tr("Optional")} /></label>
 				</div>
 				<div class="row wrap">
 					{#each roster as p (p.playerId)}
@@ -125,32 +126,32 @@
 						{/if}
 					{/each}
 				</div>
-				<div><button type="button" class="small ghost danger" onclick={() => f.rooms.splice(i, 1)}>Remove room</button></div>
+				<div><button type="button" class="small ghost danger" onclick={() => f.rooms.splice(i, 1)}>{tr("Remove room")}</button></div>
 			</div>
 		{/each}
-		<div class="row"><button type="button" class="small" onclick={() => f.rooms.push({ id: key(), name: `Room ${f.rooms.length + 1}`, chaperone: '', playerIds: [] })}>+ Add a room</button>
-			{#if roster.length - roomed.size > 0 && f.rooms.length}<span class="tiny faint">{roster.length - roomed.size} not in a room yet</span>{/if}</div>
+		<div class="row"><button type="button" class="small" onclick={() => f.rooms.push({ id: key(), name: `Room ${f.rooms.length + 1}`, chaperone: '', playerIds: [] })}>{tr("+ Add a room")}</button>
+			{#if roster.length - roomed.size > 0 && f.rooms.length}<span class="tiny faint">{tr("{0} not in a room yet", [roster.length - roomed.size])}</span>{/if}</div>
 	</fieldset>
 
 	<fieldset class="stack">
-		<legend class="section-title">Chaperones</legend>
+		<legend class="section-title">{tr("Chaperones")}</legend>
 		{#each f.chaperones as c, i}
 			<div class="grid">
-				<label class="field">Name <input bind:value={c.name} /></label>
-				<label class="field">Phone <input type="tel" bind:value={c.phone} /></label>
-				<label class="field">Role <input bind:value={c.role} placeholder="Team mom, driver…" /></label>
-				<div style="align-self:end"><button type="button" class="small ghost danger" onclick={() => f.chaperones.splice(i, 1)}>Remove</button></div>
+				<label class="field">{tr("Name")} <input bind:value={c.name} /></label>
+				<label class="field">{tr("Phone")} <input type="tel" bind:value={c.phone} /></label>
+				<label class="field">{tr("Role")} <input bind:value={c.role} placeholder={tr("Team mom, driver…")} /></label>
+				<div style="align-self:end"><button type="button" class="small ghost danger" onclick={() => f.chaperones.splice(i, 1)}>{tr("Remove")}</button></div>
 			</div>
 		{/each}
-		<div><button type="button" class="small" onclick={() => f.chaperones.push({ name: '', phone: '', role: '' })}>+ Add a chaperone</button></div>
+		<div><button type="button" class="small" onclick={() => f.chaperones.push({ name: '', phone: '', role: '' })}>{tr("+ Add a chaperone")}</button></div>
 	</fieldset>
 
-	<label class="field">Notes for families <textarea rows="3" bind:value={f.notes} placeholder="Pack two uniforms. Curfew 10pm."></textarea></label>
+	<label class="field">{tr("Notes for families")} <textarea rows="3" bind:value={f.notes} placeholder={tr("Pack two uniforms. Curfew 10pm.")}></textarea></label>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	<div class="row wrap">
-		<button class="primary" disabled={busy}>{trip ? 'Save and tell the team' : 'Post trip'}</button>
-		<button type="button" class="ghost" onclick={oncancel}>Cancel</button>
-		{#if trip}<button type="button" class="ghost danger" onclick={remove}>Delete trip</button>{/if}
+		<button class="primary" disabled={busy}>{trip ? tr("Save and tell the team") : tr("Post trip")}</button>
+		<button type="button" class="ghost" onclick={oncancel}>{tr("Cancel")}</button>
+		{#if trip}<button type="button" class="ghost danger" onclick={remove}>{tr("Delete trip")}</button>{/if}
 	</div>
 </form>
 

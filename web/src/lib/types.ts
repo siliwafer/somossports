@@ -958,8 +958,65 @@ export interface Trip {
 	events: { id: string; startsAt: string; label: string }[];
 	/** Everyone on the team, for picking rooms and flights. */
 	roster: TripPerson[];
+	/** Who's going (everyone unless rooms or flights name players). */
+	travelers: TripPerson[];
+	/** Packing list: how many travelers are done, and your own players' ticks. */
+	checklist: { id: string; label: string; done: number; mine: { playerId: string; name: string; checked: boolean }[] }[];
+	checkins: TripCheckin[];
+	/** The charge for the trip's costs, once asked for. */
+	chargeId: string | null;
+	itinerary: ItineraryItem[];
 	canEdit: boolean;
 	updatedAt: string;
+}
+
+export interface TripCheckin { playerId: string; name: string; stage: 'departed' | 'landed' | 'hotel' | 'home'; at: string }
+
+export interface ItineraryItem {
+	kind: 'depart' | 'land' | 'checkin' | 'checkout' | 'event';
+	at: string;
+	title: string;
+	detail: string | null;
+	eventId: string | null;
+	/** From the hotel, roughly, for games. */
+	driveMinutes: number | null;
+	leaveAt: string | null;
+}
+
+export interface ShareLink {
+	id: string;
+	url: string;
+	recipientName: string;
+	recipientOrg: string | null;
+	recipientEmail: string | null;
+	include: string[];
+	clipIds: string[];
+	note: string | null;
+	views: number;
+	firstViewedAt: string | null;
+	lastViewedAt: string | null;
+	expiresAt: string;
+	active: boolean;
+	createdAt: string;
+}
+
+export interface ShareableClip { id: string; title: string; eventLabel: string; date: string; seconds: number; tagged: boolean }
+
+/** What a scout sees from a share link. */
+export interface RecruitProfile {
+	firstName: string;
+	lastName: string;
+	recipientName: string;
+	note: string | null;
+	photoUrl: string | null;
+	school: string | null;
+	gradDate: string | null;
+	gpa: number | null;
+	email: string | null;
+	phone: string | null;
+	teams: { name: string; sport: string; season: string; jersey: string | null; position: string | null; games: number | null; totals: { label: string; value: number }[] }[];
+	clips: { id: string; title: string; label: string; date: string; playbackUrl: string | null }[];
+	expiresAt: string;
 }
 
 export interface Scout {

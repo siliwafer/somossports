@@ -48,9 +48,9 @@ struct ClipEditorView: View {
                 timeline
                 VStack(alignment: .leading, spacing: 8) {
                     if let error { Text(error).font(.barlow(.footnote)).foregroundStyle(.red) }
-                    TextField("Name this clip (optional)", text: $title)
+                    TextField(tr("Name this clip (optional)"), text: $title)
                         .textFieldStyle(.roundedBorder)
-                    Text("Drag the yellow handles to set the start and end, or drag the middle to move the whole clip. Tap a dot to clip around a moment. Clips can be up to 3 minutes.")
+                    Text(tr("Drag the yellow handles to set the start and end, or drag the middle to move the whole clip. Tap a dot to clip around a moment. Clips can be up to 3 minutes."))
                         .font(.barlow(.caption))
                         .foregroundStyle(.secondary)
                 }
@@ -58,14 +58,14 @@ struct ClipEditorView: View {
                 .padding(.vertical, 10)
             }
             .background(Color(red: 0.04, green: 0.05, blue: 0.05))
-            .navigationTitle("New clip")
+            .navigationTitle(tr("New clip"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button(tr("Cancel"), systemImage: "xmark") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Make clip", systemImage: "checkmark") { save() }
+                    Button(tr("Make clip"), systemImage: "checkmark") { save() }
                         .buttonStyle(.borderedProminent)
                         .tint(clipColor)
                         .foregroundStyle(.black)
@@ -91,15 +91,15 @@ struct ClipEditorView: View {
                     .background(Circle().fill(.white))
                     .foregroundStyle(.black)
             }
-            .accessibilityLabel(playing ? "Pause" : "Play clip")
+            .accessibilityLabel(playing ? tr("Pause") : tr("Play clip"))
             HStack(spacing: 2) {
-                nudge("Start earlier", "chevron.left") { move(start: start - 1) }
+                nudge(tr("Start earlier"), "chevron.left") { move(start: start - 1) }
                 Text(fmt(start))
-                nudge("Start later", "chevron.right") { move(start: start + 1) }
+                nudge(tr("Start later"), "chevron.right") { move(start: start + 1) }
                 Text("–").foregroundStyle(.secondary)
-                nudge("End earlier", "chevron.left") { move(end: end - 1) }
+                nudge(tr("End earlier"), "chevron.left") { move(end: end - 1) }
                 Text(fmt(end))
-                nudge("End later", "chevron.right") { move(end: end + 1) }
+                nudge(tr("End later"), "chevron.right") { move(end: end + 1) }
             }
             .font(.barlow(.body, .bold).monospacedDigit())
             .lineLimit(1)
@@ -109,8 +109,8 @@ struct ClipEditorView: View {
                 .font(.barlow(.body, .bold).monospacedDigit())
                 .foregroundStyle(len >= maxLen ? .orange : clipColor)
             HStack(spacing: 6) {
-                zoomButton("Zoom out", "minus", disabled: pps <= minPps + 0.01) { zoom(1 / 1.6) }
-                zoomButton("Zoom in", "plus", disabled: pps >= maxPps) { zoom(1.6) }
+                zoomButton(tr("Zoom out"), "minus", disabled: pps <= minPps + 0.01) { zoom(1 / 1.6) }
+                zoomButton(tr("Zoom in"), "plus", disabled: pps >= maxPps) { zoom(1.6) }
             }
         }
         .padding(.horizontal, 14)
@@ -175,7 +175,7 @@ struct ClipEditorView: View {
                         .contentShape(Rectangle())
                         .offset(x: x(m.atSeconds) - 15, y: 11)
                         .onTapGesture { around(m) }
-                        .accessibilityLabel("Clip around \(m.label ?? m.kind) at \(fmt(m.atSeconds))")
+                        .accessibilityLabel(tr("Clip around {0} at {1}", m.label ?? m.kind, fmt(m.atSeconds)))
                 }
                 handle(isStart: true)
                 handle(isStart: false)
@@ -211,7 +211,7 @@ struct ClipEditorView: View {
                 }
         )
         .accessibilityElement()
-        .accessibilityLabel(isStart ? "Clip start" : "Clip end")
+        .accessibilityLabel(isStart ? tr("Clip start") : tr("Clip end"))
         .accessibilityValue(fmt(isStart ? start : end))
         .accessibilityAdjustableAction { dir in
             let by: Double = dir == .increment ? 1 : -1

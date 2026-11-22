@@ -53,7 +53,7 @@ enum LeaveAlerts {
         let fireAt = d.leaveAt.addingTimeInterval(-5 * 60)
         guard fireAt > .now else { return }
         let content = UNMutableNotificationContent()
-        content.title = "Leave in 5 minutes"
+        content.title = tr("Leave in 5 minutes")
         content.body = "\(title): \(d.minutes) min drive\(d.source == "traffic" ? " with traffic" : "")."
         content.sound = .default
         content.userInfo = ["eventId": d.eventId]

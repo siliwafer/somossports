@@ -5,6 +5,7 @@ declare global {
 		interface Locals {
 			user: SessionUser | null;
 			token: string | null;
+			locale: import('#lib/i18n/core.ts').Locale;
 		}
 		interface Error {
 			message: string;

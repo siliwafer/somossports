@@ -11,11 +11,11 @@ struct WelcomeView: View {
     @State private var error: String?
 
     static let choices: [(id: String, title: String, detail: String, symbol: String)] = [
-        ("parent", "I'm a parent or guardian", "Schedules, RSVPs, rides and payments for my kids", "figure.and.child.holdinghands"),
-        ("player", "I play", "Rec leagues, pickup teams, subbing for teams that are short", "figure.run"),
-        ("coach", "I coach or manage a team", "Schedule, roster, dues, live scores", "person.3"),
-        ("ref", "I ref", "See my games and answer requests from leagues", "flag.checkered"),
-        ("organizer", "I run a league or rec center", "Divisions, brackets, fields, refs, registration fees", "trophy")
+        ("parent", "I'm a parent or guardian", tr("Schedules, RSVPs, rides and payments for my kids"), "figure.and.child.holdinghands"),
+        ("player", "I play", tr("Rec leagues, pickup teams, subbing for teams that are short"), "figure.run"),
+        ("coach", "I coach or manage a team", tr("Schedule, roster, dues, live scores"), "person.3"),
+        ("ref", "I ref", tr("See my games and answer requests from leagues"), "flag.checkered"),
+        ("organizer", "I run a league or rec center", tr("Divisions, brackets, fields, refs, registration fees"), "trophy")
     ]
 
     var body: some View {
@@ -31,7 +31,7 @@ struct WelcomeView: View {
                             .foregroundStyle(.primary)
                         }
                     } footer: {
-                        Text("You'll find each of these under Me. The checklist stays on Today until it's done.").font(.barlow(.footnote))
+                        Text(tr("You'll find each of these under Me. The checklist stays on Today until it's done.")).font(.barlow(.footnote))
                     }
                     .listRowBackground(Theme.card)
                 } else {
@@ -56,21 +56,21 @@ struct WelcomeView: View {
                             .accessibilityAddTraits(picked.contains(c.id) ? .isSelected : [])
                         }
                     } footer: {
-                        Text("Pick all that fit. TeamLedger puts what you need first, and you can change this anytime from Me.").font(.barlow(.footnote))
+                        Text(tr("Pick all that fit. TeamLedger puts what you need first, and you can change this anytime from Me.")).font(.barlow(.footnote))
                     }
                     .listRowBackground(Theme.card)
                 }
                 ErrorBanner(message: error).listRowBackground(Color.clear)
             }
             .paper()
-            .navigationTitle(saved == nil ? "What brings you here?" : "Where to start")
+            .navigationTitle(saved == nil ? tr("What brings you here?") : tr("Where to start"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     if saved == nil {
-                        Button("Continue") { save() }.disabled(picked.isEmpty || busy)
+                        Button(tr("Continue")) { save() }.disabled(picked.isEmpty || busy)
                     } else {
-                        Button("Done") { dismiss() }
+                        Button(tr("Done")) { dismiss() }
                     }
                 }
             }

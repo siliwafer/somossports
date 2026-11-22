@@ -15,38 +15,38 @@ struct PlayingSection: View {
     var body: some View {
         Section {
             if model.roles?.selfPlayerId == nil && who.isEmpty {
-                Text("Do you play? Add yourself as a player so leagues can put you on a team and teams can ask you to sub.").font(.barlow(.callout))
-                DatePicker("Your birthday", selection: $birthday, in: ...Date.now, displayedComponents: .date)
-                Button("Add me as a player") { addSelf() }.font(.barlow(.body, .bold))
+                Text(tr("Do you play? Add yourself as a player so leagues can put you on a team and teams can ask you to sub.")).font(.barlow(.callout))
+                DatePicker(tr("Your birthday"), selection: $birthday, in: ...Date.now, displayedComponents: .date)
+                Button(tr("Add me as a player")) { addSelf() }.font(.barlow(.body, .bold))
             }
             if var a = avail, model.roles?.selfPlayerId != nil || !who.isEmpty {
-                Toggle("Available to sub for other teams", isOn: Binding(get: { a.available }, set: { a.available = $0; avail = a; saved = false }))
+                Toggle(tr("Available to sub for other teams"), isOn: Binding(get: { a.available }, set: { a.available = $0; avail = a; saved = false }))
                 if a.available {
                     if who.count > 1 {
-                        Picker("Who would play", selection: Binding(get: { a.playerId ?? who.first?.id ?? "" }, set: { a.playerId = $0; avail = a })) {
+                        Picker(tr("Who would play"), selection: Binding(get: { a.playerId ?? who.first?.id ?? "" }, set: { a.playerId = $0; avail = a })) {
                             ForEach(who) { Text($0.firstName).tag($0.id) }
                         }
                     }
                     NavigationLink {
                         SportPicker(selected: Binding(get: { Set(avail?.sports ?? []) }, set: { avail?.sports = Array($0).sorted(); saved = false })).paper()
                     } label: {
-                        LabeledContent("Sports", value: a.sports.isEmpty ? "Choose" : a.sports.map { Sport.of($0).label }.joined(separator: ", "))
+                        LabeledContent(tr("Sports"), value: a.sports.isEmpty ? tr("Choose") : a.sports.map { Sport.of($0).label }.joined(separator: ", "))
                     }
-                    TextField("Positions (e.g. goalkeeper)", text: Binding(get: { a.positions ?? "" }, set: { a.positions = $0; avail = a; saved = false }))
-                    TextField("Town", text: Binding(get: { a.city ?? "" }, set: { a.city = $0; avail = a; saved = false }))
+                    TextField(tr("Positions (e.g. goalkeeper)"), text: Binding(get: { a.positions ?? "" }, set: { a.positions = $0; avail = a; saved = false }))
+                    TextField(tr("Town"), text: Binding(get: { a.city ?? "" }, set: { a.city = $0; avail = a; saved = false }))
                 }
-                Button(saved ? "Saved" : "Save") { save() }.disabled(saved).font(.barlow(.body, .bold))
+                Button(saved ? tr("Saved") : tr("Save")) { save() }.disabled(saved).font(.barlow(.body, .bold))
             }
             ForEach(signups) { f in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(f.leagueName) · \(f.divisionName)").font(.barlow(.body, .semibold))
                     Text("\(f.orgName) · \(f.playerName) · \(f.status == "placed" ? "on \(f.teamName ?? "a team")" : "waiting for a team")").font(.barlow(.caption)).foregroundStyle(.secondary)
                 }
-                .swipeActions { if f.status == "waiting" { Button("Withdraw", role: .destructive) { withdraw(f) } } }
+                .swipeActions { if f.status == "waiting" { Button(tr("Withdraw"), role: .destructive) { withdraw(f) } } }
             }
-            NavigationLink { DiscoverView() } label: { Label("Find a league to join on your own", systemImage: "magnifyingglass") }
+            NavigationLink { DiscoverView() } label: { Label(tr("Find a league to join on your own"), systemImage: "magnifyingglass") }
             ErrorBanner(message: error)
-        } header: { SectionHeading("Playing") }
+        } header: { SectionHeading(tr("Playing")) }
         .listRowBackground(Theme.card)
         .task { await load() }
     }
@@ -103,6 +103,6 @@ private struct SportPicker: View {
             .foregroundStyle(.primary)
             .listRowBackground(Theme.card)
         }
-        .navigationTitle("Sports you'll sub in")
+        .navigationTitle(tr("Sports you'll sub in"))
     }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { api, errorText } from '#lib/client/api.ts';
 	import type { EventPlayer, RsvpStatus } from '#lib/types.ts';
 
@@ -32,19 +33,19 @@
 	];
 </script>
 
-<div class="rsvp" role="group" aria-label="RSVP for {player.firstName}">
+<div class="rsvp" role="group" aria-label={tr("RSVP for {0}", [player.firstName])}>
 	<span class="who"><span class="dot" style="background:{player.color}"></span>{player.firstName}</span>
 	{#if player.canRsvp}
 		<span class="opts">
 			{#each opts as o (o.s)}
 				<button type="button" class="{o.s}" class:on={status === o.s} aria-pressed={status === o.s} onclick={(e) => { e.preventDefault(); e.stopPropagation(); set(o.s); }}>
-					{o.label}
+					{tr(o.label)}
 				</button>
 			{/each}
 		</span>
-		{#if !status}<span class="ask">Reply</span>{/if}
+		{#if !status}<span class="ask">{tr("Reply")}</span>{/if}
 	{:else}
-		<span class="small muted">{status === 'yes' ? 'Going' : status === 'no' ? "Can't go" : status === 'maybe' ? 'Maybe' : 'No reply yet'}</span>
+		<span class="small muted">{status === 'yes' ? tr("Going") : status === 'no' ? tr("Can't go") : status === 'maybe' ? tr("Maybe") : tr("No reply yet")}</span>
 	{/if}
 </div>
 

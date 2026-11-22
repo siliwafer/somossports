@@ -31,6 +31,7 @@ class Api(private val baseUrl: String, private val token: String?) {
             .url(baseUrl.trimEnd('/') + "/api/v1" + path)
             .header("x-client", "android")
             .header("accept", "application/json")
+            .header("accept-language", app.teamledger.android.ui.L10n.acceptLanguage)
             .apply { token?.let { header("authorization", "Bearer $it") } }
             .method(
                 method,

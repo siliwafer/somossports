@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -25,68 +26,68 @@
 		}
 	}
 	const save = () => run(async () => (await api.put('/refs/me', form), (editing = false)));
-	const turnOff = () => confirm('Remove your ref profile? Organizations won’t be able to find you.') && run(() => api.put('/refs/me', { enabled: false }));
+	const turnOff = () => confirm(tr("Remove your ref profile? Organizations won’t be able to find you.")) && run(() => api.put('/refs/me', { enabled: false }));
 	const answer = (id: string, action: 'accept' | 'decline') => run(() => api.post(`/refs/assignments/${id}`, { action }));
 </script>
 
-<svelte:head><title>Refereeing · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Refereeing · TeamLedger")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:860px">
-	<a href="/me" class="back">← Me</a>
-	<div class="page-head"><h1><Icon name="whistle" size={28} /> Refereeing</h1></div>
+	<a href="/me" class="back">{tr("← Me")}</a>
+	<div class="page-head"><h1><Icon name="whistle" size={28} /> {tr("Refereeing")}</h1></div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 
 	<section class="card pad stack">
 		{#if editing}
-			<h2>Your ref profile</h2>
+			<h2>{tr("Your ref profile")}</h2>
 			<div class="sports">
 				{#each SPORTS as s (s.id)}
-					<label class="pick" class:on={form.sports.includes(s.id)}><input type="checkbox" checked={form.sports.includes(s.id)} onchange={() => (form.sports = form.sports.includes(s.id) ? form.sports.filter((x) => x !== s.id) : [...form.sports, s.id])} />{s.emoji} {s.label}</label>
+					<label class="pick" class:on={form.sports.includes(s.id)}><input type="checkbox" checked={form.sports.includes(s.id)} onchange={() => (form.sports = form.sports.includes(s.id) ? form.sports.filter((x) => x !== s.id) : [...form.sports, s.id])} />{s.emoji} {tr(s.label)}</label>
 				{/each}
 			</div>
 			<div class="grid-2">
-				<label class="field">Town or city <input bind:value={form.city} /></label>
-				<label class="row small" style="align-self:end"><input type="checkbox" bind:checked={form.available} style="width:auto" /> Available for new games</label>
+				<label class="field">{tr("Town or city")} <input bind:value={form.city} /></label>
+				<label class="row small" style="align-self:end"><input type="checkbox" bind:checked={form.available} style="width:auto" /> {tr("Available for new games")}</label>
 			</div>
-			<label class="field">About you <textarea bind:value={form.bio} rows="2" placeholder="Certifications, experience"></textarea></label>
-			<div class="row"><button class="primary" onclick={save}>Save</button><button class="ghost" onclick={() => (editing = false)}>Cancel</button></div>
+			<label class="field">{tr("About you")} <textarea bind:value={form.bio} rows="2" placeholder={tr("Certifications, experience")}></textarea></label>
+			<div class="row"><button class="primary" onclick={save}>{tr("Save")}</button><button class="ghost" onclick={() => (editing = false)}>{tr("Cancel")}</button></div>
 		{:else if data.profile}
 			<div class="row between wrap">
-				<div><h2>You ref {data.profile.sports.map((s) => sport(s).label).join(', ') || 'no sports yet'}</h2><p class="small muted">{data.profile.city ?? ''}{data.profile.available ? ' · taking new games' : ' · not taking new games'}</p></div>
-				<div class="row"><button class="small" onclick={edit}>Edit</button><button class="small ghost danger" onclick={turnOff}>Turn off</button></div>
+				<div><h2>{tr("You ref {0}", [data.profile.sports.map((s) => sport(s).label).join(', ') || 'no sports yet'])}</h2><p class="small muted">{data.profile.city ?? ''}{data.profile.available ? tr(" · taking new games") : tr(" · not taking new games")}</p></div>
+				<div class="row"><button class="small" onclick={edit}>{tr("Edit")}</button><button class="small ghost danger" onclick={turnOff}>{tr("Turn off")}</button></div>
 			</div>
 		{:else}
-			<h2>Do you ref?</h2>
-			<p class="muted">Turn on a ref profile and rec centers, leagues and coaches can assign you to games or ask you to ref. You'll see each game's time, place, teams and rosters here.</p>
-			<div><button class="primary" onclick={edit}>Set up a ref profile</button></div>
+			<h2>{tr("Do you ref?")}</h2>
+			<p class="muted">{tr("Turn on a ref profile and rec centers, leagues and coaches can assign you to games or ask you to ref. You'll see each game's time, place, teams and rosters here.")}</p>
+			<div><button class="primary" onclick={edit}>{tr("Set up a ref profile")}</button></div>
 		{/if}
 	</section>
 
 	<section class="stack">
-		<h2>Your games</h2>
+		<h2>{tr("Your games")}</h2>
 		{#each data.games as g (g.assignmentId)}
 			<article class="card pad stack" id={g.assignmentId}>
 				<div class="row between wrap">
-					<span class="kick">{sport(g.sport).emoji} {sport(g.sport).label} · {g.role}{g.orgName ? ` · ${g.orgName}` : ''}</span>
-					<span class="badge {g.status === 'requested' ? 'warn' : 'ok'}">{g.status === 'requested' ? 'Asked' : 'Confirmed'}</span>
+					<span class="kick">{sport(g.sport).emoji} {tr(sport(g.sport).label)} · {g.role}{g.orgName ? ` · ${g.orgName}` : ''}</span>
+					<span class="badge {g.status === 'requested' ? 'warn' : 'ok'}">{g.status === 'requested' ? tr("Asked") : tr("Confirmed")}</span>
 				</div>
 				<span class="name">{g.title}</span>
 				<span>{dateTime(g.startsAt)} – {time(g.endsAt)}</span>
-				<span class="small muted">{g.locationName ?? ''}{g.address ? ` · ${g.address}` : ''} {#if g.mapsUrl}<a href={g.mapsUrl} target="_blank" rel="noopener">Maps ↗</a>{/if}</span>
+				<span class="small muted">{g.locationName ?? ''}{g.address ? ` · ${g.address}` : ''} {#if g.mapsUrl}<a href={g.mapsUrl} target="_blank" rel="noopener">{tr("Maps ↗")}</a>{/if}</span>
 				{#if g.note}<p class="small">“{g.note}” · {g.assignedBy}</p>{/if}
-				{#if g.otherRefs.length}<p class="small muted">Also reffing: {g.otherRefs.map((r) => `${r.name} (${r.role})`).join(', ')}</p>{/if}
+				{#if g.otherRefs.length}<p class="small muted">{tr("Also reffing: {0}", [g.otherRefs.map((r) => `${r.name} (${r.role})`).join(', ')])}</p>{/if}
 				{#if g.status === 'requested'}
-					<div class="row"><button class="primary small" onclick={() => answer(g.assignmentId, 'accept')}>I'll ref it</button><button class="small" onclick={() => answer(g.assignmentId, 'decline')}>Can't make it</button></div>
+					<div class="row"><button class="primary small" onclick={() => answer(g.assignmentId, 'accept')}>{tr("I'll ref it")}</button><button class="small" onclick={() => answer(g.assignmentId, 'decline')}>{tr("Can't make it")}</button></div>
 				{:else}
-					<div class="row"><button class="small ghost" onclick={() => answer(g.assignmentId, 'decline')}>Back out</button></div>
+					<div class="row"><button class="small ghost" onclick={() => answer(g.assignmentId, 'decline')}>{tr("Back out")}</button></div>
 				{/if}
-				<button class="small ghost" style="align-self:flex-start" onclick={() => (open = open === g.assignmentId ? null : g.assignmentId)}>{open === g.assignmentId ? 'Hide' : 'Show'} teams and rosters</button>
+				<button class="small ghost" style="align-self:flex-start" onclick={() => (open = open === g.assignmentId ? null : g.assignmentId)}>{tr("{0} teams and rosters", [open === g.assignmentId ? 'Hide' : 'Show'])}</button>
 				{#if open === g.assignmentId}
 					<div class="teams">
 						{#each g.teams as t (t.id)}
 							<div class="stack team" style="--c:{t.color}">
 								<span class="bold">{t.name}</span>
-								<span class="small muted">Coach{t.coaches.length === 1 ? '' : 'es'}: {t.coaches.join(', ')}</span>
+								<span class="small muted">{tr("Coach{0}: {1}", [t.coaches.length === 1 ? '' : 'es', t.coaches.join(', ')])}</span>
 								{#each t.roster as p}<span class="small"><span class="jersey">{p.jersey ?? '–'}</span> {p.firstName} {p.lastName}</span>{/each}
 							</div>
 						{/each}
@@ -94,7 +95,7 @@
 				{/if}
 			</article>
 		{:else}
-			<div class="card empty">No games yet. {data.profile ? 'When someone assigns you, it shows up here.' : ''}</div>
+			<div class="card empty">{tr("No games yet. {0}", [data.profile ? 'When someone assigns you, it shows up here.' : ''])}</div>
 		{/each}
 	</section>
 </div>

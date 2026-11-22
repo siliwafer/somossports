@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import OpenLeagues from '#lib/components/OpenLeagues.svelte';
@@ -116,30 +117,30 @@
 	}
 </script>
 
-<svelte:head><title>Find a team · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Find a team · TeamLedger")}</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:900px">
-	<a href="/me" class="back">← Me</a>
+	<a href="/me" class="back">{tr("← Me")}</a>
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px">
-		<h1>Find a team</h1>
-		<p class="muted" style="max-width:60ch">Rec and club teams whose coaches chose to list them, in any sport. You see each team's details, never its players.</p>
+		<h1>{tr("Find a team")}</h1>
+		<p class="muted" style="max-width:60ch">{tr("Rec and club teams whose coaches chose to list them, in any sport. You see each team's details, never its players.")}</p>
 	</div>
 
 	<div class="stack" style="gap:10px">
-		<label class="search"><Icon name="search" size={18} /><input bind:value={q} placeholder="Team, club, town or age" aria-label="Search teams" /></label>
+		<label class="search"><Icon name="search" size={18} /><input bind:value={q} placeholder={tr("Team, club, town or age")} aria-label={tr("Search teams")} /></label>
 		<div class="chips">
-			<button class="pill" class:on={!sportId} onclick={() => (sportId = '')}>All sports</button>
+			<button class="pill" class:on={!sportId} onclick={() => (sportId = '')}>{tr("All sports")}</button>
 			{#each sports as s (s.id)}
-				<button class="pill" class:on={sportId === s.id} onclick={() => (sportId = sportId === s.id ? '' : s.id)}><span aria-hidden="true">{sport(s.id).emoji}</span>{s.label}</button>
+				<button class="pill" class:on={sportId === s.id} onclick={() => (sportId = sportId === s.id ? '' : s.id)}><span aria-hidden="true">{sport(s.id).emoji}</span>{tr(s.label)}</button>
 			{/each}
 		</div>
 		<div class="row wrap">
-			<select bind:value={level} style="width:auto" aria-label="Level">
-				<option value="">Any level</option>
-				{#each LEVELS as l (l.id)}<option value={l.id}>{l.label}</option>{/each}
+			<select bind:value={level} style="width:auto" aria-label={tr("Level")}>
+				<option value="">{tr("Any level")}</option>
+				{#each LEVELS as l (l.id)}<option value={l.id}>{tr(l.label)}</option>{/each}
 			</select>
-			<select bind:value={gender} style="width:auto" aria-label="Who plays">
-				<option value="">Anyone</option><option value="girls">Girls (and coed)</option><option value="boys">Boys (and coed)</option>
+			<select bind:value={gender} style="width:auto" aria-label={tr("Who plays")}>
+				<option value="">{tr("Anyone")}</option><option value="girls">{tr("Girls (and coed)")}</option><option value="boys">{tr("Boys (and coed)")}</option>
 			</select>
 		</div>
 	</div>
@@ -150,36 +151,36 @@
 
 	{#if subs.length}
 		<section class="stack" id="subs">
-			<h2><Icon name="hand" size={20} /> Subs needed this week <span class="faint small">{subs.length}</span></h2>
+			<h2><Icon name="hand" size={20} /> {tr("Subs needed this week")} <span class="faint small">{subs.length}</span></h2>
 			{#each subs as r (r.id)}
 				{@const mine = r.offers.filter((o) => o.status !== 'withdrawn')}
 				<article class="card pad stack listing" style="--c:{r.teamColor}">
-					<span class="kick">{sport(r.sport).emoji} {sport(r.sport).label}{r.ageGroup ? ` · ${r.ageGroup}` : ''}{r.gender ? ` · ${r.gender}` : ''} · {r.spots - r.filled} spot{r.spots - r.filled === 1 ? '' : 's'}{r.position ? ` · ${r.position}` : ''}</span>
+					<span class="kick">{tr("{0} {1}{2}{3} · {4} spot{5}{6}", [sport(r.sport).emoji, sport(r.sport).label, r.ageGroup ? ` · ${r.ageGroup}` : '', r.gender ? ` · ${r.gender}` : '', r.spots - r.filled, r.spots - r.filled === 1 ? '' : 's', r.position ? ` · ${r.position}` : ''])}</span>
 					<span class="name">{r.teamName}</span>
 					<span class="small">{shortDate(r.startsAt)}, {time(r.startsAt)} · {r.locationName ?? ''}{r.city ? `, ${r.city}` : ''}</span>
 					{#if r.note}<span class="small muted">{r.note}</span>{/if}
 					{#each mine as o (o.id)}
-						<div class="row small"><span class="bold">{o.playerName}</span><span class="st {o.status === 'accepted' ? 'ok' : 'accent'}">{o.status === 'pending' ? 'Offered, waiting for the team' : o.status === 'accepted' ? 'Subbing! It\'s on your schedule' : 'Not needed this time'}</span>{#if o.status === 'pending'}<button class="small ghost" onclick={() => withdrawSub(o.id)}>Withdraw</button>{/if}</div>
+						<div class="row small"><span class="bold">{o.playerName}</span><span class="st {o.status === 'accepted' ? 'ok' : 'accent'}">{o.status === 'pending' ? tr("Offered, waiting for the team") : o.status === 'accepted' ? tr("Subbing! It's on your schedule") : tr("Not needed this time")}</span>{#if o.status === 'pending'}<button class="small ghost" onclick={() => withdrawSub(o.id)}>{tr("Withdraw")}</button>{/if}</div>
 					{/each}
 					{#if !r.canDecide}
 						{#if subOpen === r.id}
 							<div class="stack ask">
 								{#if user.isGuardian}
-									<span class="bold">Who can sub?</span>
+									<span class="bold">{tr("Who can sub?")}</span>
 									<div class="row wrap">
 										{#each kids.filter((k) => !r.offers.some((o) => o.playerId === k.id && o.status !== 'withdrawn')) as k (k.id)}
 											<label class="pick" class:on={subPick.includes(k.id)}><input type="checkbox" checked={subPick.includes(k.id)} onchange={() => (subPick = subPick.includes(k.id) ? subPick.filter((x) => x !== k.id) : [...subPick, k.id])} /><span class="dot" style="background:{k.color}"></span>{k.firstName} · {k.age}</label>
 										{/each}
 									</div>
 								{/if}
-								<textarea bind:value={subNote} rows="2" placeholder="Note to the team (optional)"></textarea>
-								<div class="row"><button class="primary small" disabled={user.isGuardian && !subPick.length} onclick={() => offer(r)}>Offer to sub</button><button class="small ghost" onclick={() => (subOpen = null)}>Cancel</button></div>
+								<textarea bind:value={subNote} rows="2" placeholder={tr("Note to the team (optional)")}></textarea>
+								<div class="row"><button class="primary small" disabled={user.isGuardian && !subPick.length} onclick={() => offer(r)}>{tr("Offer to sub")}</button><button class="small ghost" onclick={() => (subOpen = null)}>{tr("Cancel")}</button></div>
 							</div>
 						{:else}
-							<div class="row"><button class="small" onclick={() => ((subOpen = r.id), (subPick = []))}>Offer to sub</button></div>
+							<div class="row"><button class="small" onclick={() => ((subOpen = r.id), (subPick = []))}>{tr("Offer to sub")}</button></div>
 						{/if}
 					{:else}
-						<a class="small" href="/events/{r.eventId}">Your team · review offers ›</a>
+						<a class="small" href="/events/{r.eventId}">{tr("Your team · review offers ›")}</a>
 					{/if}
 				</article>
 			{/each}
@@ -187,16 +188,16 @@
 	{/if}
 
 	{#if teams === null}
-		<p class="muted">Loading…</p>
+		<p class="muted">{tr("Loading…")}</p>
 	{:else}
-		<h2>{sportId ? sport(sportId).label : 'All sports'} <span class="faint small">{teams.length}</span></h2>
+		<h2>{sportId ? sport(sportId).label : tr("All sports")} <span class="faint small">{teams.length}</span></h2>
 		{#each teams as t (t.id)}
 			{@const st = standing(t)}
 			<article class="card pad stack listing" style="--c:{t.color}">
 				<button class="head ghost" onclick={() => toggle(t)} aria-expanded={open === t.id}>
 					<span class="icon">{sport(t.sport).emoji}</span>
 					<span class="grow">
-						<span class="kick">{sport(t.sport).label} · {facts(t)}</span>
+						<span class="kick">{tr(sport(t.sport).label)} · {facts(t)}</span>
 						<span class="name">{t.name}</span>
 						<span class="small muted">{[t.city, t.clubName].filter(Boolean).join(' · ')}</span>
 						{#if t.about}<span class="about">{t.about}</span>{/if}
@@ -207,23 +208,23 @@
 				{#if open === t.id}
 					<div class="more stack">
 						<dl>
-							<dt>Season</dt><dd>{t.season}</dd>
-							{#if t.coaches.length}<dt>{t.coaches.length === 1 ? 'Coach' : 'Coaches'}</dt><dd>{t.coaches.join(', ')}</dd>{/if}
-							<dt>Team size</dt><dd>{t.rosterCount ? `${t.rosterCount} players` : 'New this season'}</dd>
-							<dt>Level</dt><dd>{LEVELS.find((l) => l.id === t.level)?.hint}</dd>
+							<dt>{tr("Season")}</dt><dd>{t.season}</dd>
+							{#if t.coaches.length}<dt>{t.coaches.length === 1 ? tr("Coach") : tr("Coaches")}</dt><dd>{t.coaches.join(', ')}</dd>{/if}
+							<dt>{tr("Team size")}</dt><dd>{t.rosterCount ? `${t.rosterCount} players` : tr("New this season")}</dd>
+							<dt>{tr("Level")}</dt><dd>{LEVELS.find((l) => l.id === t.level)?.hint}</dd>
 						</dl>
 						{#each kids.filter((k) => pending(t, k.id)) as k (k.id)}
-							<div class="row small"><span class="bold">{k.firstName}</span><span class="accent-text">Waiting for the coach</span><button class="small ghost" onclick={() => withdraw(t, k.id)}>Withdraw</button></div>
+							<div class="row small"><span class="bold">{k.firstName}</span><span class="accent-text">{tr("Waiting for the coach")}</span><button class="small ghost" onclick={() => withdraw(t, k.id)}>{tr("Withdraw")}</button></div>
 						{/each}
 						{#if !user.isGuardian}
-							<p class="small muted">A parent or guardian can ask for you to join from their TeamLedger account.</p>
+							<p class="small muted">{tr("A parent or guardian can ask for you to join from their TeamLedger account.")}</p>
 						{:else if !t.recruiting}
-							<p class="small muted">This team isn't taking new players right now.</p>
+							<p class="small muted">{tr("This team isn't taking new players right now.")}</p>
 						{:else if !kids.length}
-							<p class="small muted">Add your child on the <a href="/family">Family page</a> first, then ask to join.</p>
+							<p class="small muted">{tr("Add your child on the")} <a href="/family">{tr("Family page")}</a> {tr("first, then ask to join.")}</p>
 						{:else if eligible(t).length}
 							<div class="stack ask">
-								<span class="bold">Who wants to join?</span>
+								<span class="bold">{tr("Who wants to join?")}</span>
 								<div class="row wrap">
 									{#each eligible(t) as k (k.id)}
 										<label class="pick" class:on={chosen.includes(k.id)}>
@@ -232,16 +233,16 @@
 										</label>
 									{/each}
 								</div>
-								<textarea bind:value={note} rows="2" placeholder="Note to the coach (optional): experience, position, questions…"></textarea>
-								<div class="row"><button class="primary" disabled={!chosen.length || sending} onclick={() => ask(t)}>Ask to join</button></div>
-								<p class="small muted">The coach sees your child's name and age and your note. If they accept, the schedule and team chat appear in TeamLedger.</p>
+								<textarea bind:value={note} rows="2" placeholder={tr("Note to the coach (optional): experience, position, questions…")}></textarea>
+								<div class="row"><button class="primary" disabled={!chosen.length || sending} onclick={() => ask(t)}>{tr("Ask to join")}</button></div>
+								<p class="small muted">{tr("The coach sees your child's name and age and your note. If they accept, the schedule and team chat appear in TeamLedger.")}</p>
 							</div>
 						{/if}
 					</div>
 				{/if}
 			</article>
 		{:else}
-			<div class="card empty">No teams match. Try another sport or clear the filters.</div>
+			<div class="card empty">{tr("No teams match. Try another sport or clear the filters.")}</div>
 		{/each}
 	{/if}
 </div>

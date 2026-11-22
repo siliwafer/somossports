@@ -13,6 +13,9 @@ export interface Email {
 	subject: string;
 	text: string;
 	html: string;
+	/** Files to attach (Resend takes base64 content). */
+	attachments?: { filename: string; content: Buffer }[];
+	replyTo?: string;
 }
 
 /** Emails sent in development/test, newest last. */
@@ -41,7 +44,8 @@ export async function sendEmail(email: Email) {
 			subject: email.subject,
 			text: email.text,
 			html: email.html,
-			reply_to: process.env.EMAIL_REPLY_TO || undefined
+			reply_to: email.replyTo || process.env.EMAIL_REPLY_TO || undefined,
+			attachments: email.attachments?.map((a) => ({ filename: a.filename, content: a.content.toString('base64') }))
 		})
 	});
 	if (!res.ok) throw new Error(`Email send failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
@@ -146,5 +150,27 @@ export function consentConfirmed(to: string, guardian: string, child: string, re
 			],
 			{ label: 'Revoke consent', url: revokeUrl }
 		)
+	};
+}
+
+export function shareLinkEmail(to: string, recipient: string, player: string, url: string, note: string | null): Email {
+	return {
+		to,
+		subject: `${player}'s player profile`,
+		...layout(
+			[`Hi ${recipient},`, `${player}'s family shared their player profile with you on TeamLedger: school, graduation, stats and highlights.`, ...(note ? [note] : [])],
+			{ label: `View ${player}'s profile`, url },
+			'The link is just for you and stops working after 90 days.'
+		)
+	};
+}
+
+export function rosterEmail(to: string, team: string, event: string, coach: string, note: string | null, pdf: { filename: string; content: Buffer }, replyTo: string | null): Email {
+	return {
+		to,
+		subject: `${team} roster for ${event}`,
+		attachments: [pdf],
+		replyTo: replyTo ?? undefined,
+		...layout([`Hello,`, `Attached is the ${team} roster for ${event}, with jersey numbers for the scorer's table.`, ...(note ? [note] : []), `— ${coach}`])
 	};
 }

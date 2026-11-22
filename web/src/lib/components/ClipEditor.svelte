@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { onMount, tick } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import VideoPlayer from '#lib/components/VideoPlayer.svelte';
@@ -191,11 +192,11 @@
 
 <svelte:window onkeydown={key} onresize={() => (width = scroller?.clientWidth ?? width)} />
 
-<div class="editor" role="dialog" aria-modal="true" aria-label="Make a clip">
+<div class="editor" role="dialog" aria-modal="true" aria-label={tr("Make a clip")}>
 	<header>
-		<button class="icon" aria-label="Cancel" onclick={onCancel}><Icon name="x" size={22} /></button>
-		<span class="title">New clip</span>
-		<button class="icon done" aria-label="Make clip" disabled={saving || len < MIN} onclick={save}><Icon name="check" size={22} /></button>
+		<button class="icon" aria-label={tr("Cancel")} onclick={onCancel}><Icon name="x" size={22} /></button>
+		<span class="title">{tr("New clip")}</span>
+		<button class="icon done" aria-label={tr("Make clip")} disabled={saving || len < MIN} onclick={save}><Icon name="check" size={22} /></button>
 	</header>
 
 	<div class="video">
@@ -203,16 +204,16 @@
 	</div>
 
 	<div class="readout">
-		<button class="play" aria-label={paused ? 'Play clip' : 'Pause'} onclick={preview}><Icon name={paused ? 'play' : 'pause'} size={18} /></button>
+		<button class="play" aria-label={paused ? tr("Play clip") : tr("Pause")} onclick={preview}><Icon name={paused ? 'play' : 'pause'} size={18} /></button>
 		<span class="times">
-			<span class="nudge"><button aria-label="Start earlier" onclick={() => nudge('start', -1)}>‹</button>{fmt(start)}<button aria-label="Start later" onclick={() => nudge('start', 1)}>›</button></span>
+			<span class="nudge"><button aria-label={tr("Start earlier")} onclick={() => nudge('start', -1)}>‹</button>{fmt(start)}<button aria-label={tr("Start later")} onclick={() => nudge('start', 1)}>›</button></span>
 			<span class="sep">–</span>
-			<span class="nudge"><button aria-label="End earlier" onclick={() => nudge('end', -1)}>‹</button>{fmt(end)}<button aria-label="End later" onclick={() => nudge('end', 1)}>›</button></span>
+			<span class="nudge"><button aria-label={tr("End earlier")} onclick={() => nudge('end', -1)}>‹</button>{fmt(end)}<button aria-label={tr("End later")} onclick={() => nudge('end', 1)}>›</button></span>
 		</span>
 		<span class="len" class:over={len >= MAX}>{Math.round(len)}s</span>
 		<span class="zoom">
-			<button aria-label="Zoom out" onclick={() => zoom(1 / 1.6)} disabled={pps <= minPps + 0.01}><Icon name="minus" size={16} /></button>
-			<button aria-label="Zoom in" onclick={() => zoom(1.6)} disabled={pps >= maxPps}><Icon name="plus" size={16} /></button>
+			<button aria-label={tr("Zoom out")} onclick={() => zoom(1 / 1.6)} disabled={pps <= minPps + 0.01}><Icon name="minus" size={16} /></button>
+			<button aria-label={tr("Zoom in")} onclick={() => zoom(1.6)} disabled={pps >= maxPps}><Icon name="plus" size={16} /></button>
 		</span>
 	</div>
 
@@ -227,18 +228,18 @@
 				<button
 					class="marker {m.visibility}"
 					style="left:{m.atSeconds * pps}px"
-					title="{m.kind === 'moment' ? 'Family moment' : m.kind}{m.label ? `: ${m.label}` : ''}"
-					aria-label="Clip around {m.label ?? m.kind} at {fmt(m.atSeconds)}"
+					title="{m.kind === 'moment' ? tr("Family moment") : m.kind}{m.label ? `: ${m.label}` : ''}"
+					aria-label={tr("Clip around {0} at {1}", [m.label ?? m.kind, fmt(m.atSeconds)])}
 					onclick={(e) => (e.stopPropagation(), aroundMarker(m))}
 				></button>
 			{/each}
 			<div class="shade" style="left:0; width:{start * pps}px"></div>
 			<div class="shade" style="left:{end * pps}px; right:0"></div>
 			<div class="range" style="left:{start * pps}px; width:{len * pps}px" onpointerdown={(e) => down('range', e)} onpointermove={move} onpointerup={up} onpointercancel={up}></div>
-			<div class="handle start" style="left:{start * pps}px" role="slider" aria-label="Clip start" aria-valuenow={start} aria-valuemin={0} aria-valuemax={duration} tabindex="0"
+			<div class="handle start" style="left:{start * pps}px" role="slider" aria-label={tr("Clip start")} aria-valuenow={start} aria-valuemin={0} aria-valuemax={duration} tabindex="0"
 				onpointerdown={(e) => down('start', e)} onpointermove={move} onpointerup={up} onpointercancel={up}
 				onkeydown={(e) => (e.key === 'ArrowLeft' ? nudge('start', -1) : e.key === 'ArrowRight' ? nudge('start', 1) : null)}><i></i></div>
-			<div class="handle end" style="left:{end * pps}px" role="slider" aria-label="Clip end" aria-valuenow={end} aria-valuemin={0} aria-valuemax={duration} tabindex="0"
+			<div class="handle end" style="left:{end * pps}px" role="slider" aria-label={tr("Clip end")} aria-valuenow={end} aria-valuemin={0} aria-valuemax={duration} tabindex="0"
 				onpointerdown={(e) => down('end', e)} onpointermove={move} onpointerup={up} onpointercancel={up}
 				onkeydown={(e) => (e.key === 'ArrowLeft' ? nudge('end', -1) : e.key === 'ArrowRight' ? nudge('end', 1) : null)}><i></i></div>
 			<div class="playhead" style="left:{currentTime * pps}px"></div>
@@ -247,8 +248,8 @@
 
 	<div class="foot">
 		{#if error}<div class="error-box">{error}</div>{/if}
-		<input bind:value={title} placeholder="Name this clip (optional)" maxlength="120" />
-		<p class="hint">Drag the yellow handles to set the start and end, or drag the middle to move the whole clip. Tap a dot to clip around a moment. Clips can be up to 3 minutes.</p>
+		<input bind:value={title} placeholder={tr("Name this clip (optional)")} maxlength="120" />
+		<p class="hint">{tr("Drag the yellow handles to set the start and end, or drag the middle to move the whole clip. Tap a dot to clip around a moment. Clips can be up to 3 minutes.")}</p>
 	</div>
 </div>
 

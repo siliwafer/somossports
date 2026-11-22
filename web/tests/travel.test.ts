@@ -171,3 +171,83 @@ test('expos sit on the schedule outside standings, with the scouts coming', asyn
 	// Notified the team when the first scout was added.
 	assert.ok(await get("SELECT 1 FROM notifications WHERE kind = 'scout' AND user_id = ?", ana.id));
 });
+
+test('recruiting links: share with a scout, they open it, the family hears, revoke stops it', async () => {
+	const { createShareLink, shareLinks, openShareLink, revokeShareLink, playerScouts } = await import('../src/lib/server/recruiting.ts');
+	const { outbox } = await import('../src/lib/server/email.ts');
+	const ana = await as('ana');
+	const wei = await as('wei');
+	const mia = await playerId('Mia');
+	const scouts = await playerScouts(ana, mia);
+	const stanford = scouts.find((s) => s.organization?.startsWith('Stanford'))!;
+	assert.ok(stanford, 'the showcase scouts are offered');
+	await assert.rejects(createShareLink(wei, mia, { recipientName: 'X' }, 'http://x'), ApiError);
+	const link = await createShareLink(ana, mia, { scoutId: stanford.id, include: ['school', 'gpa', 'stats'], note: 'Center mid, 2033' }, 'http://x');
+	assert.equal(link.recipientOrg, 'Stanford Women’s Soccer');
+	assert.ok(outbox.some((m) => m.to === stanford.email && m.text.includes(link.url)), 'the scout is emailed the link');
+	const token = link.url.split('/r/')[1];
+	const seen = (await openShareLink(token))!;
+	assert.equal(seen.school, 'Borel Middle');
+	assert.equal(seen.gpa, 3.9);
+	assert.equal(seen.email, null, 'contact wasn’t included');
+	assert.ok(seen.teams.length && seen.teams[0].totals.length, 'season stats');
+	assert.equal((await shareLinks(ana, mia, 'http://x'))[0].views, 1);
+	assert.ok(await get("SELECT 1 FROM notifications WHERE kind = 'scout' AND user_id = ? AND title LIKE '%opened Mia%'", ana.id));
+	await revokeShareLink(ana, link.id);
+	assert.equal(await openShareLink(token), null);
+});
+
+test('trip extras: packing list, costs for travelers, check-ins notify parents, weekend plan, roster email', async () => {
+	const { teamTrips, setCheck, chargeTrip, checkIn, emailRoster } = await import('../src/lib/server/trips.ts');
+	const { outbox } = await import('../src/lib/server/email.ts');
+	const dana = await as('coach.dana');
+	const ana = await as('ana');
+	const thunder = await teamId('Bayside Thunder U12G');
+	const mia = await playerId('Mia');
+	const trip = (await teamTrips(dana, thunder)).find((t) => t.title === 'Surf Cup weekend' && t.flights.length === 2)!; // the demo trip
+	assert.ok(trip.checklist.length >= 5, 'default packing list');
+	assert.ok(trip.itinerary.some((i) => i.kind === 'land') && trip.itinerary.some((i) => i.kind === 'event'));
+	// Ana ticks Mia's uniform; she can't tick someone else's.
+	const item = trip.checklist[0].id;
+	let t = await setCheck(ana, trip.id, { itemId: item, playerId: mia, checked: true });
+	assert.equal(t.checklist[0].mine[0].checked, true);
+	await assert.rejects(setCheck(ana, trip.id, { itemId: item, playerId: await playerId('Ava'), checked: true }), ApiError);
+	// Costs go to the travelers only.
+	await assert.rejects(chargeTrip(ana, trip.id, { amountCents: 35000 }), ApiError);
+	t = await chargeTrip(dana, trip.id, { amountCents: 35000 });
+	assert.ok(t.chargeId);
+	// Check-in tells Mia's parents.
+	t = await checkIn(dana, trip.id, { stage: 'hotel', playerIds: [mia] });
+	assert.ok(t.checkins.some((c) => c.playerId === mia && c.stage === 'hotel'));
+	assert.ok(await get("SELECT 1 FROM notifications WHERE kind = 'trip' AND user_id = ? AND title = 'Mia is at the hotel'", ana.id));
+	await assert.rejects(checkIn(ana, trip.id, { stage: 'home' }), ApiError);
+	// Roster PDF by email.
+	const ev = trip.eventIds[0];
+	await assert.rejects(emailRoster(ana, ev, { to: 'a@b.co' }), ApiError);
+	await assert.rejects(emailRoster(dana, ev, { to: 'not-an-email' }), ApiError);
+	const r = await emailRoster(dana, ev, { to: 'scorer@surfcup.example, desk@surfcup.example', fields: ['position'] });
+	assert.equal(r.sent, 2);
+	const m = outbox.find((x) => x.to === 'desk@surfcup.example')!;
+	assert.ok(m.attachments?.[0].content.toString('latin1').startsWith('%PDF'));
+});
+
+test('languages: request text in the asker’s language, notifications in each recipient’s', async () => {
+	const { withLocale, setLocale, tl } = await import('../src/lib/server/locale.ts');
+	const { pickLocale, translate } = await import('../src/lib/i18n/core.ts');
+	const { notify } = await import('../src/lib/server/notify.ts');
+	const { displayTitle } = await import('../src/lib/server/events.ts');
+	assert.equal(pickLocale('es-MX,es;q=0.9,en;q=0.8'), 'es');
+	assert.equal(pickLocale('zh-Hant-TW'), 'zh');
+	assert.equal(pickLocale('fr-FR'), 'en');
+	assert.equal(translate('es', 'Opened {0} times', [3]), 'Abierto 3 veces');
+	const e = { type: 'game' as const, title: null, opponent: 'Eagles', home_away: 'away' as const, sport: 'soccer', team_name: 'Thunder', status: 'scheduled' as const };
+	assert.equal(withLocale('es', () => displayTitle(e, ['Mia'])), 'Mia – Fútbol vs. Eagles (Visitante)');
+	assert.equal(displayTitle(e, ['Mia']), 'Mia – Soccer vs. Eagles (Away)');
+	const ana = await as('ana');
+	const wei = await as('wei');
+	await setLocale(ana.id, 'zh');
+	await notify([ana.id, wei.id], { kind: 'scout', title: tl('Scouts are coming'), body: tl('{0} will be at {1}.', ['Stanford', 'the showcase']) });
+	assert.ok(await get("SELECT 1 FROM notifications WHERE user_id = ? AND title = '有球探到场'", ana.id));
+	assert.ok(await get("SELECT 1 FROM notifications WHERE user_id = ? AND title = 'Scouts are coming'", wei.id));
+	await setLocale(ana.id, null);
+});

@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -49,23 +51,23 @@ fun PaymentsScreen(vm: AppViewModel, onBack: () -> Unit) {
     // Back from the browser: check whether it went through.
     LifecycleResumeEffect(Unit) { scope.launch { load() }; onPauseOrDispose { } }
     Column(Modifier.fillMaxSize()) {
-        BackBar("Payments", onBack)
+        BackBar(tr("Payments"), onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ErrorText(error)
             val d = p ?: return@Column
-            if (d.provider == "test") Text("Development server: paying marks it paid without charging a card.", style = MaterialTheme.typography.bodySmall)
-            if (d.provider == null) Text("Card payments aren't set up on this server yet. Your coach or league can mark cash or checks as paid.", style = MaterialTheme.typography.bodySmall)
-            SectionLabel("Due")
-            if (d.due.isEmpty()) Text("Nothing due. You're all paid up.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (d.provider == "test") Text(tr("Development server: paying marks it paid without charging a card."), style = MaterialTheme.typography.bodySmall)
+            if (d.provider == null) Text(tr("Card payments aren't set up on this server yet. Your coach or league can mark cash or checks as paid."), style = MaterialTheme.typography.bodySmall)
+            SectionLabel(tr("Due"))
+            if (d.due.isEmpty()) Text(tr("Nothing due. You're all paid up."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             d.due.forEach { l ->
                 LineRow(l) {
                     if (l.canPay && d.provider != null) Button(onClick = {
                         scope.launch { try { val c: CheckoutUrl = vm.api.send("POST", "/payments/${l.id}/checkout"); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.absolute(c.url)))); load() } catch (e: Exception) { error = e.message } }
-                    }) { Text("Pay") }
+                    }) { Text(tr("Pay")) }
                 }
             }
             if (d.paid.isNotEmpty()) {
-                SectionLabel("History")
+                SectionLabel(tr("History"))
                 d.paid.forEach { l -> LineRow(l) {} }
             }
         }
@@ -115,12 +117,12 @@ fun FormFillScreen(vm: AppViewModel, formId: String, initialPlayer: String?, onB
         } catch (e: Exception) { error = e.message }
     }
     Column(Modifier.fillMaxSize()) {
-        BackBar(form?.title ?: "Form", onBack)
+        BackBar(form?.title ?: tr("Form"), onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(error)
             val f = form ?: return@Column
             Text(f.from, style = MaterialTheme.typography.bodySmall)
-            if (done) Text("Signed. Thank you.", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            if (done) Text(tr("Signed. Thank you."), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             if (todos.isNotEmpty()) {
                 if (todos.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     todos.forEach { t -> FilterChip(player == t.playerId, { player = t.playerId }, label = { Text(t.playerName) }) }
@@ -129,12 +131,12 @@ fun FormFillScreen(vm: AppViewModel, formId: String, initialPlayer: String?, onB
                 f.fields.forEach { fld ->
                     if (fld.type == "yesno") Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(fld.label + if (fld.required) " *" else "", Modifier.weight(1f))
-                        FilterChip(answers[fld.id] == "yes", { answers[fld.id] = "yes" }, label = { Text("Yes") })
+                        FilterChip(answers[fld.id] == "yes", { answers[fld.id] = "yes" }, label = { Text(tr("Yes")) })
                         FilterChip(answers[fld.id] == "no", { answers[fld.id] = "no" }, label = { Text("No") })
                     } else OutlinedTextField(answers[fld.id] ?: "", { answers[fld.id] = it }, Modifier.fillMaxWidth(), label = { Text(fld.label + if (fld.required) " *" else "") }, singleLine = fld.type != "longtext", minLines = if (fld.type == "longtext") 2 else 1)
                 }
-                OutlinedTextField(signed, { signed = it }, Modifier.fillMaxWidth(), label = { Text("Type your full name to sign") }, singleLine = true)
-                Text("Signing for ${todos.firstOrNull { it.playerId == player }?.playerName ?: ""}. Your name, the date and time are recorded.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(signed, { signed = it }, Modifier.fillMaxWidth(), label = { Text(tr("Type your full name to sign")) }, singleLine = true)
+                Text(tr("Signing for {0}. Your name, the date and time are recorded.", todos.firstOrNull { it.playerId == player }?.playerName ?: ""), style = MaterialTheme.typography.bodySmall)
                 Button(onClick = {
                     val pid = player ?: return@Button
                     scope.launch {
@@ -143,17 +145,17 @@ fun FormFillScreen(vm: AppViewModel, formId: String, initialPlayer: String?, onB
                             done = true; answers.clear(); todos = todos.filter { it.playerId != pid }; player = todos.firstOrNull()?.playerId; error = null
                         } catch (e: Exception) { error = e.message }
                     }
-                }) { Text("Sign and submit") }
+                }) { Text(tr("Sign and submit")) }
             }
             status?.let { s ->
-                SectionLabel("Responses ${f.done}/${f.total}")
+                SectionLabel(tr("Responses {0}/{1}", f.done, f.total))
                 s.players.forEach { row ->
                     var open by remember { mutableStateOf(false) }
                     Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp)) {
-                        Row { Text(row.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold); Text(if (row.response == null) "Missing" else "Signed", color = if (row.response == null) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
+                        Row { Text(row.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold); Text(if (row.response == null) tr("Missing") else tr("Signed"), color = if (row.response == null) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
                         if (open) row.response?.let { r ->
                             f.fields.forEach { fld -> r.answers[fld.id]?.let { Text("${fld.label}: $it", style = MaterialTheme.typography.bodySmall) } }
-                            Text("Signed by ${r.signedName}, ${dayTime(r.signedAt)}", style = MaterialTheme.typography.bodySmall)
+                            Text(tr("Signed by {0}, {1}", r.signedName, dayTime(r.signedAt)), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
@@ -180,7 +182,7 @@ fun TeamExtras(vm: AppViewModel, teamId: String, staff: Boolean, onForm: (String
     fun act(op: suspend () -> Unit) = scope.launch { try { op(); load() } catch (e: Exception) { error = e.message } }
     LaunchedEffect(teamId) { load() }
     ErrorText(error)
-    SectionLabel("Dues and costs")
+    SectionLabel(tr("Dues and costs"))
     charges.forEach { c ->
         Column(Modifier.fillMaxWidth().clickable { open = if (open == c.id) null else c.id }.padding(vertical = 6.dp)) {
             Text(c.title, fontWeight = FontWeight.SemiBold)
@@ -193,33 +195,33 @@ fun TeamExtras(vm: AppViewModel, teamId: String, staff: Boolean, onForm: (String
                 LineRow(l) {
                     if (c.canManage) {
                         if (l.status == "due") {
-                            TextButton(onClick = { act { vm.api.call("PATCH", "/payments/${l.id}", body("status" to "paid")) } }) { Text("Paid") }
-                            TextButton(onClick = { act { vm.api.call("PATCH", "/payments/${l.id}", body("status" to "waived")) } }) { Text("Waive") }
-                        } else if (l.method != "card") TextButton(onClick = { act { vm.api.call("PATCH", "/payments/${l.id}", body("status" to "due")) } }) { Text("Undo") }
-                    } else Text(when (l.status) { "paid" -> "Paid"; "due" -> "Due"; else -> "Waived" }, fontWeight = FontWeight.Bold)
+                            TextButton(onClick = { act { vm.api.call("PATCH", "/payments/${l.id}", body("status" to "paid")) } }) { Text(tr("Paid")) }
+                            TextButton(onClick = { act { vm.api.call("PATCH", "/payments/${l.id}", body("status" to "waived")) } }) { Text(tr("Waive")) }
+                        } else if (l.method != "card") TextButton(onClick = { act { vm.api.call("PATCH", "/payments/${l.id}", body("status" to "due")) } }) { Text(tr("Undo")) }
+                    } else Text(when (l.status) { "paid" -> tr("Paid"); "due" -> tr("Due"); else -> tr("Waived") }, fontWeight = FontWeight.Bold)
                 }
             }
         }
     }
-    if (charges.isEmpty()) Text(if (staff) "Ask families for dues, or split a cost like a tournament fee." else "Nothing owed to this team.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (staff) OutlinedButton(onClick = { asking = true }) { Text("+ Ask for money") }
+    if (charges.isEmpty()) Text(if (staff) tr("Ask families for dues, or split a cost like a tournament fee.") else tr("Nothing owed to this team."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (staff) OutlinedButton(onClick = { asking = true }) { Text(tr("+ Ask for money")) }
 
-    SectionLabel("Forms")
+    SectionLabel(tr("Forms"))
     forms.forEach { f ->
         Row(Modifier.fillMaxWidth().clickable { onForm(f.id) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text(f.title, fontWeight = FontWeight.SemiBold); Text(f.from, style = MaterialTheme.typography.bodySmall) }
             Text("${f.done}/${f.total}", fontWeight = FontWeight.Bold, color = if (f.done < f.total) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (forms.isEmpty()) Text(if (staff) "Add a waiver or medical form; families sign it from Today." else "No forms for this team.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (forms.isEmpty()) Text(if (staff) tr("Add a waiver or medical form; families sign it from Today.") else tr("No forms for this team."), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (staff) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { act { vm.api.call("POST", "/teams/$teamId/forms", body("kind" to "waiver")) } }) { Text("+ Waiver") }
-        OutlinedButton(onClick = { act { vm.api.call("POST", "/teams/$teamId/forms", body("kind" to "medical")) } }) { Text("+ Medical form") }
+        OutlinedButton(onClick = { act { vm.api.call("POST", "/teams/$teamId/forms", body("kind" to "waiver")) } }) { Text(tr("+ Waiver")) }
+        OutlinedButton(onClick = { act { vm.api.call("POST", "/teams/$teamId/forms", body("kind" to "medical")) } }) { Text(tr("+ Medical form")) }
     }
 
     stats?.let { s ->
         if (s.record.w + s.record.l + s.record.t > 0 || s.players.any { it.totals.isNotEmpty() }) {
-            SectionLabel("Season ${s.record.w}–${s.record.l}${if (s.record.t > 0) "–${s.record.t}" else ""}")
+            SectionLabel(tr("Season {0}–{1}{2}", s.record.w, s.record.l, if (s.record.t > 0) "–${s.record.t}" else ""))
             val cols = s.kinds.filter { k -> s.players.any { it.totals[k.id] != null } }
             s.players.filter { it.games > 0 || it.points > 0 || it.totals.isNotEmpty() }.forEach { p ->
                 Column(Modifier.padding(vertical = 4.dp)) {
@@ -237,27 +239,27 @@ fun TeamExtras(vm: AppViewModel, teamId: String, staff: Boolean, onForm: (String
         var due by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { asking = false },
-            title = { Text("Ask for money") },
+            title = { Text(tr("Ask for money")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(kind == "dues", { kind = "dues" }, label = { Text("Dues") })
-                        FilterChip(kind == "expense", { kind = "expense" }, label = { Text("Split a cost") })
+                        FilterChip(kind == "dues", { kind = "dues" }, label = { Text(tr("Dues")) })
+                        FilterChip(kind == "expense", { kind = "expense" }, label = { Text(tr("Split a cost")) })
                     }
-                    OutlinedTextField(title, { title = it }, label = { Text("What for") }, singleLine = true)
-                    OutlinedTextField(amount, { amount = it }, label = { Text(if (kind == "dues") "Per player ($)" else "Total to split ($)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                    OutlinedTextField(due, { due = it }, label = { Text("Due (YYYY-MM-DD, optional)") }, singleLine = true)
+                    OutlinedTextField(title, { title = it }, label = { Text(tr("What for")) }, singleLine = true)
+                    OutlinedTextField(amount, { amount = it }, label = { Text(if (kind == "dues") tr("Per player ($)") else tr("Total to split ($)")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                    OutlinedTextField(due, { due = it }, label = { Text(tr("Due (YYYY-MM-DD, optional)")) }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     val cents = amount.replace("$", "").toDoubleOrNull()?.let { (it * 100).toInt() }
-                    if (cents == null || title.isBlank()) { error = "Enter what it's for and an amount"; return@TextButton }
+                    if (cents == null || title.isBlank()) { error = tr("Enter what it's for and an amount"); return@TextButton }
                     val dueAt = runCatching { LocalDate.parse(due).atTime(23, 59).atZone(java.time.ZoneId.systemDefault()).toInstant().toString() }.getOrNull()
                     act { vm.api.call("POST", "/teams/$teamId/charges", body("kind" to kind, "title" to title, "amountCents" to cents, "dueAt" to dueAt)); asking = false }
-                }) { Text("Send to families") }
+                }) { Text(tr("Send to families")) }
             },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -293,22 +295,22 @@ fun GameScore(vm: AppViewModel, eventId: String, compact: Boolean = false) {
                     Text(if (s.isLive) "● LIVE" else "FINAL", fontWeight = FontWeight.Bold, color = if (s.isLive) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                     s.period?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) { Text((s.opponent ?: "Opponent").uppercase(), style = kicker(11)); Text("${s.them}", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = if (compact) 32.sp else 44.sp) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) { Text((s.opponent ?: tr("Opponent")).uppercase(), style = kicker(11)); Text("${s.them}", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = if (compact) 32.sp else 44.sp) }
             }
             ErrorText(error)
             if (sh.canKeep && !compact) {
                 when {
                     s == null -> {
-                        Button(onClick = { set("period" to sh.periods.firstOrNull()) }) { Text("Start keeping score") }
-                        Text("Everyone on the team sees the score live, and gets the final with a recap.", style = MaterialTheme.typography.bodySmall)
+                        Button(onClick = { set("period" to sh.periods.firstOrNull()) }) { Text(tr("Start keeping score")) }
+                        Text(tr("Everyone on the team sees the score live, and gets the final with a recap."), style = MaterialTheme.typography.bodySmall)
                     }
                     s.isLive -> {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             sh.periods.forEach { p -> FilterChip(s.period == p, { set("period" to p) }, label = { Text(p) }) }
                         }
-                        Text("Who?", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(tr("Who?"), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(player.isEmpty(), { player = "" }, label = { Text("Team") })
+                            FilterChip(player.isEmpty(), { player = "" }, label = { Text(tr("Team")) })
                             sh.players.forEach { p -> FilterChip(player == p.id, { player = p.id }, label = { Text("${p.jersey?.let { "#$it " } ?: ""}${p.firstName}") }) }
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -318,26 +320,26 @@ fun GameScore(vm: AppViewModel, eventId: String, compact: Boolean = false) {
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(s.opponent ?: "Them", fontWeight = FontWeight.Bold)
+                            Text(s.opponent ?: tr("Them"), fontWeight = FontWeight.Bold)
                             sh.kinds.filter { it.points > 0 }.map { it.points }.distinct().sorted().forEach { pts ->
                                 OutlinedButton(onClick = { sh.kinds.firstOrNull { it.points == pts }?.let { stat(it.id, "them") } }) { Text("+$pts") }
                             }
                             Spacer(Modifier.weight(1f))
-                            OutlinedButton(onClick = { confirmFinal = true }) { Text("Final", color = MaterialTheme.colorScheme.error) }
+                            OutlinedButton(onClick = { confirmFinal = true }) { Text(tr("Final"), color = MaterialTheme.colorScheme.error) }
                         }
                         Row {
                             TextButton(onClick = { set("us" to maxOf(0, s.us - 1)) }, enabled = s.us > 0) { Text("−1 us") }
                             TextButton(onClick = { set("them" to maxOf(0, s.them - 1)) }, enabled = s.them > 0) { Text("−1 them") }
                         }
                     }
-                    else -> TextButton(onClick = { set("status" to "live") }) { Text("Reopen to fix the score") }
+                    else -> TextButton(onClick = { set("status" to "live") }) { Text(tr("Reopen to fix the score")) }
                 }
                 if (sh.helpers.isNotEmpty()) {
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        TextButton(onClick = { menu = true }) { Text("Scorekeeper: ${sh.scorekeeper?.name ?: "Coaches only"}") }
+                        TextButton(onClick = { menu = true }) { Text(tr("Scorekeeper: {0}", sh.scorekeeper?.name ?: "Coaches only")) }
                         DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem(text = { Text("Coaches only") }, onClick = { menu = false; act { vm.api.send("PUT", "/events/$eventId/scorekeeper", body("userId" to null)) } })
+                            DropdownMenuItem(text = { Text(tr("Coaches only")) }, onClick = { menu = false; act { vm.api.send("PUT", "/events/$eventId/scorekeeper", body("userId" to null)) } })
                             sh.helpers.forEach { h -> DropdownMenuItem(text = { Text(h.name) }, onClick = { menu = false; act { vm.api.send("PUT", "/events/$eventId/scorekeeper", body("userId" to h.id)) } }) }
                         }
                     }
@@ -358,10 +360,10 @@ fun GameScore(vm: AppViewModel, eventId: String, compact: Boolean = false) {
     }
     if (confirmFinal) AlertDialog(
         onDismissRequest = { confirmFinal = false },
-        title = { Text("End the game?") },
-        text = { Text("Everyone on the team gets the final score and a recap.") },
-        confirmButton = { TextButton(onClick = { confirmFinal = false; set("status" to "final") }) { Text("Final") } },
-        dismissButton = { TextButton(onClick = { confirmFinal = false }) { Text("Cancel") } },
+        title = { Text(tr("End the game?")) },
+        text = { Text(tr("Everyone on the team gets the final score and a recap.")) },
+        confirmButton = { TextButton(onClick = { confirmFinal = false; set("status" to "final") }) { Text(tr("Final")) } },
+        dismissButton = { TextButton(onClick = { confirmFinal = false }) { Text(tr("Cancel")) } },
     )
 }
 
@@ -380,17 +382,17 @@ fun PlayingSection(vm: AppViewModel, onDiscover: () -> Unit) {
     suspend fun load() { avail = runCatching { vm.api.get<SubAvailability>("/me/sub-availability") }.getOrNull(); signups = runCatching { vm.api.get<List<FreeAgent>>("/me/free-agents") }.getOrDefault(emptyList()) }
     LaunchedEffect(Unit) { load() }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("Playing")
+        SectionLabel(tr("Playing"))
         ErrorText(error)
         if (vm.roles?.selfPlayerId == null && who.isEmpty()) {
-            Text("Do you play? Add yourself as a player so leagues can put you on a team and teams can ask you to sub.")
-            OutlinedTextField(birthday, { birthday = it }, label = { Text("Your birthday (YYYY-MM-DD)") }, singleLine = true)
-            Button(onClick = { scope.launch { try { vm.roles = vm.api.send("POST", "/me/player", body("birthdate" to birthday)); vm.refreshMe(); load() } catch (e: Exception) { error = e.message } } }) { Text("Add me as a player") }
+            Text(tr("Do you play? Add yourself as a player so leagues can put you on a team and teams can ask you to sub."))
+            OutlinedTextField(birthday, { birthday = it }, label = { Text(tr("Your birthday (YYYY-MM-DD)")) }, singleLine = true)
+            Button(onClick = { scope.launch { try { vm.roles = vm.api.send("POST", "/me/player", body("birthdate" to birthday)); vm.refreshMe(); load() } catch (e: Exception) { error = e.message } } }) { Text(tr("Add me as a player")) }
         }
         val a = avail
         if (a != null && (vm.roles?.selfPlayerId != null || who.isNotEmpty())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Available to sub for other teams", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text(tr("Available to sub for other teams"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Switch(a.available, { avail = a.copy(available = it); saved = false })
             }
             if (a.available) {
@@ -402,14 +404,14 @@ fun PlayingSection(vm: AppViewModel, onDiscover: () -> Unit) {
                         FilterChip(sp.id in a.sports, { avail = a.copy(sports = if (sp.id in a.sports) a.sports - sp.id else a.sports + sp.id); saved = false }, label = { Text(sp.label) })
                     }
                 }
-                OutlinedTextField(a.positions ?: "", { avail = a.copy(positions = it); saved = false }, Modifier.fillMaxWidth(), label = { Text("Positions") }, singleLine = true)
-                OutlinedTextField(a.city ?: "", { avail = a.copy(city = it); saved = false }, Modifier.fillMaxWidth(), label = { Text("Town") }, singleLine = true)
+                OutlinedTextField(a.positions ?: "", { avail = a.copy(positions = it); saved = false }, Modifier.fillMaxWidth(), label = { Text(tr("Positions")) }, singleLine = true)
+                OutlinedTextField(a.city ?: "", { avail = a.copy(city = it); saved = false }, Modifier.fillMaxWidth(), label = { Text(tr("Town")) }, singleLine = true)
             }
             Button(onClick = {
                 scope.launch {
                     try { avail = vm.api.send("PUT", "/me/sub-availability", app.teamledger.android.data.Api.json.encodeToJsonElement(SubAvailability.serializer(), avail!!)); saved = true; error = null } catch (e: Exception) { error = e.message }
                 }
-            }, enabled = !saved) { Text(if (saved) "Saved" else "Save") }
+            }, enabled = !saved) { Text(if (saved) tr("Saved") else tr("Save")) }
         }
         signups.forEach { f ->
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -417,10 +419,10 @@ fun PlayingSection(vm: AppViewModel, onDiscover: () -> Unit) {
                     Text("${f.leagueName} · ${f.divisionName}", fontWeight = FontWeight.SemiBold)
                     Text("${f.orgName} · ${f.playerName} · ${if (f.status == "placed") "on ${f.teamName}" else "waiting for a team"}", style = MaterialTheme.typography.bodySmall)
                 }
-                if (f.status == "waiting") TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/free-agents/${f.id}") }; load() } }) { Text("Withdraw") }
+                if (f.status == "waiting") TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/free-agents/${f.id}") }; load() } }) { Text(tr("Withdraw")) }
             }
         }
-        TextButton(onClick = onDiscover) { Text("Find a league to join on your own ›") }
+        TextButton(onClick = onDiscover) { Text(tr("Find a league to join on your own ›")) }
     }
 }
 
@@ -437,7 +439,7 @@ fun OpenLeagues(vm: AppViewModel) {
     LaunchedEffect(Unit) { leagues = runCatching { vm.api.get<List<League>>("/leagues") }.getOrDefault(emptyList()) }
     if (leagues.isEmpty()) return
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionLabel("Leagues taking players")
+        SectionLabel(tr("Leagues taking players"))
         ErrorText(error)
         leagues.forEach { l ->
             Text(l.name, fontWeight = FontWeight.SemiBold)
@@ -446,13 +448,13 @@ fun OpenLeagues(vm: AppViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${d.name}${d.ageGroup?.let { " · $it" } ?: ""}", Modifier.weight(1f))
                     when {
-                        d.id in done -> Text("Signed up", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                        players.isNotEmpty() -> OutlinedButton(onClick = { signing = d }) { Text("Sign up") }
+                        d.id in done -> Text(tr("Signed up"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        players.isNotEmpty() -> OutlinedButton(onClick = { signing = d }) { Text(tr("Sign up")) }
                     }
                 }
             }
         }
-        if (players.isEmpty()) Text("Add yourself as a player (Me → Playing) to sign up for a league on your own.", style = MaterialTheme.typography.bodySmall)
+        if (players.isEmpty()) Text(tr("Add yourself as a player (Me → Playing) to sign up for a league on your own."), style = MaterialTheme.typography.bodySmall)
     }
     signing?.let { d ->
         var who by remember { mutableStateOf(players.firstOrNull()?.id) }
@@ -463,15 +465,15 @@ fun OpenLeagues(vm: AppViewModel) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (players.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { players.forEach { p -> FilterChip(who == p.id, { who = p.id }, label = { Text(p.firstName) }) } }
-                    OutlinedTextField(positions, { positions = it }, label = { Text("Positions (or any)") }, singleLine = true)
+                    OutlinedTextField(positions, { positions = it }, label = { Text(tr("Positions (or any)")) }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch { try { vm.api.call("POST", "/divisions/${d.id}/free-agents", body("playerId" to who, "positions" to positions)); done.add(d.id); signing = null } catch (e: Exception) { error = e.message; signing = null } }
-                }) { Text("Sign up") }
+                }) { Text(tr("Sign up")) }
             },
-            dismissButton = { TextButton(onClick = { signing = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { signing = null }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -486,21 +488,21 @@ fun ReportsScreen(vm: AppViewModel, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { try { reports = vm.api.get("/reports") } catch (e: Exception) { error = e.message } }
     Column(Modifier.fillMaxSize()) {
-        BackBar("Reported messages", onBack)
+        BackBar(tr("Reported messages"), onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(error)
-            Text("Reports reach a team's coaches, an organization's admins, or for a private conversation the parents of any player under 18 in it. Messages where players under 18 are present are never deleted.", style = MaterialTheme.typography.bodySmall)
+            Text(tr("Reports reach a team's coaches, an organization's admins, or for a private conversation the parents of any player under 18 in it. Messages where players under 18 are present are never deleted."), style = MaterialTheme.typography.bodySmall)
             reports?.forEach { r ->
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("${r.channelName} · reported by ${r.reporterName}", style = MaterialTheme.typography.bodySmall)
                         Text("${r.senderName ?: "Someone"}: ${r.body}")
-                        Text("Why: ${r.reason}", fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/reports/${r.id}") }; reports = reports?.filter { it.id != r.id } } }) { Text("Mark handled") }
+                        Text(tr("Why: {0}", r.reason), fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/reports/${r.id}") }; reports = reports?.filter { it.id != r.id } } }) { Text(tr("Mark handled")) }
                     }
                 }
             }
-            if (reports?.isEmpty() == true) Text("Nothing to review.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (reports?.isEmpty() == true) Text(tr("Nothing to review."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

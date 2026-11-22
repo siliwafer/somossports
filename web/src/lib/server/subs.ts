@@ -4,6 +4,7 @@
  * adult or teen offers themself). Anyone on the team can accept or decline.
  * Strangers see the town and venue name, not the street address, until accepted.
  */
+import { tl } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -113,7 +114,7 @@ export async function createSubRequest(user: SessionUser, eventId: string, input
 		user.id,
 		now()
 	);
-	await notify(await teamAudience(e.team_id), { kind: 'sub_request', title: `${e.team_name} needs ${spots === 1 ? 'a sub' : `${spots} subs`}`, body: `${displayTitle(e, [])}. Know someone? They can offer on Find a team.`, eventId }, { except: user.id });
+	await notify(await teamAudience(e.team_id), { kind: 'sub_request', title: tl("{0} needs {1}", [e.team_name, spots === 1 ? 'a sub' : `${spots} subs`]), body: tl("{0}. Know someone? They can offer on Find a team.", [displayTitle(e, [])]), eventId }, { except: user.id });
 	return getSubRequest(user, rid);
 }
 
@@ -173,7 +174,7 @@ export async function offerSub(user: SessionUser, requestId: string, input: { pl
 		);
 		added += res.changes;
 	}
-	if (added) await notify(await teamAudience(r.team_id), { kind: 'sub_offer', title: `Sub offer for ${r.team_name}`, body: `${user.name} offered to sub. Open the game to accept or decline.`, eventId: r.event_id }, { except: user.id });
+	if (added) await notify(await teamAudience(r.team_id), { kind: 'sub_offer', title: tl("Sub offer for {0}", [r.team_name]), body: tl("{0} offered to sub. Open the game to accept or decline.", [user.name]), eventId: r.event_id }, { except: user.id });
 	return getSubRequest(user, requestId);
 }
 

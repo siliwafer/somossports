@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -40,44 +41,44 @@
 	}
 
 	async function remove() {
-		if (!confirm('Delete this form and everyone’s answers?')) return;
+		if (!confirm(tr("Delete this form and everyone’s answers?"))) return;
 		await api.del(`/forms/${form!.id}`);
 		goto('/me');
 	}
 	const who = $derived(todos.find((t) => t.playerId === player)?.playerName ?? status?.players.find((p) => p.playerId === player)?.name ?? '');
 </script>
 
-<svelte:head><title>{form?.title ?? 'Form'} · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("{0} · TeamLedger", [form?.title ?? 'Form'])}</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:720px">
-	<a href="/today" class="back">← Today</a>
+	<a href="/today" class="back">{tr("← Today")}</a>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	{#if form}
 		<div class="page-head"><div><span class="small muted">{form.from}</span><h1>{form.title}</h1></div></div>
 
 		{#if todos.length || player}
 			<form class="card pad stack" onsubmit={submit}>
-				{#if done}<div class="ok-box">Signed. Thank you.{todos.length ? ' One more to go below.' : ''}</div>{/if}
+				{#if done}<div class="ok-box">{tr("Signed. Thank you.{0}", [todos.length ? ' One more to go below.' : ''])}</div>{/if}
 				{#if todos.length}
 					{#if todos.length > 1}
-						<label class="field">For <select bind:value={player}>{#each todos as t (t.playerId)}<option value={t.playerId}>{t.playerName}</option>{/each}</select></label>
+						<label class="field">{tr("For")} <select bind:value={player}>{#each todos as t (t.playerId)}<option value={t.playerId}>{t.playerName}</option>{/each}</select></label>
 					{:else}
-						<p class="bold">For {who}</p>
+						<p class="bold">{tr("For {0}", [who])}</p>
 					{/if}
 					{#if form.body}<div class="body">{form.body}</div>{/if}
 					{#each form.fields as f (f.id)}
-						<label class="field">{f.label}{f.required ? ' *' : ''}
+						<label class="field">{tr(f.label)}{f.required ? ' *' : ''}
 							{#if f.type === 'longtext'}<textarea rows="3" bind:value={answers[f.id]} required={f.required}></textarea>
-							{:else if f.type === 'yesno'}<select bind:value={answers[f.id]} required={f.required}><option value="">Choose</option><option value="yes">Yes</option><option value="no">No</option></select>
+							{:else if f.type === 'yesno'}<select bind:value={answers[f.id]} required={f.required}><option value="">{tr("Choose")}</option><option value="yes">{tr("Yes")}</option><option value="no">{tr("No")}</option></select>
 							{:else if f.type === 'date'}<input type="date" bind:value={answers[f.id]} required={f.required} />
 							{:else}<input bind:value={answers[f.id]} required={f.required} />{/if}
 						</label>
 					{/each}
-					<label class="field">Type your full name to sign <input bind:value={signed} required autocomplete="name" /></label>
-					<p class="small muted">Signing for {who}. Your name, the date and time are recorded.</p>
-					<button class="primary">Sign and submit</button>
+					<label class="field">{tr("Type your full name to sign")} <input bind:value={signed} required autocomplete="name" /></label>
+					<p class="small muted">{tr("Signing for {0}. Your name, the date and time are recorded.", [who])}</p>
+					<button class="primary">{tr("Sign and submit")}</button>
 				{:else if done}
-					<a class="btn" href="/today">Back to Today</a>
+					<a class="btn" href="/today">{tr("Back to Today")}</a>
 				{/if}
 			</form>
 		{/if}
@@ -85,20 +86,20 @@
 		{#if status}
 			<section class="stack">
 				<div class="row between wrap">
-					<h2>Responses <span class="faint">{form.done}/{form.total}</span></h2>
-					<button class="small danger" onclick={remove}>Delete form</button>
+					<h2>{tr("Responses")} <span class="faint">{form.done}/{form.total}</span></h2>
+					<button class="small danger" onclick={remove}>{tr("Delete form")}</button>
 				</div>
 				<div class="card">
 					{#each status.players as p (p.playerId)}
 						<details class="resp">
 							<summary class="row">
 								<span class="grow bold">{p.name}</span>
-								{#if p.response}<span class="badge brand">Signed by {p.response.signedName}</span>{:else}<span class="badge accent">Missing</span>{/if}
+								{#if p.response}<span class="badge brand">{tr("Signed by {0}", [p.response.signedName])}</span>{:else}<span class="badge accent">{tr("Missing")}</span>{/if}
 							</summary>
 							{#if p.response}
 								<dl>
-									{#each form.fields as f (f.id)}{#if p.response.answers[f.id]}<dt>{f.label}</dt><dd>{p.response.answers[f.id]}</dd>{/if}{/each}
-									<dt>Signed</dt><dd>{new Date(p.response.signedAt).toLocaleString()}{p.response.signedBy ? ` by ${p.response.signedBy}` : ''}</dd>
+									{#each form.fields as f (f.id)}{#if p.response.answers[f.id]}<dt>{tr(f.label)}</dt><dd>{p.response.answers[f.id]}</dd>{/if}{/each}
+									<dt>{tr("Signed")}</dt><dd>{new Date(p.response.signedAt).toLocaleString()}{p.response.signedBy ? ` by ${p.response.signedBy}` : ''}</dd>
 								</dl>
 							{/if}
 						</details>

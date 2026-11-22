@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import TeamExtras from '#lib/components/TeamExtras.svelte';
 	import TeamTrips from '#lib/components/TeamTrips.svelte';
 	import RosterTools from '#lib/components/RosterTools.svelte';
@@ -16,7 +17,7 @@
 	let copied = $state('');
 
 	async function rotate(kind: 'family' | 'staff') {
-		if (!confirm('Make a new code? The old one will stop working.')) return;
+		if (!confirm(tr("Make a new code? The old one will stop working."))) return;
 		try {
 			await api.post<Team>(`/teams/${t.id}/invites`, { kind });
 			refreshAll();
@@ -76,7 +77,7 @@
 	}
 
 	async function removePlayer(playerId: string, name: string) {
-		if (!confirm(`Remove ${name} from ${t.name}?`)) return;
+		if (!confirm(tr("Remove {0} from {1}?", [name, t.name]))) return;
 		try {
 			await api.del(`/teams/${t.id}/roster/${playerId}`);
 			refreshAll();
@@ -86,48 +87,48 @@
 	}
 </script>
 
-<svelte:head><title>{t.name} · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("{0} · TeamLedger", [t.name])}</title></svelte:head>
 
 <div class="stack" style="gap:16px">
-	<a href="/me" class="back">← Me</a>
+	<a href="/me" class="back">{tr("← Me")}</a>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	<div class="card pad stack hero" style="--c:{t.color}">
 		<h1>{t.name}</h1>
-		<p class="muted">{sport(t.sport).emoji} {sport(t.sport).label} · {t.season}{t.ageGroup ? ` · ${t.ageGroup}` : ''}{t.clubName ? ` · ${t.clubName}` : ''}</p>
+		<p class="muted">{sport(t.sport).emoji} {tr(sport(t.sport).label)} · {t.season}{t.ageGroup ? ` · ${t.ageGroup}` : ''}{t.clubName ? ` · ${t.clubName}` : ''}</p>
 		<div class="row wrap">
-			{#if t.canManage}<a class="btn btn-primary small" href="/events/new?team={t.id}">+ Add event</a>{/if}
-			<a class="btn small" href="/chat?team={t.id}"><Icon name="chat" size={16} /> Team chat</a>
-			<a class="btn small" href="/calendar?team={t.id}"><Icon name="sync" size={16} /> Subscribe to this team</a>
+			{#if t.canManage}<a class="btn btn-primary small" href="/events/new?team={t.id}">{tr("+ Add event")}</a>{/if}
+			<a class="btn small" href="/chat?team={t.id}"><Icon name="chat" size={16} /> {tr("Team chat")}</a>
+			<a class="btn small" href="/calendar?team={t.id}"><Icon name="sync" size={16} /> {tr("Subscribe to this team")}</a>
 		</div>
 	</div>
 
 	{#if data.requests.length}
 		<section class="card pad stack">
-			<h2>Asking to join <span class="faint small">({data.requests.length})</span></h2>
+			<h2>{tr("Asking to join")} <span class="faint small">({data.requests.length})</span></h2>
 			<ul class="list">
 				{#each data.requests as r (r.id)}
 					<li class="stack" style="gap:6px">
 						<div class="row between"><span><span class="bold">{r.playerName}</span> <span class="muted">· {r.age}</span></span><span class="small faint">{ago(r.createdAt)}</span></div>
-						{#if r.requestedBy}<span class="small muted">Asked by {r.requestedBy}</span>{/if}
+						{#if r.requestedBy}<span class="small muted">{tr("Asked by {0}", [r.requestedBy])}</span>{/if}
 						{#if r.message}<p class="note">{r.message}</p>{/if}
-						<div class="row"><button class="primary small" onclick={() => decide(r.id, 'accept')}>Accept</button><button class="small" onclick={() => decide(r.id, 'decline')}>Decline</button></div>
+						<div class="row"><button class="primary small" onclick={() => decide(r.id, 'accept')}>{tr("Accept")}</button><button class="small" onclick={() => decide(r.id, 'decline')}>{tr("Decline")}</button></div>
 					</li>
 				{/each}
 			</ul>
-			<p class="small muted">From Find a team. Accepting adds the player to the roster and their family gets the schedule and team chat.</p>
+			<p class="small muted">{tr("From Find a team. Accepting adds the player to the roster and their family gets the schedule and team chat.")}</p>
 		</section>
 	{/if}
 
 	{#if data.divisions.length}
 		<section class="card pad stack">
-			<h2><Icon name="trophy" size={20} /> Leagues</h2>
+			<h2><Icon name="trophy" size={20} /> {tr("Leagues")}</h2>
 			{#each data.divisions as d (d.divisionId)}
 				<div class="row wrap">
 					<span class="grow"><span class="bold">{d.leagueName}</span> · {d.divisionName} <span class="small muted">{d.orgName}</span></span>
-					{#if d.status === 'accepted'}<span class="badge ok">In</span>
-					{:else if d.status === 'pending'}<span class="badge warn">Waiting for the league</span>
-					{:else if d.status === 'declined'}<span class="badge">Declined</span>
-					{:else}<button class="small" onclick={() => enter(d.divisionId)}>Enter team</button>{/if}
+					{#if d.status === 'accepted'}<span class="badge ok">{tr("In")}</span>
+					{:else if d.status === 'pending'}<span class="badge warn">{tr("Waiting for the league")}</span>
+					{:else if d.status === 'declined'}<span class="badge">{tr("Declined")}</span>
+					{:else}<button class="small" onclick={() => enter(d.divisionId)}>{tr("Enter team")}</button>{/if}
 				</div>
 			{/each}
 		</section>
@@ -140,55 +141,55 @@
 	{#if t.familyInviteCode}
 		<section class="card pad stack">
 			<div class="row between wrap">
-				<h2>Public listing</h2>
-				{#if !editingListing}<button class="small" onclick={() => (editingListing = true)}><Icon name="edit" size={14} /> Edit</button>{/if}
+				<h2>{tr("Public listing")}</h2>
+				{#if !editingListing}<button class="small" onclick={() => (editingListing = true)}><Icon name="edit" size={14} /> {tr("Edit")}</button>{/if}
 			</div>
 			{#if editingListing}
 				<form class="stack" onsubmit={saveListing}>
-					<label class="row small"><input type="checkbox" bind:checked={listing.listed} style="width:auto" /> List publicly</label>
-					<label class="row small"><input type="checkbox" bind:checked={listing.recruiting} disabled={!listing.listed} style="width:auto" /> Taking new players</label>
+					<label class="row small"><input type="checkbox" bind:checked={listing.listed} style="width:auto" /> {tr("List publicly")}</label>
+					<label class="row small"><input type="checkbox" bind:checked={listing.recruiting} disabled={!listing.listed} style="width:auto" /> {tr("Taking new players")}</label>
 					<div class="grid-2">
-						<label class="field">Level <select bind:value={listing.level}>{#each LEVELS as l (l.id)}<option value={l.id}>{l.label}</option>{/each}</select></label>
-						<label class="field">Who plays <select bind:value={listing.gender}>{#each GENDERS as g (g.id)}<option value={g.id}>{g.label}</option>{/each}</select></label>
-						<label class="field">Town or city <input bind:value={listing.city} /></label>
+						<label class="field">{tr("Level")} <select bind:value={listing.level}>{#each LEVELS as l (l.id)}<option value={l.id}>{tr(l.label)}</option>{/each}</select></label>
+						<label class="field">{tr("Who plays")} <select bind:value={listing.gender}>{#each GENDERS as g (g.id)}<option value={g.id}>{tr(g.label)}</option>{/each}</select></label>
+						<label class="field">{tr("Town or city")} <input bind:value={listing.city} /></label>
 					</div>
-					<label class="field">About the team <textarea bind:value={listing.about} rows="3" placeholder="Practice days, tryouts, cost…"></textarea></label>
-					<p class="small muted">Families see the team's name, sport, ages, level, town, coaches and this note. Never the roster.</p>
-					<div class="row"><button class="primary small">Save</button><button type="button" class="small ghost" onclick={() => (editingListing = false)}>Cancel</button></div>
+					<label class="field">{tr("About the team")} <textarea bind:value={listing.about} rows="3" placeholder={tr("Practice days, tryouts, cost…")}></textarea></label>
+					<p class="small muted">{tr("Families see the team's name, sport, ages, level, town, coaches and this note. Never the roster.")}</p>
+					<div class="row"><button class="primary small">{tr("Save")}</button><button type="button" class="small ghost" onclick={() => (editingListing = false)}>{tr("Cancel")}</button></div>
 				</form>
 			{:else}
-				<p class="small">{#if t.listed}<span class="badge ok">Listed</span> {t.recruiting ? 'Families can ask to join.' : 'Shown as full: no new requests.'}{:else}<span class="badge">Not listed</span> Only people with your invite code can find this team.{/if}</p>
+				<p class="small">{#if t.listed}<span class="badge ok">{tr("Listed")}</span> {t.recruiting ? tr("Families can ask to join.") : tr("Shown as full: no new requests.")}{:else}<span class="badge">{tr("Not listed")}</span> {tr("Only people with your invite code can find this team.")}{/if}</p>
 			{/if}
 		</section>
 
 		<section class="card pad stack">
-			<h2>Invite families and coaches</h2>
+			<h2>{tr("Invite families and coaches")}</h2>
 			<div class="codes">
 				<div class="code">
-					<span class="section-title">Families</span>
+					<span class="section-title">{tr("Families")}</span>
 					<span class="big">{t.familyInviteCode}</span>
-					<div class="row"><button class="small" onclick={() => copy(t.familyInviteCode!)}>{copied === t.familyInviteCode ? 'Copied!' : 'Copy link'}</button><button class="small ghost" onclick={() => rotate('family')}>New code</button></div>
+					<div class="row"><button class="small" onclick={() => copy(t.familyInviteCode!)}>{copied === t.familyInviteCode ? tr("Copied!") : tr("Copy link")}</button><button class="small ghost" onclick={() => rotate('family')}>{tr("New code")}</button></div>
 				</div>
 				{#if t.staffInviteCode}
 					<div class="code">
-						<span class="section-title">Assistant coaches</span>
+						<span class="section-title">{tr("Assistant coaches")}</span>
 						<span class="big">{t.staffInviteCode}</span>
-						<div class="row"><button class="small" onclick={() => copy(t.staffInviteCode!)}>{copied === t.staffInviteCode ? 'Copied!' : 'Copy link'}</button><button class="small ghost" onclick={() => rotate('staff')}>New code</button></div>
+						<div class="row"><button class="small" onclick={() => copy(t.staffInviteCode!)}>{copied === t.staffInviteCode ? tr("Copied!") : tr("Copy link")}</button><button class="small ghost" onclick={() => rotate('staff')}>{tr("New code")}</button></div>
 					</div>
 				{/if}
 			</div>
-			<p class="small muted">Each guardian joins with their own login and picks which of their kids play on this team.</p>
+			<p class="small muted">{tr("Each guardian joins with their own login and picks which of their kids play on this team.")}</p>
 		</section>
 	{/if}
 
 	<div class="cols">
 		<section class="card pad stack">
-			<h2>Roster <span class="faint small">({t.roster.length})</span></h2>
+			<h2>{tr("Roster")} <span class="faint small">({t.roster.length})</span></h2>
 			<ul class="list">
 				{#each t.roster as r (r.playerId)}
 					<li class="row">
 						{#if t.canManage}
-							<input class="jersey" value={r.jersey ?? ''} placeholder="#" aria-label="Jersey for {r.firstName}" onchange={(e) => setJersey(r.playerId, e.currentTarget.value)} />
+							<input class="jersey" value={r.jersey ?? ''} placeholder="#" aria-label={tr("Jersey for {0}", [r.firstName])} onchange={(e) => setJersey(r.playerId, e.currentTarget.value)} />
 						{:else}
 							<span class="jersey ro">{r.jersey ?? ''}</span>
 						{/if}
@@ -197,21 +198,21 @@
 							<div class="small muted">{r.guardians.map((g) => g.name).join(', ')}</div>
 						</div>
 						{#if t.canManage || t.myPlayerIds.includes(r.playerId)}
-							<button class="small ghost danger" onclick={() => removePlayer(r.playerId, r.firstName)} aria-label="Remove {r.firstName}">Remove</button>
+							<button class="small ghost danger" onclick={() => removePlayer(r.playerId, r.firstName)} aria-label={tr("Remove {0}", [r.firstName])}>{tr("Remove")}</button>
 						{/if}
 					</li>
 				{:else}
-					<li class="muted small">No players yet. Share the family code.</li>
+					<li class="muted small">{tr("No players yet. Share the family code.")}</li>
 				{/each}
 			</ul>
-			<h3 class="section-title">Staff</h3>
+			<h3 class="section-title">{tr("Staff")}</h3>
 			<ul class="list">
 				{#each t.staff as s (s.userId)}<li class="row"><span class="grow">{s.name}</span><span class="badge brand">{cap(s.role)}</span></li>{/each}
 			</ul>
 		</section>
 
 		<section class="card pad stack">
-			<h2>Upcoming</h2>
+			<h2>{tr("Upcoming")}</h2>
 			<ul class="list">
 				{#each data.events.slice(0, 12) as e (e.id)}
 					<li><a href="/events/{e.id}" class="row ev" class:cx={e.status === 'cancelled'}>
@@ -219,7 +220,7 @@
 						<span class="grow"><span class="bold">{e.displayTitle}</span><br /><span class="small muted">{shortDate(e.startsAt)} · {time(e.startsAt)} · {e.locationName ?? 'TBD'}</span></span>
 					</a></li>
 				{:else}
-					<li class="muted small">Nothing scheduled.</li>
+					<li class="muted small">{tr("Nothing scheduled.")}</li>
 				{/each}
 			</ul>
 		</section>

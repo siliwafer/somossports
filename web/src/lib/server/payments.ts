@@ -20,6 +20,7 @@
  *  - Money goes to the TeamLedger Stripe account. Paying it out to each
  *    organization or team needs Stripe Connect, which isn't built yet.
  */
+import { tl } from './locale.ts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { all, get, run, now, id, inList, tx } from './db.ts';
 import type { SessionUser } from './auth.ts';
@@ -246,7 +247,7 @@ const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().sli
  * Expense: a total split evenly between the families on the roster (the
  * first families cover any odd cents).
  */
-export async function createTeamCharge(user: SessionUser, teamId: string, input: { kind?: unknown; title?: unknown; note?: unknown; amountCents?: unknown; dueAt?: unknown }) {
+export async function createTeamCharge(user: SessionUser, teamId: string, input: { kind?: unknown; title?: unknown; note?: unknown; amountCents?: unknown; dueAt?: unknown; playerIds?: string[] }) {
 	if (!(await canManageSchedule(user, teamId))) throw forbidden('Only coaches and managers can ask for money');
 	const kind = input.kind === 'expense' ? 'expense' : 'dues';
 	const title = clean(input.title, 100);
@@ -254,10 +255,10 @@ export async function createTeamCharge(user: SessionUser, teamId: string, input:
 	const amount = cents(input.amountCents);
 	if (!amount) throw badRequest('Amount must be at least $0.50');
 	const due = typeof input.dueAt === 'string' && !Number.isNaN(Date.parse(input.dueAt)) ? new Date(input.dueAt).toISOString() : null;
-	const roster = await all<{ player_id: string; household_id: string; first_name: string }>(
+	const roster = (await all<{ player_id: string; household_id: string; first_name: string }>(
 		'SELECT p.id player_id, p.household_id, p.first_name FROM roster r JOIN players p ON p.id = r.player_id WHERE r.team_id = ? ORDER BY p.household_id, p.first_name',
 		teamId
-	);
+	)).filter((r) => !input.playerIds || input.playerIds.includes(r.player_id));
 	if (!roster.length) throw badRequest('Add players to the roster first');
 	const chargeId = id('chg');
 	await tx(async () => {
@@ -322,7 +323,7 @@ export async function chargeRegistration(divisionId: string, teamId: string) {
 	if (await get('SELECT 1 FROM payments WHERE charge_id = ? AND payer_team_id = ?', charge.id, teamId)) return;
 	const charged = await insertLine(charge.id, await feePercentFor({ org_id: d.org_id }), { payerTeamId: teamId, amountCents: d.fee_cents });
 	const staff = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', teamId)).map((s) => s.user_id);
-	await notify(staff, { kind: 'payment', title: `${d.league_name}: registration fee`, body: `${money(charged)} for ${d.name}. Pay it from Me → Payments.` });
+	await notify(staff, { kind: 'payment', title: tl("{0}: registration fee", [d.league_name]), body: tl("{0} for {1}. Pay it from Me → Payments.", [money(charged), d.name]) });
 }
 
 /** Registration fees for a division (organizer view). */
@@ -422,7 +423,7 @@ async function markPaid(lineId: string, method: string, checkoutId: string | nul
 	))!;
 	const l = await lineRow(lineId);
 	const to = c.created_by ? [c.created_by] : c.org_id ? (await all<{ user_id: string }>("SELECT user_id FROM org_roles WHERE org_id = ? AND role = 'admin'", c.org_id)).map((r) => r.user_id) : [];
-	await notify(to, { kind: 'payment', title: `Paid: ${c.title}`, body: `${l.household_name ?? l.payer_team_name ?? 'Someone'} paid ${money(Number(l.amount_cents))}.` });
+	await notify(to, { kind: 'payment', title: tl("Paid: {0}", [c.title]), body: tl("{0} paid {1}.", [l.household_name ?? l.payer_team_name ?? 'Someone', money(Number(l.amount_cents))]) });
 }
 
 /** The payer came back from Stripe: confirm with Stripe directly (in case the webhook is late). */
@@ -460,7 +461,7 @@ export async function sendPaymentReminders() {
 			? (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND player_id IS NULL', l.household_id)).map((r) => r.id)
 			: (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', l.payer_team_id)).map((r) => r.user_id);
 		const overdue = Date.parse(l.due_at!) < Date.now();
-		await notify(to, { kind: 'payment', title: `${overdue ? 'Overdue' : 'Due soon'}: ${l.title}`, body: `${money(await chargedCents(l))} to ${l.from_name}${l.player_first ? ` for ${l.player_first}` : ''}, due ${day(l.due_at!)}.` });
+		await notify(to, { kind: 'payment', title: `${overdue ? 'Overdue' : 'Due soon'}: ${l.title}`, body: tl("{0} to {1}{2}, due {3}.", [money(await chargedCents(l)), l.from_name, l.player_first ? ` for ${l.player_first}` : '', day(l.due_at!)]) });
 		await run('UPDATE payments SET reminded_at = ? WHERE id = ?', now(), l.id);
 	}
 }

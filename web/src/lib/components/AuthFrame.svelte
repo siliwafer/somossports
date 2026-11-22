@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import type { Snippet } from 'svelte';
 	import Logo from './Logo.svelte';
 	let { title, subtitle = '', children }: { title: string; subtitle?: string; children: Snippet } = $props();
@@ -22,8 +23,8 @@
 			<circle cx="200" cy="300" r="3" fill="currentColor" />
 		</svg>
 		<a class="brand" href="/"><Logo size={34} /></a>
-		<p class="slogan">Every kid.<br />Every game.<br /><em>One calendar.</em></p>
-		<p class="sub">Schedules, RSVPs, rides and team chat for the whole household.</p>
+		<p class="slogan">{tr("Every kid.")}<br />{tr("Every game.")}<br /><em>{tr("One calendar.")}</em></p>
+		<p class="sub">{tr("Schedules, RSVPs, rides and team chat for the whole household.")}</p>
 	</aside>
 	<main class="side">
 		<div class="box">

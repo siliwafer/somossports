@@ -22,7 +22,7 @@ import type { DriveTime } from '../types.ts';
 const env = (k: string) => process.env[k]?.trim() || '';
 type Point = { lat: number; lng: number };
 
-async function geocode(address: string): Promise<Point | null> {
+export async function geocode(address: string): Promise<Point | null> {
 	try {
 		if (env('GOOGLE_MAPS_API_KEY')) {
 			const r = await fetch(`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${env('GOOGLE_MAPS_API_KEY')}`);

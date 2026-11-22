@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { ago } from '#lib/format.ts';
@@ -27,22 +28,22 @@
 </script>
 
 <div class="card pad stack" style="height:100%; overflow:auto">
-	<a href="/chat" class="small">← All chats</a>
-	<h2>Reported messages</h2>
-	<p class="small muted">Reports reach a team’s coaches and managers, an organization’s admins, or for a private conversation the parents of any player under 18 in it. Messages in conversations with players under 18 are never deleted, so you can always review them.</p>
+	<a href="/chat" class="small">{tr("← All chats")}</a>
+	<h2>{tr("Reported messages")}</h2>
+	<p class="small muted">{tr("Reports reach a team’s coaches and managers, an organization’s admins, or for a private conversation the parents of any player under 18 in it. Messages in conversations with players under 18 are never deleted, so you can always review them.")}</p>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	{#each reports ?? [] as r (r.id)}
 		<div class="card pad stack">
-			<span class="small muted">{r.channelName} · reported by {r.reporterName} {ago(r.createdAt)}</span>
-			<blockquote><span class="bold">{r.senderName ?? 'Someone'}:</span> {r.body}</blockquote>
-			<span class="small"><span class="bold">Why:</span> {r.reason}</span>
+			<span class="small muted">{tr("{0} · reported by {1} {2}", [r.channelName, r.reporterName, ago(r.createdAt)])}</span>
+			<blockquote><span class="bold">{r.senderName ?? tr("Someone")}:</span> {r.body}</blockquote>
+			<span class="small"><span class="bold">{tr("Why:")}</span> {r.reason}</span>
 			<div class="row">
-				<a class="btn small" href="/chat/{r.channelId}">Open conversation</a>
-				<button class="small" onclick={() => resolve(r.id)}>Mark handled</button>
+				<a class="btn small" href="/chat/{r.channelId}">{tr("Open conversation")}</a>
+				<button class="small" onclick={() => resolve(r.id)}>{tr("Mark handled")}</button>
 			</div>
 		</div>
 	{:else}
-		{#if reports}<p class="empty">Nothing to review.</p>{/if}
+		{#if reports}<p class="empty">{tr("Nothing to review.")}</p>{/if}
 	{/each}
 </div>
 

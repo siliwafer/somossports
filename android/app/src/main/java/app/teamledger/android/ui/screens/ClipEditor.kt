@@ -1,5 +1,7 @@
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import android.media.MediaPlayer
 import android.net.Uri
 import android.widget.VideoView
@@ -132,7 +134,7 @@ fun ClipEditor(
             Column(Modifier.systemBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onCancel, colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0xFF1F2421))) {
-                        Icon(Icons.Default.Close, contentDescription = "Cancel")
+                        Icon(Icons.Default.Close, contentDescription = tr("Cancel"))
                     }
                     Text("NEW CLIP", Modifier.weight(1f), fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     FilledIconButton(
@@ -145,7 +147,7 @@ fun ClipEditor(
                         },
                         enabled = !saving && len >= MIN_LEN,
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = ClipYellow, contentColor = Color.Black),
-                    ) { Icon(Icons.Default.Check, contentDescription = "Make clip") }
+                    ) { Icon(Icons.Default.Check, contentDescription = tr("Make clip")) }
                 }
 
                 Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
@@ -181,15 +183,15 @@ fun ClipEditor(
                         onClick = { if (playing) { video?.pause(); playing = false } else seek(if (now >= start && now < end - 0.3) now else start, play = true) },
                         colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color(0xFFF4F1EA), contentColor = Color.Black),
                     ) {
-                        if (playing) Text("❚❚", fontWeight = FontWeight.Bold) else Icon(Icons.Default.PlayArrow, contentDescription = "Play clip")
+                        if (playing) Text("❚❚", fontWeight = FontWeight.Bold) else Icon(Icons.Default.PlayArrow, contentDescription = tr("Play clip"))
                     }
-                    Nudge("‹", "Start earlier") { moveStart(start - 1) }
+                    Nudge("‹", tr("Start earlier")) { moveStart(start - 1) }
                     Text(clipTime(start), fontWeight = FontWeight.Bold, maxLines = 1)
-                    Nudge("›", "Start later") { moveStart(start + 1) }
+                    Nudge("›", tr("Start later")) { moveStart(start + 1) }
                     Text("–", color = Muted)
-                    Nudge("‹", "End earlier") { moveEnd(end - 1) }
+                    Nudge("‹", tr("End earlier")) { moveEnd(end - 1) }
                     Text(clipTime(end), fontWeight = FontWeight.Bold, maxLines = 1)
-                    Nudge("›", "End later") { moveEnd(end + 1) }
+                    Nudge("›", tr("End later")) { moveEnd(end + 1) }
                     Spacer(Modifier.weight(1f))
                     Text("${len.roundToInt()}s", color = if (len >= MAX_LEN) Color(0xFFFB923C) else ClipYellow, fontWeight = FontWeight.Bold)
                 }
@@ -221,12 +223,12 @@ fun ClipEditor(
 
                     Column {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.End) {
-                            ZoomButton("−", "Zoom out", pps > minPps + 0.01) {
+                            ZoomButton("−", tr("Zoom out"), pps > minPps + 0.01) {
                                 val mid = ((scroll.value / pxPerDp) + viewW / 2 - PAD.value) / pps
                                 pps = max(minPps, pps / 1.6); center(mid)
                             }
                             Spacer(Modifier.width(6.dp))
-                            ZoomButton("+", "Zoom in", pps < maxPps) {
+                            ZoomButton("+", tr("Zoom in"), pps < maxPps) {
                                 val mid = ((scroll.value / pxPerDp) + viewW / 2 - PAD.value) / pps
                                 pps = min(maxPps, pps * 1.6); center(mid)
                             }
@@ -277,7 +279,7 @@ fun ClipEditor(
                                                 start = max(0.0, m.atSeconds - 5); end = min(duration, start + 15)
                                                 center((start + end) / 2); seek(start)
                                             }
-                                            .semantics { contentDescription = "Clip around ${m.label ?: m.kind} at ${clipTime(m.atSeconds)}" },
+                                            .semantics { contentDescription = tr("Clip around {0} at {1}", m.label ?: m.kind, clipTime(m.atSeconds)) },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Box(Modifier.size(12.dp).clip(CircleShape).background(if (m.visibility == "family") Color(0xFF34D399) else Color(0xFFF97316)))
@@ -288,7 +290,7 @@ fun ClipEditor(
                                     val at = if (isStart) start else end
                                     Box(
                                         Modifier.offset(x = if (isStart) xDp(at) - 22.dp - 11.dp else xDp(at) - 11.dp, y = 26.dp).width(44.dp).height(72.dp)
-                                            .semantics { contentDescription = if (isStart) "Clip start ${clipTime(start)}" else "Clip end ${clipTime(end)}" }
+                                            .semantics { contentDescription = if (isStart) tr("Clip start {0}", clipTime(start)) else tr("Clip end {0}", clipTime(end)) }
                                             .pointerInput(pps, duration, isStart) {
                                                 var grabbed = 0.0
                                                 detectHorizontalDragGestures(
@@ -319,10 +321,10 @@ fun ClipEditor(
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     error?.let { Text(it, color = Color(0xFFF87171), fontSize = 13.sp) }
                     OutlinedTextField(
-                        title, { title = it.take(120) }, placeholder = { Text("Name this clip (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        title, { title = it.take(120) }, placeholder = { Text(tr("Name this clip (optional)")) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = ClipYellow, unfocusedBorderColor = Color(0xFF2D3430)),
                     )
-                    Text("Drag the yellow handles to set the start and end, or drag the middle to move the whole clip. Tap a dot to clip around a moment. Clips can be up to 3 minutes.", fontSize = 12.sp, color = Muted)
+                    Text(tr("Drag the yellow handles to set the start and end, or drag the middle to move the whole clip. Tap a dot to clip around a moment. Clips can be up to 3 minutes."), fontSize = 12.sp, color = Muted)
                 }
             }
         }

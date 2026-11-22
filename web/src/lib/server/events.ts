@@ -16,6 +16,7 @@ import {
 } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
 import { sport } from '../sports.ts';
+import { t, tl } from './locale.ts';
 import { geocodeLater, homePoint, roughMinutes, TRAVEL_MINUTES } from './travel.ts';
 import type { EventDetail, EventType, Ride, RsvpRow, RsvpStatus, TeamEvent } from '../types.ts';
 
@@ -64,18 +65,19 @@ function joinNames(names: string[]) {
  * `who` is the kid(s) this copy of the event is for; staff views use the team name.
  */
 export function displayTitle(e: Pick<EventRow, 'type' | 'title' | 'opponent' | 'home_away' | 'sport' | 'team_name' | 'status'>, who: string[]) {
-	const prefix = who.length ? `${joinNames(who)} – ${sport(e.sport).label}` : e.team_name;
+	// In the language of whoever asked (see locale.ts): "Mia – Fútbol vs. Eagles (Visitante)".
+	const prefix = who.length ? `${joinNames(who)} – ${t(sport(e.sport).label)}` : e.team_name;
 	let body: string;
 	if (e.type === 'game') {
-		const ha = e.home_away === 'away' ? ' (Away)' : e.home_away === 'home' ? ' (Home)' : '';
-		body = e.opponent ? ` vs. ${e.opponent}${ha}` : e.title ? `: ${e.title}${ha}` : ` ${sport(e.sport).game.toLowerCase()}${ha}`;
+		const ha = e.home_away === 'away' ? ` (${t('Away')})` : e.home_away === 'home' ? ` (${t('Home')})` : '';
+		body = e.opponent ? ` ${t('vs.')} ${e.opponent}${ha}` : e.title ? `: ${e.title}${ha}` : ` ${t(sport(e.sport).game).toLowerCase()}${ha}`;
 	} else if (e.type === 'practice') {
-		body = e.title ? `: ${e.title}` : ' practice';
+		body = e.title ? `: ${e.title}` : ` ${t('practice')}`;
 	} else {
-		body = `: ${e.title ?? cap(e.type)}`;
+		body = `: ${e.title ?? t(cap(e.type))}`;
 	}
 	const title = `${prefix}${body}`;
-	return e.status === 'cancelled' ? `CANCELLED: ${title}` : title;
+	return e.status === 'cancelled' ? `${t('CANCELLED')}: ${title}` : title;
 }
 
 export function mapsUrl(address: string | null, locationName: string | null) {
@@ -486,7 +488,7 @@ export async function insertEvent(teamId: string, input: EventInput, byUserId: s
 	const e = (await eventRow(eventId))!;
 	await notify(
 		await teamAudience(teamId),
-		{ kind: 'event_created', title: `New on ${e.team_name}'s schedule`, body: `${displayTitle(e, [])} · ${whenText(e)}`, eventId },
+		{ kind: 'event_created', title: tl("New on {0}'s schedule", [e.team_name]), body: `${displayTitle(e, [])} · ${whenText(e)}`, eventId },
 		{ except: byUserId ?? undefined }
 	);
 	return eventId;
@@ -530,7 +532,7 @@ export async function updateEvent(user: SessionUser, eventId: string, input: Par
 	if (changes) {
 		await notify(
 			await teamAudience(after.team_id),
-			{ kind: 'event_changed', title: `Changed: ${displayTitle(after, [])}`, body: changes, eventId },
+			{ kind: 'event_changed', title: tl("Changed: {0}", [displayTitle(after, [])]), body: changes, eventId },
 			{ except: user.id }
 		);
 	}
@@ -570,7 +572,7 @@ export async function restoreEvent(user: SessionUser, eventId: string) {
 	);
 	await notify(
 		await teamAudience(e.team_id),
-		{ kind: 'event_changed', title: `Back on: ${displayTitle({ ...e, status: 'scheduled' }, [])}`, body: whenText(e), eventId },
+		{ kind: 'event_changed', title: tl("Back on: {0}", [displayTitle({ ...e, status: 'scheduled' }, [])]), body: whenText(e), eventId },
 		{ except: user.id }
 	);
 	return eventDetail(user, eventId);
@@ -712,7 +714,7 @@ export async function offerRide(
 	});
 	await notify(
 		(await teamAudience(e.team_id)).filter((u) => u !== user.id),
-		{ kind: 'ride', title: `${user.name} is driving`, body: `${displayTitle(e, [])} · ${seats} seat${seats === 1 ? '' : 's'}`, eventId }
+		{ kind: 'ride', title: tl("{0} is driving", [user.name]), body: tl("{0} · {1} seat{2}", [displayTitle(e, []), seats, seats === 1 ? '' : 's']), eventId }
 	);
 	return eventDetail(user, eventId);
 }
@@ -738,8 +740,8 @@ export async function joinRide(user: SessionUser, rideId: string, playerId: stri
 	const p = (await playerRow(playerId))!;
 	await notify([ride.driver_id], {
 		kind: 'ride',
-		title: `${p.first_name} is riding with you`,
-		body: `${displayTitle(e, [])} · booked by ${user.name}`,
+		title: tl("{0} is riding with you", [p.first_name]),
+		body: tl("{0} · booked by {1}", [displayTitle(e, []), user.name]),
 		eventId: e.id
 	}, { except: user.id });
 	return eventDetail(user, ride.event_id);
@@ -765,6 +767,6 @@ export async function cancelRide(user: SessionUser, rideId: string) {
 		rideId
 	)).map((r) => r.id);
 	await run('DELETE FROM rides WHERE id = ?', rideId);
-	await notify(families, { kind: 'ride', title: `${user.name} can no longer drive`, body: `${displayTitle(e, [])} · find another ride`, eventId: e.id }, { except: user.id });
+	await notify(families, { kind: 'ride', title: tl("{0} can no longer drive", [user.name]), body: tl("{0} · find another ride", [displayTitle(e, [])]), eventId: e.id }, { except: user.id });
 	return eventDetail(user, ride.event_id);
 }

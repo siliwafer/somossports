@@ -20,7 +20,7 @@ struct EventDetailView: View {
             if let e = event {
                 content(e)
             } else if let error {
-                ContentUnavailableView("Couldn't load event", systemImage: "exclamationmark.triangle", description: Text(error))
+                ContentUnavailableView(tr("Couldn't load event"), systemImage: "exclamationmark.triangle", description: Text(error))
             } else {
                 ProgressView()
             }
@@ -49,16 +49,16 @@ struct EventDetailView: View {
                         .font(Theme.display(30, relativeTo: .title))
                         .strikethrough(e.isCancelled)
                     if e.isCancelled {
-                        Label("Cancelled\(e.cancelReason.map { " · \($0)" } ?? "")", systemImage: "xmark.octagon.fill")
+                        Label(tr("Cancelled{0}", e.cancelReason.map { " · \($0)" } ?? ""), systemImage: "xmark.octagon.fill")
                             .foregroundStyle(Theme.out).font(.barlow(.subheadline, .semibold))
                     }
                 }
                 .padding(.vertical, 4)
-                LabeledContent("When") {
+                LabeledContent(tr("When")) {
                     Text("\(e.startsAt.formatted(.dateTime.weekday().month().day().hour().minute())) – \(e.endsAt.formatted(date: .omitted, time: .shortened))")
                 }
                 if let arrive = e.arriveAt {
-                    LabeledContent("Arrive by", value: arrive.formatted(date: .omitted, time: .shortened))
+                    LabeledContent(tr("Arrive by"), value: arrive.formatted(date: .omitted, time: .shortened))
                 }
                 if e.locationName != nil || e.address != nil {
                     Button {
@@ -70,7 +70,7 @@ struct EventDetailView: View {
                                 if let a = e.address { Text(a).font(.barlow(.caption)).foregroundStyle(.secondary) }
                             }
                         } label: {
-                            Label("Where", systemImage: "map")
+                            Label(tr("Where"), systemImage: "map")
                         }
                     }
                 }
@@ -78,7 +78,7 @@ struct EventDetailView: View {
                     Label(notes, systemImage: "note.text").foregroundStyle(Theme.maybe)
                 }
                 ForEach(e.conflicts, id: \.eventId) { c in
-                    Label("Overlaps with \(c.displayTitle)", systemImage: "exclamationmark.triangle.fill")
+                    Label(tr("Overlaps with {0}", c.displayTitle), systemImage: "exclamationmark.triangle.fill")
                         .font(.barlow(.subheadline)).foregroundStyle(Theme.maybe)
                 }
             }
@@ -88,14 +88,14 @@ struct EventDetailView: View {
             EventExtrasSections(event: e)
 
             if !e.players.isEmpty && !e.isCancelled {
-                Section("Your RSVP") {
+                Section(tr("Your RSVP")) {
                     ForEach(e.players) { p in
                         HStack {
                             KidDot(hex: p.color)
                             Text(p.firstName).bold()
                             Spacer()
                             if p.canRsvp {
-                                Picker("RSVP for \(p.firstName)", selection: Binding(
+                                Picker(tr("RSVP for {0}", p.firstName), selection: Binding(
                                     get: { p.rsvp },
                                     set: { s in if let s { Task { await rsvp(p.id, s) } } }
                                 )) {
@@ -105,7 +105,7 @@ struct EventDetailView: View {
                                 .pickerStyle(.segmented)
                                 .frame(maxWidth: 230)
                             } else {
-                                Text(p.rsvp?.label ?? "No reply").foregroundStyle(.secondary)
+                                Text(p.rsvp?.label ?? tr("No reply")).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -127,7 +127,7 @@ struct EventDetailView: View {
                             }.tint(.red)
                         } else {
                             if let present = r.present {
-                                Text(present ? "Attended" : "Absent").font(.barlow(.caption, .bold)).foregroundStyle(present ? .green : .red)
+                                Text(present ? tr("Attended") : tr("Absent")).font(.barlow(.caption, .bold)).foregroundStyle(present ? .green : .red)
                             }
                             Text(r.status?.label ?? "—").foregroundStyle(r.status?.color ?? .secondary).font(.barlow(.subheadline, .semibold))
                         }
@@ -136,13 +136,13 @@ struct EventDetailView: View {
                 }
             } header: {
                 HStack {
-                    Text("Who's coming")
+                    Text(tr("Who's coming"))
                     Spacer()
-                    Text("\(e.counts.yes) going · \(e.counts.maybe) maybe · \(e.counts.no) out").textCase(nil)
+                    Text(tr("{0} going · {1} maybe · {2} out", e.counts.yes, e.counts.maybe, e.counts.no)).textCase(nil)
                 }
             } footer: {
                 if e.canManage {
-                    Button(attendance ? "Done taking attendance" : "Take attendance") { attendance.toggle() }
+                    Button(attendance ? tr("Done taking attendance") : tr("Take attendance")) { attendance.toggle() }
                         .font(.barlow(.subheadline, .semibold))
                 }
             }
@@ -151,12 +151,12 @@ struct EventDetailView: View {
                 ForEach(e.rides) { ride in
                     RideRow(ride: ride, event: e) { updated in event = updated }
                 }
-                if e.rides.isEmpty { Text("No one has offered a ride yet.").foregroundStyle(.secondary) }
+                if e.rides.isEmpty { Text(tr("No one has offered a ride yet.")).foregroundStyle(.secondary) }
                 if e.canDrive && !e.isCancelled && !e.rides.contains(where: \.isMine) {
-                    Button("I can drive", systemImage: "car.fill") { showRide = true }
+                    Button(tr("I can drive"), systemImage: "car.fill") { showRide = true }
                 }
             } header: {
-                Label("Rides", systemImage: "car")
+                Label(tr("Rides"), systemImage: "car")
             }
 
             ErrorBanner(message: error).listRowBackground(Color.clear)
@@ -164,15 +164,15 @@ struct EventDetailView: View {
         .toolbar {
             if e.canManage {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu("Manage", systemImage: "ellipsis.circle") {
-                        Button("Edit", systemImage: "pencil") { showEdit = true }
+                    Menu(tr("Manage"), systemImage: "ellipsis.circle") {
+                        Button(tr("Edit"), systemImage: "pencil") { showEdit = true }
                         if e.isCancelled {
-                            Button("Restore event", systemImage: "arrow.uturn.backward") { Task { await act { try await model.api.send("POST", "/events/\(eventId)/restore") } } }
+                            Button(tr("Restore event"), systemImage: "arrow.uturn.backward") { Task { await act { try await model.api.send("POST", "/events/\(eventId)/restore") } } }
                         } else {
-                            Button("Cancel event", systemImage: "xmark.octagon") { cancelling = false }
-                            Button("Weather cancellation", systemImage: "cloud.bolt.rain") { cancelling = true }
+                            Button(tr("Cancel event"), systemImage: "xmark.octagon") { cancelling = false }
+                            Button(tr("Weather cancellation"), systemImage: "cloud.bolt.rain") { cancelling = true }
                         }
-                        Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = true }
+                        Button(tr("Delete"), systemImage: "trash", role: .destructive) { confirmDelete = true }
                     }
                 }
             }
@@ -183,9 +183,9 @@ struct EventDetailView: View {
         .sheet(isPresented: $showRide) {
             OfferRideView(event: e) { updated in event = updated }
         }
-        .alert(cancelling == true ? "Weather cancellation" : "Cancel event", isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } })) {
-            TextField("Note for families (optional)", text: $cancelReason)
-            Button("Notify families", role: .destructive) {
+        .alert(cancelling == true ? tr("Weather cancellation") : tr("Cancel event"), isPresented: Binding(get: { cancelling != nil }, set: { if !$0 { cancelling = nil } })) {
+            TextField(tr("Note for families (optional)"), text: $cancelReason)
+            Button(tr("Notify families"), role: .destructive) {
                 let weather = cancelling == true
                 Task {
                     await act {
@@ -193,10 +193,10 @@ struct EventDetailView: View {
                     }
                 }
             }
-            Button("Back", role: .cancel) {}
+            Button(tr("Back"), role: .cancel) {}
         }
-        .confirmationDialog("Delete this event for everyone?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
+        .confirmationDialog(tr("Delete this event for everyone?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(tr("Delete"), role: .destructive) {
                 Task {
                     do {
                         try await model.api.send("DELETE", "/events/\(eventId)")
@@ -246,7 +246,7 @@ struct RideRow: View {
     var onUpdate: (EventDetail) -> Void
 
     private var direction: String {
-        switch ride.direction { case "to": "There"; case "from": "Home"; default: "There & back" }
+        switch ride.direction { case "to": tr("There"); case "from": tr("Home"); default: tr("There & back") }
     }
     private var joinable: [EventPlayer] {
         event.players.filter { p in p.canRsvp && !ride.passengers.contains { $0.playerId == p.id } }
@@ -256,10 +256,10 @@ struct RideRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(ride.driverName).bold()
-                Text("· \(direction) · \(ride.seatsLeft) of \(ride.seats) free").foregroundStyle(.secondary).font(.barlow(.subheadline))
+                Text(tr("· {0} · {1} of {2} free", direction, ride.seatsLeft, ride.seats)).foregroundStyle(.secondary).font(.barlow(.subheadline))
                 Spacer()
                 if ride.isMine {
-                    Button("Can't drive", role: .destructive) { run { try await model.api.send("DELETE", "/rides/\(ride.id)") } }
+                    Button(tr("Can't drive"), role: .destructive) { run { try await model.api.send("DELETE", "/rides/\(ride.id)") } }
                         .font(.barlow(.caption, .bold))
                 }
             }
@@ -272,7 +272,7 @@ struct RideRow: View {
                 }
                 Spacer()
                 if !ride.isMine && ride.seatsLeft > 0 && !joinable.isEmpty {
-                    Menu("Book seat") {
+                    Menu(tr("Book seat")) {
                         ForEach(joinable) { p in
                             Button(p.firstName) { run { try await model.api.send("POST", "/rides/\(ride.id)/passengers", body: ["playerId": p.id]) } }
                         }
@@ -303,15 +303,15 @@ struct OfferRideView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Direction", selection: $direction) {
-                    Text("There & back").tag("both")
-                    Text("There only").tag("to")
-                    Text("Home only").tag("from")
+                Picker(tr("Direction"), selection: $direction) {
+                    Text(tr("There & back")).tag("both")
+                    Text(tr("There only")).tag("to")
+                    Text(tr("Home only")).tag("from")
                 }
-                Stepper("Free seats: \(seats)", value: $seats, in: 1...12)
-                TextField("Note, e.g. leaving from school at 4:15", text: $note)
+                Stepper(tr("Free seats: {0}", seats), value: $seats, in: 1...12)
+                TextField(tr("Note, e.g. leaving from school at 4:15"), text: $note)
                 if !event.players.isEmpty {
-                    Section("Already taking") {
+                    Section(tr("Already taking")) {
                         ForEach(event.players) { p in
                             Toggle(p.firstName, isOn: Binding(get: { taking.contains(p.id) }, set: { if $0 { taking.insert(p.id) } else { taking.remove(p.id) } }))
                         }
@@ -319,11 +319,11 @@ struct OfferRideView: View {
                 }
                 ErrorBanner(message: error)
             }
-            .navigationTitle("Offer a ride")
+            .navigationTitle(tr("Offer a ride"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Offer") {
+                    Button(tr("Offer")) {
                         Task {
                             do {
                                 let body: JSONBody = ["direction": .string(direction), "seats": .int(seats), "note": .opt(note), "playerIds": .array(taking.map { .string($0) })]

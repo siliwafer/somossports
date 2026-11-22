@@ -1,5 +1,7 @@
 package app.teamledger.android.sync
 
+import app.teamledger.android.ui.tr
+
 import android.Manifest
 import android.content.ContentUris
 import android.content.ContentValues
@@ -57,7 +59,7 @@ class InstantSync(private val context: Context) {
             arrayOf(Calendars.CAL_ACCESS_CONTRIBUTOR.toString()),
             null,
         )?.use { c ->
-            while (c.moveToNext()) out += PhoneCalendar(c.getLong(0), c.getString(1) ?: "Calendar", c.getString(2) ?: "")
+            while (c.moveToNext()) out += PhoneCalendar(c.getLong(0), c.getString(1) ?: tr("Calendar"), c.getString(2) ?: "")
         }
         return out
     }
@@ -126,11 +128,11 @@ class InstantSync(private val context: Context) {
                 put(Events.EVENT_LOCATION, listOfNotNull(e.locationName, e.address).joinToString(", "))
                 put(Events.DESCRIPTION, buildList {
                     if (e.isCancelled) add("CANCELLED" + (e.cancelReason?.let { ": $it" } ?: ""))
-                    e.arriveAt?.let { add("Arrive ${formatTime(it)} · Starts ${formatTime(e.startsAt)}") }
+                    e.arriveAt?.let { add(tr("Arrive {0} · Starts {1}", formatTime(it), formatTime(e.startsAt))) }
                     e.notes?.let(::add)
-                    if (e.drivers.isNotEmpty()) add("Driving: ${e.drivers.joinToString()}")
-                    e.mapsUrl?.let { add("Directions: $it") }
-                    add("Team: ${e.teamName}")
+                    if (e.drivers.isNotEmpty()) add(tr("Driving: {0}", e.drivers.joinToString()))
+                    e.mapsUrl?.let { add(tr("Directions: {0}", it)) }
+                    add(tr("Team: {0}", e.teamName))
                 }.joinToString("\n"))
                 put(Events.STATUS, if (e.isCancelled) Events.STATUS_CANCELED else Events.STATUS_CONFIRMED)
                 put(Events.HAS_ALARM, if (e.isCancelled) 0 else 1)

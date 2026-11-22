@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { onDestroy, onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { invalidateAll } from '$app/navigation';
@@ -138,40 +139,40 @@
 	onDestroy(stopCamera);
 </script>
 
-<svelte:head><title>Game video · {v.title}</title></svelte:head>
+<svelte:head><title>{tr("Game video · {0}", [v.title])}</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:900px">
 	<a href="/events/{v.eventId}" class="back">← {v.title}</a>
-	<div class="page-head"><h1>Game video</h1></div>
+	<div class="page-head"><h1>{tr("Game video")}</h1></div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 
 	{#if myLive}
 		<section class="card pad stack mine">
 			<div class="row between wrap">
-				<span class="row"><span class="dot-live"></span> <span class="bold">You're live</span> <span class="small muted">since {time(myLive.startedAt)}</span></span>
-				<button class="danger" disabled={busy} onclick={() => endLive(myLive)}>End stream</button>
+				<span class="row"><span class="dot-live"></span> <span class="bold">{tr("You're live")}</span> <span class="small muted">{tr("since {0}", [time(myLive.startedAt)])}</span></span>
+				<button class="danger" disabled={busy} onclick={() => endLive(myLive)}>{tr("End stream")}</button>
 			</div>
 			{#if camera}
 				<!-- svelte-ignore a11y_media_has_caption -->
 				<video bind:this={preview} autoplay muted playsinline class="preview"></video>
 			{:else if myLive.ingest?.rtmpUrl}
-				<p class="small">Waiting for video. Publish from the TeamLedger app, or any RTMP camera app:</p>
+				<p class="small">{tr("Waiting for video. Publish from the TeamLedger app, or any RTMP camera app:")}</p>
 				<code class="inline" style="word-break:break-all">{myLive.ingest.rtmpUrl}/{myLive.ingest.streamKey}</code>
 			{:else if myLive.ingest?.whipUrl}
-				<button onclick={() => run(() => whipPublish(myLive.ingest!.whipUrl!))}>Turn on this device's camera</button>
+				<button onclick={() => run(() => whipPublish(myLive.ingest!.whipUrl!))}>{tr("Turn on this device's camera")}</button>
 			{:else}
-				<p class="small muted">Streaming a test pattern (development server).</p>
+				<p class="small muted">{tr("Streaming a test pattern (development server).")}</p>
 			{/if}
 		</section>
 	{:else if v.canGoLive}
 		<section class="card pad stack">
-			<h2><Icon name="video" size={20} /> Go live</h2>
-			<p class="small muted">Everyone on the team can watch while you stream, and it's recorded so families who couldn't come can watch later.</p>
+			<h2><Icon name="video" size={20} /> {tr("Go live")}</h2>
+			<p class="small muted">{tr("Everyone on the team can watch while you stream, and it's recorded so families who couldn't come can watch later.")}</p>
 			<div class="row wrap">
-				{#if v.provider === 'cloud'}<button class="primary" disabled={busy} onclick={() => goLive()}>Go live with this camera</button>{/if}
+				{#if v.provider === 'cloud'}<button class="primary" disabled={busy} onclick={() => goLive()}>{tr("Go live with this camera")}</button>{/if}
 				{#if v.provider === 'local'}
-					<button class="primary" disabled={busy} onclick={() => goLive()}>Go live from a phone</button>
-					<button disabled={busy} onclick={() => goLive(true)}>Test pattern (development)</button>
+					<button class="primary" disabled={busy} onclick={() => goLive()}>{tr("Go live from a phone")}</button>
+					<button disabled={busy} onclick={() => goLive(true)}>{tr("Test pattern (development)")}</button>
 				{/if}
 			</div>
 		</section>
@@ -185,7 +186,7 @@
 			<div class="row wrap">
 				{#each v.streams as s (s.id)}
 					<button class="small" class:primary={selected?.id === s.id} onclick={() => ((selectedId = s.id), (playing = null))}>
-						{s.status === 'live' ? '● ' : ''}{s.startedBy ?? 'Stream'} · {time(s.startedAt)}
+						{s.status === 'live' ? '● ' : ''}{s.startedBy ?? tr("Stream")} · {time(s.startedAt)}
 					</button>
 				{/each}
 			</div>
@@ -193,74 +194,74 @@
 		{#if selected}
 			<section class="card pad stack">
 				{#if playing?.playbackUrl}
-					<div class="row between"><span class="bold">Clip: {playing.title ?? fmt(playing.startSeconds)}</span><button class="small ghost" onclick={() => (playing = null)}>Back to full game</button></div>
+					<div class="row between"><span class="bold">{tr("Clip: {0}", [playing.title ?? fmt(playing.startSeconds)])}</span><button class="small ghost" onclick={() => (playing = null)}>{tr("Back to full game")}</button></div>
 					<VideoPlayer src={playing.playbackUrl} autoplay />
 				{:else if selected.playbackUrl}
 					<VideoPlayer bind:this={mainPlayer} src={selected.playbackUrl} live={selected.status === 'live'} bind:currentTime {seekTo} {clipEnd} />
 				{:else if selected.status === 'processing'}
-					<div class="empty">The recording is being processed. It'll be ready in a few minutes.</div>
+					<div class="empty">{tr("The recording is being processed. It'll be ready in a few minutes.")}</div>
 				{:else}
-					<div class="empty">Waiting for video…</div>
+					<div class="empty">{tr("Waiting for video…")}</div>
 				{/if}
-				<p class="small muted">{selected.status === 'live' ? 'Live' : selected.status === 'ready' ? `Recorded by ${selected.startedBy ?? 'a parent'} · ${fmt(selected.durationSeconds ?? 0)}` : selected.status} · {time(selected.startedAt)}</p>
+				<p class="small muted">{selected.status === 'live' ? tr("Live") : selected.status === 'ready' ? `Recorded by ${selected.startedBy ?? tr("a parent")} · ${fmt(selected.durationSeconds ?? 0)}` : selected.status} · {time(selected.startedAt)}</p>
 			</section>
 
 			{#if selected.status === 'ready'}
 				<section class="card pad stack">
-					<h2><Icon name="flag" size={20} /> Moments</h2>
+					<h2><Icon name="flag" size={20} /> {tr("Moments")}</h2>
 					{#each selected.markers as m (m.id)}
 						<div class="row marker">
 							<button class="small ghost time" onclick={() => jump(Math.max(0, m.atSeconds - 5))}>{fmt(m.atSeconds)}</button>
-							<span class="badge {m.visibility === 'family' ? 'brand' : 'accent'}">{m.kind === 'moment' ? 'Family' : m.kind}</span>
+							<span class="badge {m.visibility === 'family' ? 'brand' : 'accent'}">{m.kind === 'moment' ? tr("Family") : m.kind}</span>
 							<span class="grow">{m.label ?? ''}{m.playerName ? ` · ${m.playerName}` : ''}<span class="small faint"> · {m.createdBy}</span></span>
-							{#if m.mine || (v.canTag && m.visibility === 'team')}<button class="small ghost" aria-label="Remove" onclick={() => unmark(m.id)}>×</button>{/if}
+							{#if m.mine || (v.canTag && m.visibility === 'team')}<button class="small ghost" aria-label={tr("Remove")} onclick={() => unmark(m.id)}>×</button>{/if}
 						</div>
 					{:else}
-						<p class="small muted">No moments marked yet.</p>
+						<p class="small muted">{tr("No moments marked yet.")}</p>
 					{/each}
 					<div class="row wrap addmark">
-						<span class="small bold">At {fmt(currentTime)}:</span>
+						<span class="small bold">{tr("At {0}:", [fmt(currentTime)])}</span>
 						<select bind:value={markKind} style="width:auto">
-							<option value="moment">My family's moment</option>
-							{#if v.canTag}{#each COACH_KINDS as k}<option value={k.kind}>{k.label} (team)</option>{/each}{/if}
+							<option value="moment">{tr("My family's moment")}</option>
+							{#if v.canTag}{#each COACH_KINDS as k}<option value={k.kind}>{tr("{0} (team)", [k.label])}</option>{/each}{/if}
 						</select>
 						<select bind:value={markPlayer} style="width:auto">
-							<option value="">No player</option>
+							<option value="">{tr("No player")}</option>
 							{#each v.players.filter((p) => v.canTag || p.mine) as p (p.id)}<option value={p.id}>{p.firstName}</option>{/each}
 						</select>
-						<input bind:value={markLabel} placeholder="What happened?" style="max-width:220px" />
-						<button class="small" disabled={busy} onclick={() => mark(selected)}>Mark</button>
+						<input bind:value={markLabel} placeholder={tr("What happened?")} style="max-width:220px" />
+						<button class="small" disabled={busy} onclick={() => mark(selected)}>{tr("Mark")}</button>
 					</div>
-					<p class="small faint">Team tags are from coaches and everyone sees them. Your family's moments are only for your family.</p>
+					<p class="small faint">{tr("Team tags are from coaches and everyone sees them. Your family's moments are only for your family.")}</p>
 				</section>
 
 				<section class="card pad stack">
 					<div class="row between wrap">
-						<h2><Icon name="scissors" size={20} /> Clips</h2>
-						{#if selected.playbackUrl}<button class="primary" onclick={openEditor}><Icon name="scissors" size={16} /> Make a clip</button>{/if}
+						<h2><Icon name="scissors" size={20} /> {tr("Clips")}</h2>
+						{#if selected.playbackUrl}<button class="primary" onclick={openEditor}><Icon name="scissors" size={16} /> {tr("Make a clip")}</button>{/if}
 					</div>
 					{#each selected.clips as c (c.id)}
 						<div class="stack clip">
 							<div class="row wrap">
-								<span class="grow"><span class="bold">{c.title ?? 'Clip'}</span> <span class="small muted">{fmt(c.startSeconds)}–{fmt(c.endSeconds)} · {c.createdBy}</span></span>
-								{#if c.status === 'pending'}<span class="badge warn">Cutting…</span>{/if}
-								{#if c.status === 'failed'}<span class="badge danger">Failed</span>{/if}
+								<span class="grow"><span class="bold">{c.title ?? tr("Clip")}</span> <span class="small muted">{fmt(c.startSeconds)}–{fmt(c.endSeconds)} · {c.createdBy}</span></span>
+								{#if c.status === 'pending'}<span class="badge warn">{tr("Cutting…")}</span>{/if}
+								{#if c.status === 'failed'}<span class="badge danger">{tr("Failed")}</span>{/if}
 								{#if c.status === 'ready'}
-									<button class="small" onclick={() => (playing = c)}>Play</button>
-									<a class="btn small" href={c.downloadUrl} download><Icon name="download" size={14} /> Download</a>
-									<button class="small" onclick={() => (posting = posting === c.id ? null : c.id)}>Post</button>
+									<button class="small" onclick={() => (playing = c)}>{tr("Play")}</button>
+									<a class="btn small" href={c.downloadUrl} download><Icon name="download" size={14} /> {tr("Download")}</a>
+									<button class="small" onclick={() => (posting = posting === c.id ? null : c.id)}>{tr("Post")}</button>
 								{/if}
 							</div>
 							{#if posting === c.id}
 								<div class="row wrap">
-									<input bind:value={postCaption} placeholder="Caption" style="max-width:260px" />
-									<select bind:value={postVisibility} style="width:auto"><option value="family">Family only</option><option value="public">Public</option></select>
-									<button class="small primary" onclick={() => post(c)}>Post to my profile</button>
+									<input bind:value={postCaption} placeholder={tr("Caption")} style="max-width:260px" />
+									<select bind:value={postVisibility} style="width:auto"><option value="family">{tr("Family only")}</option><option value="public">{tr("Public")}</option></select>
+									<button class="small primary" onclick={() => post(c)}>{tr("Post to my profile")}</button>
 								</div>
 							{/if}
 						</div>
 					{:else}
-						<p class="small muted">Make a clip of a great play to save to your phone or post to your profile.</p>
+						<p class="small muted">{tr("Make a clip of a great play to save to your phone or post to your profile.")}</p>
 					{/each}
 				</section>
 				{#if editing && selected.playbackUrl}
@@ -276,7 +277,7 @@
 			{/if}
 		{/if}
 	{:else if !v.canGoLive}
-		<div class="card empty">No one has streamed this game.</div>
+		<div class="card empty">{tr("No one has streamed this game.")}</div>
 	{/if}
 </div>
 

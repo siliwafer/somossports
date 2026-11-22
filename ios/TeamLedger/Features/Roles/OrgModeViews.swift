@@ -6,14 +6,14 @@ struct OrgModeMenu: View {
     var body: some View {
         if let orgs = model.roles?.orgs, !orgs.isEmpty {
             Menu {
-                Picker("Viewing as", selection: Binding(get: { model.orgMode }, set: { model.orgMode = $0 })) {
-                    Text("\(model.user?.name.split(separator: " ").first.map(String.init) ?? "Me") (you)").tag("")
+                Picker(tr("Viewing as"), selection: Binding(get: { model.orgMode }, set: { model.orgMode = $0 })) {
+                    Text(tr("{0} (you)", model.user?.name.split(separator: " ").first.map(String.init) ?? tr("Me"))).tag("")
                     ForEach(orgs) { o in Label(o.name, systemImage: "trophy").tag(o.id) }
                 }
             } label: {
                 Image(systemName: model.orgMode.isEmpty ? "person.crop.circle" : "trophy.fill")
             }
-            .accessibilityLabel("Viewing as")
+            .accessibilityLabel(tr("Viewing as"))
         }
     }
 }
@@ -31,18 +31,18 @@ struct OrgTodayView: View {
             if let t {
                 Section {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                        Tile(value: "\(t.games.count)", label: "games today")
-                        Tile(value: "\(t.scoresToEnter.count)", label: "scores to enter", warn: !t.scoresToEnter.isEmpty)
-                        Tile(value: "\(t.needRefs.count)", label: "games without a ref", warn: !t.needRefs.isEmpty)
-                        Tile(value: money(t.unpaid.cents), label: "\(t.unpaid.count) league fees unpaid", warn: t.unpaid.count > 0)
+                        Tile(value: "\(t.games.count)", label: tr("games today"))
+                        Tile(value: "\(t.scoresToEnter.count)", label: tr("scores to enter"), warn: !t.scoresToEnter.isEmpty)
+                        Tile(value: "\(t.needRefs.count)", label: tr("games without a ref"), warn: !t.needRefs.isEmpty)
+                        Tile(value: money(t.unpaid.cents), label: tr("{0} league fees unpaid", t.unpaid.count), warn: t.unpaid.count > 0)
                     }
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
                     HStack {
-                        NavigationLink("Leagues", value: OrgRoute(id: t.org.id))
+                        NavigationLink(tr("Leagues"), value: OrgRoute(id: t.org.id))
                         if let c = t.channelId {
                             Spacer()
-                            Button("Coaches channel") { model.pendingChannelId = c; model.selectedTab = .chat }
+                            Button(tr("Coaches channel")) { model.pendingChannelId = c; model.selectedTab = .chat }
                         }
                     }
                     .font(.barlow(.subheadline, .bold))
@@ -50,9 +50,9 @@ struct OrgTodayView: View {
                     .listRowBackground(Color.clear)
                 }
 
-                let fields = Dictionary(grouping: t.games) { $0.locationName ?? "No field set" }
+                let fields = Dictionary(grouping: t.games) { $0.locationName ?? tr("No field set") }
                 if fields.isEmpty {
-                    Section { Text("No league games today.").foregroundStyle(.secondary) } header: { SectionHeading("Today on every field") }
+                    Section { Text(tr("No league games today.")).foregroundStyle(.secondary) } header: { SectionHeading(tr("Today on every field")) }
                         .listRowBackground(Theme.card)
                 }
                 ForEach(fields.keys.sorted(), id: \.self) { f in
@@ -69,13 +69,13 @@ struct OrgTodayView: View {
                                 Text(g.label).font(.barlow(.body, .semibold))
                                 Text("\(g.divisionName) · \(g.startsAt?.formatted(date: .abbreviated, time: .omitted) ?? "")").font(.barlow(.caption)).foregroundStyle(.secondary)
                                 HStack {
-                                    TextField(g.home?.name ?? "Home", text: binding(g.matchId, home: true)).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
-                                    TextField(g.away?.name ?? "Away", text: binding(g.matchId, home: false)).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
-                                    Button("Save") { enter(g) }.buttonStyle(.borderedProminent)
+                                    TextField(g.home?.name ?? tr("Home"), text: binding(g.matchId, home: true)).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                                    TextField(g.away?.name ?? tr("Away"), text: binding(g.matchId, home: false)).keyboardType(.numberPad).textFieldStyle(.roundedBorder)
+                                    Button(tr("Save")) { enter(g) }.buttonStyle(.borderedProminent)
                                 }
                             }
                         }
-                    } header: { SectionHeading("Scores to enter", count: t.scoresToEnter.count) }
+                    } header: { SectionHeading(tr("Scores to enter"), count: t.scoresToEnter.count) }
                     .listRowBackground(Theme.card)
                 }
 
@@ -89,7 +89,7 @@ struct OrgTodayView: View {
                                 }
                             }
                         }
-                    } header: { SectionHeading("Games without a ref", count: t.needRefs.count) }
+                    } header: { SectionHeading(tr("Games without a ref"), count: t.needRefs.count) }
                     .listRowBackground(Theme.card)
                 }
 
@@ -100,12 +100,12 @@ struct OrgTodayView: View {
                                 Text(r.teamName).font(.barlow(.body, .semibold))
                                 Text("\(r.leagueName) · \(r.divisionName)").font(.barlow(.caption)).foregroundStyle(.secondary)
                                 HStack {
-                                    Button("Accept") { decide(r, "accept") }.buttonStyle(.borderedProminent)
-                                    Button("Decline") { decide(r, "decline") }.buttonStyle(.bordered)
+                                    Button(tr("Accept")) { decide(r, "accept") }.buttonStyle(.borderedProminent)
+                                    Button(tr("Decline")) { decide(r, "decline") }.buttonStyle(.bordered)
                                 }
                             }
                         }
-                    } header: { SectionHeading("Teams waiting to join", count: t.registrations.count) }
+                    } header: { SectionHeading(tr("Teams waiting to join"), count: t.registrations.count) }
                     .listRowBackground(Theme.card)
                 }
 
@@ -119,7 +119,7 @@ struct OrgTodayView: View {
                                 }
                             }
                         }
-                    } header: { SectionHeading("Players looking for a team", count: t.freeAgents.count) }
+                    } header: { SectionHeading(tr("Players looking for a team"), count: t.freeAgents.count) }
                     .listRowBackground(Theme.card)
                 }
             } else if error == nil {
@@ -128,7 +128,7 @@ struct OrgTodayView: View {
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .listSectionSpacing(16)
-        .navigationTitle(t?.org.name ?? "Organizer")
+        .navigationTitle(t?.org.name ?? tr("Organizer"))
         .navigationDestination(for: OrgRoute.self) { OrgDetailView(orgId: $0.id).paper() }
         .refreshable { await load() }
         .task(id: orgId) { await load(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(30)); await load() } }
@@ -153,7 +153,7 @@ struct OrgTodayView: View {
     }
 
     private func enter(_ g: OrgGame) {
-        guard let s = scores[g.matchId], let h = Int(s.0), let a = Int(s.1) else { error = "Enter both scores"; return }
+        guard let s = scores[g.matchId], let h = Int(s.0), let a = Int(s.1) else { error = tr("Enter both scores"); return }
         Task {
             do {
                 try await model.api.send("POST", "/matches/\(g.matchId)/score", body: ["homeScore": JSONValue.int(h), "awayScore": .int(a)] as JSONBody)
@@ -199,9 +199,9 @@ struct OrgGameRow: View {
                 Text(game.label).font(.barlow(.body, .semibold))
                 Text("\(Sport.of(game.sport).label) · \(game.leagueName) · \(game.divisionName)").font(.barlow(.caption)).foregroundStyle(.secondary)
                 HStack(spacing: 8) {
-                    if let l = game.live { Text("● Live \(l.home)–\(l.away)\(l.period.map { " · \($0)" } ?? "")").foregroundStyle(.red) }
-                    if game.status == "final" { Text("Final \(game.homeScore ?? 0)–\(game.awayScore ?? 0)") }
-                    Text(game.refs.isEmpty ? "No ref" : "Ref: \(game.refs.map(\.name).joined(separator: ", "))").foregroundStyle(game.refs.isEmpty ? Theme.cone : .secondary)
+                    if let l = game.live { Text(tr("● Live {0}–{1}{2}", l.home, l.away, l.period.map { " · \($0)" } ?? "")).foregroundStyle(.red) }
+                    if game.status == "final" { Text(tr("Final {0}–{1}", game.homeScore ?? 0, game.awayScore ?? 0)) }
+                    Text(game.refs.isEmpty ? tr("No ref") : tr("Ref: {0}", game.refs.map(\.name).joined(separator: ", "))).foregroundStyle(game.refs.isEmpty ? Theme.cone : .secondary)
                 }
                 .font(.barlow(.caption, .bold))
             }
@@ -226,7 +226,7 @@ struct OrgScheduleView: View {
         List {
             Section {
                 HStack(spacing: 4) {
-                    Button { move(-7) } label: { Image(systemName: "chevron.left") }.buttonStyle(.borderless).accessibilityLabel("Earlier")
+                    Button { move(-7) } label: { Image(systemName: "chevron.left") }.buttonStyle(.borderless).accessibilityLabel(tr("Earlier"))
                     ForEach(Array(days.enumerated()), id: \.offset) { i, d in
                         Button { selected = i } label: {
                             VStack(spacing: 2) {
@@ -240,14 +240,14 @@ struct OrgScheduleView: View {
                         }
                         .buttonStyle(.borderless)
                     }
-                    Button { move(7) } label: { Image(systemName: "chevron.right") }.buttonStyle(.borderless).accessibilityLabel("Later")
+                    Button { move(7) } label: { Image(systemName: "chevron.right") }.buttonStyle(.borderless).accessibilityLabel(tr("Later"))
                 }
                 .listRowBackground(Theme.card)
             }
             let today = games(on: days[selected])
-            let fields = Dictionary(grouping: today) { $0.locationName ?? "No field set" }
+            let fields = Dictionary(grouping: today) { $0.locationName ?? tr("No field set") }
             if today.isEmpty {
-                Text("No games on \(days[selected].formatted(.dateTime.weekday(.wide).month().day())).").foregroundStyle(.secondary).listRowBackground(Theme.card)
+                Text(tr("No games on {0}.", days[selected].formatted(.dateTime.weekday(.wide).month().day()))).foregroundStyle(.secondary).listRowBackground(Theme.card)
             }
             ForEach(fields.keys.sorted(), id: \.self) { f in
                 Section {
@@ -257,7 +257,7 @@ struct OrgScheduleView: View {
             }
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
-        .navigationTitle("Fields")
+        .navigationTitle(tr("Fields"))
         .task(id: weekStart) { await load() }
         .refreshable { await load() }
     }

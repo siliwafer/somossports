@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -35,27 +36,27 @@
 	}
 </script>
 
-<svelte:head><title>Choose a new password · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Choose a new password · TeamLedger")}</title></svelte:head>
 
-<AuthFrame title="Choose a new password">
+<AuthFrame title={tr("Choose a new password")}>
 	{#if done}
 		<div class="stack">
-			<p>Your password is changed, and every device was signed out.</p>
-			<a class="btn btn-primary" style="align-self:flex-start" href="/login">Sign in</a>
+			<p>{tr("Your password is changed, and every device was signed out.")}</p>
+			<a class="btn btn-primary" style="align-self:flex-start" href="/login">{tr("Sign in")}</a>
 		</div>
 	{:else if valid === false}
 		<div class="stack">
-			<p>This reset link has expired or was already used.</p>
-			<a href="/forgot">Send a new link</a>
+			<p>{tr("This reset link has expired or was already used.")}</p>
+			<a href="/forgot">{tr("Send a new link")}</a>
 		</div>
 	{:else if valid}
 		<form class="stack" onsubmit={submit}>
 			{#if error}<div class="error-box">{error}</div>{/if}
-			<label class="field">New password <input type="password" bind:value={password} minlength="8" maxlength="200" autocomplete="new-password" required /></label>
-			<label class="field">Confirm it <input type="password" bind:value={confirm} minlength="8" maxlength="200" autocomplete="new-password" required /></label>
-			<button class="primary" disabled={busy}>{busy ? 'Saving…' : 'Save password'}</button>
+			<label class="field">{tr("New password")} <input type="password" bind:value={password} minlength="8" maxlength="200" autocomplete="new-password" required /></label>
+			<label class="field">{tr("Confirm it")} <input type="password" bind:value={confirm} minlength="8" maxlength="200" autocomplete="new-password" required /></label>
+			<button class="primary" disabled={busy}>{busy ? tr("Saving…") : tr("Save password")}</button>
 		</form>
 	{:else}
-		<p class="muted">Checking your link…</p>
+		<p class="muted">{tr("Checking your link…")}</p>
 	{/if}
 </AuthFrame>

@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { api, errorText } from '#lib/client/api.ts';
 	import Icon from './Icon.svelte';
+	import ShareLinks from './ShareLinks.svelte';
 	import type { PlayerProfile } from '#lib/types.ts';
 
 	let { playerId, color = 'var(--accent)' }: { playerId: string; color?: string } = $props();
@@ -60,28 +62,28 @@
 
 {#if p}
 	<form class="stack profile" onsubmit={save}>
-		<div class="row lock small muted"><Icon name="lock" size={14} /> Private. Only you, your family, and the coaches of teams you pick below can see this.</div>
+		<div class="row lock small muted"><Icon name="lock" size={14} /> {tr("Private. Only you, your family, and the coaches of teams you pick below can see this.")}</div>
 		<div class="row top">
 			<div class="photo" style="--c:{color}">
 				{#if p.photoUrl}<img src={p.photoUrl} alt="{p.firstName}" />{:else}<span>{p.firstName[0]}{p.lastName[0]}</span>{/if}
 			</div>
 			{#if p.canEdit}
 				<div class="stack" style="gap:6px">
-					<label class="btn small">{p.photoUrl ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" hidden onchange={pick} /></label>
-					{#if p.photoUrl}<button type="button" class="small ghost danger" onclick={removePhoto}>Remove photo</button>{/if}
+					<label class="btn small">{p.photoUrl ? tr("Change photo") : tr("Add a photo")}<input type="file" accept="image/*" hidden onchange={pick} /></label>
+					{#if p.photoUrl}<button type="button" class="small ghost danger" onclick={removePhoto}>{tr("Remove photo")}</button>{/if}
 				</div>
 			{/if}
 		</div>
 		<div class="grid">
-			<label class="field">Email <input type="email" bind:value={form.email} disabled={!p.canEdit} placeholder="name@example.com" /></label>
-			<label class="field">Phone <input type="tel" bind:value={form.phone} disabled={!p.canEdit} /></label>
-			<label class="field">School <input bind:value={form.school} disabled={!p.canEdit} /></label>
-			<label class="field">Graduation <input type="month" bind:value={form.gradDate} disabled={!p.canEdit} /></label>
-			<label class="field">GPA <input inputmode="decimal" bind:value={form.gpa} disabled={!p.canEdit} placeholder="3.50" /></label>
+			<label class="field">{tr("Email")} <input type="email" bind:value={form.email} disabled={!p.canEdit} placeholder={tr("name@example.com")} /></label>
+			<label class="field">{tr("Phone")} <input type="tel" bind:value={form.phone} disabled={!p.canEdit} /></label>
+			<label class="field">{tr("School")} <input bind:value={form.school} disabled={!p.canEdit} /></label>
+			<label class="field">{tr("Graduation")} <input type="month" bind:value={form.gradDate} disabled={!p.canEdit} /></label>
+			<label class="field">{tr("GPA")} <input inputmode="decimal" bind:value={form.gpa} disabled={!p.canEdit} placeholder="3.50" /></label>
 		</div>
 		{#if p.teams.length}
 			<div class="stack" style="gap:6px">
-				<span class="section-title">Share with</span>
+				<span class="section-title">{tr("Share with")}</span>
 				<div class="row wrap">
 					{#each p.teams as t (t.id)}
 						<button type="button" class="chip" class:sel={shared.includes(t.id)} disabled={!p.canEdit} onclick={() => toggle(t.id)}>
@@ -89,12 +91,13 @@
 						</button>
 					{/each}
 				</div>
-				<p class="tiny faint">Shared teams’ coaches and managers see these details and can include them on roster sheets. Teammates and other families never do.</p>
+				<p class="tiny faint">{tr("Shared teams’ coaches and managers see these details and can include them on roster sheets. Teammates and other families never do.")}</p>
 			</div>
 		{/if}
 		{#if error}<div class="error-box">{error}</div>{/if}
-		{#if p.canEdit}<div class="row"><button class="primary small" disabled={busy}>{saved ? 'Saved' : 'Save details'}</button></div>{/if}
+		{#if p.canEdit}<div class="row"><button class="primary small" disabled={busy}>{saved ? tr("Saved") : tr("Save details")}</button></div>{/if}
 	</form>
+	{#if p.canEdit && p.teams.length}<div style="margin-top:16px"><ShareLinks {playerId} firstName={p.firstName} /></div>{/if}
 {:else if error}
 	<div class="error-box">{error}</div>
 {/if}

@@ -13,6 +13,9 @@ export interface SessionUser {
 	/** The player's birthdate when this is a player login (drives the age tier). */
 	birthdate: string | null;
 	emailVerified: boolean;
+	/** Chosen language (en, es, zh), or null to follow the device. */
+	locale?: string | null;
+	deviceLocale?: string | null;
 }
 
 export interface UserRow {
@@ -77,7 +80,9 @@ export function toSessionUser(row: Omit<UserRow, 'password_hash'>): SessionUser 
 		householdId: row.household_id,
 		playerId: row.player_id,
 		birthdate: row.birthdate ?? null,
-		emailVerified: !!row.email_verified_at
+		emailVerified: !!row.email_verified_at,
+		locale: (row as { locale?: string | null }).locale ?? null,
+		deviceLocale: (row as { device_locale?: string | null }).device_locale ?? null
 	};
 }
 

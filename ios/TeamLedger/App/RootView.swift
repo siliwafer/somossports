@@ -18,19 +18,19 @@ struct MainTabs: View {
     var body: some View {
         @Bindable var model = model
         TabView(selection: $model.selectedTab) {
-            Tab("Today", systemImage: "sun.max", value: AppTab.today) {
+            Tab(tr("Today"), systemImage: "sun.max", value: AppTab.today) {
                 TodayView()
             }
-            Tab("Schedule", systemImage: "calendar", value: AppTab.schedule) {
+            Tab(tr("Schedule"), systemImage: "calendar", value: AppTab.schedule) {
                 ScheduleView()
             }
             if model.user?.canMessage == true {
-                Tab("Chat", systemImage: "bubble.left.and.bubble.right", value: AppTab.chat) {
+                Tab(tr("Chat"), systemImage: "bubble.left.and.bubble.right", value: AppTab.chat) {
                     ChatListView()
                 }
                 .badge(model.unreadChat)
             }
-            Tab("Me", systemImage: "person.crop.circle", value: AppTab.me) {
+            Tab(tr("Me"), systemImage: "person.crop.circle", value: AppTab.me) {
                 MeView()
             }
             .badge(model.unreadNotifications)
@@ -77,7 +77,7 @@ extension EventType {
         case .event: "party.popper"
         }
     }
-    var label: String { rawValue.capitalized }
+    var label: String { tr(rawValue.capitalized) }
     /// The type in the sport's own words: a swim meet, a tennis match.
     func label(for sport: String) -> String { self == .game ? Sport.of(sport).game : label }
 }
@@ -85,9 +85,9 @@ extension EventType {
 extension RsvpStatus {
     var label: String {
         switch self {
-        case .yes: "Going"
-        case .maybe: "Maybe"
-        case .no: "Can't go"
+        case .yes: tr("Going")
+        case .maybe: tr("Maybe")
+        case .no: tr("Can't go")
         }
     }
     var color: Color {

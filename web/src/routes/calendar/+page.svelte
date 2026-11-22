@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import { page } from '$app/state';
 	import { refreshAll } from '$app/navigation';
@@ -31,8 +32,8 @@
 	}
 
 	const create = (o: Option) => run(() => api.post<CalendarFeed>('/calendar/feeds', { scope: o.scope, scopeId: o.scopeId }));
-	const rotate = (f: CalendarFeed) => confirm('Make a new link? Calendars using the old link stop updating and need to subscribe again.') && run(() => api.post(`/calendar/feeds/${f.id}/rotate`));
-	const remove = (f: CalendarFeed) => confirm(`Delete “${f.name}”? Subscribed calendars will stop updating.`) && run(() => api.del(`/calendar/feeds/${f.id}`));
+	const rotate = (f: CalendarFeed) => confirm(tr("Make a new link? Calendars using the old link stop updating and need to subscribe again.")) && run(() => api.post(`/calendar/feeds/${f.id}/rotate`));
+	const remove = (f: CalendarFeed) => confirm(tr("Delete “{0}”? Subscribed calendars will stop updating.", [f.name])) && run(() => api.del(`/calendar/feeds/${f.id}`));
 	const setAlarm = (f: CalendarFeed, v: number) => run(() => api.patch(`/calendar/feeds/${f.id}`, { alarmMinutes: v }));
 	async function copy(f: CalendarFeed) {
 		await navigator.clipboard.writeText(f.httpsUrl);
@@ -41,12 +42,12 @@
 	}
 </script>
 
-<svelte:head><title>Calendar sync · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Calendar sync · TeamLedger")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:860px">
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:10px">
-		<h1>Calendar sync</h1>
-		<p class="muted" style="max-width:60ch">Subscribe once. New teams, seasons, time changes and cancellations show up in your phone's calendar on their own.</p>
+		<h1>{tr("Calendar sync")}</h1>
+		<p class="muted" style="max-width:60ch">{tr("Subscribe once. New teams, seasons, time changes and cancellations show up in your phone's calendar on their own.")}</p>
 	</div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 
@@ -55,47 +56,47 @@
 			<div class="row between wrap">
 				<div>
 					<h2>{f.name}</h2>
-					<p class="small muted">{f.lastFetchedAt ? `Last checked by a calendar app ${ago(f.lastFetchedAt)}` : 'Not subscribed anywhere yet'}</p>
+					<p class="small muted">{f.lastFetchedAt ? `Last checked by a calendar app ${ago(f.lastFetchedAt)}` : tr("Not subscribed anywhere yet")}</p>
 				</div>
-				<label class="row small">Reminder
+				<label class="row small">{tr("Reminder")}
 					<select style="width:auto" value={f.alarmMinutes} onchange={(e) => setAlarm(f, Number(e.currentTarget.value))}>
-						<option value={0}>None</option><option value={30}>30 min before arrival</option><option value={60}>1 hour before arrival</option><option value={120}>2 hours before arrival</option><option value={1440}>1 day before</option>
+						<option value={0}>{tr("None")}</option><option value={30}>{tr("30 min before arrival")}</option><option value={60}>{tr("1 hour before arrival")}</option><option value={120}>{tr("2 hours before arrival")}</option><option value={1440}>{tr("1 day before")}</option>
 					</select>
 				</label>
 			</div>
 			<div class="row wrap">
-				<a class="btn btn-primary" href={f.webcalUrl}>Apple Calendar</a>
-				<a class="btn" href={f.googleUrl} target="_blank" rel="noopener">Google Calendar</a>
-				<a class="btn" href={f.outlookUrl} target="_blank" rel="noopener">Outlook</a>
-				<button onclick={() => copy(f)}>{copied === f.id ? 'Copied!' : 'Copy link'}</button>
+				<a class="btn btn-primary" href={f.webcalUrl}>{tr("Apple Calendar")}</a>
+				<a class="btn" href={f.googleUrl} target="_blank" rel="noopener">{tr("Google Calendar")}</a>
+				<a class="btn" href={f.outlookUrl} target="_blank" rel="noopener">{tr("Outlook")}</a>
+				<button onclick={() => copy(f)}>{copied === f.id ? tr("Copied!") : tr("Copy link")}</button>
 			</div>
 			<details class="small">
-				<summary class="muted">Link and options</summary>
+				<summary class="muted">{tr("Link and options")}</summary>
 				<div class="stack" style="margin-top:8px">
 					<code class="inline" style="word-break:break-all">{f.webcalUrl}</code>
-					<p class="faint">This link is private to you: anyone who has it can see these events. If it was shared by mistake, make a new one.</p>
-					<div class="row"><button class="small" onclick={() => rotate(f)}>New link</button><button class="small danger" onclick={() => remove(f)}>Delete feed</button></div>
+					<p class="faint">{tr("This link is private to you: anyone who has it can see these events. If it was shared by mistake, make a new one.")}</p>
+					<div class="row"><button class="small" onclick={() => rotate(f)}>{tr("New link")}</button><button class="small danger" onclick={() => remove(f)}>{tr("Delete feed")}</button></div>
 				</div>
 			</details>
 		</section>
 	{/each}
 
 	<section class="card pad stack">
-		<h2>{data.feeds.length ? 'Add another calendar' : 'Choose what to sync'}</h2>
+		<h2>{data.feeds.length ? tr("Add another calendar") : tr("Choose what to sync")}</h2>
 		<div class="opts">
 			{#each options as o (o.scope + (o.scopeId ?? ''))}
 				{@const existing = has(o)}
 				<button class="opt" class:done={!!existing} disabled={!!existing} onclick={() => create(o)}>
-					<span class="row">{#if o.color}<span class="dot" style="background:{o.color}"></span>{/if}<span class="bold">{o.label}</span></span>
-					<span class="small muted">{existing ? 'Already set up' : o.hint}</span>
+					<span class="row">{#if o.color}<span class="dot" style="background:{o.color}"></span>{/if}<span class="bold">{tr(o.label)}</span></span>
+					<span class="small muted">{existing ? tr("Already set up") : o.hint}</span>
 				</button>
 			{/each}
 		</div>
 	</section>
 
 	<section class="card pad stack">
-		<h2><Icon name="bolt" size={20} /> Instant sync</h2>
-		<p class="small muted">Subscribed calendars refresh on the calendar app's schedule, and Google can take many hours. For changes within seconds, turn on <b>Instant sync</b> in the TeamLedger iPhone or Android app. It writes events straight into your phone's calendar (Apple EventKit on iPhone, your Google calendar on Android).</p>
+		<h2><Icon name="bolt" size={20} /> {tr("Instant sync")}</h2>
+		<p class="small muted">{tr("Subscribed calendars refresh on the calendar app's schedule, and Google can take many hours. For changes within seconds, turn on")} <b>{tr("Instant sync")}</b> {tr("in the TeamLedger iPhone or Android app. It writes events straight into your phone's calendar (Apple EventKit on iPhone, your Google calendar on Android).")}</p>
 	</section>
 </div>
 

@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,10 +71,10 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
     }
 
     Column(Modifier.fillMaxSize()) {
-        app.teamledger.android.ui.components.BackBar(h?.name ?: "Family", onBack)
+        app.teamledger.android.ui.components.BackBar(h?.name ?: tr("Family"), onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(error)
-            SectionLabel("Kids")
+            SectionLabel(tr("Kids"))
             h?.players.orEmpty().forEach { p ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -82,12 +84,12 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
                             }
                             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                                 Text("${p.firstName} ${p.lastName} · age ${p.age}", fontWeight = FontWeight.SemiBold)
-                                Text(when (p.tier) { "child" -> "Under 13 · parent-managed"; "teen" -> "13–17 · own login allowed"; else -> "18+ · full account" },
+                                Text(when (p.tier) { "child" -> tr("Under 13 · parent-managed"); "teen" -> "13–17 · own login allowed"; else -> "18+ · full account" },
                                     style = MaterialTheme.typography.bodySmall)
                             }
                         }
-                        Text(p.teams.joinToString(" · ") { it.name }.ifEmpty { "Not on a team yet" }, style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { onProfile(p.id) }) { Text("🔒 Private details: contact, school, GPA, photo") }
+                        Text(p.teams.joinToString(" · ") { it.name }.ifEmpty { tr("Not on a team yet") }, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { onProfile(p.id) }) { Text(tr("🔒 Private details: contact, school, GPA, photo")) }
                         if (guardian) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 swatches.forEach { s ->
@@ -98,23 +100,23 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (p.hasLogin) {
-                                    Text("Login: ${p.loginEmail}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
-                                    TextButton(onClick = { act { vm.api.call("DELETE", "/household/players/${p.id}/login") } }) { Text("Remove login") }
+                                    Text(tr("Login: {0}", p.loginEmail), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
+                                    TextButton(onClick = { act { vm.api.call("DELETE", "/household/players/${p.id}/login") } }) { Text(tr("Remove login")) }
                                 } else if (p.consentPending) {
-                                    Text("Waiting for your consent: check your email", style = MaterialTheme.typography.bodySmall,
+                                    Text(tr("Waiting for your consent: check your email"), style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
-                                    TextButton(onClick = { act { vm.api.call("DELETE", "/household/players/${p.id}/login") } }) { Text("Cancel") }
+                                    TextButton(onClick = { act { vm.api.call("DELETE", "/household/players/${p.id}/login") } }) { Text(tr("Cancel")) }
                                 } else {
-                                    OutlinedButton(onClick = { loginFor = p }) { Text("Give ${p.firstName} a login") }
+                                    OutlinedButton(onClick = { loginFor = p }) { Text(tr("Give {0} a login", p.firstName)) }
                                 }
                             }
                         }
                     }
                 }
             }
-            if (guardian) OutlinedButton(onClick = { adding = true }) { Text("+ Add a player") }
+            if (guardian) OutlinedButton(onClick = { adding = true }) { Text(tr("+ Add a player")) }
 
-            SectionLabel("Parents & guardians")
+            SectionLabel(tr("Parents & guardians"))
             h?.guardians.orEmpty().forEach { g ->
                 Column { Text(g.name + if (g.id == vm.user?.id) " (you)" else "", fontWeight = FontWeight.SemiBold); Text(g.email, style = MaterialTheme.typography.bodySmall) }
             }
@@ -122,11 +124,11 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
                 act {
                     val inv: InviteCode = vm.api.send("POST", "/household/invites")
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, "Join our household on TeamLedger: ${vm.server}/signup?invite=${inv.code}")
-                    ctx.startActivity(Intent.createChooser(send, "Invite a guardian"))
+                        .putExtra(Intent.EXTRA_TEXT, tr("Join our household on TeamLedger: {0}/signup?invite={1}", vm.server, inv.code))
+                    ctx.startActivity(Intent.createChooser(send, tr("Invite a guardian")))
                 }
-            }) { Text("Invite another guardian") }
-            Text("Each guardian gets their own login, notifications and calendar. Nobody shares a password.",
+            }) { Text(tr("Invite another guardian")) }
+            Text(tr("Each guardian gets their own login, notifications and calendar. Nobody shares a password."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -136,15 +138,15 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
         var birthday by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { adding = false },
-            title = { Text("Add a player") },
+            title = { Text(tr("Add a player")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(first, { first = it }, label = { Text("First name") })
-                    OutlinedTextField(birthday, { birthday = it }, label = { Text("Birthday (YYYY-MM-DD)") })
+                    OutlinedTextField(first, { first = it }, label = { Text(tr("First name")) })
+                    OutlinedTextField(birthday, { birthday = it }, label = { Text(tr("Birthday (YYYY-MM-DD)")) })
                 }
             },
-            confirmButton = { TextButton(onClick = { adding = false; act { vm.api.call("POST", "/household/players", body("firstName" to first, "birthdate" to birthday)) } }) { Text("Add") } },
-            dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { adding = false; act { vm.api.call("POST", "/household/players", body("firstName" to first, "birthdate" to birthday)) } }) { Text(tr("Add")) } },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text(tr("Cancel")) } },
         )
     }
     loginFor?.let { p ->
@@ -153,18 +155,18 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
         var consent by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { loginFor = null },
-            title = { Text("Login for ${p.firstName}") },
+            title = { Text(tr("Login for {0}", p.firstName)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (p.tier == "child") (if (vm.user?.emailVerified == false) "Confirm your own email address first (Settings): the consent request is sent there."
-                         else "Under 13: schedule only, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link, and create the login when you confirm.")
+                    Text(if (p.tier == "child") (if (vm.user?.emailVerified == false) tr("Confirm your own email address first (Settings): the consent request is sent there.")
+                         else tr("Under 13: schedule only, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link, and create the login when you confirm."))
                          else "13–17: team chat and RSVPs. You can see their activity, and you're copied on any message from an adult.",
                         style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(email, { email = it }, label = { Text("Email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                    OutlinedTextField(password, { password = it }, label = { Text("Password (8+)") }, visualTransformation = PasswordVisualTransformation())
+                    OutlinedTextField(email, { email = it }, label = { Text(tr("Email")) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    OutlinedTextField(password, { password = it }, label = { Text(tr("Password (8+)")) }, visualTransformation = PasswordVisualTransformation())
                     if (p.tier == "child") Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(consent, { consent = it })
-                        Text("I'm ${p.firstName}'s parent or legal guardian and I consent.", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("I'm {0}'s parent or legal guardian and I consent.", p.firstName), style = MaterialTheme.typography.bodySmall)
                     }
                 }
             },
@@ -172,9 +174,9 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
                 TextButton(enabled = email.isNotBlank() && password.length >= 8 && (p.tier != "child" || (consent && vm.user?.emailVerified != false)), onClick = {
                     loginFor = null
                     act { vm.api.call("POST", "/household/players/${p.id}/login", body("email" to email, "password" to password, "parentalConsent" to consent)) }
-                }) { Text(if (p.tier == "child") "Email me the consent request" else "Create login") }
+                }) { Text(if (p.tier == "child") tr("Email me the consent request") else tr("Create login")) }
             },
-            dismissButton = { TextButton(onClick = { loginFor = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { loginFor = null }) { Text(tr("Cancel")) } },
         )
     }
 }

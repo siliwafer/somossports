@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { goto } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 	import Playing from '#lib/components/Playing.svelte';
@@ -42,7 +43,7 @@
 	}
 </script>
 
-<svelte:head><title>Me · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Me · TeamLedger")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:900px">
 	<div class="card pad row profile">
@@ -51,51 +52,51 @@
 			<h1>{user.name}</h1>
 			<p class="muted small">{user.email}{data.household ? ` · ${data.household.name}` : ''}</p>
 		</div>
-		<a class="btn small" href="/notifications"><Icon name="bell" size={16} /> Notifications</a>
+		<a class="btn small" href="/notifications"><Icon name="bell" size={16} /> {tr("Notifications")}</a>
 	</div>
 
 	{#if user.playerId ?? data.roles?.selfPlayerId}
 		<section class="card pad stack">
-			<h2>Your player profile</h2>
+			<h2>{tr("Your player profile")}</h2>
 			<PlayerProfile playerId={(user.playerId ?? data.roles?.selfPlayerId)!} />
 		</section>
 	{/if}
 
 	<section class="stack">
 		<div class="row between wrap">
-			<h2>Your teams <span class="faint small">{data.teams.length || ''}</span></h2>
+			<h2>{tr("Your teams")} <span class="faint small">{data.teams.length || ''}</span></h2>
 			<div class="row">
-				<a class="btn small" href="/discover"><Icon name="search" size={16} /> Find a team</a>
-				{#if user.tier === 'adult'}<button class="small" onclick={() => (showCreate = !showCreate)}><Icon name="plus" size={16} /> Start a team</button>{/if}
+				<a class="btn small" href="/discover"><Icon name="search" size={16} /> {tr("Find a team")}</a>
+				{#if user.tier === 'adult'}<button class="small" onclick={() => (showCreate = !showCreate)}><Icon name="plus" size={16} /> {tr("Start a team")}</button>{/if}
 			</div>
 		</div>
 
 		{#if showCreate}
 			<form class="card pad stack" onsubmit={create}>
-				<h3>New team</h3>
+				<h3>{tr("New team")}</h3>
 				{#if error}<div class="error-box">{error}</div>{/if}
 				<div class="grid-2">
-					<label class="field">Team name <input bind:value={form.name} required placeholder="Bayside Thunder U12G" /></label>
-					<label class="field">Sport
+					<label class="field">{tr("Team name")} <input bind:value={form.name} required placeholder={tr("Bayside Thunder U12G")} /></label>
+					<label class="field">{tr("Sport")}
 						<select bind:value={form.sport}>
-							{#each SPORTS as s (s.id)}<option value={s.id}>{s.emoji} {s.label}</option>{/each}
-							<option value="other">Something else…</option>
+							{#each SPORTS as s (s.id)}<option value={s.id}>{s.emoji} {tr(s.label)}</option>{/each}
+							<option value="other">{tr("Something else…")}</option>
 						</select>
 					</label>
-					{#if form.sport === 'other'}<label class="field">Which sport? <input bind:value={form.otherSport} required /></label>{/if}
-					<label class="field">Season <input bind:value={form.season} required placeholder="Fall 2026" /></label>
-					<label class="field">Ages <input bind:value={form.ageGroup} placeholder="U12 or 8–10" /></label>
-					<label class="field">Level <select bind:value={form.level}>{#each LEVELS as l (l.id)}<option value={l.id}>{l.label}</option>{/each}</select></label>
-					<label class="field">Who plays <select bind:value={form.gender}>{#each GENDERS as g (g.id)}<option value={g.id}>{g.label}</option>{/each}</select></label>
-					<label class="field">Your role <select bind:value={form.role}><option value="coach">Coach</option><option value="manager">Team manager</option></select></label>
+					{#if form.sport === 'other'}<label class="field">{tr("Which sport?")} <input bind:value={form.otherSport} required /></label>{/if}
+					<label class="field">{tr("Season")} <input bind:value={form.season} required placeholder={tr("Fall 2026")} /></label>
+					<label class="field">{tr("Ages")} <input bind:value={form.ageGroup} placeholder={tr("U12 or 8–10")} /></label>
+					<label class="field">{tr("Level")} <select bind:value={form.level}>{#each LEVELS as l (l.id)}<option value={l.id}>{tr(l.label)}</option>{/each}</select></label>
+					<label class="field">{tr("Who plays")} <select bind:value={form.gender}>{#each GENDERS as g (g.id)}<option value={g.id}>{tr(g.label)}</option>{/each}</select></label>
+					<label class="field">{tr("Your role")} <select bind:value={form.role}><option value="coach">{tr("Coach")}</option><option value="manager">{tr("Team manager")}</option></select></label>
 					{#if data.clubs.length}
-						<label class="field">Club <select bind:value={form.clubId}><option value="">Independent team</option>{#each data.clubs as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
+						<label class="field">{tr("Club")} <select bind:value={form.clubId}><option value="">{tr("Independent team")}</option>{#each data.clubs as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
 					{/if}
 				</div>
-				<label class="row small"><input type="checkbox" bind:checked={form.listed} style="width:auto" /> List publicly so families looking for a team can find it</label>
-				{#if form.listed}<label class="field" style="max-width:320px">Town or city <input bind:value={form.city} placeholder="San Mateo" /></label>{/if}
-				<div class="row"><button class="primary">Create team</button><button type="button" class="ghost" onclick={() => (showCreate = false)}>Cancel</button></div>
-				<p class="small muted">You'll get an invite code to share with families. Team chat, a parents-only thread and an announcements channel are set up for you.</p>
+				<label class="row small"><input type="checkbox" bind:checked={form.listed} style="width:auto" /> {tr("List publicly so families looking for a team can find it")}</label>
+				{#if form.listed}<label class="field" style="max-width:320px">{tr("Town or city")} <input bind:value={form.city} placeholder={tr("San Mateo")} /></label>{/if}
+				<div class="row"><button class="primary">{tr("Create team")}</button><button type="button" class="ghost" onclick={() => (showCreate = false)}>{tr("Cancel")}</button></div>
+				<p class="small muted">{tr("You'll get an invite code to share with families. Team chat, a parents-only thread and an announcements channel are set up for you.")}</p>
 			</form>
 		{/if}
 
@@ -103,7 +104,7 @@
 			{#each data.teams as t (t.id)}
 				<a class="card pad team" href="/teams/{t.id}" style="--c:{t.color}">
 					<div class="row between">
-						<span class="kick">{sport(t.sport).emoji} {sport(t.sport).label}{t.ageGroup ? ` · ${t.ageGroup}` : ''}</span>
+						<span class="kick">{sport(t.sport).emoji} {tr(sport(t.sport).label)}{t.ageGroup ? ` · ${t.ageGroup}` : ''}</span>
 						<span class="badge {t.access === 'staff' ? 'accent' : 'brand'}">{accessLabel[t.access]}</span>
 					</div>
 					<h3>{t.name}</h3>
@@ -111,41 +112,41 @@
 					{#if kidsOn(t.myPlayerIds).length}
 						<div class="row small">{#each kidsOn(t.myPlayerIds) as k (k.id)}<span class="row" style="gap:5px"><span class="dot" style="background:{k.color}"></span>{k.firstName}</span>{/each}</div>
 					{/if}
-					{#if t.pendingRequests}<span class="small req"><Icon name="hand" size={14} /> {t.pendingRequests} request{t.pendingRequests === 1 ? '' : 's'} to join</span>{/if}
+					{#if t.pendingRequests}<span class="small req"><Icon name="hand" size={14} /> {tr("{0} request{1} to join", [t.pendingRequests, t.pendingRequests === 1 ? '' : 's'])}</span>{/if}
 				</a>
 			{:else}
-				<div class="card empty">Not on a team yet. Enter your coach's invite code below, or <a href="/discover">find a team</a>.</div>
+				<div class="card empty">{tr("Not on a team yet. Enter your coach's invite code below, or")} <a href="/discover">{tr("find a team")}</a>.</div>
 			{/each}
 		</div>
 
 		<form class="card pad row wrap" onsubmit={join}>
-			<span class="bold">Have an invite code?</span>
-			<input class="grow" style="max-width:200px; text-transform:uppercase" bind:value={code} placeholder="ABC-123" aria-label="Invite code" />
-			<button>Join</button>
+			<span class="bold">{tr("Have an invite code?")}</span>
+			<input class="grow" style="max-width:200px; text-transform:uppercase" bind:value={code} placeholder={tr("ABC-123")} aria-label={tr("Invite code")} />
+			<button>{tr("Join")}</button>
 		</form>
 	</section>
 
 	{#if data.household}
 		<section class="stack">
-			<div class="row between"><h2>{data.household.name}</h2><a class="small" href="/family">Manage family →</a></div>
+			<div class="row between"><h2>{data.household.name}</h2><a class="small" href="/family">{tr("Manage family →")}</a></div>
 			<div class="card">
 				{#each data.household.players as p (p.id)}
 					<a class="kid row" href="/family#{p.id}">
 						<span class="initial" style="background:{p.color}">{p.firstName[0]}</span>
-						<span class="grow"><span class="bold">{p.firstName} {p.lastName}</span><br /><span class="small muted">{p.teams.map((t) => t.name).join(', ') || 'Not on a team yet'}</span></span>
-						<span class="small muted">Age {p.age}</span>
+						<span class="grow"><span class="bold">{p.firstName} {p.lastName}</span><br /><span class="small muted">{p.teams.map((t) => t.name).join(', ') || tr("Not on a team yet")}</span></span>
+						<span class="small muted">{tr("Age {0}", [p.age])}</span>
 					</a>
 				{:else}
-					<p class="pad small muted">No kids added yet. <a href="/family">Add a player</a>.</p>
+					<p class="pad small muted">{tr("No kids added yet.")} <a href="/family">{tr("Add a player")}</a>.</p>
 				{/each}
-				<a class="kid row" href="/family"><Icon name="family" size={18} /><span class="grow">Parents &amp; guardians</span><span class="small muted">{data.household.guardians.length}</span></a>
+				<a class="kid row" href="/family"><Icon name="family" size={18} /><span class="grow">{tr("Parents & guardians")}</span><span class="small muted">{data.household.guardians.length}</span></a>
 			</div>
 		</section>
 	{/if}
 
 	{#if data.clubs.length}
 		<section class="stack">
-			<h2>Clubs</h2>
+			<h2>{tr("Clubs")}</h2>
 			<div class="card">
 				{#each data.clubs as c (c.id)}<a class="kid row" href="/club/{c.id}"><Icon name="club" size={18} /><span class="grow bold">{c.name}</span><span class="small muted">{c.roles.join(', ')}</span></a>{/each}
 			</div>
@@ -157,16 +158,16 @@
 	{/if}
 
 	<div class="card">
-		<a class="kid row" href="/payments"><Icon name="money" size={18} /><span class="grow">Payments</span><span class="faint">›</span></a>
-		<a class="kid row" href="/u/{user.id}"><Icon name="video" size={18} /><span class="grow">My highlights</span><span class="faint">›</span></a>
-		<a class="kid row" href="/refs"><Icon name="whistle" size={18} /><span class="grow">Refereeing</span><span class="faint">›</span></a>
-		<a class="kid row" href="/orgs"><Icon name="trophy" size={18} /><span class="grow">Leagues and organizations</span><span class="faint">›</span></a>
+		<a class="kid row" href="/payments"><Icon name="money" size={18} /><span class="grow">{tr("Payments")}</span><span class="faint">›</span></a>
+		<a class="kid row" href="/u/{user.id}"><Icon name="video" size={18} /><span class="grow">{tr("My highlights")}</span><span class="faint">›</span></a>
+		<a class="kid row" href="/refs"><Icon name="whistle" size={18} /><span class="grow">{tr("Refereeing")}</span><span class="faint">›</span></a>
+		<a class="kid row" href="/orgs"><Icon name="trophy" size={18} /><span class="grow">{tr("Leagues and organizations")}</span><span class="faint">›</span></a>
 	</div>
 
 	<div class="card">
-		<a class="kid row" href="/calendar"><Icon name="sync" size={18} /><span class="grow">Calendar sync</span><span class="faint">›</span></a>
-		<a class="kid row" href="/welcome"><Icon name="me" size={18} /><span class="grow">What you do here</span><span class="small muted">{data.roles?.roles.join(', ')}</span><span class="faint">›</span></a>
-		<a class="kid row" href="/settings"><Icon name="settings" size={18} /><span class="grow">Settings</span><span class="faint">›</span></a>
+		<a class="kid row" href="/calendar"><Icon name="sync" size={18} /><span class="grow">{tr("Calendar sync")}</span><span class="faint">›</span></a>
+		<a class="kid row" href="/welcome"><Icon name="me" size={18} /><span class="grow">{tr("What you do here")}</span><span class="small muted">{data.roles?.roles.join(', ')}</span><span class="faint">›</span></a>
+		<a class="kid row" href="/settings"><Icon name="settings" size={18} /><span class="grow">{tr("Settings")}</span><span class="faint">›</span></a>
 	</div>
 </div>
 

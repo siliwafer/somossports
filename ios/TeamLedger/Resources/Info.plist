@@ -2,15 +2,21 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>es</string>
+		<string>zh-Hans</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>TLDeviceServerURL</key>
-	<string>https://web-development-2a655950.up.railway.app</string>
 	<key>TLDefaultServerURL</key>
 	<string>http://localhost:5173</string>
+	<key>TLDeviceServerURL</key>
+	<string>https://web-development-2a655950.up.railway.app</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Barlow-Bold.ttf</string>

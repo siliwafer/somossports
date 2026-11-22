@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { page } from '$app/state';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
@@ -24,17 +25,17 @@
 	});
 </script>
 
-<svelte:head><title>Confirm email · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Confirm email · TeamLedger")}</title></svelte:head>
 
-<AuthFrame title={status === 'done' ? 'Email confirmed' : status === 'failed' ? "That didn't work" : 'Confirming…'}>
+<AuthFrame title={status === 'done' ? tr("Email confirmed") : status === 'failed' ? tr("That didn't work") : tr("Confirming…")}>
 	<div class="stack">
 		{#if status === 'done'}
-			<p><strong>{message}</strong> is confirmed. Thanks!</p>
-			<a class="btn btn-primary" style="align-self:flex-start" href="/">Go to TeamLedger</a>
+			<p><strong>{message}</strong> {tr("is confirmed. Thanks!")}</p>
+			<a class="btn btn-primary" style="align-self:flex-start" href="/">{tr("Go to TeamLedger")}</a>
 		{:else if status === 'failed'}
 			<p>{message}</p>
-			<p class="small muted">Sign in and use “Resend confirmation email” in Settings to get a new link.</p>
-			<a href="/settings">Settings</a>
+			<p class="small muted">{tr("Sign in and use “Resend confirmation email” in Settings to get a new link.")}</p>
+			<a href="/settings">{tr("Settings")}</a>
 		{/if}
 	</div>
 </AuthFrame>

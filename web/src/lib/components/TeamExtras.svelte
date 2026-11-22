@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr, dateLocale } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -51,7 +52,7 @@
 		}
 	}
 	async function removeCharge(c: Charge) {
-		if (!confirm(`Delete “${c.title}”?`)) return;
+		if (!confirm(tr("Delete “{0}”?", [c.title]))) return;
 		try {
 			await api.del(`/charges/${c.id}`);
 			await load();
@@ -83,29 +84,29 @@
 
 <section class="stack">
 	<div class="row between wrap">
-		<h2><Icon name="money" size={20} /> Dues and costs</h2>
-		{#if staff}<button class="small" onclick={() => (asking = !asking)}><Icon name="plus" size={16} /> Ask for money</button>{/if}
+		<h2><Icon name="money" size={20} /> {tr("Dues and costs")}</h2>
+		{#if staff}<button class="small" onclick={() => (asking = !asking)}><Icon name="plus" size={16} /> {tr("Ask for money")}</button>{/if}
 	</div>
 	{#if asking}
 		<form class="card pad stack" onsubmit={createCharge}>
 			<div class="row wrap">
-				<label class="row small"><input type="radio" bind:group={ask.kind} value="dues" style="width:auto" /> Dues (same amount for each player)</label>
-				<label class="row small"><input type="radio" bind:group={ask.kind} value="expense" style="width:auto" /> Split a cost between families</label>
+				<label class="row small"><input type="radio" bind:group={ask.kind} value="dues" style="width:auto" /> {tr("Dues (same amount for each player)")}</label>
+				<label class="row small"><input type="radio" bind:group={ask.kind} value="expense" style="width:auto" /> {tr("Split a cost between families")}</label>
 			</div>
 			<div class="grid-2">
-				<label class="field">What for <input bind:value={ask.title} required placeholder={ask.kind === 'dues' ? 'Spring dues' : 'Tournament hotel'} /></label>
-				<label class="field">{ask.kind === 'dues' ? 'Per player' : 'Total to split'} <input bind:value={ask.amount} required inputmode="decimal" placeholder="85" /></label>
-				<label class="field">Due <input type="date" bind:value={ask.dueAt} /></label>
-				<label class="field">Note <input bind:value={ask.note} placeholder="What it covers" /></label>
+				<label class="field">{tr("What for")} <input bind:value={ask.title} required placeholder={ask.kind === 'dues' ? tr("Spring dues") : tr("Tournament hotel")} /></label>
+				<label class="field">{ask.kind === 'dues' ? tr("Per player") : tr("Total to split")} <input bind:value={ask.amount} required inputmode="decimal" placeholder="85" /></label>
+				<label class="field">{tr("Due")} <input type="date" bind:value={ask.dueAt} /></label>
+				<label class="field">{tr("Note")} <input bind:value={ask.note} placeholder={tr("What it covers")} /></label>
 			</div>
-			<div class="row"><button class="primary">Send to families</button><button type="button" class="ghost" onclick={() => (asking = false)}>Cancel</button></div>
+			<div class="row"><button class="primary">{tr("Send to families")}</button><button type="button" class="ghost" onclick={() => (asking = false)}>{tr("Cancel")}</button></div>
 		</form>
 	{/if}
 	{#each charges as c (c.id)}
 		<div class="card">
 			<button class="head row" onclick={() => (open = open === c.id ? null : c.id)}>
-				<span class="grow"><span class="bold">{c.title}</span> <span class="small muted">· {c.kind === 'dues' ? `${money(c.amountCents)} a player` : `${money(c.amountCents)} split`}{c.dueAt ? ` · due ${new Date(c.dueAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}</span></span>
-				{#if c.canManage}<span class="small">{c.totals.paidLines}/{c.totals.lines} paid · {money(c.totals.paidCents)}</span>{/if}
+				<span class="grow"><span class="bold">{c.title}</span> <span class="small muted">· {c.kind === 'dues' ? `${money(c.amountCents)} a player` : `${money(c.amountCents)} split`}{c.dueAt ? ` · due ${new Date(c.dueAt).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })}` : ''}</span></span>
+				{#if c.canManage}<span class="small">{tr("{0}/{1} paid · {2}", [c.totals.paidLines, c.totals.lines, money(c.totals.paidCents)])}</span>{/if}
 				<span class="faint">{open === c.id ? '▾' : '▸'}</span>
 			</button>
 			{#if open === c.id}
@@ -114,34 +115,34 @@
 					<div class="line row wrap">
 						<span class="grow">{l.payer}{l.playerName ? ` · ${l.playerName}` : ''}</span>
 						<span class="bold">{money(l.amountCents)}</span>
-						<span class="badge {l.status === 'paid' ? 'brand' : l.status === 'due' ? 'accent' : ''}">{l.status === 'paid' ? (l.method === 'cash' ? 'Paid (cash)' : 'Paid') : l.status === 'due' ? 'Due' : 'Waived'}</span>
-						{#if l.canPay}<a class="btn small primary" href="/payments">Pay</a>{/if}
+						<span class="badge {l.status === 'paid' ? 'brand' : l.status === 'due' ? 'accent' : ''}">{l.status === 'paid' ? (l.method === 'cash' ? tr("Paid (cash)") : tr("Paid")) : l.status === 'due' ? tr("Due") : tr("Waived")}</span>
+						{#if l.canPay}<a class="btn small primary" href="/payments">{tr("Pay")}</a>{/if}
 						{#if c.canManage}
 							{#if l.status === 'due'}
-								<button class="small ghost" onclick={() => mark(l.id, 'paid')}>Mark paid</button>
-								<button class="small ghost" onclick={() => mark(l.id, 'waived')}>Waive</button>
+								<button class="small ghost" onclick={() => mark(l.id, 'paid')}>{tr("Mark paid")}</button>
+								<button class="small ghost" onclick={() => mark(l.id, 'waived')}>{tr("Waive")}</button>
 							{:else if l.method !== 'card'}
-								<button class="small ghost" onclick={() => mark(l.id, 'due')}>Undo</button>
+								<button class="small ghost" onclick={() => mark(l.id, 'due')}>{tr("Undo")}</button>
 							{/if}
 						{/if}
 					</div>
 				{/each}
-				{#if c.canManage}<div class="pad"><button class="small danger" onclick={() => removeCharge(c)}>Delete</button></div>{/if}
+				{#if c.canManage}<div class="pad"><button class="small danger" onclick={() => removeCharge(c)}>{tr("Delete")}</button></div>{/if}
 			{/if}
 		</div>
 	{:else}
-		<p class="small muted">{staff ? 'Ask families for dues, or split a cost like a tournament fee. They pay by card from the app; you can mark cash and checks.' : 'Nothing owed to this team.'}</p>
+		<p class="small muted">{staff ? tr("Ask families for dues, or split a cost like a tournament fee. They pay by card from the app; you can mark cash and checks.") : tr("Nothing owed to this team.")}</p>
 	{/each}
 </section>
 
 <section class="stack">
 	<div class="row between wrap">
-		<h2><Icon name="note" size={20} /> Forms</h2>
+		<h2><Icon name="note" size={20} /> {tr("Forms")}</h2>
 		{#if staff}
 			<div class="row wrap">
-				<button class="small" onclick={() => addForm('waiver')}>+ Waiver</button>
-				<button class="small" onclick={() => addForm('medical')}>+ Medical form</button>
-				<button class="small" onclick={() => addForm('custom')}>+ Custom</button>
+				<button class="small" onclick={() => addForm('waiver')}>{tr("+ Waiver")}</button>
+				<button class="small" onclick={() => addForm('medical')}>{tr("+ Medical form")}</button>
+				<button class="small" onclick={() => addForm('custom')}>{tr("+ Custom")}</button>
 			</div>
 		{/if}
 	</div>
@@ -150,22 +151,22 @@
 			{#each forms as f (f.id)}
 				<a class="line row" href="/forms/{f.id}">
 					<span class="grow"><span class="bold">{f.title}</span> <span class="small muted">· {f.from}</span></span>
-					<span class="small {f.done < f.total ? 'warn' : 'muted'}">{f.done}/{f.total} done</span>
+					<span class="small {f.done < f.total ? 'warn' : 'muted'}">{tr("{0}/{1} done", [f.done, f.total])}</span>
 					<span class="faint">›</span>
 				</a>
 			{/each}
 		</div>
 	{:else}
-		<p class="small muted">{staff ? 'Add a waiver or medical form; families sign it from Today.' : 'No forms for this team.'}</p>
+		<p class="small muted">{staff ? tr("Add a waiver or medical form; families sign it from Today.") : tr("No forms for this team.")}</p>
 	{/if}
 </section>
 
 {#if stats && (stats.record.w + stats.record.l + stats.record.t > 0 || stats.players.some((p) => p.points || Object.keys(p.totals).length))}
 	<section class="stack">
-		<h2><Icon name="trophy" size={20} /> Season <span class="faint">{stats.record.w}–{stats.record.l}{stats.record.t ? `–${stats.record.t}` : ''}</span></h2>
+		<h2><Icon name="trophy" size={20} /> {tr("Season")} <span class="faint">{stats.record.w}–{stats.record.l}{stats.record.t ? `–${stats.record.t}` : ''}</span></h2>
 		<div class="card tablewrap">
 			<table>
-				<thead><tr><th>Player</th><th>GP</th><th>Pts</th>{#each statCols as k (k.id)}<th title={k.label}>{k.label}</th>{/each}</tr></thead>
+				<thead><tr><th>{tr("Player")}</th><th>{tr("GP")}</th><th>{tr("Pts")}</th>{#each statCols as k (k.id)}<th title={tr(k.label)}>{tr(k.label)}</th>{/each}</tr></thead>
 				<tbody>
 					{#each stats.players as p (p.playerId)}
 						<tr><td>{p.jersey ? `#${p.jersey} ` : ''}{p.name}</td><td>{p.games}</td><td class="bold">{p.points}</td>{#each statCols as k (k.id)}<td>{p.totals[k.id] ?? ''}</td>{/each}</tr>

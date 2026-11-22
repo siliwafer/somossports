@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -69,50 +71,50 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val u = vm.user ?: return
     Column(Modifier.fillMaxSize()) {
-        BackBar("Settings", onBack)
+        BackBar(tr("Settings"), onBack)
         Column(Modifier.verticalScroll(rememberScrollState())) {
             if (!u.emailVerified) {
                 ListItem(
-                    headlineContent = { Text("Email not confirmed", color = MaterialTheme.colorScheme.tertiary) },
+                    headlineContent = { Text(tr("Email not confirmed"), color = MaterialTheme.colorScheme.tertiary) },
                     trailingContent = {
                         TextButton(enabled = !verificationSent, onClick = {
                             scope.launch { runCatching { vm.resendVerification() }.onSuccess { verificationSent = true }.onFailure { error = it.message } }
-                        }) { Text(if (verificationSent) "Sent" else "Resend email") }
+                        }) { Text(if (verificationSent) tr("Sent") else tr("Resend email")) }
                     },
                 )
             }
-            SectionLabel("Notify me about")
+            SectionLabel(tr("Notify me about"))
             listOf(
-                Triple("Schedule changes", u.preferences.notifyChanges, "notifyChanges"),
-                Triple("Chat messages", u.preferences.notifyChat, "notifyChat"),
-                Triple("RSVP reminders", u.preferences.notifyReminders, "notifyReminders"),
+                Triple(tr("Schedule changes"), u.preferences.notifyChanges, "notifyChanges"),
+                Triple(tr("Chat messages"), u.preferences.notifyChat, "notifyChat"),
+                Triple(tr("RSVP reminders"), u.preferences.notifyReminders, "notifyReminders"),
             ).forEach { (label, on, key) ->
                 ListItem(headlineContent = { Text(label) }, trailingContent = {
                     Switch(on, { v -> scope.launch { runCatching { vm.updatePreferences(key to v) } } })
                 })
             }
-            Text("Cancellations and weather alerts are always sent.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
-            SectionLabel("Drive times")
+            Text(tr("Cancellations and weather alerts are always sent."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            SectionLabel(tr("Drive times"))
             var home by remember { mutableStateOf(vm.roles?.homeAddress ?: "") }
             var homeMsg by remember { mutableStateOf<String?>(null) }
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("\"When to leave\" uses your phone's location when you allow it. If you don't, it starts from this address, which is looked up once on a map service and isn't shown to anyone.", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(home, { home = it }, Modifier.fillMaxWidth(), label = { Text("Home address (optional)") }, singleLine = true)
+                OutlinedTextField(home, { home = it }, Modifier.fillMaxWidth(), label = { Text(tr("Home address (optional)")) }, singleLine = true)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { scope.launch { homeMsg = runCatching { vm.api.call("PUT", "/me/home", app.teamledger.android.data.body("address" to home)); vm.refreshRoles(); if (home.isBlank()) "Removed." else "Saved." }.getOrElse { it.message } } }) { Text("Save address") }
+                    OutlinedButton(onClick = { scope.launch { homeMsg = runCatching { vm.api.call("PUT", "/me/home", app.teamledger.android.data.body("address" to home)); vm.refreshRoles(); if (home.isBlank()) tr("Removed.") else tr("Saved.") }.getOrElse { it.message } } }) { Text(tr("Save address")) }
                     homeMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
             }
-            SectionLabel("Account")
-            ListItem(modifier = Modifier.clickable { changingPassword = true }, headlineContent = { Text("Change password") })
-            ListItem(modifier = Modifier.clickable { uriHandler.openUri(vm.webUrl("settings")) }, headlineContent = { Text("Download my data") },
-                supportingContent = { Text("Opens TeamLedger on the web") })
-            ListItem(modifier = Modifier.clickable { deleting = true }, headlineContent = { Text("Delete account…", color = MaterialTheme.colorScheme.error) })
-            ListItem(modifier = Modifier.clickable { uriHandler.openUri(vm.webUrl("privacy")) }, headlineContent = { Text("Privacy policy") })
-            ListItem(modifier = Modifier.clickable { uriHandler.openUri(vm.webUrl("terms")) }, headlineContent = { Text("Terms of service") })
+            SectionLabel(tr("Account"))
+            ListItem(modifier = Modifier.clickable { changingPassword = true }, headlineContent = { Text(tr("Change password")) })
+            ListItem(modifier = Modifier.clickable { uriHandler.openUri(vm.webUrl("settings")) }, headlineContent = { Text(tr("Download my data")) },
+                supportingContent = { Text(tr("Opens TeamLedger on the web")) })
+            ListItem(modifier = Modifier.clickable { deleting = true }, headlineContent = { Text(tr("Delete account…"), color = MaterialTheme.colorScheme.error) })
+            ListItem(modifier = Modifier.clickable { uriHandler.openUri(vm.webUrl("privacy")) }, headlineContent = { Text(tr("Privacy policy")) })
+            ListItem(modifier = Modifier.clickable { uriHandler.openUri(vm.webUrl("terms")) }, headlineContent = { Text(tr("Terms of service")) })
             ErrorText(error)
-            ListItem(headlineContent = { Text("Server") }, supportingContent = { Text(vm.server) })
-            TextButton(onClick = { vm.signOut() }, modifier = Modifier.padding(8.dp)) { Text("Sign out", color = MaterialTheme.colorScheme.error) }
+            ListItem(headlineContent = { Text(tr("Server")) }, supportingContent = { Text(vm.server) })
+            TextButton(onClick = { vm.signOut() }, modifier = Modifier.padding(8.dp)) { Text(tr("Sign out"), color = MaterialTheme.colorScheme.error) }
         }
     }
     if (changingPassword) ChangePasswordDialog(vm) { changingPassword = false }
@@ -128,22 +130,22 @@ private fun ChangePasswordDialog(vm: AppViewModel, onClose: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Change password") },
+        title = { Text(tr("Change password")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(current, { current = it }, label = { Text("Current password") }, visualTransformation = PasswordVisualTransformation())
-                OutlinedTextField(new, { new = it }, label = { Text("New password (8+)") }, visualTransformation = PasswordVisualTransformation())
-                OutlinedTextField(confirm, { confirm = it }, label = { Text("Confirm new password") }, visualTransformation = PasswordVisualTransformation())
-                Text("Your other devices will be signed out.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(current, { current = it }, label = { Text(tr("Current password")) }, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(new, { new = it }, label = { Text(tr("New password (8+)")) }, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(confirm, { confirm = it }, label = { Text(tr("Confirm new password")) }, visualTransformation = PasswordVisualTransformation())
+                Text(tr("Your other devices will be signed out."), style = MaterialTheme.typography.bodySmall)
                 ErrorText(error)
             }
         },
         confirmButton = {
             TextButton(enabled = current.isNotEmpty() && new.length >= 8 && new == confirm, onClick = {
                 scope.launch { runCatching { vm.changePassword(current, new) }.onSuccess { onClose() }.onFailure { error = it.message } }
-            }) { Text("Change") }
+            }) { Text(tr("Change")) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose) { Text(tr("Cancel")) } },
     )
 }
 
@@ -154,22 +156,22 @@ private fun DeleteAccountDialog(vm: AppViewModel, onClose: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Delete account") },
+        title = { Text(tr("Delete account")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("This can't be undone. Your account is deleted straight away." +
+                Text(tr("This can't be undone. Your account is deleted straight away.") +
                     (if (vm.user?.isGuardian == true) " If you're the last guardian in your household, your children's profiles and logins are deleted too." else "") +
                     " Messages you posted in team chats stay, without your name.", style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(password, { password = it }, label = { Text("Your password") }, visualTransformation = PasswordVisualTransformation())
+                OutlinedTextField(password, { password = it }, label = { Text(tr("Your password")) }, visualTransformation = PasswordVisualTransformation())
                 ErrorText(error)
             }
         },
         confirmButton = {
             TextButton(enabled = password.isNotEmpty(), onClick = {
                 scope.launch { runCatching { vm.deleteAccount(password) }.onSuccess { onClose() }.onFailure { error = it.message } }
-            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            }) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose) { Text(tr("Cancel")) } },
     )
 }
 
@@ -182,10 +184,10 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit, onEvent: (String) 
     }
     LaunchedEffect(Unit) { load() }
     Column(Modifier.fillMaxSize()) {
-        BackBar("Notifications", onBack) {
-            TextButton(onClick = { scope.launch { runCatching { vm.api.call("POST", "/notifications/read") }; load() } }) { Text("Mark all read") }
+        BackBar(tr("Notifications"), onBack) {
+            TextButton(onClick = { scope.launch { runCatching { vm.api.call("POST", "/notifications/read") }; load() } }) { Text(tr("Mark all read")) }
         }
-        if (items.isEmpty()) Text("You're all caught up.", modifier = Modifier.padding(24.dp))
+        if (items.isEmpty()) Text(tr("You're all caught up."), modifier = Modifier.padding(24.dp))
         LazyColumn {
             items(items, key = { it.id }) { n ->
                 ListItem(
@@ -213,23 +215,23 @@ fun CalendarSyncScreen(vm: AppViewModel, onBack: () -> Unit) {
     LaunchedEffect(Unit) { load() }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted.values.all { it }) pickCalendar = sync.writableCalendars() else error = "Calendar permission is needed for Instant sync."
+        if (granted.values.all { it }) pickCalendar = sync.writableCalendars() else error = tr("Calendar permission is needed for Instant sync.")
     }
 
     data class Option(val scope: String, val scopeId: String?, val label: String)
     val options = buildList {
         if (!vm.household?.players.isNullOrEmpty()) {
-            add(Option("household", null, "Whole family"))
+            add(Option("household", null, tr("Whole family")))
             vm.household!!.players.forEach { add(Option("player", it.id, it.firstName)) }
         }
         vm.teams.forEach { add(Option("team", it.id, it.name)) }
-        add(Option("mine", null, "My days"))
+        add(Option("mine", null, tr("My days")))
     }
 
     fun open(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 
     Column(Modifier.fillMaxSize()) {
-        BackBar("Calendar sync", onBack)
+        BackBar(tr("Calendar sync"), onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(error)
             Card(Modifier.fillMaxWidth()) {
@@ -237,7 +239,7 @@ fun CalendarSyncScreen(vm: AppViewModel, onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("⚡ Instant sync", fontWeight = FontWeight.Bold)
-                            Text("Writes events straight into your phone's calendar, so changes show up in seconds instead of hours.",
+                            Text(tr("Writes events straight into your phone's calendar, so changes show up in seconds instead of hours."),
                                 style = MaterialTheme.typography.bodySmall)
                         }
                         Switch(sync.enabled, { on ->
@@ -254,38 +256,38 @@ fun CalendarSyncScreen(vm: AppViewModel, onBack: () -> Unit) {
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(if (sync.syncing) "Syncing…" else sync.lastSync?.let { "Last synced ${ago(it.toString())}" } ?: "Not synced yet",
+                            Text(if (sync.syncing) tr("Syncing…") else sync.lastSync?.let { tr("Last synced {0}", ago(it.toString())) } ?: tr("Not synced yet"),
                                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                            TextButton(onClick = { scope.launch { vm.syncCalendar() } }) { Text("Sync now") }
+                            TextButton(onClick = { scope.launch { vm.syncCalendar() } }) { Text(tr("Sync now")) }
                         }
                         sync.lastError?.let { ErrorText(it) }
                     }
                 }
             }
 
-            SectionLabel("Subscribed calendars")
+            SectionLabel(tr("Subscribed calendars"))
             feeds.forEach { f ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(f.name, fontWeight = FontWeight.Bold)
-                        Text(f.lastFetchedAt?.let { "Checked by a calendar app ${ago(it)}" } ?: "Not subscribed anywhere yet", style = MaterialTheme.typography.bodySmall)
+                        Text(f.lastFetchedAt?.let { tr("Checked by a calendar app {0}", ago(it)) } ?: tr("Not subscribed anywhere yet"), style = MaterialTheme.typography.bodySmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { open(f.googleUrl) }) { Text("Google Calendar") }
-                            OutlinedButton(onClick = { open(f.outlookUrl) }) { Text("Outlook") }
+                            Button(onClick = { open(f.googleUrl) }) { Text(tr("Google Calendar")) }
+                            OutlinedButton(onClick = { open(f.outlookUrl) }) { Text(tr("Outlook")) }
                             OutlinedButton(onClick = {
-                                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, f.httpsUrl), "Share calendar link"))
-                            }) { Text("Share link") }
+                                ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, f.httpsUrl), tr("Share calendar link")))
+                            }) { Text(tr("Share link")) }
                         }
                         Row {
-                            TextButton(onClick = { scope.launch { runCatching { vm.api.call("POST", "/calendar/feeds/${f.id}/rotate") }; load() } }) { Text("New link") }
-                            TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/calendar/feeds/${f.id}") }; load() } }) { Text("Delete") }
+                            TextButton(onClick = { scope.launch { runCatching { vm.api.call("POST", "/calendar/feeds/${f.id}/rotate") }; load() } }) { Text(tr("New link")) }
+                            TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/calendar/feeds/${f.id}") }; load() } }) { Text(tr("Delete")) }
                         }
                     }
                 }
             }
             val missing = options.filter { o -> feeds.none { it.scope == o.scope && it.scopeId == o.scopeId } }
             if (missing.isNotEmpty()) {
-                Text("Add a calendar", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Add a calendar"), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     missing.forEach { o ->
                         OutlinedButton(onClick = {
@@ -298,7 +300,7 @@ fun CalendarSyncScreen(vm: AppViewModel, onBack: () -> Unit) {
                     }
                 }
             }
-            Text("Subscribe once: new teams, seasons, time changes and cancellations show up on their own. Each link is private to you.",
+            Text(tr("Subscribe once: new teams, seasons, time changes and cancellations show up on their own. Each link is private to you."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -306,7 +308,7 @@ fun CalendarSyncScreen(vm: AppViewModel, onBack: () -> Unit) {
     pickCalendar?.let { cals ->
         AlertDialog(
             onDismissRequest = { pickCalendar = null },
-            title = { Text("Sync into which calendar?") },
+            title = { Text(tr("Sync into which calendar?")) },
             text = {
                 LazyColumn {
                     items(cals, key = { it.id }) { c ->
@@ -314,10 +316,10 @@ fun CalendarSyncScreen(vm: AppViewModel, onBack: () -> Unit) {
                             sync.enable(c); pickCalendar = null; scope.launch { vm.syncCalendar() }
                         }, headlineContent = { Text(c.name) }, supportingContent = { Text(c.account) })
                     }
-                    if (cals.isEmpty()) item { Text("No writable calendars found. Add a Google account in Android settings.") }
+                    if (cals.isEmpty()) item { Text(tr("No writable calendars found. Add a Google account in Android settings.")) }
                 }
             },
-            confirmButton = { TextButton(onClick = { pickCalendar = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { pickCalendar = null }) { Text(tr("Cancel")) } },
         )
     }
 }

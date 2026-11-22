@@ -17,22 +17,22 @@ struct GuardiansView: View {
                         }
                     }
                     if model.user?.isGuardian == true {
-                        Button("Invite another guardian", systemImage: "person.badge.plus") { Task { await makeInvite() } }
+                        Button(tr("Invite another guardian"), systemImage: "person.badge.plus") { Task { await makeInvite() } }
                     }
                     if let invite {
                         ShareLink(item: "\(model.serverURL.absoluteString)/signup?invite=\(invite)",
-                                  message: Text("Join our household on TeamLedger")) {
-                            Label("Share invite \(invite)", systemImage: "square.and.arrow.up")
+                                  message: Text(tr("Join our household on TeamLedger"))) {
+                            Label(tr("Share invite {0}", invite), systemImage: "square.and.arrow.up")
                         }
                     }
                 } footer: {
-                    Text("Each guardian gets their own login, notifications and calendar. Nobody shares a password.")
+                    Text(tr("Each guardian gets their own login, notifications and calendar. Nobody shares a password."))
                 }
             }
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .paper()
-        .navigationTitle("Parents & guardians")
+        .navigationTitle(tr("Parents & guardians"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -54,11 +54,11 @@ struct PlayerRow: View {
                 .background(Color(hex: player.color), in: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(player.firstName) \(player.lastName)").font(.barlow(.headline))
-                Text(player.teams.map(\.name).joined(separator: " · ").isEmpty ? "Not on a team yet" : player.teams.map(\.name).joined(separator: " · "))
+                Text(player.teams.map(\.name).joined(separator: " · ").isEmpty ? tr("Not on a team yet") : player.teams.map(\.name).joined(separator: " · "))
                     .font(.barlow(.caption)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Text("Age \(player.age)").font(.barlow(.caption)).foregroundStyle(.secondary)
+            Text(tr("Age {0}", player.age)).font(.barlow(.caption)).foregroundStyle(.secondary)
         }
     }
 }
@@ -82,10 +82,10 @@ struct PlayerDetailView: View {
             Form {
                 Section {
                     PlayerRow(player: p)
-                    LabeledContent("Account", value: tierText(p.tier))
+                    LabeledContent(tr("Account"), value: tierText(p.tier))
                 }
                 if model.user?.isGuardian == true {
-                    Section("Calendar colour") {
+                    Section(tr("Calendar colour")) {
                         HStack {
                             ForEach(swatches, id: \.self) { hex in
                                 Button {
@@ -101,45 +101,45 @@ struct PlayerDetailView: View {
                 }
                 Section {
                     NavigationLink { PlayerProfileView(playerId: p.id) } label: {
-                        Label("Private details", systemImage: "lock.fill")
+                        Label(tr("Private details"), systemImage: "lock.fill")
                     }
-                } footer: { Text("Contact, school, graduation, GPA and photo. Only shared with the teams you pick.") }
-                Section("Teams") {
+                } footer: { Text(tr("Contact, school, graduation, GPA and photo. Only shared with the teams you pick.")) }
+                Section(tr("Teams")) {
                     ForEach(p.teams) { t in LabeledContent(t.name, value: t.jersey.map { "#\($0)" } ?? Sport.of(t.sport).label) }
-                    if p.teams.isEmpty { Text("On the Me tab, use a team invite code or find a team near you.").foregroundStyle(.secondary) }
+                    if p.teams.isEmpty { Text(tr("On the Me tab, use a team invite code or find a team near you.")).foregroundStyle(.secondary) }
                 }
                 if model.user?.isGuardian == true {
                     if p.hasLogin {
-                        Section("Login") {
-                            LabeledContent("Email", value: p.loginEmail ?? "")
+                        Section(tr("Login")) {
+                            LabeledContent(tr("Email"), value: p.loginEmail ?? "")
                             if p.tier == .teen {
-                                Button("View recent activity") { Task { activity = try? await model.api.get("/household/players/\(p.id)/activity") } }
+                                Button(tr("View recent activity")) { Task { activity = try? await model.api.get("/household/players/\(p.id)/activity") } }
                             }
-                            Button("Remove login", role: .destructive) {
+                            Button(tr("Remove login"), role: .destructive) {
                                 Task { await act { try await model.api.send("DELETE", "/household/players/\(p.id)/login") } }
                             }
                         }
                     } else if p.consentPending == true {
                         Section {
-                            Label("Waiting for your consent: check your email", systemImage: "envelope.badge")
+                            Label(tr("Waiting for your consent: check your email"), systemImage: "envelope.badge")
                                 .foregroundStyle(Theme.maybe)
-                            Button("Cancel request", role: .destructive) {
+                            Button(tr("Cancel request"), role: .destructive) {
                                 Task { await act { try await model.api.send("DELETE", "/household/players/\(p.id)/login") } }
                             }
                         } header: {
-                            Text("\(p.firstName)'s login")
+                            Text(tr("{0}'s login", p.firstName))
                         } footer: {
-                            Text("We emailed \(model.user?.email ?? "you") a notice and a consent link. The login is created when you confirm.")
+                            Text(tr("We emailed {0} a notice and a consent link. The login is created when you confirm.", model.user?.email ?? "you"))
                         }
                     } else {
                         Section {
-                            TextField("\(p.firstName)'s email", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                            SecureField("Password (8+ characters)", text: $password)
+                            TextField(tr("{0}'s email", p.firstName), text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                            SecureField(tr("Password (8+ characters)"), text: $password)
                             if p.tier == .child {
-                                Toggle("I'm \(p.firstName)'s parent or legal guardian and consent to a restricted account", isOn: $consent)
+                                Toggle(tr("I'm {0}'s parent or legal guardian and consent to a restricted account", p.firstName), isOn: $consent)
                                     .font(.barlow(.footnote))
                             }
-                            Button(p.tier == .child ? "Email me the consent request" : "Create login") {
+                            Button(p.tier == .child ? tr("Email me the consent request") : tr("Create login")) {
                                 Task {
                                     await act {
                                         let body: JSONBody = ["email": .string(email), "password": .string(password), "parentalConsent": .bool(consent)]
@@ -150,43 +150,43 @@ struct PlayerDetailView: View {
                             }
                             .disabled(email.isEmpty || password.count < 8 || (p.tier == .child && !consent) || (p.tier == .child && model.user?.emailVerified == false))
                         } header: {
-                            Text("Give \(p.firstName) a login")
+                            Text(tr("Give {0} a login", p.firstName))
                         } footer: {
                             if p.tier == .child && model.user?.emailVerified == false {
-                                Text("Confirm your own email address first (Settings): the consent request is sent there.")
+                                Text(tr("Confirm your own email address first (Settings): the consent request is sent there."))
                             } else {
                                 Text(p.tier == .child
-                                     ? "Under 13: schedule only, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link, and create the login when you confirm."
+                                     ? tr("Under 13: schedule only, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link, and create the login when you confirm.")
                                      : "13–17: team chat and RSVPs. You can see their activity, and you're copied on any message from an adult.")
                             }
                         }
                     }
                     if let activity {
-                        Section("Recent RSVPs") {
+                        Section(tr("Recent RSVPs")) {
                             ForEach(activity.rsvps, id: \.eventId) { r in
-                                LabeledContent(r.label, value: r.status.capitalized)
+                                LabeledContent(r.label, value: tr(r.status == "yes" ? tr("Going") : r.status == "no" ? tr("Out") : tr("Maybe")))
                             }
-                            if activity.rsvps.isEmpty { Text("None yet").foregroundStyle(.secondary) }
+                            if activity.rsvps.isEmpty { Text(tr("None yet")).foregroundStyle(.secondary) }
                         }
-                        Section("Recent messages") {
+                        Section(tr("Recent messages")) {
                             ForEach(activity.messages, id: \.id) { m in
                                 VStack(alignment: .leading) {
                                     Text(m.body)
-                                    Text(m.channelName.isEmpty ? "Direct message" : m.channelName).font(.barlow(.caption)).foregroundStyle(.secondary)
+                                    Text(m.channelName.isEmpty ? tr("Direct message") : m.channelName).font(.barlow(.caption)).foregroundStyle(.secondary)
                                 }
                             }
-                            if activity.messages.isEmpty { Text("None yet").foregroundStyle(.secondary) }
+                            if activity.messages.isEmpty { Text(tr("None yet")).foregroundStyle(.secondary) }
                         }
                     }
                     Section {
-                        Button("Remove \(p.firstName) from household", role: .destructive) { confirmRemove = true }
+                        Button(tr("Remove {0} from household", p.firstName), role: .destructive) { confirmRemove = true }
                     }
                 }
                 ErrorBanner(message: error)
             }
             .navigationTitle(p.firstName)
-            .confirmationDialog("Remove \(p.firstName)? Their RSVPs and team spots are removed too.", isPresented: $confirmRemove, titleVisibility: .visible) {
-                Button("Remove", role: .destructive) {
+            .confirmationDialog(tr("Remove {0}? Their RSVPs and team spots are removed too.", p.firstName), isPresented: $confirmRemove, titleVisibility: .visible) {
+                Button(tr("Remove"), role: .destructive) {
                     Task {
                         await act { try await model.api.send("DELETE", "/household/players/\(p.id)") }
                         dismiss()
@@ -198,7 +198,7 @@ struct PlayerDetailView: View {
 
     private func tierText(_ t: Tier) -> String {
         switch t {
-        case .child: "Under 13 · parent-managed"
+        case .child: tr("Under 13 · parent-managed")
         case .teen: "13–17 · own login allowed"
         case .adult: "18+ · full account"
         }
@@ -235,17 +235,17 @@ struct AddPlayerView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("First name", text: $firstName)
-                TextField("Last name", text: $lastName)
-                DatePicker("Birthday", selection: $birthdate, in: ...Date.now, displayedComponents: .date)
-                Section(footer: Text("Add each child once. They can join any number of teams, sports and clubs.")) {}
+                TextField(tr("First name"), text: $firstName)
+                TextField(tr("Last name"), text: $lastName)
+                DatePicker(tr("Birthday"), selection: $birthdate, in: ...Date.now, displayedComponents: .date)
+                Section(footer: Text(tr("Add each child once. They can join any number of teams, sports and clubs."))) {}
                 ErrorBanner(message: error)
             }
-            .navigationTitle("Add a player")
+            .navigationTitle(tr("Add a player"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
+                    Button(tr("Add")) {
                         Task {
                             do {
                                 let f = DateFormatter()

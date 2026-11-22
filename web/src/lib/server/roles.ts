@@ -9,6 +9,7 @@
  * Also here: players offering to sub, free agents signing up for a league on
  * their own, and the organizer's day and field schedule.
  */
+import { tl, t } from './locale.ts';
 import { all, get, run, now, id, inList, tx } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -53,28 +54,28 @@ async function setupSteps(user: SessionUser, roles: Role[], s: { kids: number; s
 	const mine = await myPlayerIds(user);
 	const onTeam = mine.length ? await n(`SELECT COUNT(*) n FROM roster WHERE player_id IN (${inList(mine)})`, ...mine) : 0;
 	if (roles.includes('parent')) {
-		steps.push({ id: 'add_kids', role: 'parent', title: 'Add your kids', detail: 'So you can RSVP and see everyone’s games in one calendar.', href: '/family', done: s.kids > 0 });
-		steps.push({ id: 'join_team', role: 'parent', title: 'Join your kid’s team', detail: 'Use the coach’s invite code, or find a team near you.', href: '/me', done: onTeam > 0 });
+		steps.push({ id: 'add_kids', role: 'parent', title: t("Add your kids"), detail: t("So you can RSVP and see everyone’s games in one calendar."), href: '/family', done: s.kids > 0 });
+		steps.push({ id: 'join_team', role: 'parent', title: t("Join your kid’s team"), detail: t("Use the coach’s invite code, or find a team near you."), href: '/me', done: onTeam > 0 });
 	}
 	if (roles.includes('player')) {
-		steps.push({ id: 'add_self', role: 'player', title: 'Add yourself as a player', detail: 'So teams can put you on their roster.', href: '/me#playing', done: !!s.self });
+		steps.push({ id: 'add_self', role: 'player', title: t("Add yourself as a player"), detail: t("So teams can put you on their roster."), href: '/me#playing', done: !!s.self });
 		const avail = await get('SELECT 1 FROM sub_availability WHERE user_id = ?', user.id);
-		steps.push({ id: 'sub_availability', role: 'player', title: 'Say when you can sub', detail: 'Teams that are short will see you’re available.', href: '/me#playing', done: !!avail });
+		steps.push({ id: 'sub_availability', role: 'player', title: t("Say when you can sub"), detail: t("Teams that are short will see you’re available."), href: '/me#playing', done: !!avail });
 		const fa = s.self ? await n("SELECT COUNT(*) n FROM free_agents WHERE player_id = ? AND status != 'withdrawn'", s.self) : 0;
-		steps.push({ id: 'find_league', role: 'player', title: 'Find a league or team', detail: 'Sign up on your own and the league will place you on a team.', href: '/discover', done: fa > 0 || (!!s.self && (await n('SELECT COUNT(*) n FROM roster WHERE player_id = ?', s.self)) > 0) });
+		steps.push({ id: 'find_league', role: 'player', title: t("Find a league or team"), detail: t("Sign up on your own and the league will place you on a team."), href: '/discover', done: fa > 0 || (!!s.self && (await n('SELECT COUNT(*) n FROM roster WHERE player_id = ?', s.self)) > 0) });
 	}
 	if (roles.includes('coach')) {
-		steps.push({ id: 'start_team', role: 'coach', title: 'Start your team', detail: 'You’ll get an invite code to share with families.', href: '/me', done: s.coaching > 0 });
+		steps.push({ id: 'start_team', role: 'coach', title: t("Start your team"), detail: t("You’ll get an invite code to share with families."), href: '/me', done: s.coaching > 0 });
 		const families = await n('SELECT COUNT(*) n FROM roster r JOIN team_staff s ON s.team_id = r.team_id WHERE s.user_id = ?', user.id);
-		steps.push({ id: 'invite_families', role: 'coach', title: 'Invite families', detail: 'Share your team’s invite code so families can join.', href: '/me', done: families > 0 });
+		steps.push({ id: 'invite_families', role: 'coach', title: t("Invite families"), detail: t("Share your team’s invite code so families can join."), href: '/me', done: families > 0 });
 	}
-	if (roles.includes('ref')) steps.push({ id: 'ref_profile', role: 'ref', title: 'Set up your ref profile', detail: 'Sports and towns you ref in, so leagues can find you.', href: '/refs', done: s.reffing > 0 });
+	if (roles.includes('ref')) steps.push({ id: 'ref_profile', role: 'ref', title: t("Set up your ref profile"), detail: t("Sports and towns you ref in, so leagues can find you."), href: '/refs', done: s.reffing > 0 });
 	if (roles.includes('organizer')) {
-		steps.push({ id: 'create_org', role: 'organizer', title: 'Create your organization', detail: 'Your rec center, league or school.', href: '/orgs', done: s.orgs.length > 0 });
+		steps.push({ id: 'create_org', role: 'organizer', title: t("Create your organization"), detail: t("Your rec center, league or school."), href: '/orgs', done: s.orgs.length > 0 });
 		const leagues = s.orgs.length ? await n(`SELECT COUNT(*) n FROM leagues WHERE org_id IN (${inList(s.orgs.map((o) => o.id))})`, ...s.orgs.map((o) => o.id)) : 0;
-		steps.push({ id: 'add_league', role: 'organizer', title: 'Add a league', detail: 'Divisions by age and who plays; teams sign up.', href: '/orgs', done: leagues > 0 });
+		steps.push({ id: 'add_league', role: 'organizer', title: t("Add a league"), detail: t("Divisions by age and who plays; teams sign up."), href: '/orgs', done: leagues > 0 });
 		const published = s.orgs.length ? await n(`SELECT COUNT(*) n FROM organizations WHERE public = 1 AND id IN (${inList(s.orgs.map((o) => o.id))})`, ...s.orgs.map((o) => o.id)) : 0;
-		steps.push({ id: 'publish', role: 'organizer', title: 'Publish your league page', detail: 'Schedules, brackets and standings for your website.', href: '/orgs', done: published > 0 });
+		steps.push({ id: 'publish', role: 'organizer', title: t("Publish your league page"), detail: t("Schedules, brackets and standings for your website."), href: '/orgs', done: published > 0 });
 	}
 	return steps;
 }
@@ -132,14 +133,14 @@ export async function needsAnswer(user: SessionUser): Promise<{ needs: NeedsAnsw
 	for (const e of week) {
 		if (e.status !== 'scheduled') continue;
 		for (const p of e.players.filter((p) => p.canRsvp && !p.rsvp))
-			needs.push({ kind: 'rsvp', id: `${e.id}:${p.id}`, title: e.displayTitle, detail: `Is ${p.firstName} going?`, playerId: p.id, playerName: p.firstName, color: p.color, eventId: e.id, startsAt: e.startsAt, amountCents: null, href: `/events/${e.id}` });
+			needs.push({ kind: 'rsvp', id: `${e.id}:${p.id}`, title: e.displayTitle, detail: t("Is {0} going?", [p.firstName]), playerId: p.id, playerName: p.firstName, color: p.color, eventId: e.id, startsAt: e.startsAt, amountCents: null, href: `/events/${e.id}` });
 	}
 	// Payments.
 	for (const l of (await myPayments(user)).due.filter((l) => l.canPay))
 		needs.push({ kind: 'payment', id: l.id, title: l.title, detail: `${l.from}${l.playerName ? ` · ${l.playerName}` : ''}`, playerId: null, playerName: l.playerName, color: null, eventId: null, startsAt: l.dueAt, amountCents: l.amountCents, href: '/payments' });
 	// Forms.
-	for (const t of await formTodos(user))
-		needs.push({ kind: 'form', id: `${t.form.id}:${t.playerId}`, title: t.form.title, detail: `${t.form.from} · for ${t.playerName}`, playerId: t.playerId, playerName: t.playerName, color: kidOf(t.playerId)?.color ?? null, eventId: null, startsAt: null, amountCents: null, href: `/forms/${t.form.id}?player=${t.playerId}` });
+	for (const ft of await formTodos(user))
+		needs.push({ kind: 'form', id: `${ft.form.id}:${ft.playerId}`, title: ft.form.title, detail: t("{0} · for {1}", [ft.form.from, ft.playerName]), playerId: ft.playerId, playerName: ft.playerName, color: kidOf(ft.playerId)?.color ?? null, eventId: null, startsAt: null, amountCents: null, href: `/forms/${ft.form.id}?player=${ft.playerId}` });
 	// Requests for coaches, refs and organizers.
 	const teams = await visibleTeamIds(user);
 	const managed: string[] = [];
@@ -149,13 +150,13 @@ export async function needsAnswer(user: SessionUser): Promise<{ needs: NeedsAnsw
 			`SELECT j.team_id, t.name, COUNT(*)::int n FROM join_requests j JOIN teams t ON t.id = j.team_id WHERE j.status = 'pending' AND j.team_id IN (${inList(managed)}) GROUP BY j.team_id, t.name`,
 			...managed
 		))
-			needs.push({ kind: 'join_request', id: `join:${r.team_id}`, title: `${r.n} ${Number(r.n) === 1 ? 'family wants' : 'families want'} to join`, detail: r.name, playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: `/teams/${r.team_id}` });
+			needs.push({ kind: 'join_request', id: `join:${r.team_id}`, title: t(Number(r.n) === 1 ? '1 family wants to join' : '{0} families want to join', [r.n]), detail: r.name, playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: `/teams/${r.team_id}` });
 		for (const r of await all<{ event_id: string; name: string; n: number; starts_at: string }>(
 			`SELECT r.event_id, t.name, COUNT(*)::int n, e.starts_at FROM sub_offers o JOIN sub_requests r ON r.id = o.request_id JOIN teams t ON t.id = r.team_id JOIN events e ON e.id = r.event_id
 			 WHERE o.status = 'pending' AND r.status = 'open' AND r.team_id IN (${inList(managed)}) GROUP BY r.event_id, t.name, e.starts_at`,
 			...managed
 		))
-			needs.push({ kind: 'sub_offer', id: `sub:${r.event_id}`, title: `${r.n} ${Number(r.n) === 1 ? 'offer' : 'offers'} to sub`, detail: r.name, playerId: null, playerName: null, color: null, eventId: r.event_id, startsAt: r.starts_at, amountCents: null, href: `/events/${r.event_id}` });
+			needs.push({ kind: 'sub_offer', id: `sub:${r.event_id}`, title: t(Number(r.n) === 1 ? '1 offer to sub' : '{0} offers to sub', [r.n]), detail: r.name, playerId: null, playerName: null, color: null, eventId: r.event_id, startsAt: r.starts_at, amountCents: null, href: `/events/${r.event_id}` });
 	}
 	for (const r of await all<{ id: string; event_id: string | null; starts_at: string | null; label: string | null }>(
 		`SELECT a.id, COALESCE(a.event_id, (SELECT e.id FROM events e WHERE e.match_id = a.match_id LIMIT 1)) event_id, COALESCE(e.starts_at, m.starts_at) starts_at,
@@ -165,22 +166,22 @@ export async function needsAnswer(user: SessionUser): Promise<{ needs: NeedsAnsw
 		 WHERE a.ref_user_id = ? AND a.status = 'requested'`,
 		user.id
 	))
-		needs.push({ kind: 'ref_request', id: r.id, title: 'Can you ref?', detail: r.label ?? 'A game', playerId: null, playerName: null, color: null, eventId: r.event_id, startsAt: r.starts_at, amountCents: null, href: '/refs' });
+		needs.push({ kind: 'ref_request', id: r.id, title: t("Can you ref?"), detail: r.label ?? 'A game', playerId: null, playerName: null, color: null, eventId: r.event_id, startsAt: r.starts_at, amountCents: null, href: '/refs' });
 	for (const r of await all<{ org_id: string; division_id: string; name: string; n: number }>(
 		`SELECT l.org_id, d.id division_id, d.name, COUNT(*)::int n FROM division_teams dt JOIN divisions d ON d.id = dt.division_id JOIN leagues l ON l.id = d.league_id
 		 JOIN org_roles r ON r.org_id = l.org_id AND r.user_id = ? AND r.role IN ('admin','scheduler') WHERE dt.status = 'pending' GROUP BY l.org_id, d.id, d.name`,
 		user.id
 	))
-		needs.push({ kind: 'registration', id: `reg:${r.division_id}`, title: `${r.n} ${Number(r.n) === 1 ? 'team wants' : 'teams want'} in`, detail: r.name, playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: `/orgs/${r.org_id}` });
+		needs.push({ kind: 'registration', id: `reg:${r.division_id}`, title: t(Number(r.n) === 1 ? '1 team wants in' : '{0} teams want in', [r.n]), detail: r.name, playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: `/orgs/${r.org_id}` });
 	for (const r of await all<{ org_id: string; division_id: string; name: string; n: number }>(
 		`SELECT l.org_id, d.id division_id, d.name, COUNT(*)::int n FROM free_agents f JOIN divisions d ON d.id = f.division_id JOIN leagues l ON l.id = d.league_id
 		 JOIN org_roles r ON r.org_id = l.org_id AND r.user_id = ? AND r.role IN ('admin','scheduler') WHERE f.status = 'waiting' GROUP BY l.org_id, d.id, d.name`,
 		user.id
 	))
-		needs.push({ kind: 'free_agent', id: `fa:${r.division_id}`, title: `${r.n} ${Number(r.n) === 1 ? 'player needs' : 'players need'} a team`, detail: r.name, playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: `/orgs/${r.org_id}` });
+		needs.push({ kind: 'free_agent', id: `fa:${r.division_id}`, title: t(Number(r.n) === 1 ? '1 player needs a team' : '{0} players need a team', [r.n]), detail: r.name, playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: `/orgs/${r.org_id}` });
 	const reports = await listReports(user);
 	if (reports.length)
-		needs.push({ kind: 'report', id: 'reports', title: `${reports.length} reported ${reports.length === 1 ? 'message' : 'messages'}`, detail: 'Review what was reported in chat', playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: '/chat/reports' });
+		needs.push({ kind: 'report', id: 'reports', title: t(reports.length === 1 ? '1 reported message' : '{0} reported messages', [reports.length]), detail: t("Review what was reported in chat"), playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: '/chat/reports' });
 
 	const rank: Record<NeedsAnswer['kind'], number> = { report: 0, ref_request: 1, rsvp: 2, payment: 3, form: 4, sub_offer: 5, join_request: 6, registration: 7, free_agent: 8 };
 	needs.sort((a, b) => (a.startsAt ?? '9').localeCompare(b.startsAt ?? '9') || rank[a.kind] - rank[b.kind]);
@@ -244,7 +245,7 @@ export async function inviteSub(user: SessionUser, requestId: string, userId: un
 	if (!(await canManageSchedule(user, r.team_id))) throw forbidden();
 	if (typeof userId !== 'string' || !(await get('SELECT 1 FROM sub_availability WHERE user_id = ? AND available = 1', userId))) throw badRequest('They aren’t available to sub');
 	const when = new Date(r.starts_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-	await notify([userId], { kind: 'sub_request', title: `${r.team_name} could use you`, body: `They need a sub ${when}. Open Find a team to offer.` });
+	await notify([userId], { kind: 'sub_request', title: tl("{0} could use you", [r.team_name]), body: tl("They need a sub {0}. Open Find a team to offer.", [when]) });
 }
 
 const FA_SELECT = `SELECT f.*, d.name division_name, l.name league_name, o.name org_name, p.first_name || ' ' || p.last_name player_name, p.birthdate, t.name team_name
@@ -301,7 +302,7 @@ export async function signUpFreeAgent(user: SessionUser, divisionId: string, inp
 		now()
 	);
 	const admins = (await all<{ user_id: string }>("SELECT user_id FROM org_roles WHERE org_id = ? AND role IN ('admin','scheduler')", d.org_id)).map((r) => r.user_id);
-	await notify(admins, { kind: 'free_agent', title: `${d.league_name}: a player signed up`, body: `${p.first_name} wants a team in ${d.name}.` });
+	await notify(admins, { kind: 'free_agent', title: tl("{0}: a player signed up", [d.league_name]), body: tl("{0} wants a team in {1}.", [p.first_name, d.name]) });
 	return myFreeAgents(user);
 }
 
@@ -337,8 +338,8 @@ export async function placeFreeAgent(user: SessionUser, faId: string, teamId: un
 		f.player_id
 	)).map((r) => r.id);
 	const staff = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', teamId)).map((r) => r.user_id);
-	await notify(family, { kind: 'free_agent', title: `You’re on ${team.name}`, body: `${f.league_name} placed ${f.player_name.split(' ')[0]} on ${team.name}. Their schedule is on your calendar now.` });
-	await notify(staff, { kind: 'free_agent', title: `New player: ${f.player_name}`, body: `${f.league_name} placed them on ${team.name}.` });
+	await notify(family, { kind: 'free_agent', title: tl("You’re on {0}", [team.name]), body: tl("{0} placed {1} on {2}. Their schedule is on your calendar now.", [f.league_name, f.player_name.split(' ')[0], team.name]) });
+	await notify(staff, { kind: 'free_agent', title: tl("New player: {0}", [f.player_name]), body: tl("{0} placed them on {1}.", [f.league_name, team.name]) });
 	return divisionFreeAgents(user, f.division_id);
 }
 

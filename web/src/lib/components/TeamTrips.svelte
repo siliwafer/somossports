@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/client/api.ts';
 	import TripCard from './TripCard.svelte';
 	import TripEditor from './TripEditor.svelte';
@@ -27,8 +28,8 @@
 {#if staff || upcoming.length}
 	<section class="card pad stack">
 		<div class="row between wrap">
-			<h2><Icon name="car" size={20} /> Travel</h2>
-			{#if staff && !editing}<button class="small" onclick={() => (editing = 'new')}><Icon name="plus" size={14} /> Plan a trip</button>{/if}
+			<h2><Icon name="car" size={20} /> {tr("Travel")}</h2>
+			{#if staff && !editing}<button class="small" onclick={() => (editing = 'new')}><Icon name="plus" size={14} /> {tr("Plan a trip")}</button>{/if}
 		</div>
 		{#if editing}
 			<TripEditor {teamId} trip={editing === 'new' ? null : editing} roster={editing === 'new' ? roster : editing.roster} {events}
@@ -37,15 +38,15 @@
 			{#each upcoming as t (t.id)}
 				{#if open === t.id}
 					<TripCard trip={t} {mine} onedit={() => (editing = t)} />
-					<div><button class="small ghost" onclick={() => (open = null)}>Close</button></div>
+					<div><button class="small ghost" onclick={() => (open = null)}>{tr("Close")}</button></div>
 				{:else}
 					<button class="trip-row" onclick={() => (open = t.id)}>
 						<span class="bold">{t.title}</span>
-						<span class="small muted">{[t.hotel?.name, t.flights.length ? `${t.flights.length} flight${t.flights.length === 1 ? '' : 's'}` : null, t.rooms.length ? `${t.rooms.length} rooms` : null].filter(Boolean).join(' · ') || 'Details coming'}</span>
+						<span class="small muted">{[t.hotel?.name, t.flights.length ? `${t.flights.length} flight${t.flights.length === 1 ? '' : 's'}` : null, t.rooms.length ? `${t.rooms.length} rooms` : null].filter(Boolean).join(' · ') || tr("Details coming")}</span>
 					</button>
 				{/if}
 			{:else}
-				<p class="small muted">Going somewhere overnight? Post the hotel, who’s rooming together, flights and chaperones. Families see it on the event.</p>
+				<p class="small muted">{tr("Going somewhere overnight? Post the hotel, who’s rooming together, flights and chaperones. Families see it on the event.")}</p>
 			{/each}
 		{/if}
 	</section>

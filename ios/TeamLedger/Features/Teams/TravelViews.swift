@@ -30,29 +30,29 @@ struct PlayerProfileView: View {
                         ProfilePhoto(url: p.photoUrl, initials: "\(p.firstName.prefix(1))\(p.lastName.prefix(1))", size: 72)
                         if p.canEdit {
                             VStack(alignment: .leading, spacing: 8) {
-                                PhotosPicker(p.photoUrl == nil ? "Add a photo" : "Change photo", selection: $photoItem, matching: .images)
+                                PhotosPicker(p.photoUrl == nil ? tr("Add a photo") : tr("Change photo"), selection: $photoItem, matching: .images)
                                 if p.photoUrl != nil {
-                                    Button("Remove photo", role: .destructive) { Task { await removePhoto() } }
+                                    Button(tr("Remove photo"), role: .destructive) { Task { await removePhoto() } }
                                 }
                             }
                             .font(.barlow(.subheadline, .semibold))
                         }
                     }
                 } footer: {
-                    Label("Private. Only you, your family, and the coaches of teams you pick below can see this.", systemImage: "lock.fill")
+                    Label(tr("Private. Only you, your family, and the coaches of teams you pick below can see this."), systemImage: "lock.fill")
                 }
-                Section("Contact") {
-                    LabeledContent("Email") { TextField("name@example.com", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never).textContentType(.emailAddress).multilineTextAlignment(.trailing) }
-                    LabeledContent("Phone") { TextField("Phone", text: $phone).keyboardType(.phonePad).textContentType(.telephoneNumber).multilineTextAlignment(.trailing) }
+                Section(tr("Contact")) {
+                    LabeledContent(tr("Email")) { TextField(tr("name@example.com"), text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never).textContentType(.emailAddress).multilineTextAlignment(.trailing) }
+                    LabeledContent(tr("Phone")) { TextField(tr("Phone"), text: $phone).keyboardType(.phonePad).textContentType(.telephoneNumber).multilineTextAlignment(.trailing) }
                 }
                 .disabled(!p.canEdit)
-                Section("School") {
-                    LabeledContent("School") { TextField("School", text: $school).multilineTextAlignment(.trailing) }
-                    Toggle("Graduation date", isOn: $hasGrad)
+                Section(tr("School")) {
+                    LabeledContent(tr("School")) { TextField(tr("School"), text: $school).multilineTextAlignment(.trailing) }
+                    Toggle(tr("Graduation date"), isOn: $hasGrad)
                     if hasGrad {
-                        DatePicker("Graduates", selection: $grad, displayedComponents: .date)
+                        DatePicker(tr("Graduates"), selection: $grad, displayedComponents: .date)
                     }
-                    LabeledContent("GPA") { TextField("3.50", text: $gpa).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                    LabeledContent(tr("GPA")) { TextField("3.50", text: $gpa).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
                 }
                 .disabled(!p.canEdit)
                 if !p.teams.isEmpty {
@@ -63,21 +63,22 @@ struct PlayerProfileView: View {
                             }
                             .disabled(!p.canEdit)
                         }
-                    } header: { Text("Share with") } footer: {
-                        Text("Shared teams' coaches and managers see these details and can include them on roster sheets. Teammates and other families never do.")
+                    } header: { Text(tr("Share with")) } footer: {
+                        Text(tr("Shared teams' coaches and managers see these details and can include them on roster sheets. Teammates and other families never do."))
                     }
                 }
                 ErrorBanner(message: error)
                 if p.canEdit {
-                    Button(saved ? "Saved" : "Save details") { Task { await save() } }.disabled(busy)
+                    Button(saved ? tr("Saved") : tr("Save details")) { Task { await save() } }.disabled(busy)
                 }
+                if p.canEdit && !p.teams.isEmpty { ShareLinksSection(playerId: playerId, firstName: p.firstName) }
             } else if let error {
                 ErrorBanner(message: error)
             } else {
                 ProgressView()
             }
         }
-        .navigationTitle("Private details")
+        .navigationTitle(tr("Private details"))
         .task { await load() }
         .onChange(of: photoItem) { _, item in if let item { Task { await upload(item) } } }
     }
@@ -172,11 +173,11 @@ struct RosterToolsSection: View {
             NavigationLink {
                 RosterDetailsView(rows: rows).paper()
             } label: {
-                Label("Player details · \(rows.filter(\.shared).count) of \(rows.count) shared", systemImage: "lock.fill")
+                Label(tr("Player details · {0} of {1} shared", rows.filter(\.shared).count, rows.count), systemImage: "lock.fill")
             }
-            Button("Roster PDF", systemImage: "doc.richtext") { showPdf = true }
-        } header: { SectionHeading("Roster sheet") } footer: {
-            Text("Players and parents choose whether to share contact, school, graduation, GPA and photo with this team. Only coaches and managers see them.")
+            Button(tr("Roster PDF"), systemImage: "doc.richtext") { showPdf = true }
+        } header: { SectionHeading(tr("Roster sheet")) } footer: {
+            Text(tr("Players and parents choose whether to share contact, school, graduation, GPA and photo with this team. Only coaches and managers see them."))
         }
         .listRowBackground(Theme.card)
         .task(id: teamId) { rows = (try? await model.api.get("/teams/\(teamId)/profiles")) ?? [] }
@@ -194,19 +195,19 @@ private struct RosterDetailsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(r.firstName) \(r.lastName)").font(.barlow(.body, .semibold))
                     if r.shared {
-                        let line = [r.school, r.gradDate.map { "Class of \($0.prefix(4))" }, r.gpa.map { String(format: "%.2f GPA", $0) }].compactMap { $0 }.joined(separator: " · ")
+                        let line = [r.school, r.gradDate.map { tr("Class of {0}", $0.prefix(4)) }, r.gpa.map { String(format: "%.2f GPA", $0) }].compactMap { $0 }.joined(separator: " · ")
                         if !line.isEmpty { Text(line).font(.barlow(.caption)) }
                         if let e = r.email, let u = URL(string: "mailto:\(e)") { Link(e, destination: u).font(.barlow(.caption)) }
                         if let ph = r.phone, let u = URL(string: "tel:\(ph.filter { $0.isNumber || $0 == "+" })") { Link(ph, destination: u).font(.barlow(.caption)) }
                     } else {
-                        Text("Not shared with the team").font(.barlow(.caption)).foregroundStyle(.secondary)
+                        Text(tr("Not shared with the team")).font(.barlow(.caption)).foregroundStyle(.secondary)
                     }
                 }
             }
             .listRowBackground(Theme.card)
         }
         .scrollContentBackground(.hidden)
-        .navigationTitle("Player details")
+        .navigationTitle(tr("Player details"))
     }
 }
 
@@ -221,31 +222,31 @@ private struct RosterPdfView: View {
     @State private var preview: URL?
     @State private var busy = false
     @State private var error: String?
-    private let all: [(String, String)] = [("position", "Position"), ("photo", "Photo"), ("birthdate", "Birthday"), ("school", "School"), ("grad", "Graduation"), ("gpa", "GPA"), ("email", "Email"), ("phone", "Phone")]
+    private let all: [(String, String)] = [("position", tr("Position")), ("photo", tr("Photo")), ("birthdate", tr("Birthday")), ("school", tr("School")), ("grad", tr("Graduation")), ("gpa", "GPA"), ("email", tr("Email")), ("phone", tr("Phone"))]
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Jersey and name", value: "Always")
+                    LabeledContent(tr("Jersey and name"), value: tr("Always"))
                     ForEach(all, id: \.0) { k, label in
                         Toggle(label, isOn: Binding(get: { fields.contains(k) }, set: { on in if on { fields.insert(k) } else { fields.remove(k) } }))
                     }
-                } header: { Text("Include") } footer: {
+                } header: { Text(tr("Include")) } footer: {
                     if fields.contains(where: { !["position", "birthdate"].contains($0) }) {
-                        Text("Private details print only for the \(sharedCount) player\(sharedCount == 1 ? "" : "s") who shared them with the team.")
+                        Text(tr("Private details print only for the {0} player{1} who shared them with the team.", sharedCount, sharedCount == 1 ? "" : "s"))
                     }
                 }
-                Section("Note at the top") { TextField("For the scorer's table at the Surf Cup", text: $note) }
+                Section(tr("Note at the top")) { TextField(tr("For the scorer's table at the Surf Cup"), text: $note) }
                 ErrorBanner(message: error)
                 Section {
-                    Button(busy ? "Making the PDF…" : "Preview") { Task { if await make() { preview = file } } }.disabled(busy)
-                    if let file { ShareLink("Share or print", item: file) }
+                    Button(busy ? tr("Making the PDF…") : tr("Preview")) { Task { if await make() { preview = file } } }.disabled(busy)
+                    if let file { ShareLink(tr("Share or print"), item: file) }
                 }
             }
-            .navigationTitle("Roster PDF")
+            .navigationTitle(tr("Roster PDF"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
             .quickLookPreview($preview)
             .onChange(of: fields) { file = nil }
             .onChange(of: note) { file = nil }
@@ -259,7 +260,7 @@ private struct RosterPdfView: View {
             let order = all.map(\.0).filter { fields.contains($0) }
             let q = note.isEmpty ? "" : "&note=\(note.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")"
             let data = try await model.api.data("/teams/\(teamId)/roster-pdf?fields=\(order.joined(separator: ","))\(q)")
-            let url = FileManager.default.temporaryDirectory.appending(path: "Roster.pdf")
+            let url = FileManager.default.temporaryDirectory.appending(path: tr("Roster.pdf"))
             try data.write(to: url)
             file = url
             error = nil
@@ -301,9 +302,9 @@ struct TeamTripsSection: View {
                         }
                     }
                 }
-                if upcoming.isEmpty { Text("Going somewhere overnight? Post the hotel, who's rooming together, flights and chaperones.").font(.barlow(.callout)).foregroundStyle(.secondary) }
-                if staff { Button("Plan a trip", systemImage: "plus") { editing = TripEditTarget(trip: nil) } }
-            } header: { SectionHeading("Travel") }
+                if upcoming.isEmpty { Text(tr("Going somewhere overnight? Post the hotel, who's rooming together, flights and chaperones.")).font(.barlow(.callout)).foregroundStyle(.secondary) }
+                if staff { Button(tr("Plan a trip"), systemImage: "plus") { editing = TripEditTarget(trip: nil) } }
+            } header: { SectionHeading(tr("Travel")) }
             .listRowBackground(Theme.card)
             .sheet(item: $editing, onDismiss: { Task { await load() } }) { target in
                 TripEditorView(teamId: teamId, trip: target.trip, events: events, eventId: nil) { _ in }
@@ -317,9 +318,21 @@ struct TeamTripsSection: View {
 struct TripEditTarget: Identifiable { let id = UUID(); let trip: Trip? }
 
 struct TripCardView: View {
-    let trip: Trip
+    @Environment(AppModel.self) private var model
+    let initial: Trip
     var mine: [String] = []
     var onEdit: (() -> Void)?
+    @State private var live: Trip?
+    @State private var error: String?
+    @State private var asking = false
+    @State private var amount = ""
+    @State private var split = false
+    private var trip: Trip { live?.id == initial.id ? live! : initial }
+    private let stages: [(String, String)] = [("departed", tr("On the way")), ("landed", tr("Landed")), ("hotel", tr("At the hotel")), ("home", tr("Home"))]
+
+    init(trip: Trip, mine: [String] = [], onEdit: (() -> Void)? = nil) {
+        self.initial = trip; self.mine = mine; self.onEdit = onEdit
+    }
 
     private var myRoom: TripRoom? { trip.rooms.first { $0.playerIds.contains(where: mine.contains) } }
 
@@ -327,35 +340,35 @@ struct TripCardView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Kicker("Travel", color: Theme.cone)
+                    Kicker(tr("Travel"), color: Theme.cone)
                     Text(trip.title).font(Theme.display(24))
                 }
                 Spacer()
-                if trip.canEdit, let onEdit { Button("Edit", systemImage: "pencil", action: onEdit).buttonStyle(.bordered).font(.barlow(.caption, .bold)) }
+                if trip.canEdit, let onEdit { Button(tr("Edit"), systemImage: "pencil", action: onEdit).buttonStyle(.bordered).font(.barlow(.caption, .bold)) }
             }
             if let n = trip.notes { Text(n).font(.barlow(.callout)).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Theme.line.opacity(0.4), in: .rect(cornerRadius: 6)) }
 
             if let h = trip.hotel {
-                block("Hotel") {
-                    Text(h.name ?? "Hotel").font(.barlow(.body, .semibold))
+                block(tr("Hotel")) {
+                    Text(h.name ?? tr("Hotel")).font(.barlow(.body, .semibold))
                     if let a = h.address, let u = URL(string: "https://maps.apple.com/?q=\(a.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")") { Link(a, destination: u).font(.barlow(.caption)) }
-                    if let d = h.checkIn { Text("Check in \(d.formatted(.dateTime.weekday().month().day().hour().minute()))").font(.barlow(.caption)).foregroundStyle(.secondary) }
-                    if let d = h.checkOut { Text("Check out \(d.formatted(.dateTime.weekday().month().day().hour().minute()))").font(.barlow(.caption)).foregroundStyle(.secondary) }
+                    if let d = h.checkIn { Text(tr("Check in {0}", d.formatted(.dateTime.weekday().month().day().hour().minute()))).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                    if let d = h.checkOut { Text(tr("Check out {0}", d.formatted(.dateTime.weekday().month().day().hour().minute()))).font(.barlow(.caption)).foregroundStyle(.secondary) }
                     if let ph = h.phone, let u = URL(string: "tel:\(ph.filter { $0.isNumber || $0 == "+" })") { Link(ph, destination: u).font(.barlow(.caption)) }
                 }
             }
             if !trip.flights.isEmpty {
-                block("Flights") {
+                block(tr("Flights")) {
                     ForEach(trip.flights) { f in
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
-                                Text([f.airline, f.number].compactMap { $0 }.joined(separator: " ").ifEmpty("Flight")).font(.barlow(.body, .semibold))
+                                Text([f.airline, f.number].compactMap { $0 }.joined(separator: " ").ifEmpty(tr("Flight"))).font(.barlow(.body, .semibold))
                                 Spacer()
                                 Text("\(f.from ?? "?") → \(f.to ?? "?")").font(.barlow(.subheadline, .bold))
                             }
-                            let when = [f.departsAt.map { "Departs \($0.formatted(.dateTime.weekday().month().day().hour().minute()))" }, f.arrivesAt.map { "arrives \($0.formatted(date: .omitted, time: .shortened))" }].compactMap { $0 }
+                            let when = [f.departsAt.map { tr("Departs {0}", $0.formatted(.dateTime.weekday().month().day().hour().minute())) }, f.arrivesAt.map { "arrives \($0.formatted(date: .omitted, time: .shortened))" }].compactMap { $0 }
                             if !when.isEmpty { Text(when.joined(separator: " · ")).font(.barlow(.caption)).foregroundStyle(.secondary) }
-                            Text(f.everyone ? "Whole team" : f.people.map(\.name).joined(separator: ", ").ifEmpty("No one assigned yet")).font(.barlow(.caption))
+                            Text(f.everyone ? tr("Whole team") : f.people.map(\.name).joined(separator: ", ").ifEmpty(tr("No one assigned yet"))).font(.barlow(.caption))
                             if let n = f.notes { Text(n).font(.barlow(.caption2)).foregroundStyle(.tertiary) }
                         }
                         .padding(.vertical, 4)
@@ -363,12 +376,12 @@ struct TripCardView: View {
                 }
             }
             if !trip.rooms.isEmpty {
-                block("Rooms") {
-                    if let r = myRoom { Label("Your player is in \(r.name)", systemImage: "bed.double.fill").font(.barlow(.caption, .bold)).foregroundStyle(Theme.pitch) }
+                block(tr("Rooms")) {
+                    if let r = myRoom { Label(tr("Your player is in {0}", r.name), systemImage: "bed.double.fill").font(.barlow(.caption, .bold)).foregroundStyle(Theme.pitch) }
                     ForEach(trip.rooms) { r in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.name).font(.barlow(.subheadline, .semibold))
-                            if let c = r.chaperone { Text("Chaperone: \(c)").font(.barlow(.caption2)).foregroundStyle(.secondary) }
+                            if let c = r.chaperone { Text(tr("Chaperone: {0}", c)).font(.barlow(.caption2)).foregroundStyle(.secondary) }
                             Text(r.people.map(\.name).joined(separator: ", ").ifEmpty("—")).font(.barlow(.caption))
                         }
                         .padding(8)
@@ -379,7 +392,7 @@ struct TripCardView: View {
                 }
             }
             if !trip.chaperones.isEmpty {
-                block("Chaperones") {
+                block(tr("Chaperones")) {
                     ForEach(trip.chaperones, id: \.self) { c in
                         HStack {
                             Text(c.name).font(.barlow(.subheadline, .semibold)) + Text(c.role.map { " · \($0)" } ?? "").font(.barlow(.caption))
@@ -389,7 +402,103 @@ struct TripCardView: View {
                     }
                 }
             }
+            if let error { Text(error).font(.barlow(.caption)).foregroundStyle(Theme.out) }
+            if !trip.itinerary.isEmpty {
+                block(tr("Weekend plan")) {
+                    ForEach(Array(trip.itinerary.enumerated()), id: \.offset) { i, it in
+                        if i == 0 || !Calendar.current.isDate(it.at, inSameDayAs: trip.itinerary[i - 1].at) {
+                            Kicker(it.at.formatted(.dateTime.weekday(.wide).month().day()), size: 12).padding(.top, 4)
+                        }
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(it.at.formatted(date: .omitted, time: .shortened)).font(.barlow(.caption)).foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(it.title).font(.barlow(.subheadline, .semibold))
+                                if let d = it.detail { Text(d).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                                if let leave = it.leaveAt, let m = it.driveMinutes {
+                                    Text(tr("Leave the hotel by {0} · about {1} min drive", leave.formatted(date: .omitted, time: .shortened), m)).font(.barlow(.caption, .bold)).foregroundStyle(Theme.cone)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if !trip.travelers.isEmpty && (trip.canEdit || trip.checkins.contains { mine.contains($0.playerId) }) {
+                block(tr("Check-in")) {
+                    if trip.canEdit {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack { ForEach(stages, id: \.0) { s, label in Button(tr("Everyone: {0}", label.lowercased())) { act { try await model.api.send("POST", "/trips/\(trip.id)/checkins", body: ["stage": JSONValue.string(s)]) } }.buttonStyle(.bordered).font(.barlow(.caption, .bold)) } }
+                        }
+                        ForEach(trip.travelers) { p in
+                            HStack(spacing: 6) {
+                                Text(p.name).font(.barlow(.caption)).lineLimit(1)
+                                Spacer()
+                                ForEach(stages, id: \.0) { s, label in
+                                    let on = has(p.playerId, s)
+                                    Button { act {
+                                        on ? try await model.api.send("DELETE", "/trips/\(trip.id)/checkins/\(p.playerId)/\(s)", body: nil)
+                                           : try await model.api.send("POST", "/trips/\(trip.id)/checkins", body: ["stage": JSONValue.string(s), "playerIds": .array([.string(p.playerId)])])
+                                    } } label: {
+                                        Image(systemName: icon(s)).font(.system(size: 13)).foregroundStyle(on ? Theme.paper : .secondary)
+                                            .frame(width: 28, height: 26).background(on ? Theme.pitch : Theme.line.opacity(0.5), in: .rect(cornerRadius: 6))
+                                    }
+                                    .buttonStyle(.plain).accessibilityLabel("\(p.name): \(label)")
+                                }
+                            }
+                        }
+                        Text(tr("Each player's parents get a notification as you tick them off.")).font(.barlow(.caption2)).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(trip.travelers.filter { mine.contains($0.playerId) }) { p in
+                            Text("\(p.name): \(stages.last { has(p.playerId, $0.0) }?.1 ?? "not checked in yet")").font(.barlow(.subheadline))
+                        }
+                    }
+                }
+            }
+            if !trip.checklist.isEmpty {
+                block(tr("Packing list")) {
+                    ForEach(trip.checklist) { c in
+                        HStack {
+                            Text(c.label).font(.barlow(.subheadline))
+                            Spacer()
+                            ForEach(c.mine, id: \.playerId) { m in
+                                Button { act { try await model.api.send("POST", "/trips/\(trip.id)/checks", body: ["itemId": JSONValue.string(c.id), "playerId": .string(m.playerId), "checked": .bool(!m.checked)]) } } label: {
+                                    Label(c.mine.count > 1 ? String(m.name.split(separator: " ").first ?? "") : tr("Packed"), systemImage: m.checked ? "checkmark.circle.fill" : "circle")
+                                        .font(.barlow(.caption, .bold)).foregroundStyle(m.checked ? Theme.pitch : .secondary)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            if trip.canEdit { Text("\(c.done)/\(trip.travelers.count)").font(.barlow(.caption)).foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+            }
+            if trip.canEdit {
+                block(tr("Costs")) {
+                    if trip.chargeId != nil {
+                        Text(tr("Families have been asked to pay. See who's paid under Dues and costs.")).font(.barlow(.caption)).foregroundStyle(.secondary)
+                    } else if asking {
+                        TextField(tr("Amount in dollars, e.g. 350"), text: $amount).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
+                        Toggle(tr("That's the total: split it across the {0} travelers' families", trip.travelers.count), isOn: $split).font(.barlow(.caption))
+                        HStack {
+                            Button(tr("Ask families")) {
+                                let cents = Int(((Double(amount.replacingOccurrences(of: ",", with: ".")) ?? 0) * 100).rounded())
+                                act { try await model.api.send("POST", "/trips/\(trip.id)/charge", body: ["amountCents": JSONValue.int(cents), "split": .bool(split)]) }
+                                asking = false
+                            }
+                            .buttonStyle(.borderedProminent).disabled(amount.isEmpty)
+                            Button(tr("Cancel")) { asking = false }
+                        }
+                    } else {
+                        Button(tr("Ask for trip costs"), systemImage: "dollarsign.circle") { asking = true }.font(.barlow(.subheadline, .semibold))
+                    }
+                }
+            }
         }
+    }
+
+    private func has(_ player: String, _ stage: String) -> Bool { trip.checkins.contains { $0.playerId == player && $0.stage == stage } }
+    private func icon(_ s: String) -> String { ["departed": "car.fill", "landed": "airplane.arrival", "hotel": "bed.double.fill", "home": "house.fill"][s] ?? "checkmark" }
+    private func act(_ op: @escaping () async throws -> Trip) {
+        Task { do { live = try await op(); error = nil } catch { self.error = error.localizedDescription } }
     }
 
     private func block<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -432,10 +541,10 @@ struct TripEditorView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("Trip name, e.g. Surf Cup weekend", text: $title) }
+                Section { TextField(tr("Trip name, e.g. Surf Cup weekend"), text: $title) }
                 let pick = events.filter { $0.endsAt > .now.addingTimeInterval(-86400) || eventIds.contains($0.id) }
                 if !pick.isEmpty {
-                    Section("Events on this trip") {
+                    Section(tr("Events on this trip")) {
                         ForEach(pick) { e in
                             Toggle(isOn: Binding(get: { eventIds.contains(e.id) }, set: { on in if on { eventIds.insert(e.id) } else { eventIds.remove(e.id) } })) {
                                 VStack(alignment: .leading) {
@@ -446,28 +555,28 @@ struct TripEditorView: View {
                         }
                     }
                 }
-                Section("Hotel") {
-                    TextField("Name", text: bind(\.name))
-                    TextField("Address", text: bind(\.address)).textContentType(.fullStreetAddress)
-                    TextField("Phone", text: bind(\.phone)).keyboardType(.phonePad)
-                    Toggle("Check-in time", isOn: $hasCheckIn)
-                    if hasCheckIn { DatePicker("Check in", selection: Binding(get: { hotel.checkIn ?? .now }, set: { hotel.checkIn = $0 })) }
-                    Toggle("Check-out time", isOn: $hasCheckOut)
-                    if hasCheckOut { DatePicker("Check out", selection: Binding(get: { hotel.checkOut ?? .now }, set: { hotel.checkOut = $0 })) }
+                Section(tr("Hotel")) {
+                    TextField(tr("Name"), text: bind(\.name))
+                    TextField(tr("Address"), text: bind(\.address)).textContentType(.fullStreetAddress)
+                    TextField(tr("Phone"), text: bind(\.phone)).keyboardType(.phonePad)
+                    Toggle(tr("Check-in time"), isOn: $hasCheckIn)
+                    if hasCheckIn { DatePicker(tr("Check in"), selection: Binding(get: { hotel.checkIn ?? .now }, set: { hotel.checkIn = $0 })) }
+                    Toggle(tr("Check-out time"), isOn: $hasCheckOut)
+                    if hasCheckOut { DatePicker(tr("Check out"), selection: Binding(get: { hotel.checkOut ?? .now }, set: { hotel.checkOut = $0 })) }
                 }
-                Section("Flights") {
+                Section(tr("Flights")) {
                     ForEach($flights) { $f in
                         NavigationLink {
-                            FlightForm(flight: $f, roster: roster).navigationTitle("Flight")
+                            FlightForm(flight: $f, roster: roster).navigationTitle(tr("Flight"))
                         } label: {
                             VStack(alignment: .leading) {
-                                Text([f.airline, f.number].compactMap { $0 }.joined(separator: " ").ifEmpty("New flight")).font(.barlow(.subheadline, .semibold))
+                                Text([f.airline, f.number].compactMap { $0 }.joined(separator: " ").ifEmpty(tr("New flight"))).font(.barlow(.subheadline, .semibold))
                                 Text("\(f.from ?? "?") → \(f.to ?? "?") · \(f.everyone ? "whole team" : "\(f.playerIds.count) players")").font(.barlow(.caption)).foregroundStyle(.secondary)
                             }
                         }
                     }
                     .onDelete { flights.remove(atOffsets: $0) }
-                    Button("Add a flight", systemImage: "airplane") {
+                    Button(tr("Add a flight"), systemImage: "airplane") {
                         flights.append(TripFlight(id: UUID().uuidString.prefix(8).lowercased(), everyone: true, playerIds: [], people: []))
                     }
                 }
@@ -478,43 +587,43 @@ struct TripEditorView: View {
                         } label: {
                             VStack(alignment: .leading) {
                                 Text(r.name).font(.barlow(.subheadline, .semibold))
-                                Text(r.playerIds.compactMap { id in roster.first { $0.playerId == id }?.name }.joined(separator: ", ").ifEmpty("No one yet")).font(.barlow(.caption)).foregroundStyle(.secondary)
+                                Text(r.playerIds.compactMap { id in roster.first { $0.playerId == id }?.name }.joined(separator: ", ").ifEmpty(tr("No one yet"))).font(.barlow(.caption)).foregroundStyle(.secondary)
                             }
                         }
                     }
                     .onDelete { rooms.remove(atOffsets: $0) }
-                    Button("Add a room", systemImage: "bed.double") {
-                        rooms.append(TripRoom(id: UUID().uuidString.prefix(8).lowercased(), name: "Room \(rooms.count + 1)", chaperone: nil, playerIds: [], people: []))
+                    Button(tr("Add a room"), systemImage: "bed.double") {
+                        rooms.append(TripRoom(id: UUID().uuidString.prefix(8).lowercased(), name: tr("Room {0}", rooms.count + 1), chaperone: nil, playerIds: [], people: []))
                     }
-                } header: { Text("Rooms") } footer: {
+                } header: { Text(tr("Rooms")) } footer: {
                     let left = roster.count - Set(rooms.flatMap(\.playerIds)).count
-                    if !rooms.isEmpty && left > 0 { Text("\(left) not in a room yet") }
+                    if !rooms.isEmpty && left > 0 { Text(tr("{0} not in a room yet", left)) }
                 }
-                Section("Chaperones") {
+                Section(tr("Chaperones")) {
                     ForEach(chaperones.indices, id: \.self) { i in
                         VStack {
-                            TextField("Name", text: $chaperones[i].name)
-                            TextField("Phone", text: Binding(get: { chaperones[i].phone ?? "" }, set: { chaperones[i].phone = $0.isEmpty ? nil : $0 })).keyboardType(.phonePad)
-                            TextField("Role, e.g. team parent", text: Binding(get: { chaperones[i].role ?? "" }, set: { chaperones[i].role = $0.isEmpty ? nil : $0 }))
+                            TextField(tr("Name"), text: $chaperones[i].name)
+                            TextField(tr("Phone"), text: Binding(get: { chaperones[i].phone ?? "" }, set: { chaperones[i].phone = $0.isEmpty ? nil : $0 })).keyboardType(.phonePad)
+                            TextField(tr("Role, e.g. team parent"), text: Binding(get: { chaperones[i].role ?? "" }, set: { chaperones[i].role = $0.isEmpty ? nil : $0 }))
                         }
                     }
                     .onDelete { chaperones.remove(atOffsets: $0) }
-                    Button("Add a chaperone", systemImage: "person.badge.plus") { chaperones.append(TripChaperone(name: "")) }
+                    Button(tr("Add a chaperone"), systemImage: "person.badge.plus") { chaperones.append(TripChaperone(name: "")) }
                 }
-                Section("Notes for families") { TextField("Pack two uniforms. Curfew 10pm.", text: $notes, axis: .vertical) }
+                Section(tr("Notes for families")) { TextField(tr("Pack two uniforms. Curfew 10pm."), text: $notes, axis: .vertical) }
                 ErrorBanner(message: error)
                 if trip != nil {
-                    Section { Button("Delete trip", role: .destructive) { confirmDelete = true } }
+                    Section { Button(tr("Delete trip"), role: .destructive) { confirmDelete = true } }
                 }
             }
-            .navigationTitle(trip == nil ? "Plan a trip" : "Edit trip")
+            .navigationTitle(trip == nil ? tr("Plan a trip") : tr("Edit trip"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button(trip == nil ? "Post" : "Save") { Task { await save() } }.disabled(busy || title.trimmingCharacters(in: .whitespaces).isEmpty) }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(trip == nil ? tr("Post") : tr("Save")) { Task { await save() } }.disabled(busy || title.trimmingCharacters(in: .whitespaces).isEmpty) }
             }
-            .confirmationDialog("Delete this trip? Families won't see the hotel, rooms or flights any more.", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete trip", role: .destructive) { Task { await remove() } }
+            .confirmationDialog(tr("Delete this trip? Families won't see the hotel, rooms or flights any more."), isPresented: $confirmDelete, titleVisibility: .visible) {
+                Button(tr("Delete trip"), role: .destructive) { Task { await remove() } }
             }
             .task { await prefill() }
         }
@@ -586,16 +695,16 @@ private struct FlightForm: View {
     var body: some View {
         Form {
             Section {
-                TextField("Airline", text: text(\.airline))
-                TextField("Flight number", text: text(\.number)).textInputAutocapitalization(.characters)
-                TextField("From, e.g. SFO", text: text(\.from)).textInputAutocapitalization(.characters)
-                TextField("To, e.g. SAN", text: text(\.to)).textInputAutocapitalization(.characters)
-                DatePicker("Departs", selection: Binding(get: { flight.departsAt ?? .now }, set: { flight.departsAt = $0 }))
-                DatePicker("Arrives", selection: Binding(get: { flight.arrivesAt ?? flight.departsAt ?? .now }, set: { flight.arrivesAt = $0 }))
-                TextField("Notes, e.g. meet at gate B12", text: text(\.notes))
+                TextField(tr("Airline"), text: text(\.airline))
+                TextField(tr("Flight number"), text: text(\.number)).textInputAutocapitalization(.characters)
+                TextField(tr("From, e.g. SFO"), text: text(\.from)).textInputAutocapitalization(.characters)
+                TextField(tr("To, e.g. SAN"), text: text(\.to)).textInputAutocapitalization(.characters)
+                DatePicker(tr("Departs"), selection: Binding(get: { flight.departsAt ?? .now }, set: { flight.departsAt = $0 }))
+                DatePicker(tr("Arrives"), selection: Binding(get: { flight.arrivesAt ?? flight.departsAt ?? .now }, set: { flight.arrivesAt = $0 }))
+                TextField(tr("Notes, e.g. meet at gate B12"), text: text(\.notes))
             }
             Section {
-                Toggle("Whole team on this flight", isOn: $flight.everyone)
+                Toggle(tr("Whole team on this flight"), isOn: $flight.everyone)
                 if !flight.everyone {
                     ForEach(roster) { p in
                         Toggle(p.name, isOn: Binding(get: { flight.playerIds.contains(p.playerId) }, set: { on in
@@ -618,10 +727,10 @@ private struct RoomForm: View {
     var body: some View {
         Form {
             Section {
-                TextField("Room", text: $room.name)
-                TextField("Chaperone in the room (optional)", text: Binding(get: { room.chaperone ?? "" }, set: { room.chaperone = $0.isEmpty ? nil : $0 }))
+                TextField(tr("Room"), text: $room.name)
+                TextField(tr("Chaperone in the room (optional)"), text: Binding(get: { room.chaperone ?? "" }, set: { room.chaperone = $0.isEmpty ? nil : $0 }))
             }
-            Section("Players") {
+            Section(tr("Players")) {
                 ForEach(roster.filter { !taken.contains($0.playerId) }) { p in
                     Toggle(p.name, isOn: Binding(get: { room.playerIds.contains(p.playerId) }, set: { on in
                         if on { room.playerIds.append(p.playerId) } else { room.playerIds.removeAll { $0 == p.playerId } }
@@ -644,6 +753,7 @@ struct EventTravelSections: View {
     @State private var editing: TripEditTarget?
     @State private var teamEvents: [TeamEvent] = []
     @State private var addingScout = false
+    @State private var emailing = false
 
     var body: some View {
         Group {
@@ -655,8 +765,14 @@ struct EventTravelSections: View {
                 .listRowBackground(Theme.card)
             } else if event.canManage && !event.isCancelled && (event.travel == true || event.homeAway == "away" || event.type == .tournament || event.type == .expo) {
                 Section {
-                    Button("Plan a trip", systemImage: "airplane") { Task { await edit() } }
-                } footer: { Text(event.travel == true ? "This one's a long way from home. Post the hotel, rooms, flights and chaperones." : "Traveling for this one? Post the hotel, rooms, flights and chaperones.") }
+                    Button(tr("Plan a trip"), systemImage: "airplane") { Task { await edit() } }
+                } footer: { Text(event.travel == true ? tr("This one's a long way from home. Post the hotel, rooms, flights and chaperones.") : tr("Traveling for this one? Post the hotel, rooms, flights and chaperones.")) }
+                .listRowBackground(Theme.card)
+            }
+            if event.canManage && !event.isCancelled && event.type != .practice {
+                Section {
+                    Button(tr("Email the roster"), systemImage: "envelope") { emailing = true }
+                } footer: { Text(tr("Send the roster PDF to the other team, the scorer or the tournament desk.")) }
                 .listRowBackground(Theme.card)
             }
             if !scouts.isEmpty || canEditScouts {
@@ -669,12 +785,12 @@ struct EventTravelSections: View {
                             if let n = s.notes { Text(n).font(.barlow(.caption2)).foregroundStyle(.secondary) }
                         }
                         .swipeActions {
-                            if canEditScouts { Button("Remove", role: .destructive) { Task { await removeScout(s) } } }
+                            if canEditScouts { Button(tr("Remove"), role: .destructive) { Task { await removeScout(s) } } }
                         }
                     }
-                    if scouts.isEmpty { Text("Know which colleges or clubs are sending someone? Add them so players know who's watching.").font(.barlow(.callout)).foregroundStyle(.secondary) }
-                    if canEditScouts { Button("Add a scout", systemImage: "plus") { addingScout = true } }
-                } header: { SectionHeading("Scouts coming\(scouts.isEmpty ? "" : " · \(scouts.count)")") }
+                    if scouts.isEmpty { Text(tr("Know which colleges or clubs are sending someone? Add them so players know who's watching.")).font(.barlow(.callout)).foregroundStyle(.secondary) }
+                    if canEditScouts { Button(tr("Add a scout"), systemImage: "plus") { addingScout = true } }
+                } header: { SectionHeading(tr("Scouts coming{0}", scouts.isEmpty ? "" : " · \(scouts.count)")) }
                 .listRowBackground(Theme.card)
             }
             // Always here, so the .task has a view to run on before anything else shows.
@@ -685,6 +801,7 @@ struct EventTravelSections: View {
             TripEditorView(teamId: event.teamId, trip: target.trip, events: teamEvents, eventId: event.id) { saved in trip = saved }
         }
         .sheet(isPresented: $addingScout) { AddScoutView(eventId: event.id) { scouts = $0 } }
+        .sheet(isPresented: $emailing) { RosterEmailView(eventId: event.id) }
     }
 
     private func load() async {
@@ -721,19 +838,19 @@ private struct AddScoutView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Name", text: $name)
-                TextField("School or club", text: $organization)
-                TextField("Title, e.g. assistant coach", text: $title)
-                TextField("Email", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                TextField("Notes, e.g. looking at 2029 grads", text: $notes, axis: .vertical)
+                TextField(tr("Name"), text: $name)
+                TextField(tr("School or club"), text: $organization)
+                TextField(tr("Title, e.g. assistant coach"), text: $title)
+                TextField(tr("Email"), text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                TextField(tr("Notes, e.g. looking at 2029 grads"), text: $notes, axis: .vertical)
                 ErrorBanner(message: error)
             }
-            .navigationTitle("Add a scout")
+            .navigationTitle(tr("Add a scout"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
+                    Button(tr("Add")) {
                         Task {
                             do {
                                 let body: JSONBody = ["name": .string(name), "organization": .opt(organization), "title": .opt(title), "email": .opt(email), "notes": .opt(notes)]
@@ -744,6 +861,174 @@ private struct AddScoutView: View {
                         }
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Recruiting links
+
+/// "Shared with scouts": private links to the player's profile, with open counts. Goes inside a Form.
+struct ShareLinksSection: View {
+    @Environment(AppModel.self) private var model
+    let playerId: String
+    let firstName: String
+    @State private var links: [ProfileLink] = []
+    @State private var creating = false
+
+    var body: some View {
+        Section {
+            ForEach(links) { l in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(l.recipientName).font(.barlow(.body, .semibold)) + Text(l.recipientOrg.map { " · \($0)" } ?? "").font(.barlow(.caption)).foregroundColor(.secondary)
+                    Text(!l.active ? tr("Turned off") : l.views > 0 ? tr("Opened {0} time{1}{2}", l.views, l.views == 1 ? "" : "s", l.lastViewedAt.map { " · last \($0.formatted(.relative(presentation: .named)))" } ?? "") : tr("Not opened yet"))
+                        .font(.barlow(.caption)).foregroundStyle(l.views > 0 && l.active ? Theme.pitch : .secondary)
+                    if l.active, let u = URL(string: l.url) {
+                        HStack { ShareLink(tr("Send link"), item: u).font(.barlow(.caption, .bold)); Spacer() }
+                    }
+                }
+                .swipeActions { if l.active { Button(tr("Turn off"), role: .destructive) { Task { await revoke(l) } } } }
+            }
+            Button(tr("Share {0}'s profile with a scout", firstName), systemImage: "paperplane") { creating = true }
+        } header: { Text(tr("Shared with scouts")) } footer: {
+            Text(tr("A private link to {0}'s profile, stats and highlights. You'll see when it's opened.", firstName))
+        }
+        .task { await load() }
+        .sheet(isPresented: $creating, onDismiss: { Task { await load() } }) { NewShareLinkView(playerId: playerId, firstName: firstName) }
+    }
+
+    private func load() async { links = (try? await model.api.get("/players/\(playerId)/share-links")) ?? [] }
+    private func revoke(_ l: ProfileLink) async {
+        try? await model.api.send("DELETE", "/share-links/\(l.id)")
+        await load()
+    }
+}
+
+private struct NewShareLinkView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let playerId: String
+    let firstName: String
+    @State private var scouts: [ScoutOption] = []
+    @State private var clips: [ShareableClip] = []
+    @State private var scoutId = ""
+    @State private var name = ""
+    @State private var org = ""
+    @State private var email = ""
+    @State private var note = ""
+    @State private var include: Set<String> = ["photo", "school", "grad", "gpa", "stats", "clips"]
+    @State private var clipIds: Set<String> = []
+    @State private var sendEmail = true
+    @State private var error: String?
+    private let fields = [("photo", tr("Photo")), ("school", tr("School")), ("grad", tr("Graduation")), ("gpa", "GPA"), ("stats", tr("Season stats")), ("clips", tr("Highlights")), ("email", tr("Email")), ("phone", tr("Phone"))]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if !scouts.isEmpty {
+                    Picker(tr("Scout from an event"), selection: $scoutId) {
+                        Text(tr("Someone else")).tag("")
+                        ForEach(scouts) { s in Text("\(s.name)\(s.organization.map { ", \($0)" } ?? "")").tag(s.id) }
+                    }
+                    .onChange(of: scoutId) { _, id in
+                        if let s = scouts.first(where: { $0.id == id }) { name = s.name; org = s.organization ?? ""; email = s.email ?? "" }
+                    }
+                }
+                Section(tr("For")) {
+                    TextField(tr("Name"), text: $name)
+                    TextField(tr("School or club"), text: $org)
+                    TextField(tr("Email"), text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                    if !email.isEmpty { Toggle(tr("Email them the link"), isOn: $sendEmail) }
+                }
+                Section(tr("Include")) {
+                    ForEach(fields, id: \.0) { k, label in
+                        Toggle(label, isOn: Binding(get: { include.contains(k) }, set: { on in if on { include.insert(k) } else { include.remove(k) } }))
+                    }
+                }
+                if include.contains("clips") {
+                    Section(tr("Highlights")) {
+                        ForEach(clips) { c in
+                            Toggle(isOn: Binding(get: { clipIds.contains(c.id) }, set: { on in if on { clipIds.insert(c.id) } else { clipIds.remove(c.id) } })) {
+                                VStack(alignment: .leading) {
+                                    Text(c.title).font(.barlow(.subheadline))
+                                    Text("\(c.eventLabel) · \(c.seconds)s\(c.tagged ? " · \(firstName) tagged" : "")").font(.barlow(.caption)).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        if clips.isEmpty { Text(tr("No clips from {0}'s games yet.", firstName)).foregroundStyle(.secondary) }
+                    }
+                }
+                Section(tr("Note")) { TextField(tr("Thanks for coming to the showcase…"), text: $note, axis: .vertical) }
+                ErrorBanner(message: error)
+            }
+            .navigationTitle(tr("Share with a scout"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Create")) { Task { await create() } }.disabled(name.isEmpty) }
+            }
+            .task {
+                scouts = (try? await model.api.get("/players/\(playerId)/scouts")) ?? []
+                clips = (try? await model.api.get("/players/\(playerId)/shareable-clips")) ?? []
+            }
+        }
+    }
+
+    private func create() async {
+        let body: JSONBody = [
+            "scoutId": scoutId.isEmpty ? .null : .string(scoutId), "recipientName": .string(name), "recipientOrg": .opt(org), "recipientEmail": .opt(email),
+            "note": .opt(note), "include": .array(include.map { .string($0) }), "clipIds": .array(clipIds.map { .string($0) }), "sendEmail": .bool(sendEmail)
+        ]
+        do {
+            let _: ProfileLink = try await model.api.send("POST", "/players/\(playerId)/share-links", body: body)
+            dismiss()
+        } catch { self.error = error.localizedDescription }
+    }
+}
+
+// MARK: - Roster sheet by email
+
+struct RosterEmailView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let eventId: String
+    @State private var to = ""
+    @State private var note = ""
+    @State private var fields: Set<String> = ["position"]
+    @State private var error: String?
+    @State private var sent: Int?
+    private let all = [("position", tr("Position")), ("photo", tr("Photo")), ("birthdate", tr("Birthday")), ("school", tr("School")), ("grad", tr("Graduation"))]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(tr("scorer@tournament.org, coach@eagles.org"), text: $to, axis: .vertical).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                } header: { Text(tr("To")) } footer: { Text(tr("The PDF has jersey numbers and names, plus what you pick. Replies come to you.")) }
+                Section(tr("Include")) {
+                    ForEach(all, id: \.0) { k, label in
+                        Toggle(label, isOn: Binding(get: { fields.contains(k) }, set: { on in if on { fields.insert(k) } else { fields.remove(k) } }))
+                    }
+                }
+                Section(tr("Note")) { TextField(tr("See you at field 4"), text: $note) }
+                ErrorBanner(message: error)
+                if let sent { Label(tr("Sent to {0} address{1}", sent, sent == 1 ? "" : "es"), systemImage: "checkmark.circle.fill").foregroundStyle(Theme.pitch) }
+            }
+            .navigationTitle(tr("Email the roster"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(sent == nil ? tr("Cancel") : tr("Done")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(tr("Send")) {
+                        Task {
+                            do {
+                                let r: SentCount = try await model.api.send("POST", "/events/\(eventId)/roster-email", body: ["to": JSONValue.string(to), "note": .opt(note), "fields": .array(fields.map { .string($0) })])
+                                sent = r.sent; error = nil
+                            } catch { self.error = error.localizedDescription }
+                        }
+                    }
+                    .disabled(to.isEmpty || sent != nil)
                 }
             }
         }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr, dateLocale } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
@@ -88,7 +89,7 @@
 	});
 </script>
 
-<svelte:head><title>Today · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Today · TeamLedger")}</title></svelte:head>
 
 {#if orgMode}
 	<OrgToday orgId={orgMode} />
@@ -96,14 +97,14 @@
 <div class="stack" style="gap:18px; max-width:860px">
 	<div class="page-head">
 		<div>
-			<span class="kicker">{new Date().toLocaleDateString(undefined, { weekday: 'long' })}</span>
-			<h1>{new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}</h1>
+			<span class="kicker">{new Date().toLocaleDateString(dateLocale(), { weekday: 'long' })}</span>
+			<h1>{new Date().toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric' })}</h1>
 		</div>
 	</div>
 
 	{#if t.kids.length > 1}
-		<div class="row wrap kids" role="group" aria-label="Show one player">
-			<button class="chip" class:on={!kid} onclick={() => (kid = '')}>Everyone</button>
+		<div class="row wrap kids" role="group" aria-label={tr("Show one player")}>
+			<button class="chip" class:on={!kid} onclick={() => (kid = '')}>{tr("Everyone")}</button>
 			{#each t.kids as k (k.id)}
 				<button class="chip" class:on={kid === k.id} onclick={() => (kid = kid === k.id ? '' : k.id)} style="--k:{k.color}"><span class="dot" style="background:{k.color}"></span>{k.firstName}</button>
 			{/each}
@@ -113,7 +114,7 @@
 
 	{#if setupLeft && !hideSetup}
 		<section class="card pad stack setup">
-			<div class="row between"><h2>Getting started</h2><button class="small ghost" onclick={dismissSetup}>Hide</button></div>
+			<div class="row between"><h2>{tr("Getting started")}</h2><button class="small ghost" onclick={dismissSetup}>{tr("Hide")}</button></div>
 			{#each setup as s (s.id)}
 				<a class="row step" href={s.href} class:done={s.done}><span class="box">{#if s.done}<Icon name="check" size={14} />{/if}</span><span class="grow"><span class="bold">{s.title}</span> <span class="small muted">{s.detail}</span></span></a>
 			{/each}
@@ -122,12 +123,12 @@
 
 	{#if t.liveNow.length}
 		<section class="stack">
-			<h2 class="row"><span class="dot-live"></span> Live now</h2>
+			<h2 class="row"><span class="dot-live"></span> {tr("Live now")}</h2>
 			{#each t.liveNow as s (s.streamId)}
 				<a class="card pad row live" href="/events/{s.eventId}/video" style="--c:{s.teamColor}">
 					<Icon name="live" size={22} />
-					<span class="grow"><span class="bold">{s.title}</span><br /><span class="small muted">{s.startedBy ?? 'Someone'} is streaming · since {time(s.startedAt)}</span></span>
-					<span class="btn btn-primary small">Watch</span>
+					<span class="grow"><span class="bold">{s.title}</span><br /><span class="small muted">{tr("{0} is streaming · since {1}", [s.startedBy ?? 'Someone', time(s.startedAt)])}</span></span>
+					<span class="btn btn-primary small">{tr("Watch")}</span>
 				</a>
 			{/each}
 		</section>
@@ -135,29 +136,29 @@
 
 	{#if needs.length}
 		<section class="stack">
-			<h2>Needs you <span class="faint small">{needs.length}</span></h2>
+			<h2>{tr("Needs you")} <span class="faint small">{needs.length}</span></h2>
 			<div class="card">
 				{#each needs as n (n.id)}
 					<div class="need row wrap">
 						<span class="nicon" style={n.color ? `background:${n.color}; color:#fff` : ''}><Icon name={NEED_ICON[n.kind]} size={16} /></span>
 						<a class="grow" href={n.href}>
 							<span class="bold">{n.kind === 'rsvp' ? n.detail : n.title}</span><br />
-							<span class="small muted">{n.kind === 'rsvp' ? `${n.title} · ${new Date(n.startsAt!).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} ${time(n.startsAt!)}` : n.detail}{n.kind !== 'rsvp' && n.startsAt ? ` · ${n.kind === 'payment' ? 'due ' : ''}${new Date(n.startsAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}</span>
+							<span class="small muted">{n.kind === 'rsvp' ? `${n.title} · ${new Date(n.startsAt!).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} ${time(n.startsAt!)}` : n.detail}{n.kind !== 'rsvp' && n.startsAt ? ` · ${n.kind === 'payment' ? 'due ' : ''}${new Date(n.startsAt).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })}` : ''}</span>
 						</a>
 						{#if n.kind === 'rsvp'}
 							{#if answered[n.id]}
-								<span class="badge {answered[n.id] === 'yes' ? 'brand' : ''}">{answered[n.id] === 'yes' ? 'Going' : answered[n.id] === 'no' ? 'Can’t go' : 'Maybe'}</span>
+								<span class="badge {answered[n.id] === 'yes' ? 'brand' : ''}">{answered[n.id] === 'yes' ? tr("Going") : answered[n.id] === 'no' ? tr("Can’t go") : tr("Maybe")}</span>
 							{:else}
 								<span class="row" style="gap:4px">
-									<button class="small primary" onclick={() => rsvp(n, 'yes')}>Going</button>
-									<button class="small" onclick={() => rsvp(n, 'no')}>Can’t</button>
-									<button class="small ghost" onclick={() => rsvp(n, 'maybe')}>Maybe</button>
+									<button class="small primary" onclick={() => rsvp(n, 'yes')}>{tr("Going")}</button>
+									<button class="small" onclick={() => rsvp(n, 'no')}>{tr("Can’t")}</button>
+									<button class="small ghost" onclick={() => rsvp(n, 'maybe')}>{tr("Maybe")}</button>
 								</span>
 							{/if}
 						{:else if n.kind === 'payment'}
-							<button class="small primary" onclick={() => pay(n)}>Pay {money(n.amountCents ?? 0)}</button>
+							<button class="small primary" onclick={() => pay(n)}>{tr("Pay {0}", [money(n.amountCents ?? 0)])}</button>
 						{:else}
-							<a class="btn small" href={n.href}>Open</a>
+							<a class="btn small" href={n.href}>{tr("Open")}</a>
 						{/if}
 					</div>
 				{/each}
@@ -167,48 +168,48 @@
 
 	<section class="stack">
 		<div class="row between wrap">
-			<h2>On today</h2>
+			<h2>{tr("On today")}</h2>
 			{#if events.some((e) => e.status === 'scheduled' && Date.parse(e.startsAt) > Date.now())}
-				<button class="small ghost" disabled={locating} onclick={driveTimes}><Icon name="car" size={16} /> {locating ? 'Checking traffic…' : 'When to leave'}</button>
+				<button class="small ghost" disabled={locating} onclick={driveTimes}><Icon name="car" size={16} /> {locating ? tr("Checking traffic…") : tr("When to leave")}</button>
 			{/if}
 		</div>
 		{#each events as e (e.id)}
 			<article class="card pad stack ev" class:now={happening(e)} class:cx={e.status === 'cancelled'} style="--c:{e.teamColor}">
 				<div class="row between wrap">
-					<span class="kicker">{sport(e.sport).emoji} {eventTypeLabel(e.type, e.sport)}{#if happening(e)} · <span class="on">happening now</span>{/if}{#if e.asSub} · subbing{/if}</span>
+					<span class="kicker">{sport(e.sport).emoji} {eventTypeLabel(e.type, e.sport)}{#if happening(e)} · <span class="on">{tr("happening now")}</span>{/if}{#if e.asSub} {tr("· subbing")}{/if}</span>
 					<span class="bold">{time(e.startsAt)}–{time(e.endsAt)}</span>
 				</div>
 				<a class="title" href="/events/{e.id}">{e.displayTitle}</a>
-				<span class="small muted">{e.locationName ?? 'Location TBD'}{e.arriveAt ? ` · arrive ${time(e.arriveAt)}` : ''}</span>
+				<span class="small muted">{e.locationName ?? tr("Location TBD")}{e.arriveAt ? ` · arrive ${time(e.arriveAt)}` : ''}</span>
 				{#if e.score}
-					<span class="scoreline" class:live={e.score.status === 'live'}>{e.score.status === 'live' ? '● Live' : 'Final'} · {e.teamName.split(' ').slice(0, 2).join(' ')} {e.score.us}, {e.opponent ?? 'Opponent'} {e.score.them}{e.score.period && e.score.status === 'live' ? ` · ${e.score.period}` : ''}</span>
+					<span class="scoreline" class:live={e.score.status === 'live'}>{e.score.status === 'live' ? tr("● Live") : tr("Final")} · {e.teamName.split(' ').slice(0, 2).join(' ')} {e.score.us}, {e.opponent ?? tr("Opponent")} {e.score.them}{e.score.period && e.score.status === 'live' ? ` · ${e.score.period}` : ''}</span>
 				{/if}
 				{#if drives[e.id]}
 					{@const d = drives[e.id]!}
 					<span class="leave" class:soon={Date.parse(d.leaveAt) - Date.now() < 15 * 60_000}>
-						<Icon name="car" size={14} /> {Date.parse(d.leaveAt) <= Date.now() ? 'Leave now' : `Leave by ${time(d.leaveAt)}`} · {d.minutes} min{d.source === 'traffic' ? ' with traffic' : ' (estimate)'}{d.from === 'home' ? ' from home' : ''}
+						<Icon name="car" size={14} /> {tr("{0} · {1} min{2}{3}", [Date.parse(d.leaveAt) <= Date.now() ? 'Leave now' : `Leave by ${time(d.leaveAt)}`, d.minutes, d.source === 'traffic' ? ' with traffic' : ' (estimate)', d.from === 'home' ? ' from home' : ''])}
 					</span>
 				{:else if drives[e.id] === null}
-					<span class="small faint">Couldn’t work out the drive. Allow location, or add your home address in Settings.</span>
+					<span class="small faint">{tr("Couldn’t work out the drive. Allow location, or add your home address in Settings.")}</span>
 				{/if}
 				<div class="row wrap">
-					{#if e.liveStreams}<a class="btn btn-primary small" href="/events/{e.id}/video"><Icon name="live" size={16} /> Watch live ({e.liveStreams})</a>{/if}
-					{#if e.canGoLive}<a class="btn small" href="/events/{e.id}/video?golive=1"><Icon name="video" size={16} /> Go live</a>{/if}
-					{#if e.recordings}<a class="btn small" href="/events/{e.id}/video"><Icon name="video" size={16} /> Game video ({e.recordings})</a>{/if}
-					{#if e.mapsUrl}<a class="btn small ghost" href={e.mapsUrl} target="_blank" rel="noopener"><Icon name="pin" size={16} /> Directions</a>{/if}
+					{#if e.liveStreams}<a class="btn btn-primary small" href="/events/{e.id}/video"><Icon name="live" size={16} /> {tr("Watch live ({0})", [e.liveStreams])}</a>{/if}
+					{#if e.canGoLive}<a class="btn small" href="/events/{e.id}/video?golive=1"><Icon name="video" size={16} /> {tr("Go live")}</a>{/if}
+					{#if e.recordings}<a class="btn small" href="/events/{e.id}/video"><Icon name="video" size={16} /> {tr("Game video ({0})", [e.recordings])}</a>{/if}
+					{#if e.mapsUrl}<a class="btn small ghost" href={e.mapsUrl} target="_blank" rel="noopener"><Icon name="pin" size={16} /> {tr("Directions")}</a>{/if}
 				</div>
 			</article>
 		{:else}
-			<div class="card empty">Nothing on today. Enjoy the day off.</div>
+			<div class="card empty">{tr("Nothing on today. Enjoy the day off.")}</div>
 		{/each}
 	</section>
 
 	{#if t.refGames.length}
 		<section class="stack">
-			<h2><Icon name="whistle" size={20} /> You're reffing</h2>
+			<h2><Icon name="whistle" size={20} /> {tr("You're reffing")}</h2>
 			{#each t.refGames as g (g.assignmentId)}
 				<a class="card pad stack" href="/refs#{g.assignmentId}">
-					<span class="kicker">{sport(g.sport).label} · {g.role}{g.status === 'requested' ? ' · needs your answer' : ''}</span>
+					<span class="kicker">{tr(sport(g.sport).label)} · {g.role}{g.status === 'requested' ? tr(" · needs your answer") : ''}</span>
 					<span class="bold">{g.title}</span>
 					<span class="small muted">{time(g.startsAt)} · {g.locationName ?? ''}</span>
 				</a>
@@ -217,7 +218,7 @@
 	{/if}
 
 	{#if t.openSubRequests}
-		<a class="card pad row" href="/discover#subs"><Icon name="hand" size={20} /> <span class="grow">{t.openSubRequests} team{t.openSubRequests === 1 ? ' is' : 's are'} looking for subs this week</span><span class="faint">›</span></a>
+		<a class="card pad row" href="/discover#subs"><Icon name="hand" size={20} /> <span class="grow">{tr("{0} team{1} looking for subs this week", [t.openSubRequests, t.openSubRequests === 1 ? ' is' : 's are'])}</span><span class="faint">›</span></a>
 	{/if}
 </div>
 {/if}

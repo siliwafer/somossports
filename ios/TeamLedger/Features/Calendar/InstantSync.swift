@@ -47,7 +47,7 @@ final class InstantSync {
         do {
             let granted = try await store.requestFullAccessToEvents()
             guard granted else {
-                lastError = "Calendar access was not allowed. Turn it on in Settings › Privacy › Calendars."
+                lastError = tr("Calendar access was not allowed. Turn it on in Settings › Privacy › Calendars.")
                 return
             }
             isEnabled = true
@@ -105,10 +105,10 @@ final class InstantSync {
                 ek.url = e.mapsUrl.flatMap(URL.init(string:))
                 var notes: [String] = []
                 if e.isCancelled { notes.append("CANCELLED\(e.cancelReason.map { ": \($0)" } ?? "")") }
-                if let arrive = e.arriveAt { notes.append("Arrive \(arrive.formatted(date: .omitted, time: .shortened)) · Starts \(e.startsAt.formatted(date: .omitted, time: .shortened))") }
+                if let arrive = e.arriveAt { notes.append(tr("Arrive {0} · Starts {1}", arrive.formatted(date: .omitted, time: .shortened), e.startsAt.formatted(date: .omitted, time: .shortened))) }
                 if let n = e.notes { notes.append(n) }
-                if !e.drivers.isEmpty { notes.append("Driving: \(e.drivers.joined(separator: ", "))") }
-                notes.append("Team: \(e.teamName)")
+                if !e.drivers.isEmpty { notes.append(tr("Driving: {0}", e.drivers.joined(separator: ", "))) }
+                notes.append(tr("Team: {0}", e.teamName))
                 ek.notes = notes.joined(separator: "\n")
                 ek.alarms = e.isCancelled ? nil : [EKAlarm(absoluteDate: (e.arriveAt ?? e.startsAt).addingTimeInterval(-3600))]
                 try store.save(ek, span: .thisEvent, commit: false)

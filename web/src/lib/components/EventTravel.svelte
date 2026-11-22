@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { api, errorText } from '#lib/client/api.ts';
 	import Icon from './Icon.svelte';
 	import TripCard from './TripCard.svelte';
@@ -42,11 +43,21 @@
 		}
 	}
 	async function removeScout(x: Scout) {
-		if (!confirm(`Remove ${x.name}?`)) return;
+		if (!confirm(tr("Remove {0}?", [x.name]))) return;
 		await api.del(`/scouts/${x.id}`);
 		scouts = scouts.filter((y) => y.id !== x.id);
 	}
 	const mine = $derived(ev.players.map((p) => p.id));
+	let mail = $state({ open: false, to: '', note: '', fields: ['position'] as string[], sent: 0 });
+	const MAIL_FIELDS = [['position', 'Position'], ['photo', 'Photo'], ['birthdate', 'Birthday'], ['school', 'School'], ['grad', 'Graduation']] as const;
+	async function sendRoster(e: SubmitEvent) {
+		e.preventDefault();
+		error = '';
+		try {
+			const r = await api.post<{ sent: number }>(`/events/${ev.id}/roster-email`, { to: mail.to, note: mail.note || undefined, fields: mail.fields });
+			mail = { ...mail, open: false, to: '', sent: r.sent };
+		} catch (err) { error = errorText(err); }
+	}
 	const showScouts = $derived(scouts.length > 0 || canEditScouts);
 </script>
 
@@ -59,16 +70,36 @@
 	<section class="card pad"><TripCard {trip} {mine} onedit={startTrip} /></section>
 {:else if ev.canManage && ev.status === 'scheduled' && (ev.travel || ev.homeAway === 'away' || ev.type === 'tournament' || ev.type === 'expo')}
 	<section class="card pad row between wrap">
-		<span class="small muted">{ev.travel ? 'This one’s a long way from home.' : 'Traveling for this one?'} Post the hotel, rooms, flights and chaperones.</span>
-		<button class="small" onclick={startTrip}><Icon name="plus" size={14} /> Plan a trip</button>
+		<span class="small muted">{tr("{0} Post the hotel, rooms, flights and chaperones.", [ev.travel ? 'This one’s a long way from home.' : 'Traveling for this one?'])}</span>
+		<button class="small" onclick={startTrip}><Icon name="plus" size={14} /> {tr("Plan a trip")}</button>
+	</section>
+{/if}
+
+{#if ev.canManage && ev.status === 'scheduled' && ev.type !== 'practice'}
+	<section class="card pad stack">
+		<div class="row between wrap">
+			<h2>{tr("Roster sheet")}</h2>
+			{#if !mail.open}<button class="small" onclick={() => (mail.open = true)}>{tr("Email the roster")}</button>{/if}
+		</div>
+		{#if mail.sent && !mail.open}<p class="small badge ok" style="padding:6px 10px; width:fit-content">{tr("Sent to {0} address{1}", [mail.sent, mail.sent === 1 ? '' : 'es'])}</p>{/if}
+		{#if mail.open}
+			<form class="stack sub" onsubmit={sendRoster}>
+				<label class="field">{tr("To")} <input bind:value={mail.to} required placeholder={tr("scorer@tournament.org, coach@eagles.org")} /></label>
+				<div class="row wrap">{#each MAIL_FIELDS as [k, label] (k)}<button type="button" class="chip" class:sel={mail.fields.includes(k)} onclick={() => (mail.fields = mail.fields.includes(k) ? mail.fields.filter((x) => x !== k) : [...mail.fields, k])}>{tr(label)}</button>{/each}</div>
+				<label class="field">{tr("Note")} <input bind:value={mail.note} placeholder={tr("See you at field 4")} /></label>
+				<p class="tiny faint">{tr("The PDF has jersey numbers and names, plus what you pick. Replies come to you.")}</p>
+				{#if error}<div class="error-box">{error}</div>{/if}
+				<div class="row"><button class="primary small">{tr("Send")}</button><button type="button" class="ghost small" onclick={() => (mail.open = false)}>{tr("Cancel")}</button></div>
+			</form>
+		{/if}
 	</section>
 {/if}
 
 {#if showScouts}
 	<section class="card pad stack">
 		<div class="row between wrap">
-			<h2>Scouts coming <span class="faint small">{scouts.length || ''}</span></h2>
-			{#if canEditScouts && !adding}<button class="small" onclick={() => (adding = true)}><Icon name="plus" size={14} /> Add a scout</button>{/if}
+			<h2>{tr("Scouts coming")} <span class="faint small">{scouts.length || ''}</span></h2>
+			{#if canEditScouts && !adding}<button class="small" onclick={() => (adding = true)}><Icon name="plus" size={14} /> {tr("Add a scout")}</button>{/if}
 		</div>
 		{#each scouts as x (x.id)}
 			<div class="row scout">
@@ -78,22 +109,22 @@
 					<div class="small">{x.organization ?? ''}{#if x.email}{x.organization ? ' · ' : ''}<a href="mailto:{x.email}">{x.email}</a>{/if}</div>
 					{#if x.notes}<div class="tiny faint">{x.notes}</div>{/if}
 				</div>
-				{#if canEditScouts}<button class="small ghost danger" onclick={() => removeScout(x)}>Remove</button>{/if}
+				{#if canEditScouts}<button class="small ghost danger" onclick={() => removeScout(x)}>{tr("Remove")}</button>{/if}
 			</div>
 		{:else}
-			<p class="small muted">Know which colleges or clubs are sending someone? Add them so players know who’s watching.</p>
+			<p class="small muted">{tr("Know which colleges or clubs are sending someone? Add them so players know who’s watching.")}</p>
 		{/each}
 		{#if adding}
 			<form class="stack sub" onsubmit={addScout}>
 				<div class="grid">
-					<label class="field">Name <input bind:value={s.name} required /></label>
-					<label class="field">School or club <input bind:value={s.organization} placeholder="Stanford Women’s Soccer" /></label>
-					<label class="field">Title <input bind:value={s.title} placeholder="Assistant coach" /></label>
-					<label class="field">Email <input type="email" bind:value={s.email} /></label>
+					<label class="field">{tr("Name")} <input bind:value={s.name} required /></label>
+					<label class="field">{tr("School or club")} <input bind:value={s.organization} placeholder={tr("Stanford Women’s Soccer")} /></label>
+					<label class="field">{tr("Title")} <input bind:value={s.title} placeholder={tr("Assistant coach")} /></label>
+					<label class="field">{tr("Email")} <input type="email" bind:value={s.email} /></label>
 				</div>
-				<label class="field">Notes <input bind:value={s.notes} placeholder="Looking at 2029 grads, center backs" /></label>
+				<label class="field">{tr("Notes")} <input bind:value={s.notes} placeholder={tr("Looking at 2029 grads, center backs")} /></label>
 				{#if error}<div class="error-box">{error}</div>{/if}
-				<div class="row"><button class="primary small">Add</button><button type="button" class="ghost small" onclick={() => (adding = false)}>Cancel</button></div>
+				<div class="row"><button class="primary small">{tr("Add")}</button><button type="button" class="ghost small" onclick={() => (adding = false)}>{tr("Cancel")}</button></div>
 			</form>
 		{/if}
 	</section>

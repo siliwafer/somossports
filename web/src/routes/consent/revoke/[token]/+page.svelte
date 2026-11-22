@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { page } from '$app/state';
 	import { api, errorText } from '#lib/client/api.ts';
 	import AuthFrame from '#lib/components/AuthFrame.svelte';
@@ -20,17 +21,17 @@
 	}
 </script>
 
-<svelte:head><title>Revoke consent · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Revoke consent · TeamLedger")}</title></svelte:head>
 
-<AuthFrame title={done ? 'Consent revoked' : 'Revoke parental consent'}>
+<AuthFrame title={done ? tr("Consent revoked") : tr("Revoke parental consent")}>
 	<div class="stack">
 		{#if error}<div class="error-box">{error}</div>{/if}
 		{#if done}
-			<p>{done}'s login is deleted and we've stopped collecting information from them. Their profile stays on your Family page, managed by you.</p>
-			<a href="/family">Go to Family</a>
+			<p>{tr("{0}'s login is deleted and we've stopped collecting information from them. Their profile stays on your Family page, managed by you.", [done])}</p>
+			<a href="/family">{tr("Go to Family")}</a>
 		{:else}
-			<p>This deletes your child's TeamLedger login straight away. Their profile, teams and schedule stay, managed by you.</p>
-			<button class="danger" disabled={busy} onclick={revoke}>{busy ? 'Revoking…' : 'Revoke consent and delete the login'}</button>
+			<p>{tr("This deletes your child's TeamLedger login straight away. Their profile, teams and schedule stay, managed by you.")}</p>
+			<button class="danger" disabled={busy} onclick={revoke}>{busy ? tr("Revoking…") : tr("Revoke consent and delete the login")}</button>
 		{/if}
 	</div>
 </AuthFrame>

@@ -628,7 +628,7 @@ nonisolated struct LeagueMatch: Codable, Sendable, Hashable, Identifiable {
     let winnerTeamId: String?
     let refs: [MatchRef]
     var bothKnown: Bool { home.teamId != nil && away.teamId != nil }
-    func label(_ side: MatchSide) -> String { side.name ?? (status == "final" && side.teamId == nil ? "Bye" : "TBD") }
+    func label(_ side: MatchSide) -> String { side.name ?? (status == "final" && side.teamId == nil ? tr("Bye") : "TBD") }
 }
 
 nonisolated struct Division: Codable, Sendable, Hashable, Identifiable {

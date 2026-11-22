@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { invalidateAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { money, toCents } from '#lib/money.ts';
@@ -49,26 +50,26 @@
 
 <div class="row wrap rules">
 	<span class="small muted">
-		{d.feeCents ? `${money(d.feeCents)} a team` : 'No fee'}
-		· {d.bornAfter || d.bornBefore ? `Born ${d.bornAfter ? `on or after ${d.bornAfter}` : ''}${d.bornAfter && d.bornBefore ? ' and ' : ''}${d.bornBefore ? `on or before ${d.bornBefore}` : ''}` : 'Any age'}
+		{d.feeCents ? `${money(d.feeCents)} a team` : tr("No fee")}
+		· {d.bornAfter || d.bornBefore ? `Born ${d.bornAfter ? `on or after ${d.bornAfter}` : ''}${d.bornAfter && d.bornBefore ? ' and ' : ''}${d.bornBefore ? `on or before ${d.bornBefore}` : ''}` : tr("Any age")}
 	</span>
-	{#if manage}<button class="small ghost" onclick={() => (editing = !editing)}>Fee and ages</button>{/if}
-	{#if d.teams.some((t) => t.ineligible)}<span class="badge accent">{d.teams.filter((t) => t.ineligible).length} team{d.teams.filter((t) => t.ineligible).length === 1 ? ' has' : 's have'} players outside the age range</span>{/if}
+	{#if manage}<button class="small ghost" onclick={() => (editing = !editing)}>{tr("Fee and ages")}</button>{/if}
+	{#if d.teams.some((t) => t.ineligible)}<span class="badge accent">{tr("{0} team{1} players outside the age range", [d.teams.filter((t) => t.ineligible).length, d.teams.filter((t) => t.ineligible).length === 1 ? ' has' : 's have'])}</span>{/if}
 </div>
 {#if editing}
 	<form class="row wrap rules" onsubmit={(e) => (e.preventDefault(), saveRules())}>
-		{#if admin}<label class="field">Fee per team ($) <input bind:value={fee} inputmode="decimal" placeholder="Free" style="max-width:120px" /></label>{/if}
-		<label class="field">Born on or after <input type="date" bind:value={after} /></label>
-		<label class="field">Born on or before <input type="date" bind:value={before} /></label>
-		<button class="small primary" style="align-self:flex-end">Save</button>
+		{#if admin}<label class="field">{tr("Fee per team ($)")} <input bind:value={fee} inputmode="decimal" placeholder={tr("Free")} style="max-width:120px" /></label>{/if}
+		<label class="field">{tr("Born on or after")} <input type="date" bind:value={after} /></label>
+		<label class="field">{tr("Born on or before")} <input type="date" bind:value={before} /></label>
+		<button class="small primary" style="align-self:flex-end">{tr("Save")}</button>
 	</form>
-	<p class="small muted">Teams owe the fee when you accept them; coaches pay from the app. Teams with players outside the birthdate window can’t enter.</p>
+	<p class="small muted">{tr("Teams owe the fee when you accept them; coaches pay from the app. Teams with players outside the birthdate window can’t enter.")}</p>
 {/if}
 
 {#if d.teams.some((t) => t.fee)}
 	<div class="row wrap">
 		{#each d.teams.filter((t) => t.fee) as t (t.teamId)}
-			<span class="badge {t.fee === 'paid' ? 'brand' : t.fee === 'due' ? 'accent' : ''}">{t.name.split(' ').slice(0, 3).join(' ')}: {t.fee === 'paid' ? 'paid' : t.fee === 'due' ? 'fee due' : 'waived'}</span>
+			<span class="badge {t.fee === 'paid' ? 'brand' : t.fee === 'due' ? 'accent' : ''}">{t.name.split(' ').slice(0, 3).join(' ')}: {t.fee === 'paid' ? 'paid' : t.fee === 'due' ? tr("fee due") : 'waived'}</span>
 		{/each}
 	</div>
 {/if}
@@ -76,7 +77,7 @@
 {#if d.standings.length && d.standings.some((s) => s.played)}
 	<div class="tablewrap">
 		<table>
-			<thead><tr><th>Team</th><th>GP</th><th>W</th><th>L</th><th>T</th><th>+/-</th><th>Pts</th></tr></thead>
+			<thead><tr><th>{tr("Team")}</th><th>{tr("GP")}</th><th>W</th><th>L</th><th>T</th><th>+/-</th><th>{tr("Pts")}</th></tr></thead>
 			<tbody>
 				{#each d.standings as s, i (s.teamId)}
 					<tr><td>{i + 1}. {s.teamName}</td><td>{s.played}</td><td>{s.w}</td><td>{s.l}</td><td>{s.t}</td><td>{s.diff > 0 ? '+' : ''}{s.diff}</td><td class="bold">{s.pts}</td></tr>
@@ -88,17 +89,17 @@
 
 {#if manage && d.freeAgents}
 	{#if !agents}
-		<button class="small" onclick={loadAgents}>{d.freeAgents} player{d.freeAgents === 1 ? '' : 's'} looking for a team</button>
+		<button class="small" onclick={loadAgents}>{tr("{0} player{1} looking for a team", [d.freeAgents, d.freeAgents === 1 ? '' : 's'])}</button>
 	{:else}
 		<div class="stack agents">
 			{#each agents as f (f.id)}
 				<div class="row wrap">
-					<span class="grow"><span class="bold">{f.playerName}</span> <span class="small muted">· {f.age} · {f.positions ?? 'Any position'}{f.note ? ` · “${f.note}”` : ''}</span></span>
-					{#if f.status === 'placed'}<span class="badge brand">On {f.teamName}</span>
+					<span class="grow"><span class="bold">{f.playerName}</span> <span class="small muted">· {f.age} · {f.positions ?? tr("Any position")}{f.note ? ` · “${f.note}”` : ''}</span></span>
+					{#if f.status === 'placed'}<span class="badge brand">{tr("On {0}", [f.teamName])}</span>
 					{:else if accepted.length}
-						<select bind:value={placeOn[f.id]} style="width:auto" aria-label="Team for {f.playerName}"><option value="">Choose a team</option>{#each accepted as t (t.teamId)}<option value={t.teamId}>{t.name}</option>{/each}</select>
-						<button class="small primary" disabled={!placeOn[f.id]} onclick={() => place(f)}>Place</button>
-					{:else}<span class="small muted">Accept a team first</span>{/if}
+						<select bind:value={placeOn[f.id]} style="width:auto" aria-label={tr("Team for {0}", [f.playerName])}><option value="">{tr("Choose a team")}</option>{#each accepted as t (t.teamId)}<option value={t.teamId}>{t.name}</option>{/each}</select>
+						<button class="small primary" disabled={!placeOn[f.id]} onclick={() => place(f)}>{tr("Place")}</button>
+					{:else}<span class="small muted">{tr("Accept a team first")}</span>{/if}
 				</div>
 			{/each}
 		</div>

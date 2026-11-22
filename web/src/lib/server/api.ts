@@ -2,6 +2,7 @@ import { json, type RequestEvent, type RequestHandler } from '@sveltejs/kit';
 import { ApiError, unauthorized } from './errors.ts';
 import { limit, LIMITS } from './ratelimit.ts';
 import type { SessionUser } from './auth.ts';
+import { t } from './locale.ts';
 
 type Ctx = RequestEvent & { user: SessionUser; body: Record<string, any> };
 
@@ -37,14 +38,14 @@ export function api(fn: (ctx: Ctx) => unknown, opts: { public?: boolean; maxBody
 		} catch (err) {
 			if (err instanceof ApiError) {
 				const headers: Record<string, string> = err.retryAfter ? { 'retry-after': String(err.retryAfter) } : {};
-				return json({ error: { code: err.code, message: err.message } }, { status: err.status, headers });
+				return json({ error: { code: err.code, message: t(err.message) } }, { status: err.status, headers });
 			}
 			// Unique constraint raced by a concurrent request (e.g. two sign-ups with one email).
 			if ((err as { code?: string })?.code === '23505') {
-				return json({ error: { code: 'conflict', message: 'That already exists' } }, { status: 409 });
+				return json({ error: { code: 'conflict', message: t('That already exists') } }, { status: 409 });
 			}
 			console.error(err);
-			return json({ error: { code: 'server_error', message: 'Something went wrong' } }, { status: 500 });
+			return json({ error: { code: 'server_error', message: t('Something went wrong') } }, { status: 500 });
 		}
 	};
 }

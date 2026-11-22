@@ -23,9 +23,9 @@ struct TeamExtrasSections: View {
                         }
                     }
                 }
-                if charges.isEmpty { Text(staff ? "Ask families for dues, or split a cost like a tournament fee." : "Nothing owed to this team.").font(.barlow(.callout)).foregroundStyle(.secondary) }
-                if staff { Button("Ask for money", systemImage: "plus") { asking = true } }
-            } header: { SectionHeading("Dues and costs") }
+                if charges.isEmpty { Text(staff ? tr("Ask families for dues, or split a cost like a tournament fee.") : tr("Nothing owed to this team.")).font(.barlow(.callout)).foregroundStyle(.secondary) }
+                if staff { Button(tr("Ask for money"), systemImage: "plus") { asking = true } }
+            } header: { SectionHeading(tr("Dues and costs")) }
             .listRowBackground(Theme.card)
 
             Section {
@@ -41,14 +41,14 @@ struct TeamExtrasSections: View {
                         }
                     }
                 }
-                if forms.isEmpty { Text(staff ? "Add a waiver or medical form; families sign it from Today." : "No forms for this team.").font(.barlow(.callout)).foregroundStyle(.secondary) }
+                if forms.isEmpty { Text(staff ? tr("Add a waiver or medical form; families sign it from Today.") : tr("No forms for this team.")).font(.barlow(.callout)).foregroundStyle(.secondary) }
                 if staff {
-                    Menu("Add a form", systemImage: "plus") {
-                        Button("Waiver") { addForm("waiver") }
-                        Button("Medical form") { addForm("medical") }
+                    Menu(tr("Add a form"), systemImage: "plus") {
+                        Button(tr("Waiver")) { addForm("waiver") }
+                        Button(tr("Medical form")) { addForm("medical") }
                     }
                 }
-            } header: { SectionHeading("Forms") }
+            } header: { SectionHeading(tr("Forms")) }
             .listRowBackground(Theme.card)
 
             if let stats, stats.record.w + stats.record.l + stats.record.t > 0 || stats.players.contains(where: { !$0.totals.isEmpty }) {
@@ -59,12 +59,12 @@ struct TeamExtrasSections: View {
                             HStack {
                                 Text("\(p.jersey.map { "#\($0) " } ?? "")\(p.name)").font(.barlow(.body, .semibold))
                                 Spacer()
-                                Text("\(p.points) pts · \(p.games) GP").font(.barlow(.caption, .bold))
+                                Text(tr("{0} pts · {1} GP", p.points, p.games)).font(.barlow(.caption, .bold))
                             }
                             Text(cols.compactMap { k in p.totals[k.id].map { "\(k.label) \($0)" } }.joined(separator: " · ")).font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
                     }
-                } header: { SectionHeading("Season \(stats.record.w)–\(stats.record.l)\(stats.record.t > 0 ? "–\(stats.record.t)" : "")") }
+                } header: { SectionHeading(tr("Season {0}–{1}{2}", stats.record.w, stats.record.l, stats.record.t > 0 ? "–\(stats.record.t)" : "")) }
                 .listRowBackground(Theme.card)
             }
             if let error { ErrorBanner(message: error).listRowBackground(Color.clear) }
@@ -108,29 +108,29 @@ private struct AskForMoneyView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Kind", selection: $kind) {
-                    Text("Dues").tag("dues")
-                    Text("Split a cost").tag("expense")
+                Picker(tr("Kind"), selection: $kind) {
+                    Text(tr("Dues")).tag("dues")
+                    Text(tr("Split a cost")).tag("expense")
                 }
                 .pickerStyle(.segmented)
-                TextField(kind == "dues" ? "What for (Spring dues)" : "What for (Tournament hotel)", text: $title)
-                TextField(kind == "dues" ? "Per player ($)" : "Total to split ($)", text: $amount).keyboardType(.decimalPad)
-                Toggle("Due date", isOn: $hasDue)
-                if hasDue { DatePicker("Due", selection: $due, displayedComponents: .date) }
-                TextField("Note (what it covers)", text: $note)
+                TextField(kind == "dues" ? tr("What for (Spring dues)") : tr("What for (Tournament hotel)"), text: $title)
+                TextField(kind == "dues" ? tr("Per player ($)") : tr("Total to split ($)"), text: $amount).keyboardType(.decimalPad)
+                Toggle(tr("Due date"), isOn: $hasDue)
+                if hasDue { DatePicker(tr("Due"), selection: $due, displayedComponents: .date) }
+                TextField(tr("Note (what it covers)"), text: $note)
                 ErrorBanner(message: error)
             }
-            .navigationTitle("Ask for money")
+            .navigationTitle(tr("Ask for money"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Send") { send() }.disabled(title.isEmpty || amount.isEmpty) }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Send")) { send() }.disabled(title.isEmpty || amount.isEmpty) }
             }
         }
     }
 
     private func send() {
-        guard let d = Double(amount.replacingOccurrences(of: "$", with: "")), d > 0 else { error = "Enter an amount, like 85 or 12.50"; return }
+        guard let d = Double(amount.replacingOccurrences(of: "$", with: "")), d > 0 else { error = tr("Enter an amount, like 85 or 12.50"); return }
         Task {
             do {
                 var body: JSONBody = ["kind": .string(kind), "title": .string(title), "amountCents": .int(Int((d * 100).rounded())), "note": .opt(note)]
@@ -154,26 +154,26 @@ struct ChargeView: View {
         List {
             Section {
                 if let n = charge.note { Text(n).font(.barlow(.callout)) }
-                if charge.canManage { LabeledContent("Collected", value: "\(money(charge.totals.paidCents)) · \(charge.totals.paidLines)/\(charge.totals.lines) paid") }
+                if charge.canManage { LabeledContent(tr("Collected"), value: "\(money(charge.totals.paidCents)) · \(charge.totals.paidLines)/\(charge.totals.lines) paid") }
             }
             .listRowBackground(Theme.card)
             Section {
                 ForEach(charge.lines) { l in
                     LineRow(line: l) {
-                        Text(l.status == "paid" ? "Paid" : l.status == "due" ? "Due" : "Waived").font(.barlow(.caption, .bold)).foregroundStyle(l.status == "due" ? Theme.cone : Theme.going)
+                        Text(l.status == "paid" ? tr("Paid") : l.status == "due" ? tr("Due") : tr("Waived")).font(.barlow(.caption, .bold)).foregroundStyle(l.status == "due" ? Theme.cone : Theme.going)
                     }
                     .swipeActions {
                         if charge.canManage {
                             if l.status == "due" {
-                                Button("Paid") { mark(l, "paid") }.tint(Theme.going)
-                                Button("Waive") { mark(l, "waived") }
+                                Button(tr("Paid")) { mark(l, "paid") }.tint(Theme.going)
+                                Button(tr("Waive")) { mark(l, "waived") }
                             } else if l.method != "card" {
-                                Button("Undo") { mark(l, "due") }
+                                Button(tr("Undo")) { mark(l, "due") }
                             }
                         }
                     }
                 }
-            } footer: { if charge.canManage { Text("Swipe a family to mark cash or a check, or to waive it.").font(.barlow(.footnote)) } }
+            } footer: { if charge.canManage { Text(tr("Swipe a family to mark cash or a check, or to waive it.")).font(.barlow(.footnote)) } }
             .listRowBackground(Theme.card)
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr, dateLocale } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -49,7 +50,7 @@
 		t ? [...new Set(t.games.map((g) => g.locationName ?? 'No field set'))].map((f) => ({ field: f, games: t!.games.filter((g) => (g.locationName ?? 'No field set') === f) })) : []
 	);
 	const label = (g: OrgGame) => `${g.home?.name ?? 'TBD'} vs. ${g.away?.name ?? 'TBD'}`;
-	const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '');
+	const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' }) : '');
 
 	onMount(() => {
 		load();
@@ -64,24 +65,24 @@
 		<div class="page-head">
 			<div>
 				<span class="kicker">{t.org.name}</span>
-				<h1>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
+				<h1>{new Date().toLocaleDateString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
 			</div>
 			<div class="row wrap">
-				<a class="btn small" href="/orgs/{t.org.id}"><Icon name="trophy" size={16} /> Leagues</a>
-				{#if t.channelId}<a class="btn small" href="/chat/{t.channelId}"><Icon name="chat" size={16} /> Coaches channel</a>{/if}
-				{#if t.org.public && t.org.slug}<a class="btn small ghost" href="/l/{t.org.slug}" target="_blank">Public page ↗</a>{/if}
+				<a class="btn small" href="/orgs/{t.org.id}"><Icon name="trophy" size={16} /> {tr("Leagues")}</a>
+				{#if t.channelId}<a class="btn small" href="/chat/{t.channelId}"><Icon name="chat" size={16} /> {tr("Coaches channel")}</a>{/if}
+				{#if t.org.public && t.org.slug}<a class="btn small ghost" href="/l/{t.org.slug}" target="_blank">{tr("Public page ↗")}</a>{/if}
 			</div>
 		</div>
 
 		<div class="tiles">
-			<div class="card pad tile"><span class="n">{t.games.length}</span><span class="small muted">games today</span></div>
-			<div class="card pad tile" class:warn={t.scoresToEnter.length}><span class="n">{t.scoresToEnter.length}</span><span class="small muted">scores to enter</span></div>
-			<div class="card pad tile" class:warn={t.needRefs.length}><span class="n">{t.needRefs.length}</span><span class="small muted">games without a ref (2 weeks)</span></div>
-			<div class="card pad tile" class:warn={t.unpaid.count}><span class="n">{money(t.unpaid.cents)}</span><span class="small muted">{t.unpaid.count} league fees unpaid</span></div>
+			<div class="card pad tile"><span class="n">{t.games.length}</span><span class="small muted">{tr("games today")}</span></div>
+			<div class="card pad tile" class:warn={t.scoresToEnter.length}><span class="n">{t.scoresToEnter.length}</span><span class="small muted">{tr("scores to enter")}</span></div>
+			<div class="card pad tile" class:warn={t.needRefs.length}><span class="n">{t.needRefs.length}</span><span class="small muted">{tr("games without a ref (2 weeks)")}</span></div>
+			<div class="card pad tile" class:warn={t.unpaid.count}><span class="n">{money(t.unpaid.cents)}</span><span class="small muted">{tr("{0} league fees unpaid", [t.unpaid.count])}</span></div>
 		</div>
 
 		<section class="stack">
-			<h2>Today on every field</h2>
+			<h2>{tr("Today on every field")}</h2>
 			{#each byField as f (f.field)}
 				<div class="card">
 					<div class="field"><Icon name="pin" size={16} /> {f.field}</div>
@@ -89,28 +90,28 @@
 						<div class="game row wrap">
 							<span class="when">{g.startsAt ? time(g.startsAt) : 'TBD'}</span>
 							<span class="grow"><span class="bold">{label(g)}</span><br /><span class="small muted">{sport(g.sport).emoji} {g.leagueName} · {g.divisionName}</span></span>
-							{#if g.live}<span class="badge accent">Live {g.live.home}–{g.live.away}{g.live.period ? ` · ${g.live.period}` : ''}</span>{/if}
-							{#if g.status === 'final'}<span class="badge">Final {g.homeScore}–{g.awayScore}</span>{/if}
-							<span class="small" class:missing={!g.refs.length}>{g.refs.length ? g.refs.map((r) => r.name).join(', ') : 'No ref'}</span>
+							{#if g.live}<span class="badge accent">{tr("Live {0}–{1}{2}", [g.live.home, g.live.away, g.live.period ? ` · ${g.live.period}` : ''])}</span>{/if}
+							{#if g.status === 'final'}<span class="badge">{tr("Final {0}–{1}", [g.homeScore, g.awayScore])}</span>{/if}
+							<span class="small" class:missing={!g.refs.length}>{g.refs.length ? g.refs.map((r) => r.name).join(', ') : tr("No ref")}</span>
 						</div>
 					{/each}
 				</div>
 			{:else}
-				<div class="card empty">No league games today.</div>
+				<div class="card empty">{tr("No league games today.")}</div>
 			{/each}
 		</section>
 
 		{#if t.scoresToEnter.length}
 			<section class="stack">
-				<h2>Scores to enter</h2>
+				<h2>{tr("Scores to enter")}</h2>
 				<div class="card">
 					{#each t.scoresToEnter as g (g.matchId)}
 						<div class="game row wrap">
 							<span class="when">{day(g.startsAt)}</span>
 							<span class="grow bold">{label(g)}<br /><span class="small muted">{g.divisionName}</span></span>
-							<input class="sc" inputmode="numeric" aria-label="{g.home?.name} score" placeholder={g.home?.name?.split(' ')[0]} oninput={(e) => (scores[g.matchId] = { ...(scores[g.matchId] ?? { home: '', away: '' }), home: e.currentTarget.value })} />
-							<input class="sc" inputmode="numeric" aria-label="{g.away?.name} score" placeholder={g.away?.name?.split(' ')[0]} oninput={(e) => (scores[g.matchId] = { ...(scores[g.matchId] ?? { home: '', away: '' }), away: e.currentTarget.value })} />
-							<button class="small primary" onclick={() => enter(g)}>Save</button>
+							<input class="sc" inputmode="numeric" aria-label={tr("{0} score", [g.home?.name])} placeholder={g.home?.name?.split(' ')[0]} oninput={(e) => (scores[g.matchId] = { ...(scores[g.matchId] ?? { home: '', away: '' }), home: e.currentTarget.value })} />
+							<input class="sc" inputmode="numeric" aria-label={tr("{0} score", [g.away?.name])} placeholder={g.away?.name?.split(' ')[0]} oninput={(e) => (scores[g.matchId] = { ...(scores[g.matchId] ?? { home: '', away: '' }), away: e.currentTarget.value })} />
+							<button class="small primary" onclick={() => enter(g)}>{tr("Save")}</button>
 						</div>
 					{/each}
 				</div>
@@ -119,7 +120,7 @@
 
 		{#if t.needRefs.length}
 			<section class="stack">
-				<h2>Games without a ref</h2>
+				<h2>{tr("Games without a ref")}</h2>
 				<div class="card">
 					{#each t.needRefs as g (g.matchId)}
 						<a class="game row" href="/orgs/{t.org.id}#{g.divisionId}">
@@ -134,13 +135,13 @@
 
 		{#if t.registrations.length}
 			<section class="stack">
-				<h2>Teams waiting to join</h2>
+				<h2>{tr("Teams waiting to join")}</h2>
 				<div class="card">
 					{#each t.registrations as r (r.divisionId + r.teamId)}
 						<div class="game row wrap">
 							<span class="grow"><span class="bold">{r.teamName}</span><br /><span class="small muted">{r.leagueName} · {r.divisionName}</span></span>
-							<button class="small primary" onclick={() => decide(r.divisionId, r.teamId, 'accept')}>Accept</button>
-							<button class="small" onclick={() => decide(r.divisionId, r.teamId, 'decline')}>Decline</button>
+							<button class="small primary" onclick={() => decide(r.divisionId, r.teamId, 'accept')}>{tr("Accept")}</button>
+							<button class="small" onclick={() => decide(r.divisionId, r.teamId, 'decline')}>{tr("Decline")}</button>
 						</div>
 					{/each}
 				</div>
@@ -149,12 +150,12 @@
 
 		{#if t.freeAgents.length}
 			<section class="stack">
-				<h2>Players looking for a team</h2>
+				<h2>{tr("Players looking for a team")}</h2>
 				<div class="card">
 					{#each t.freeAgents as f (f.id)}
 						<a class="game row" href="/orgs/{t.org.id}#{f.divisionId}">
-							<span class="grow"><span class="bold">{f.playerName}</span> <span class="small muted">· {f.age} · {f.positions ?? 'Any position'}</span><br /><span class="small muted">{f.leagueName} · {f.divisionName}</span></span>
-							<span class="small">Place on a team ›</span>
+							<span class="grow"><span class="bold">{f.playerName}</span> <span class="small muted">· {f.age} · {f.positions ?? tr("Any position")}</span><br /><span class="small muted">{f.leagueName} · {f.divisionName}</span></span>
+							<span class="small">{tr("Place on a team ›")}</span>
 						</a>
 					{/each}
 				</div>
@@ -162,7 +163,7 @@
 		{/if}
 	</div>
 {:else if !error}
-	<p class="muted">Loading…</p>
+	<p class="muted">{tr("Loading…")}</p>
 {/if}
 
 <style>

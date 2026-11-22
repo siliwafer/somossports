@@ -1,4 +1,5 @@
 import { all, run, now, id, inList } from './db.ts';
+import { localeOf, textIn, type Msg } from './locale.ts';
 
 export type NotificationKind =
 	| 'event_created'
@@ -42,8 +43,9 @@ export async function teamAudience(teamId: string): Promise<string[]> {
 
 interface Notice {
 	kind: NotificationKind;
-	title: string;
-	body: string;
+	/** A Msg (from tl()) is written in each recipient's language. */
+	title: string | Msg;
+	body: string | Msg;
 	eventId?: string;
 	channelId?: string;
 }
@@ -63,6 +65,9 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 	const recipients = notice.kind === 'event_cancelled' || notice.kind === 'weather' ? unique : wanting;
 	const ts = now();
 	for (const userId of recipients) {
+		const locale = typeof notice.title === 'string' && typeof notice.body === 'string' ? 'en' : await localeOf(userId);
+		const title = textIn(notice.title, locale);
+		const body = textIn(notice.body, locale);
 		// Chat messages are not stored in the notification feed (the chat list shows unread counts).
 		if (notice.kind !== 'chat') {
 			await run(
@@ -71,8 +76,8 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 				id('ntf'),
 				userId,
 				notice.kind,
-				notice.title,
-				notice.body,
+				title,
+				body,
 				notice.eventId ?? null,
 				notice.channelId ?? null,
 				ts
@@ -88,8 +93,8 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 				device.platform,
 				device.environment,
 				JSON.stringify({
-					title: notice.title,
-					body: notice.body,
+					title,
+					body,
 					kind: notice.kind,
 					eventId: notice.eventId,
 					channelId: notice.channelId

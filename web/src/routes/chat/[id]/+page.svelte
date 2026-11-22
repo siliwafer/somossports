@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { tick, untrack } from 'svelte';
 	import { invalidate } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -68,7 +69,7 @@
 	let menu = $state<string | null>(null);
 	async function remove(m: Message) {
 		menu = null;
-		if (!confirm('Remove this message for everyone?')) return;
+		if (!confirm(tr("Remove this message for everyone?"))) return;
 		try {
 			await api.del(`/messages/${m.id}`);
 			messages = messages.map((x) => (x.id === m.id ? { ...x, body: '', deleted: true } : x));
@@ -94,7 +95,7 @@
 <div class="card convo">
 	<header class="row between">
 		<div class="grow">
-			<a href="/chat" class="back small">← All chats</a>
+			<a href="/chat" class="back small">{tr("← All chats")}</a>
 			<h2 class="ellipsis">{ch.kind === 'direct' ? ch.name : `${ch.teamName} · ${ch.name}`}</h2>
 			<p class="small muted">
 				{#if ch.kind === 'direct'}
@@ -115,17 +116,17 @@
 				<div class="msg" class:mine={m.senderId === me}>
 					{#if m.senderId !== me && (i === 0 || messages[i - 1].senderId !== m.senderId)}<span class="tiny bold who">{m.senderName}</span>{/if}
 					{#if m.deleted}
-						<div class="bubble removed">Message removed</div>
+						<div class="bubble removed">{tr("Message removed")}</div>
 					{:else}
 						<div class="bubble-row">
 							<div class="bubble">{m.body}</div>
-							<button class="more" aria-label="Message options" aria-expanded={menu === m.id} onclick={() => (menu = menu === m.id ? null : m.id)}>⋯</button>
+							<button class="more" aria-label={tr("Message options")} aria-expanded={menu === m.id} onclick={() => (menu = menu === m.id ? null : m.id)}>⋯</button>
 						</div>
 						{#if menu === m.id}
 							<div class="menu">
-								{#if m.senderId === me && !ch.minors}<button class="small ghost" onclick={() => remove(m)}>Remove</button>{/if}
-								{#if m.senderId !== me}<button class="small ghost" onclick={() => report(m)}>Report</button>{/if}
-								{#if m.senderId === me && ch.minors}<span class="tiny faint">Messages can’t be removed where players under 18 are in the conversation.</span>{/if}
+								{#if m.senderId === me && !ch.minors}<button class="small ghost" onclick={() => remove(m)}>{tr("Remove")}</button>{/if}
+								{#if m.senderId !== me}<button class="small ghost" onclick={() => report(m)}>{tr("Report")}</button>{/if}
+								{#if m.senderId === me && ch.minors}<span class="tiny faint">{tr("Messages can’t be removed where players under 18 are in the conversation.")}</span>{/if}
 							</div>
 						{/if}
 					{/if}
@@ -133,17 +134,17 @@
 				</div>
 			{/if}
 		{:else}
-			<p class="empty">No messages yet. Say hello.</p>
+			<p class="empty">{tr("No messages yet. Say hello.")}</p>
 		{/each}
 	</div>
 	{#if error}<div class="error-box" style="margin:0 12px">{error}</div>{/if}
 	{#if ch.canPost}
 		<form class="composer row" onsubmit={send}>
-			<input bind:value={draft} placeholder="Message" aria-label="Message" maxlength="4000" />
-			<button class="primary" disabled={!draft.trim()}>Send</button>
+			<input bind:value={draft} placeholder={tr("Message")} aria-label={tr("Message")} maxlength="4000" />
+			<button class="primary" disabled={!draft.trim()}>{tr("Send")}</button>
 		</form>
 	{:else}
-		<p class="small muted composer">{ch.kind === 'announcements' ? 'Only coaches and managers post here.' : 'Messaging is not available on this account.'}</p>
+		<p class="small muted composer">{ch.kind === 'announcements' ? tr("Only coaches and managers post here.") : tr("Messaging is not available on this account.")}</p>
 	{/if}
 </div>
 

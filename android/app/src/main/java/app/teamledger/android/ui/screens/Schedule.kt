@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -124,38 +126,38 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text(vm.household?.name?.removeSuffix(" family")?.let { "$it family" } ?: "Schedule") },
+            title = { Text(vm.household?.name?.removeSuffix(" family")?.let { "$it family" } ?: tr("Schedule")) },
             actions = {
                 IconButton(onClick = onNotifications) {
                     BadgedBox(badge = { if (vm.unreadNotifications > 0) Badge { Text("${vm.unreadNotifications}") } }) {
-                        Icon(Icons.Filled.Notifications, "Notifications")
+                        Icon(Icons.Filled.Notifications, tr("Notifications"))
                     }
                 }
-                if (staffTeams.isNotEmpty()) IconButton(onClick = onNew) { Icon(Icons.Filled.Add, "New event") }
+                if (staffTeams.isNotEmpty()) IconButton(onClick = onNew) { Icon(Icons.Filled.Add, tr("New event")) }
             },
         )
         if (events.isNotEmpty()) {
             val overlaps = (shown.count { it.conflicts.isNotEmpty() } + 1) / 2
-            Tally(listOf(Triple(shown.size, "Upcoming", false), Triple(needsReply, "Need a reply", needsReply > 0), Triple(overlaps, if (overlaps == 1) "Overlap" else "Overlaps", overlaps > 0)))
+            Tally(listOf(Triple(shown.size, tr("Upcoming"), false), Triple(needsReply, tr("Need a reply"), needsReply > 0), Triple(overlaps, if (overlaps == 1) tr("Overlap") else tr("Overlaps"), overlaps > 0)))
         }
         LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item { Armband("Everyone", filter == Filter.All) { filter = Filter.All } }
+            item { Armband(tr("Everyone"), filter == Filter.All) { filter = Filter.All } }
             items(vm.household?.players.orEmpty(), key = { it.id }) { p ->
                 Armband(p.firstName, filter == Filter.Player(p.id), hex(p.color)) { filter = Filter.Player(p.id) }
             }
             items(staffTeams, key = { it.id }) { t ->
                 Armband(t.name, filter == Filter.Team(t.id), hex(t.color)) { filter = Filter.Team(t.id) }
             }
-            item { Armband("My days", filter == Filter.Mine) { filter = Filter.Mine } }
+            item { Armband(tr("My days"), filter == Filter.Mine) { filter = Filter.Mine } }
         }
         val travelCount = events.count { it.travel && !it.isCancelled }
         LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf("any" to "Anywhere", "home" to "Home", "away" to "Away", "travel" to "Travel"), key = { it.first }) { (k, label) ->
+            items(listOf("any" to tr("Anywhere"), "home" to tr("Home"), "away" to tr("Away"), "travel" to tr("Travel")), key = { it.first }) { (k, label) ->
                 Armband(if (k == "travel" && travelCount > 0) "$label $travelCount" else label, place == k) { place = k }
             }
         }
         if (place == "travel" && vm.roles?.homeAddress == null && events.none { it.driveMinutes != null }) {
-            Text("Add your home address in Settings to spot games over 3 hours away.", style = MaterialTheme.typography.bodySmall,
+            Text(tr("Add your home address in Settings to spot games over 3 hours away."), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
         }
         Box(Modifier.padding(horizontal = 16.dp)) { ErrorText(error) }
@@ -164,8 +166,8 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
             LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (events.isEmpty()) item {
                     Text(
-                        if (vm.household?.players.isNullOrEmpty()) "Nothing scheduled yet. Add your kids on the Me tab, then join a team with the coach's invite code or find one near you."
-                        else "Nothing scheduled yet. On the Me tab, join a team with an invite code or find one near you.",
+                        if (vm.household?.players.isNullOrEmpty()) tr("Nothing scheduled yet. Add your kids on the Me tab, then join a team with the coach's invite code or find one near you.")
+                        else tr("Nothing scheduled yet. On the Me tab, join a team with an invite code or find one near you."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp),
                     )
                 }
@@ -219,7 +221,7 @@ private fun Armband(text: String, selected: Boolean, dot: Color? = null, onClick
 private fun DayHeader(iso: String) {
     val date = instant(iso).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     val today = java.time.LocalDate.now()
-    val rel = when (date) { today -> "Today"; today.plusDays(1) -> "Tomorrow"; else -> null }
+    val rel = when (date) { today -> tr("Today"); today.plusDays(1) -> tr("Tomorrow"); else -> null }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 14.dp, bottom = 2.dp)) {
         Text((rel ?: date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE"))).uppercase(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp,
             color = if (rel == "Today") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface)
@@ -248,7 +250,7 @@ fun EventCard(vm: AppViewModel, e: TeamEvent, onClick: () -> Unit, onChange: (Te
                 color = if (e.isCancelled) muted else MaterialTheme.colorScheme.onSurface,
                 textDecoration = if (e.isCancelled) TextDecoration.LineThrough else null)
             Text(periodOf(e.startsAt).uppercase(), style = kicker(13), color = muted)
-            e.arriveAt?.let { Text("Arrive ${timeOf(it)}", style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(top = 6.dp)) }
+            e.arriveAt?.let { Text(tr("Arrive {0}", timeOf(it)), style = MaterialTheme.typography.labelSmall, color = muted, modifier = Modifier.padding(top = 6.dp)) }
         }
         // Perforation
         androidx.compose.foundation.Canvas(Modifier.width(2.dp).fillMaxHeight()) {
@@ -259,19 +261,19 @@ fun EventCard(vm: AppViewModel, e: TeamEvent, onClick: () -> Unit, onChange: (Te
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text((if (e.type == "game") app.teamledger.android.data.Sport.of(e.sport).game else e.type).uppercase(), style = kicker(13), color = if (e.type == "game" || e.type == "tournament") MaterialTheme.colorScheme.secondary else muted)
                 if (e.homeAway == "home" || e.homeAway == "away") Text(e.homeAway.uppercase(), style = kicker(12), color = muted)
-                if (e.isCancelled) Pill("Cancelled", MaterialTheme.colorScheme.error)
+                if (e.isCancelled) Pill(tr("Cancelled"), MaterialTheme.colorScheme.error)
             }
             if (e.travel || e.conflicts.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (e.travel) Pill(if (e.tripId != null) "✈ Trip posted" else "✈ Travel", MaterialTheme.colorScheme.secondary)
-                if (e.conflicts.isNotEmpty()) Pill("Overlaps ${e.conflicts.size}", app.teamledger.android.ui.Maybe)
+                if (e.travel) Pill(if (e.tripId != null) tr("✈ Trip posted") else tr("✈ Travel"), MaterialTheme.colorScheme.secondary)
+                if (e.conflicts.isNotEmpty()) Pill(tr("Overlaps {0}", e.conflicts.size), app.teamledger.android.ui.Maybe)
             }
             Text(
                 e.displayTitle.removePrefix("CANCELLED: "), fontWeight = FontWeight.SemiBold,
                 textDecoration = if (e.isCancelled) TextDecoration.LineThrough else null,
             )
-            Text(e.locationName ?: e.address ?: "Location TBD", style = MaterialTheme.typography.bodySmall,
+            Text(e.locationName ?: e.address ?: tr("Location TBD"), style = MaterialTheme.typography.bodySmall,
                 color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (e.drivers.isNotEmpty()) Text("Driving: ${e.drivers.joinToString()}", style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (e.drivers.isNotEmpty()) Text(tr("Driving: {0}", e.drivers.joinToString()), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             e.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
             if (!e.isCancelled) e.players.forEach { p ->
                 RsvpControl(vm, e.id, p) { s -> onChange(e.copy(players = e.players.map { if (it.id == p.id) it.copy(rsvp = s) else it })) }

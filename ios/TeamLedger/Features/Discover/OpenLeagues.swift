@@ -21,15 +21,15 @@ struct OpenLeaguesSection: View {
                                 HStack {
                                     Text("\(d.name)\(d.ageGroup.map { " · \($0)" } ?? "")").font(.barlow(.subheadline))
                                     Spacer()
-                                    if done.contains(d.id) { Text("Signed up").font(.barlow(.caption, .bold)).foregroundStyle(Theme.going) }
-                                    else if !players.isEmpty { Button("Sign up") { signingUp = d }.buttonStyle(.bordered).font(.barlow(.caption, .bold)) }
+                                    if done.contains(d.id) { Text(tr("Signed up")).font(.barlow(.caption, .bold)).foregroundStyle(Theme.going) }
+                                    else if !players.isEmpty { Button(tr("Sign up")) { signingUp = d }.buttonStyle(.bordered).font(.barlow(.caption, .bold)) }
                                 }
                             }
                         }
                         .padding(.vertical, 4)
                     }
-                    if players.isEmpty { Text("Add yourself as a player (Me → Playing) to sign up for a league on your own.").font(.barlow(.caption)).foregroundStyle(.secondary) }
-                } header: { SectionHeading("Leagues taking players") }
+                    if players.isEmpty { Text(tr("Add yourself as a player (Me → Playing) to sign up for a league on your own.")).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                } header: { SectionHeading(tr("Leagues taking players")) }
                 .listRowBackground(Theme.card)
             }
         }
@@ -53,17 +53,17 @@ private struct FreeAgentForm: View {
         NavigationStack {
             Form {
                 if players.count > 1 {
-                    Picker("Who", selection: $playerId) { ForEach(players) { Text($0.firstName).tag($0.id) } }
+                    Picker(tr("Who"), selection: $playerId) { ForEach(players) { Text($0.firstName).tag($0.id) } }
                 }
-                TextField("Positions (or any)", text: $positions)
-                TextField("Anything the league should know", text: $note)
+                TextField(tr("Positions (or any)"), text: $positions)
+                TextField(tr("Anything the league should know"), text: $note)
                 ErrorBanner(message: error)
             }
             .navigationTitle(division.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Sign up") { send() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Sign up")) { send() } }
             }
             .onAppear { playerId = players.first?.id ?? "" }
         }

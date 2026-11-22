@@ -40,7 +40,7 @@ private struct PersonalToday: View {
                 if t.kids.count > 1 {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
-                            KidChip(name: "Everyone", color: nil, on: kid.isEmpty) { kid = "" }
+                            KidChip(name: tr("Everyone"), color: nil, on: kid.isEmpty) { kid = "" }
                             ForEach(t.kids) { k in KidChip(name: k.firstName, color: k.color, on: kid == k.id) { kid = kid == k.id ? "" : k.id } }
                         }
                     }
@@ -51,8 +51,8 @@ private struct PersonalToday: View {
                 if let setup = model.roles?.setup, setup.contains(where: { !$0.done }), !hideSetup {
                     Section {
                         ForEach(setup) { SetupRow(step: $0) }
-                        Button("Hide this") { hideSetup = true }.font(.barlow(.caption, .bold))
-                    } header: { SectionHeading("Getting started") }
+                        Button(tr("Hide this")) { hideSetup = true }.font(.barlow(.caption, .bold))
+                    } header: { SectionHeading(tr("Getting started")) }
                     .listRowBackground(Theme.card)
                 }
 
@@ -64,21 +64,21 @@ private struct PersonalToday: View {
                                     Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.red).symbolEffect(.pulse)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(s.title).font(.barlow(.body, .semibold))
-                                        Text("\(s.startedBy ?? "Someone") is streaming · since \(s.startedAt.formatted(date: .omitted, time: .shortened))")
+                                        Text(tr("{0} is streaming · since {1}", s.startedBy ?? tr("Someone"), s.startedAt.formatted(date: .omitted, time: .shortened)))
                                             .font(.barlow(.caption)).foregroundStyle(.secondary)
                                     }
                                 }
                             }
                             .listRowBackground(Theme.card)
                         }
-                    } header: { SectionHeading("Live now", count: t.liveNow.count) }
+                    } header: { SectionHeading(tr("Live now"), count: t.liveNow.count) }
                 }
 
                 let needs = t.needs.filter { kid.isEmpty || $0.playerId == nil || $0.playerId == kid }
                 if !needs.isEmpty {
                     Section {
                         ForEach(needs) { n in needRow(n) }
-                    } header: { SectionHeading("Needs you", count: needs.count) }
+                    } header: { SectionHeading(tr("Needs you"), count: needs.count) }
                     .listRowBackground(Theme.card)
                 }
 
@@ -89,12 +89,12 @@ private struct PersonalToday: View {
                             .listRowBackground(Theme.card)
                     }
                     if events.isEmpty {
-                        Text("Nothing on today. Enjoy the day off.").font(.barlow(.callout)).foregroundStyle(.secondary).listRowBackground(Theme.card)
+                        Text(tr("Nothing on today. Enjoy the day off.")).font(.barlow(.callout)).foregroundStyle(.secondary).listRowBackground(Theme.card)
                     } else if events.contains(where: { $0.event.startsAt > .now && !$0.event.isCancelled }) {
-                        Button(locating ? "Checking the drive…" : "When to leave", systemImage: "car") { driveTimes(events) }
+                        Button(locating ? tr("Checking the drive…") : tr("When to leave"), systemImage: "car") { driveTimes(events) }
                             .font(.barlow(.subheadline, .bold)).disabled(locating).listRowBackground(Theme.card)
                     }
-                } header: { SectionHeading("On today", count: events.count) }
+                } header: { SectionHeading(tr("On today"), count: events.count) }
 
                 if !t.refGames.isEmpty {
                     Section {
@@ -108,12 +108,12 @@ private struct PersonalToday: View {
                             }
                             .listRowBackground(Theme.card)
                         }
-                    } header: { SectionHeading("You're reffing") }
+                    } header: { SectionHeading(tr("You're reffing")) }
                 }
 
                 if t.openSubRequests > 0 {
                     NavigationLink { DiscoverView() } label: {
-                        Label("\(t.openSubRequests) team\(t.openSubRequests == 1 ? " is" : "s are") looking for subs this week", systemImage: "hand.raised")
+                        Label(tr("{0} team{1} looking for subs this week", t.openSubRequests, t.openSubRequests == 1 ? " is" : "s are"), systemImage: "hand.raised")
                             .font(.barlow(.body, .medium))
                     }
                     .listRowBackground(Theme.card)
@@ -149,25 +149,25 @@ private struct PersonalToday: View {
                     Text(a.label).font(.barlow(.caption, .bold)).foregroundStyle(a.color)
                 } else {
                     HStack {
-                        Button("Going") { rsvp(n, .yes) }.buttonStyle(.borderedProminent).tint(Theme.going)
-                        Button("Can't") { rsvp(n, .no) }.buttonStyle(.bordered)
-                        Button("Maybe") { rsvp(n, .maybe) }.buttonStyle(.bordered)
+                        Button(tr("Going")) { rsvp(n, .yes) }.buttonStyle(.borderedProminent).tint(Theme.going)
+                        Button(tr("Can't")) { rsvp(n, .no) }.buttonStyle(.bordered)
+                        Button(tr("Maybe")) { rsvp(n, .maybe) }.buttonStyle(.bordered)
                     }
                     .font(.barlow(.subheadline, .bold))
                 }
             case "payment":
-                Button("Pay \(money(n.amountCents ?? 0))") { pay(n) }.buttonStyle(.borderedProminent).font(.barlow(.subheadline, .bold))
+                Button(tr("Pay {0}", money(n.amountCents ?? 0))) { pay(n) }.buttonStyle(.borderedProminent).font(.barlow(.subheadline, .bold))
             case "form":
                 let parts = n.id.split(separator: ":").map(String.init)
-                NavigationLink("Fill in and sign", value: FormRoute(formId: parts[0], playerId: parts.count > 1 ? parts[1] : nil)).font(.barlow(.subheadline, .bold))
+                NavigationLink(tr("Fill in and sign"), value: FormRoute(formId: parts[0], playerId: parts.count > 1 ? parts[1] : nil)).font(.barlow(.subheadline, .bold))
             case "ref_request":
-                NavigationLink("Answer", value: RefRoute()).font(.barlow(.subheadline, .bold))
+                NavigationLink(tr("Answer"), value: RefRoute()).font(.barlow(.subheadline, .bold))
             case "sub_offer":
-                if let e = n.eventId { NavigationLink("Review offers", value: EventRoute(id: e)).font(.barlow(.subheadline, .bold)) }
+                if let e = n.eventId { NavigationLink(tr("Review offers"), value: EventRoute(id: e)).font(.barlow(.subheadline, .bold)) }
             case "report":
-                Button("Review in Chat") { model.selectedTab = .chat }.font(.barlow(.subheadline, .bold))
+                Button(tr("Review in Chat")) { model.selectedTab = .chat }.font(.barlow(.subheadline, .bold))
             default:
-                Button("Open in Me") { model.selectedTab = .me }.font(.barlow(.subheadline, .bold))
+                Button(tr("Open in Me")) { model.selectedTab = .me }.font(.barlow(.subheadline, .bold))
             }
         }
         .padding(.vertical, 4)
@@ -270,25 +270,25 @@ private struct TodayRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Kicker(e.type.label(for: e.sport), color: Theme.cone, size: 12)
-                    if happening { Kicker("Happening now", color: Theme.going, size: 12) }
-                    if item.asSub { Kicker("Subbing", color: Theme.maybe, size: 12) }
+                    if happening { Kicker(tr("Happening now"), color: Theme.going, size: 12) }
+                    if item.asSub { Kicker(tr("Subbing"), color: Theme.maybe, size: 12) }
                     Spacer()
                     Text("\(e.startsAt.formatted(date: .omitted, time: .shortened))").font(.barlow(.subheadline, .bold))
                 }
                 Text(e.displayTitle).font(Theme.display(19, relativeTo: .headline)).strikethrough(e.isCancelled)
-                Text(e.locationName ?? "Location TBD").font(.barlow(.caption)).foregroundStyle(.secondary)
+                Text(e.locationName ?? tr("Location TBD")).font(.barlow(.caption)).foregroundStyle(.secondary)
                 if let s = item.score {
                     Text("\(s.isLive ? "● Live" : "Final") · \(s.us)–\(s.them)\(s.isLive ? s.period.map { " · \($0)" } ?? "" : "")")
                         .font(.barlow(.subheadline, .bold)).foregroundStyle(s.isLive ? .red : .primary)
                 }
                 if let d = drive {
-                    Label("\(d.leaveAt <= .now ? "Leave now" : "Leave by \(d.leaveAt.formatted(date: .omitted, time: .shortened))") · \(d.minutes) min\(d.source == "traffic" ? " with traffic" : "")\(d.from == "home" ? " from home" : "")", systemImage: "car")
+                    Label(tr("{0} · {1} min{2}{3}", d.leaveAt <= .now ? tr("Leave now") : tr("Leave by {0}", d.leaveAt.formatted(date: .omitted, time: .shortened)), d.minutes, d.source == "traffic" ? " with traffic" : "", d.from == "home" ? " from home" : ""), systemImage: "car")
                         .font(.barlow(.caption, .bold)).foregroundStyle(d.leaveAt.timeIntervalSinceNow < 900 ? Theme.cone : Theme.pitch)
                 }
                 HStack(spacing: 10) {
-                    if item.liveStreams > 0 { Label("Live (\(item.liveStreams))", systemImage: "dot.radiowaves.left.and.right").foregroundStyle(.red) }
-                    if item.canGoLive { Label("You can go live", systemImage: "video").foregroundStyle(Theme.pitch) }
-                    if item.recordings > 0 { Label("Video (\(item.recordings))", systemImage: "film").foregroundStyle(Theme.pitch) }
+                    if item.liveStreams > 0 { Label(tr("Live ({0})", item.liveStreams), systemImage: "dot.radiowaves.left.and.right").foregroundStyle(.red) }
+                    if item.canGoLive { Label(tr("You can go live"), systemImage: "video").foregroundStyle(Theme.pitch) }
+                    if item.recordings > 0 { Label(tr("Video ({0})", item.recordings), systemImage: "film").foregroundStyle(Theme.pitch) }
                 }
                 .font(.barlow(.caption, .bold))
             }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr, i18n } from '#lib/i18n/index.svelte.ts';
 	import '../app.css';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -8,6 +9,12 @@
 	import { mode, loadMode, setMode } from '#lib/client/mode.svelte.ts';
 
 	let { data, children } = $props();
+	// Set before anything renders (server and browser), and again if it changes.
+	// svelte-ignore state_referenced_locally
+	i18n.locale = data.locale;
+	$effect.pre(() => {
+		i18n.locale = data.locale;
+	});
 
 	let unreadNotes = $state(0);
 	let verifySent = $state(false);
@@ -31,7 +38,7 @@
 	].filter((n) => !n.hidden));
 
 	// Email-link pages are full-screen, signed in or not.
-	const standalone = $derived(['/verify/', '/reset/', '/consent/', '/forgot', '/welcome', '/l/'].some((p) => page.url.pathname.startsWith(p)));
+	const standalone = $derived(['/verify/', '/reset/', '/consent/', '/forgot', '/welcome', '/l/', '/r/'].some((p) => page.url.pathname.startsWith(p)));
 	const orgs = $derived(data.roles?.orgs ?? []);
 	$effect(() => loadMode(orgs.map((o) => o.id)));
 	const modeName = $derived(orgs.find((o) => o.id === mode.orgId)?.name ?? null);
@@ -66,7 +73,7 @@
 	}
 </script>
 
-<svelte:head><title>TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("TeamLedger")}</title></svelte:head>
 
 {#if data.user && !standalone}
 	<div class="shell">
@@ -74,9 +81,9 @@
 			<a class="brand" href="/"><Logo size={30} /></a>
 			{#if orgs.length}
 				<label class="mode">
-					<span>Viewing as</span>
-					<select value={mode.orgId} onchange={(e) => setMode(e.currentTarget.value)} aria-label="Switch between your own view and organizer mode">
-						<option value="">{data.user.name.split(' ')[0]} (you)</option>
+					<span>{tr("Viewing as")}</span>
+					<select value={mode.orgId} onchange={(e) => setMode(e.currentTarget.value)} aria-label={tr("Switch between your own view and organizer mode")}>
+						<option value="">{tr("{0} (you)", [data.user.name.split(' ')[0]])}</option>
 						{#each orgs as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
 					</select>
 				</label>
@@ -85,11 +92,11 @@
 				{#each nav as item (item.href)}
 					<a href={item.href} class:on={active(item.href, item.also)}>
 						<Icon name={item.icon} size={20} />
-						<span class="grow">{item.label}</span>
+						<span class="grow">{tr(item.label)}</span>
 						{#if item.badge}<span class="count">{item.badge}</span>{/if}
 					</a>
 				{/each}
-				{#if data.clubs.length}<div class="nav-label">Clubs</div>{/if}
+				{#if data.clubs.length}<div class="nav-label">{tr("Clubs")}</div>{/if}
 				{#each data.clubs as club (club.id)}
 					<a href="/club/{club.id}" class:on={active(`/club/${club.id}`)}>
 						<Icon name="club" size={20} /><span class="grow ellipsis">{club.name}</span>
@@ -98,22 +105,22 @@
 			</nav>
 			<div class="me">
 				<a href="/notifications" class:on={active('/notifications')}>
-					<Icon name="bell" size={20} /><span class="grow">Notifications</span>
+					<Icon name="bell" size={20} /><span class="grow">{tr("Notifications")}</span>
 					{#if unreadNotes}<span class="count">{unreadNotes}</span>{/if}
 				</a>
 				<a href="/me" class:on={active('/me')}>
 					<span class="avatar" aria-hidden="true">{data.user.name.split(' ').map((w: string) => w[0]).slice(0, 2).join('')}</span>
 					<span class="grow ellipsis">{data.user.name}</span>
 				</a>
-				<button class="signout" onclick={logout}><Icon name="out" size={16} /> Sign out</button>
+				<button class="signout" onclick={logout}><Icon name="out" size={16} /> {tr("Sign out")}</button>
 			</div>
 		</aside>
 
 		<header class="topbar">
 			<a class="brand" href="/"><Logo size={26} /></a>
 			<div class="row" style="gap:4px">
-				<a href="/notifications" class="iconlink" aria-label="Notifications"><Icon name="bell" size={22} />{#if unreadNotes}<span class="count">{unreadNotes}</span>{/if}</a>
-				<a href="/settings" class="iconlink" aria-label="Settings"><Icon name="settings" size={22} /></a>
+				<a href="/notifications" class="iconlink" aria-label={tr("Notifications")}><Icon name="bell" size={22} />{#if unreadNotes}<span class="count">{unreadNotes}</span>{/if}</a>
+				<a href="/settings" class="iconlink" aria-label={tr("Settings")}><Icon name="settings" size={22} /></a>
 			</div>
 		</header>
 
@@ -121,19 +128,19 @@
 			{#if orgs.length}
 				<label class="mode-mobile">
 					<Icon name="trophy" size={16} />
-					<select value={mode.orgId} onchange={(e) => setMode(e.currentTarget.value)} aria-label="Viewing as">
-						<option value="">Viewing as {data.user.name.split(' ')[0]}</option>
-						{#each orgs as o (o.id)}<option value={o.id}>Organizer: {o.name}</option>{/each}
+					<select value={mode.orgId} onchange={(e) => setMode(e.currentTarget.value)} aria-label={tr("Viewing as")}>
+						<option value="">{tr("Viewing as {0}", [data.user.name.split(' ')[0]])}</option>
+						{#each orgs as o (o.id)}<option value={o.id}>{tr("Organizer: {0}", [o.name])}</option>{/each}
 					</select>
 				</label>
 			{/if}
 			{#if modeName}
-				<div class="mode-banner"><Icon name="trophy" size={16} /> <span class="grow">Organizer mode: <strong>{modeName}</strong></span><button class="small ghost" onclick={() => setMode('')}>Back to my view</button></div>
+				<div class="mode-banner"><Icon name="trophy" size={16} /> <span class="grow">{tr("Organizer mode:")} <strong>{modeName}</strong></span><button class="small ghost" onclick={() => setMode('')}>{tr("Back to my view")}</button></div>
 			{/if}
 			{#if !data.user.emailVerified && !page.url.pathname.startsWith('/verify')}
 				<div class="verify-banner">
-					<span>Please confirm your email: we sent a link to <strong>{data.user.email}</strong>.</span>
-					{#if verifySent}<span class="small">Sent. Check your inbox.</span>{:else}<button class="small" onclick={resendVerification}>Resend</button>{/if}
+					<span>{tr("Please confirm your email: we sent a link to")} <strong>{data.user.email}</strong>.</span>
+					{#if verifySent}<span class="small">{tr("Sent. Check your inbox.")}</span>{:else}<button class="small" onclick={resendVerification}>{tr("Resend")}</button>{/if}
 				</div>
 			{/if}
 			{@render children()}
@@ -143,7 +150,7 @@
 			{#each nav as item (item.href)}
 				<a href={item.href} class:on={active(item.href, item.also)}>
 					<Icon name={item.icon} size={22} />
-					<span>{item.label === 'Calendar sync' ? 'Sync' : item.label}</span>
+					<span>{item.label === 'Calendar sync' ? tr("Sync") : item.label}</span>
 					{#if item.badge}<span class="count">{item.badge}</span>{/if}
 				</a>
 			{/each}

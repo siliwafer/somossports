@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,10 +91,10 @@ fun MeScreen(
                     vm.household?.let { Text(it.name.uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.primary) }
                 }
             }
-            ListItem(modifier = Modifier.clickable(onClick = onNotifications), colors = rowColors, headlineContent = { Text("Notifications") },
+            ListItem(modifier = Modifier.clickable(onClick = onNotifications), colors = rowColors, headlineContent = { Text(tr("Notifications")) },
                 trailingContent = { if (vm.unreadNotifications > 0) Text("${vm.unreadNotifications} new", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold) })
 
-            SectionLabel("Your teams · ${vm.teams.size}")
+            SectionLabel(tr("Your teams · {0}", vm.teams.size))
             vm.teams.forEach { t ->
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { onTeam(t.id) },
@@ -111,16 +113,16 @@ fun MeScreen(
                             if (t.pendingRequests > 0) Text("${t.pendingRequests} request${if (t.pendingRequests == 1) "" else "s"} to join",
                                 color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                         }
-                        Text(when (t.access) { "staff" -> "You coach"; "club" -> "Club staff"; "player" -> "You play"; else -> "Family" },
+                        Text(when (t.access) { "staff" -> tr("You coach"); "club" -> tr("Club staff"); "player" -> tr("You play"); else -> tr("Family") },
                             color = if (t.access == "staff") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
-            if (vm.teams.isEmpty()) Text("Not on a team yet. Enter the code your coach sent, or find a team near you.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Action("Join with an invite code") { askingCode = true }
-            Action("Find a team near you", onDiscover)
-            if (u.tier == "adult") Action("Start a team") { creating = true }
+            if (vm.teams.isEmpty()) Text(tr("Not on a team yet. Enter the code your coach sent, or find a team near you."), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Action(tr("Join with an invite code")) { askingCode = true }
+            Action(tr("Find a team near you"), onDiscover)
+            if (u.tier == "adult") Action(tr("Start a team")) { creating = true }
 
             vm.household?.let { h ->
                 SectionLabel(h.name)
@@ -129,44 +131,44 @@ fun MeScreen(
                         modifier = Modifier.clickable(onClick = onFamily), colors = rowColors,
                         leadingContent = { Box(Modifier.size(34.dp).background(hex(p.color), CircleShape), contentAlignment = Alignment.Center) { Text(p.firstName.take(1), color = Color.White, fontWeight = FontWeight.Bold) } },
                         headlineContent = { Text("${p.firstName} ${p.lastName}", fontWeight = FontWeight.SemiBold) },
-                        supportingContent = { Text(p.teams.joinToString { it.name }.ifEmpty { "Not on a team yet" }) },
-                        trailingContent = { Text("Age ${p.age}") },
+                        supportingContent = { Text(p.teams.joinToString { it.name }.ifEmpty { tr("Not on a team yet") }) },
+                        trailingContent = { Text(tr("Age {0}", p.age)) },
                     )
                 }
-                ListItem(modifier = Modifier.clickable(onClick = onFamily), colors = rowColors, headlineContent = { Text("Kids, logins and guardians") },
+                ListItem(modifier = Modifier.clickable(onClick = onFamily), colors = rowColors, headlineContent = { Text(tr("Kids, logins and guardians")) },
                     trailingContent = { Text("${h.guardians.size} guardians") })
             }
             if (vm.clubs.isNotEmpty()) {
-                SectionLabel("Clubs")
+                SectionLabel(tr("Clubs"))
                 vm.clubs.forEach { c -> ListItem(colors = rowColors, headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(c.roles.joinToString { it.replaceFirstChar(Char::uppercase) }) }) }
             }
             if (vm.roles?.roles?.contains("player") == true || kids.any { it.age >= 13 }) PlayingSection(vm, onDiscover)
-            SectionLabel("Games and leagues")
+            SectionLabel(tr("Games and leagues"))
             (vm.user?.playerId ?: vm.roles?.selfPlayerId)?.let { pid ->
-                ListItem(modifier = Modifier.clickable { onPlayerProfile(pid) }, colors = rowColors, headlineContent = { Text("My player profile") })
+                ListItem(modifier = Modifier.clickable { onPlayerProfile(pid) }, colors = rowColors, headlineContent = { Text(tr("My player profile")) })
             }
-            ListItem(modifier = Modifier.clickable(onClick = onPayments), colors = rowColors, headlineContent = { Text("Payments") })
-            ListItem(modifier = Modifier.clickable(onClick = onHighlights), colors = rowColors, headlineContent = { Text("My highlights") })
-            ListItem(modifier = Modifier.clickable(onClick = onRefs), colors = rowColors, headlineContent = { Text("Refereeing") })
-            ListItem(modifier = Modifier.clickable(onClick = onOrgs), colors = rowColors, headlineContent = { Text("Leagues and organizations") })
-            SectionLabel("More")
-            ListItem(modifier = Modifier.clickable(onClick = onCalendar), colors = rowColors, headlineContent = { Text("Calendar sync") })
-            ListItem(modifier = Modifier.clickable(onClick = onRoles), colors = rowColors, headlineContent = { Text("What you do here") }, supportingContent = { Text(vm.roles?.roles?.joinToString().orEmpty()) })
-            ListItem(modifier = Modifier.clickable(onClick = onSettings), colors = rowColors, headlineContent = { Text("Settings") })
+            ListItem(modifier = Modifier.clickable(onClick = onPayments), colors = rowColors, headlineContent = { Text(tr("Payments")) })
+            ListItem(modifier = Modifier.clickable(onClick = onHighlights), colors = rowColors, headlineContent = { Text(tr("My highlights")) })
+            ListItem(modifier = Modifier.clickable(onClick = onRefs), colors = rowColors, headlineContent = { Text(tr("Refereeing")) })
+            ListItem(modifier = Modifier.clickable(onClick = onOrgs), colors = rowColors, headlineContent = { Text(tr("Leagues and organizations")) })
+            SectionLabel(tr("More"))
+            ListItem(modifier = Modifier.clickable(onClick = onCalendar), colors = rowColors, headlineContent = { Text(tr("Calendar sync")) })
+            ListItem(modifier = Modifier.clickable(onClick = onRoles), colors = rowColors, headlineContent = { Text(tr("What you do here")) }, supportingContent = { Text(vm.roles?.roles?.joinToString().orEmpty()) })
+            ListItem(modifier = Modifier.clickable(onClick = onSettings), colors = rowColors, headlineContent = { Text(tr("Settings")) })
             ErrorText(error)
         }
     }
     if (askingCode) AlertDialog(
         onDismissRequest = { askingCode = false },
-        title = { Text("Join a team") },
+        title = { Text(tr("Join a team")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Coaches share a code for each team. Each parent or guardian joins with their own login.")
-                OutlinedTextField(code, { code = it.uppercase() }, label = { Text("Invite code") }, singleLine = true)
+                Text(tr("Coaches share a code for each team. Each parent or guardian joins with their own login."))
+                OutlinedTextField(code, { code = it.uppercase() }, label = { Text(tr("Invite code")) }, singleLine = true)
             }
         },
-        confirmButton = { TextButton(enabled = code.isNotBlank(), onClick = { askingCode = false; onJoin(code.trim()); code = "" }) { Text("Next") } },
-        dismissButton = { TextButton(onClick = { askingCode = false }) { Text("Cancel") } },
+        confirmButton = { TextButton(enabled = code.isNotBlank(), onClick = { askingCode = false; onJoin(code.trim()); code = "" }) { Text(tr("Next")) } },
+        dismissButton = { TextButton(onClick = { askingCode = false }) { Text(tr("Cancel")) } },
     )
     if (creating) CreateTeamDialog(vm) { creating = false; scope.launch { runCatching { vm.refreshMe() }.onFailure { error = it.message } } }
 }

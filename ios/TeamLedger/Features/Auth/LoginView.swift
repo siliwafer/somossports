@@ -17,10 +17,10 @@ struct LoginView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(spacing: 10) {
                             Pennant(size: 32)
-                            Text("\(Text("TEAM").foregroundStyle(Color(light: 0xEFEADC, dark: 0xEFEADC)))\(Text("LEDGER").foregroundStyle(Color(light: 0xF0521C, dark: 0xFF7440)))")
+                            Text("\(Text(tr("TEAM")).foregroundStyle(Color(light: 0xEFEADC, dark: 0xEFEADC)))\(Text(tr("LEDGER")).foregroundStyle(Color(light: 0xF0521C, dark: 0xFF7440)))")
                                 .font(Theme.display(24))
                         }
-                        Text("EVERY KID.\nEVERY GAME.\n\(Text("ONE CALENDAR.").foregroundStyle(Color(light: 0xF0521C, dark: 0xFF7440)))")
+                        Text("\(Text(tr("EVERY KID.\nEVERY GAME.")))\n\(Text(tr("ONE CALENDAR.")).foregroundStyle(Color(light: 0xF0521C, dark: 0xFF7440)))")
                             .font(Theme.display(38, relativeTo: .largeTitle))
                             .lineSpacing(-2)
                             .foregroundStyle(Color(light: 0xEFEADC, dark: 0xEFEADC))
@@ -41,12 +41,12 @@ struct LoginView: View {
                     .listRowBackground(Color.clear)
                 }
                 Section {
-                    TextField("Email", text: $email)
+                    TextField(tr("Email"), text: $email)
                         .textContentType(.username)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    SecureField("Password", text: $password)
+                    SecureField(tr("Password"), text: $password)
                         .textContentType(.password)
                 }
                 if let error {
@@ -56,15 +56,15 @@ struct LoginView: View {
                     Button {
                         Task { await signIn() }
                     } label: {
-                        HStack { Spacer(); if busy { ProgressView() } else { Text("Sign in").bold() }; Spacer() }
+                        HStack { Spacer(); if busy { ProgressView() } else { Text(tr("Sign in")).bold() }; Spacer() }
                     }
                     .disabled(busy || email.isEmpty || password.isEmpty)
-                    Button("Forgot password?") { openURL(model.webURL("forgot")) }
-                    Button("Create a family account") { showSignup = true }
+                    Button(tr("Forgot password?")) { openURL(model.webURL("forgot")) }
+                    Button(tr("Create a family account")) { showSignup = true }
                 }
                 #if DEBUG
-                Section("Try a demo account") {
-                    ForEach([("Ana (parent)", "ana"), ("Leo (14, player)", "leo"), ("Coach Dana", "coach.dana")], id: \.1) { label, who in
+                Section(tr("Try a demo account")) {
+                    ForEach([(tr("Ana (parent)"), "ana"), (tr("Leo (14, player)"), "leo"), (tr("Coach Dana"), "coach.dana")], id: \.1) { label, who in
                         Button(label) {
                             email = "\(who)@demo.teamledger.app"
                             password = "teamledger-demo"
@@ -77,7 +77,7 @@ struct LoginView: View {
             .background(Theme.paper)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Server", systemImage: "server.rack") { showServer = true }
+                    Button(tr("Server"), systemImage: "server.rack") { showServer = true }
                 }
             }
             .sheet(isPresented: $showSignup) { SignupView() }
@@ -112,32 +112,32 @@ struct SignupView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(footer: Text("Each parent and guardian gets their own login. Add your kids next.")) {
-                    TextField("Your name", text: $name).textContentType(.name)
-                    TextField("Email", text: $email)
+                Section(footer: Text(tr("Each parent and guardian gets their own login. Add your kids next."))) {
+                    TextField(tr("Your name"), text: $name).textContentType(.name)
+                    TextField(tr("Email"), text: $email)
                         .textContentType(.username)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
-                    SecureField("Password (8+ characters)", text: $password).textContentType(.newPassword)
+                    SecureField(tr("Password (8+ characters)"), text: $password).textContentType(.newPassword)
                 }
-                Section(footer: Text("Joining a co-parent's household or a team as a coach? Enter the code they sent you.")) {
-                    TextField("Household name, e.g. Rivera family", text: $householdName)
-                    TextField("Invite code (optional)", text: $inviteCode)
+                Section(footer: Text(tr("Joining a co-parent's household or a team as a coach? Enter the code they sent you."))) {
+                    TextField(tr("Household name, e.g. Rivera family"), text: $householdName)
+                    TextField(tr("Invite code (optional)"), text: $inviteCode)
                         .textInputAutocapitalization(.characters)
                 }
                 if let error { Section { ErrorBanner(message: error) } }
                 Section {
-                    Text("By creating an account you confirm you're 18 or older and agree to the terms and privacy policy. We'll email you a link to confirm your address.")
+                    Text(tr("By creating an account you confirm you're 18 or older and agree to the terms and privacy policy. We'll email you a link to confirm your address."))
                         .font(.barlow(.footnote)).foregroundStyle(.secondary)
-                    Button("Terms of service") { openURL(model.webURL("terms")) }.font(.barlow(.footnote))
-                    Button("Privacy policy") { openURL(model.webURL("privacy")) }.font(.barlow(.footnote))
+                    Button(tr("Terms of service")) { openURL(model.webURL("terms")) }.font(.barlow(.footnote))
+                    Button(tr("Privacy policy")) { openURL(model.webURL("privacy")) }.font(.barlow(.footnote))
                 }
             }
-            .navigationTitle("Create account")
+            .navigationTitle(tr("Create account"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Create") { Task { await submit() } }
+                    Button(tr("Create")) { Task { await submit() } }
                         .disabled(busy || name.isEmpty || email.isEmpty || password.count < 8)
                 }
             }
@@ -164,18 +164,18 @@ struct ServerSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(footer: Text("For local development use http://localhost:5173 in the Simulator, or your Mac's LAN address on a device.")) {
-                    TextField("https://", text: $address)
+                Section(footer: Text(tr("For local development use http://localhost:5173 in the Simulator, or your Mac's LAN address on a device."))) {
+                    TextField(tr("https://"), text: $address)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 }
             }
-            .navigationTitle("Server")
+            .navigationTitle(tr("Server"))
             .onAppear { address = model.serverURL.absoluteString }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button(tr("Save")) {
                         if let url = URL(string: address), url.scheme != nil { model.serverURL = url }
                         dismiss()
                     }

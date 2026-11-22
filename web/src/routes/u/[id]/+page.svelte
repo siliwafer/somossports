@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 	import VideoPlayer from '#lib/components/VideoPlayer.svelte';
@@ -21,35 +22,35 @@
 	}
 </script>
 
-<svelte:head><title>{p.name} · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("{0} · TeamLedger", [p.name])}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:760px">
-	<a href="/me" class="back">← Me</a>
+	<a href="/me" class="back">{tr("← Me")}</a>
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:4px">
 		<h1>{p.name}</h1>
-		<p class="muted small">{p.householdName ?? ''}{p.isRef ? ' · Referee' : ''}</p>
+		<p class="muted small">{p.householdName ?? ''}{p.isRef ? tr(" · Referee") : ''}</p>
 	</div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	{#each p.posts as post (post.id)}
 		<article class="card pad stack">
 			<div class="row between wrap">
 				<span class="small muted">{post.eventTitle} · {ago(post.createdAt)}</span>
-				<span class="badge {post.visibility === 'public' ? 'accent' : 'brand'}">{post.visibility === 'public' ? 'Public' : 'Family'}</span>
+				<span class="badge {post.visibility === 'public' ? 'accent' : 'brand'}">{post.visibility === 'public' ? tr("Public") : tr("Family")}</span>
 			</div>
 			{#if post.caption}<p>{post.caption}</p>{/if}
 			{#if post.clip.playbackUrl}
-				{#if playing === post.id}<VideoPlayer src={post.clip.playbackUrl} />{:else}<button class="play" onclick={() => (playing = post.id)}><Icon name="video" size={28} /> Play {post.clip.title ?? 'clip'}</button>{/if}
+				{#if playing === post.id}<VideoPlayer src={post.clip.playbackUrl} />{:else}<button class="play" onclick={() => (playing = post.id)}><Icon name="video" size={28} /> {tr("Play {0}", [post.clip.title ?? 'clip'])}</button>{/if}
 			{/if}
 			<div class="row wrap">
-				{#if post.clip.downloadUrl}<a class="btn small" href={post.clip.downloadUrl} download><Icon name="download" size={14} /> Download</a>{/if}
+				{#if post.clip.downloadUrl}<a class="btn small" href={post.clip.downloadUrl} download><Icon name="download" size={14} /> {tr("Download")}</a>{/if}
 				{#if post.mine}
-					<button class="small" onclick={() => run(() => api.patch(`/posts/${post.id}`, { visibility: post.visibility === 'public' ? 'family' : 'public' }))}>Make {post.visibility === 'public' ? 'family only' : 'public'}</button>
-					<button class="small ghost danger" onclick={() => confirm('Remove this post?') && run(() => api.del(`/posts/${post.id}`))}>Remove</button>
+					<button class="small" onclick={() => run(() => api.patch(`/posts/${post.id}`, { visibility: post.visibility === 'public' ? 'family' : 'public' }))}>{tr("Make {0}", [post.visibility === 'public' ? 'family only' : 'public'])}</button>
+					<button class="small ghost danger" onclick={() => confirm(tr("Remove this post?")) && run(() => api.del(`/posts/${post.id}`))}>{tr("Remove")}</button>
 				{/if}
 			</div>
 		</article>
 	{:else}
-		<div class="card empty">No clips posted yet. Make a clip from a game video and post it here.</div>
+		<div class="card empty">{tr("No clips posted yet. Make a clip from a game video and post it here.")}</div>
 	{/each}
 </div>
 

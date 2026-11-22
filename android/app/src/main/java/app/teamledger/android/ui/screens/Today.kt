@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -90,18 +92,18 @@ fun TodayScreen(
             val t = today ?: return@LazyColumn
             if (t.kids.size > 1) item {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(kid.isEmpty(), { kid = "" }, label = { Text("Everyone") })
+                    FilterChip(kid.isEmpty(), { kid = "" }, label = { Text(tr("Everyone")) })
                     t.kids.forEach { k -> FilterChip(kid == k.id, { kid = if (kid == k.id) "" else k.id }, label = { Text(k.firstName) }, leadingIcon = { Box(Modifier.size(9.dp).background(hex(k.color), CircleShape)) }) }
                 }
             }
             val setup = vm.roles?.setup.orEmpty()
             if (!hideSetup && setup.any { !it.done }) {
-                item { SectionLabel("Getting started") }
+                item { SectionLabel(tr("Getting started")) }
                 items(setup, key = { "setup" + it.id }) { Box(Modifier.padding(horizontal = 16.dp)) { SetupRow(it) } }
-                item { TextButton(onClick = { hideSetup = true; prefs.edit().putBoolean("hideSetup", true).apply() }, Modifier.padding(horizontal = 8.dp)) { Text("Hide this") } }
+                item { TextButton(onClick = { hideSetup = true; prefs.edit().putBoolean("hideSetup", true).apply() }, Modifier.padding(horizontal = 8.dp)) { Text(tr("Hide this")) } }
             }
             if (t.liveNow.isNotEmpty()) {
-                item { SectionLabel("● Live now") }
+                item { SectionLabel(tr("● Live now")) }
                 items(t.liveNow, key = { it.streamId }) { s ->
                     TodayCard(hex(s.teamColor), Modifier.clickable { onVideo(s.eventId) }) {
                         Text(s.title, fontWeight = FontWeight.SemiBold)
@@ -111,7 +113,7 @@ fun TodayScreen(
             }
             val needs = t.needs.filter { kid.isEmpty() || it.playerId == null || it.playerId == kid }
             if (needs.isNotEmpty()) {
-                item { SectionLabel("Needs you · ${needs.size}") }
+                item { SectionLabel(tr("Needs you · {0}", needs.size)) }
                 items(needs, key = { "need" + it.id }) { n ->
                     NeedCard(n, answered[n.id],
                         onRsvp = { status -> scope.launch { try { vm.api.call("PUT", "/events/${n.eventId}/rsvps/${n.playerId}", body("status" to status)); answered[n.id] = status } catch (e: Exception) { error = e.message } } },
@@ -128,16 +130,16 @@ fun TodayScreen(
                 }
             }
             val events = t.events.filter { e -> kid.isEmpty() || e.players.any { it.id == kid } }
-            item { SectionLabel("On today · ${events.size}") }
+            item { SectionLabel(tr("On today · {0}", events.size)) }
             items(events, key = { it.id }) { e -> TodayEventCard(e, drives[e.id]) { onEvent(e.id) } }
-            if (events.isEmpty()) item { Text("Nothing on today. Enjoy the day off.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (events.isEmpty()) item { Text(tr("Nothing on today. Enjoy the day off."), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else if (events.any { it.status == "scheduled" && Instant.parse(it.startsAt).isAfter(Instant.now()) }) item {
                 TextButton(onClick = { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }, enabled = !locating, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text(if (locating) "Checking the drive…" else "🚗  When to leave")
+                    Text(if (locating) tr("Checking the drive…") else "🚗  When to leave")
                 }
             }
             if (t.refGames.isNotEmpty()) {
-                item { SectionLabel("You're reffing") }
+                item { SectionLabel(tr("You're reffing")) }
                 items(t.refGames, key = { it.assignmentId }) { g ->
                     TodayCard(MaterialTheme.colorScheme.secondary, Modifier.clickable(onClick = onRefs)) {
                         Text("${Sport.of(g.sport).label} · ${g.role}${if (g.status == "requested") " · needs your answer" else ""}".uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.secondary)
@@ -162,15 +164,15 @@ private fun NeedCard(n: NeedsAnswer, answered: String?, onRsvp: (String) -> Unit
         Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             when (n.kind) {
-                "rsvp" -> if (answered != null) Text(when (answered) { "yes" -> "Going"; "no" -> "Can't go"; else -> "Maybe" }, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                "rsvp" -> if (answered != null) Text(when (answered) { "yes" -> tr("Going"); "no" -> tr("Can't go"); else -> tr("Maybe") }, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                     else {
-                        Button(onClick = { onRsvp("yes") }) { Text("Going") }
-                        OutlinedButton(onClick = { onRsvp("no") }) { Text("Can't") }
-                        TextButton(onClick = { onRsvp("maybe") }) { Text("Maybe") }
+                        Button(onClick = { onRsvp("yes") }) { Text(tr("Going")) }
+                        OutlinedButton(onClick = { onRsvp("no") }) { Text(tr("Can't")) }
+                        TextButton(onClick = { onRsvp("maybe") }) { Text(tr("Maybe")) }
                     }
-                "payment" -> Button(onClick = onPay) { Text("Pay ${money(n.amountCents ?: 0)}") }
-                "form" -> OutlinedButton(onClick = onOpen) { Text("Fill in and sign") }
-                else -> OutlinedButton(onClick = onOpen) { Text("Open") }
+                "payment" -> Button(onClick = onPay) { Text(tr("Pay {0}", money(n.amountCents ?: 0))) }
+                "form" -> OutlinedButton(onClick = onOpen) { Text(tr("Fill in and sign")) }
+                else -> OutlinedButton(onClick = onOpen) { Text(tr("Open")) }
             }
         }
     }
@@ -198,7 +200,7 @@ private fun TodayEventCard(e: TodayEvent, drive: DriveTime?, onClick: () -> Unit
             Text(timeOf(e.startsAt), fontWeight = FontWeight.Bold)
         }
         Text(e.displayTitle, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text(e.locationName ?: "Location TBD", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(e.locationName ?: tr("Location TBD"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         e.score?.let { s ->
             Text("${if (s.isLive) "● Live" else "Final"} · ${s.us}–${s.them}${if (s.isLive) s.period?.let { " · $it" } ?: "" else ""}", fontWeight = FontWeight.Bold, color = if (s.isLive) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurface)
         }
@@ -209,9 +211,9 @@ private fun TodayEventCard(e: TodayEvent, drive: DriveTime?, onClick: () -> Unit
                 color = if (leave.epochSecond - now.epochSecond < 900) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary)
         }
         val bits = listOfNotNull(
-            if (e.liveStreams > 0) "● Live (${e.liveStreams})" else null,
-            if (e.canGoLive) "You can go live" else null,
-            if (e.recordings > 0) "Video (${e.recordings})" else null,
+            if (e.liveStreams > 0) tr("● Live ({0})", e.liveStreams) else null,
+            if (e.canGoLive) tr("You can go live") else null,
+            if (e.recordings > 0) tr("Video ({0})", e.recordings) else null,
         )
         if (bits.isNotEmpty()) Text(bits.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
     }

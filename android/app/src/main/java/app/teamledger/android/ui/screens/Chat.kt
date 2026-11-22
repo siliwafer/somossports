@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 
@@ -90,11 +92,11 @@ private val Channel.order get() = when (kind) { "org" -> -1; "announcements" -> 
 
 /** Who is in a room and who posts: the thing the room name alone doesn't tell you. */
 private val Channel.audience get() = when (kind) {
-    "announcements" -> "Coaches post · everyone reads"
-    "team" -> "Players 13+, parents and coaches"
-    "parents" -> "Parents and coaches only"
-    "org" -> "Coaches and league staff"
-    else -> "Private"
+    "announcements" -> tr("Coaches post · everyone reads")
+    "team" -> tr("Players 13+, parents and coaches")
+    "parents" -> tr("Parents and coaches only")
+    "org" -> tr("Coaches and league staff")
+    else -> tr("Private")
 }
 
 @Composable
@@ -133,16 +135,16 @@ fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit, onReports: () -> 
     val directUnread = direct.sumOf { it.unread }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Chat") }, actions = {
-            TextButton(onClick = onReports) { Text("Reports") }
-            IconButton(onClick = { composing = true }) { Icon(Icons.Filled.Add, "New private message") }
+        TopAppBar(title = { Text(tr("Chat")) }, actions = {
+            TextButton(onClick = onReports) { Text(tr("Reports")) }
+            IconButton(onClick = { composing = true }) { Icon(Icons.Filled.Add, tr("New private message")) }
         })
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             SegmentedButton(!privateTab, { privateTab = false }, SegmentedButtonDefaults.itemShape(0, 2)) {
-                Text(if (teamUnread > 0) "Team rooms · $teamUnread new" else "Team rooms", style = MaterialTheme.typography.labelMedium)
+                Text(if (teamUnread > 0) tr("Team rooms · {0} new", teamUnread) else tr("Team rooms"), style = MaterialTheme.typography.labelMedium)
             }
             SegmentedButton(privateTab, { privateTab = true }, SegmentedButtonDefaults.itemShape(1, 2)) {
-                Text(if (directUnread > 0) "Private · $directUnread new" else "Private", style = MaterialTheme.typography.labelMedium)
+                Text(if (directUnread > 0) tr("Private · {0} new", directUnread) else tr("Private"), style = MaterialTheme.typography.labelMedium)
             }
         }
         ErrorText(error)
@@ -155,7 +157,7 @@ fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit, onReports: () -> 
                     }
                 }
                 if (loaded && groups.isEmpty()) item {
-                    Text("No team rooms yet. Join a team on the Me tab and its chat rooms appear here.",
+                    Text(tr("No team rooms yet. Join a team on the Me tab and its chat rooms appear here."),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 32.dp))
                 }
             } else {
@@ -166,11 +168,11 @@ fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit, onReports: () -> 
                             if (direct.isNotEmpty()) RowDivider()
                             Row(Modifier.fillMaxWidth().clickable { composing = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.Create, null, tint = MaterialTheme.colorScheme.primary)
-                                Text("New private message", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
+                                Text(tr("New private message"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.padding(start = 12.dp))
                             }
                         }
-                        Text("Messages between you and people on your teams. When a player under 18 is in a conversation, their parents or guardians are always included.",
+                        Text(tr("Messages between you and people on your teams. When a player under 18 is in a conversation, their parents or guardians are always included."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
                     }
@@ -214,7 +216,7 @@ private fun KindIcon(kind: String, size: Int = 38) {
 @Composable
 private fun ChannelItem(c: Channel, onClick: () -> Unit) {
     val hot = c.unread > 0
-    val preview = c.lastMessage?.let { m -> (m.senderName?.substringBefore(' ')?.let { "$it: " } ?: "") + m.body } ?: "No messages yet"
+    val preview = c.lastMessage?.let { m -> (m.senderName?.substringBefore(' ')?.let { "$it: " } ?: "") + m.body } ?: tr("No messages yet")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
         KindIcon(c.kind)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
@@ -224,7 +226,7 @@ private fun ChannelItem(c: Channel, onClick: () -> Unit) {
                     color = if (hot) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             if (c.kind != "direct") Text(c.audience, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (c.hasGuardianCopy) Text("Guardian included", style = MaterialTheme.typography.labelMedium, color = app.teamledger.android.ui.Maybe)
+            else if (c.hasGuardianCopy) Text(tr("Guardian included"), style = MaterialTheme.typography.labelMedium, color = app.teamledger.android.ui.Maybe)
             Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(preview, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium, fontWeight = if (hot) FontWeight.SemiBold else FontWeight.Normal,
@@ -246,10 +248,10 @@ private fun NewMessageDialog(vm: AppViewModel, onDismiss: () -> Unit, onCreated:
     val minor = contacts.any { it.id in chosen && it.tier != "adult" }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New message") },
+        title = { Text(tr("New message")) },
         text = {
             Column {
-                if (minor) Text("This includes a player under 18, so their parents or guardians will be copied automatically.",
+                if (minor) Text(tr("This includes a player under 18, so their parents or guardians will be copied automatically."),
                     color = Color(0xFFD97706), style = MaterialTheme.typography.bodySmall)
                 ErrorText(error)
                 LazyColumn(Modifier.fillMaxWidth()) {
@@ -271,9 +273,9 @@ private fun NewMessageDialog(vm: AppViewModel, onDismiss: () -> Unit, onCreated:
                     runCatching { vm.api.send<Channel>("POST", "/channels/direct", body("userIds" to chosen.toList())) }
                         .onSuccess(onCreated).onFailure { error = it.message }
                 }
-            }) { Text("Start") }
+            }) { Text(tr("Start")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel")) } },
     )
 }
 
@@ -310,7 +312,7 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.size) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        BackBar(channel?.name ?: "Chat", onBack)
+        BackBar(channel?.name ?: tr("Chat"), onBack)
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             channel?.let { c -> item(key = "intro") { RoomIntro(c) } }
@@ -324,7 +326,7 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
                         Bubble(m, mine = mine, continued = prev != null && !prev.system && prev.senderId == m.senderId && dayKey(prev.createdAt) == dayKey(m.createdAt))
                     }
                     DropdownMenu(menu, { menu = false }) {
-                        if (mine && channel?.minors != true) DropdownMenuItem(text = { Text("Remove") }, onClick = {
+                        if (mine && channel?.minors != true) DropdownMenuItem(text = { Text(tr("Remove")) }, onClick = {
                             menu = false
                             scope.launch {
                                 runCatching { vm.api.call("DELETE", "/messages/${m.id}") }
@@ -332,8 +334,8 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
                                     .onFailure { error = it.message }
                             }
                         })
-                        if (mine && channel?.minors == true) DropdownMenuItem(text = { Text("Messages can't be removed where players under 18 are in the conversation.") }, onClick = { menu = false })
-                        if (!mine) DropdownMenuItem(text = { Text("Report") }, onClick = { menu = false; reporting = m })
+                        if (mine && channel?.minors == true) DropdownMenuItem(text = { Text(tr("Messages can't be removed where players under 18 are in the conversation.")) }, onClick = { menu = false })
+                        if (!mine) DropdownMenuItem(text = { Text(tr("Report")) }, onClick = { menu = false; reporting = m })
                     }
                 }
             }
@@ -341,7 +343,7 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
         ErrorText(error)
         if (channel?.canPost == true) {
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(draft, { draft = it }, placeholder = { Text("Message") }, modifier = Modifier.weight(1f), maxLines = 5, shape = RoundedCornerShape(24.dp))
+                OutlinedTextField(draft, { draft = it }, placeholder = { Text(tr("Message")) }, modifier = Modifier.weight(1f), maxLines = 5, shape = RoundedCornerShape(24.dp))
                 IconButton(enabled = draft.isNotBlank(), onClick = {
                     val text = draft.trim()
                     draft = ""
@@ -350,11 +352,11 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
                             .onSuccess { m -> if (messages.none { it.id == m.id }) messages = messages + m; error = null }
                             .onFailure { draft = text; error = it.message }
                     }
-                }) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+                }) { Icon(Icons.AutoMirrored.Filled.Send, tr("Send")) }
             }
         } else if (channel != null) {
             Text(
-                if (channel?.kind == "announcements") "Only coaches and managers post here." else "Messaging isn't available on this account.",
+                if (channel?.kind == "announcements") tr("Only coaches and managers post here.") else tr("Messaging isn't available on this account."),
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp),
             )
         }
@@ -362,19 +364,19 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
     reporting?.let { m ->
         AlertDialog(
             onDismissRequest = { reporting = null },
-            title = { Text("Report this message") },
+            title = { Text(tr("Report this message")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("It goes to the people responsible for this conversation: the team's coaches, the league, or a player's parents.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(reason, { reason = it }, label = { Text("What's wrong?") })
+                    Text(tr("It goes to the people responsible for this conversation: the team's coaches, the league, or a player's parents."), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(reason, { reason = it }, label = { Text(tr("What's wrong?")) })
                 }
             },
             confirmButton = {
                 TextButton(enabled = reason.isNotBlank(), onClick = {
                     scope.launch { runCatching { vm.api.call("POST", "/messages/${m.id}/report", body("reason" to reason)) }.onFailure { error = it.message }; reporting = null; reason = "" }
-                }) { Text("Report") }
+                }) { Text(tr("Report")) }
             },
-            dismissButton = { TextButton(onClick = { reporting = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { reporting = null }) { Text(tr("Cancel")) } },
         )
     }
 }
@@ -383,20 +385,20 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
 @Composable
 private fun RoomIntro(c: Channel) {
     val who = when (c.kind) {
-        "team" -> "Everyone on the team, including players 13+"
-        "parents" -> "Parents, guardians and coaches. No players."
-        "announcements" -> "Everyone on the team, including players 13+. Coaches and managers post."
-        "org" -> "Coaches and staff across the organization's leagues"
+        "team" -> tr("Everyone on the team, including players 13+")
+        "parents" -> tr("Parents, guardians and coaches. No players.")
+        "announcements" -> tr("Everyone on the team, including players 13+. Coaches and managers post.")
+        "org" -> tr("Coaches and staff across the organization's leagues")
         else -> c.members?.joinToString { it.name.substringBefore(' ') + if (it.reason == "guardian_copy") " (guardian)" else "" }.orEmpty()
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(10.dp))
         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)).padding(12.dp)) {
         KindIcon(c.kind, size = 34)
         Column(Modifier.padding(start = 12.dp)) {
-            Text((if (c.kind == "direct") "Private conversation" else "Who's in this room").uppercase(), style = kicker(13), color = kindTint(c.kind))
+            Text((if (c.kind == "direct") tr("Private conversation") else tr("Who's in this room")).uppercase(), style = kicker(13), color = kindTint(c.kind))
             c.teamName?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(who, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 2.dp))
-            if (c.kind != "direct") Text(if (c.canPost) "You can post here." else "You can read this room but not post in it.",
+            if (c.kind != "direct") Text(if (c.canPost) tr("You can post here.") else tr("You can read this room but not post in it."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             c.notice?.let { Text("🛡 $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp)) }
         }
@@ -407,7 +409,7 @@ private fun RoomIntro(c: Channel) {
 private fun DayDivider(iso: String) {
     val d = java.time.Instant.parse(iso).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     val today = java.time.LocalDate.now()
-    val label = when (d) { today -> "Today"; today.minusDays(1) -> "Yesterday"; else -> dayOf(iso) }
+    val label = when (d) { today -> tr("Today"); today.minusDays(1) -> tr("Yesterday"); else -> dayOf(iso) }
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outlineVariant)
         Text(label.uppercase(), style = kicker(13), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 10.dp))
@@ -431,7 +433,7 @@ private fun Bubble(m: Message, mine: Boolean, continued: Boolean) {
                 modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
         }
         Text(
-            if (m.deleted) "Message removed" else m.body,
+            if (m.deleted) tr("Message removed") else m.body,
             fontStyle = if (m.deleted) androidx.compose.ui.text.font.FontStyle.Italic else null,
             style = MaterialTheme.typography.bodyLarge,
             color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,

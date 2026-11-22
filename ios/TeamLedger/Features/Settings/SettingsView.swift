@@ -12,40 +12,40 @@ struct SettingsView: View {
         Form {
             if model.user != nil {
                 Section {
-                    Toggle("Schedule changes", isOn: binding(\.notifyChanges, key: "notifyChanges"))
-                    Toggle("Chat messages", isOn: binding(\.notifyChat, key: "notifyChat"))
-                    Toggle("RSVP reminders", isOn: binding(\.notifyReminders, key: "notifyReminders"))
+                    Toggle(tr("Schedule changes"), isOn: binding(\.notifyChanges, key: "notifyChanges"))
+                    Toggle(tr("Chat messages"), isOn: binding(\.notifyChat, key: "notifyChat"))
+                    Toggle(tr("RSVP reminders"), isOn: binding(\.notifyReminders, key: "notifyReminders"))
                 } header: {
-                    Text("Notify me about")
+                    Text(tr("Notify me about"))
                 } footer: {
-                    Text("Cancellations and weather alerts are always sent.")
+                    Text(tr("Cancellations and weather alerts are always sent."))
                 }
                 Section {
-                    TextField("Home address (optional)", text: $home).textContentType(.fullStreetAddress)
-                    Button("Save address") { saveHome() }
+                    TextField(tr("Home address (optional)"), text: $home).textContentType(.fullStreetAddress)
+                    Button(tr("Save address")) { saveHome() }
                     if let homeMsg { Text(homeMsg).font(.barlow(.caption)).foregroundStyle(.secondary) }
                 } header: {
-                    Text("Drive times")
+                    Text(tr("Drive times"))
                 } footer: {
-                    Text("\"When to leave\" uses your phone's location when you allow it. If you don't, it starts from this address, which is looked up once on a map service and isn't shown to anyone.")
+                    Text(tr("\"When to leave\" uses your phone's location when you allow it. If you don't, it starts from this address, which is looked up once on a map service and isn't shown to anyone."))
                 }
-                Section("Account") {
-                    NavigationLink("Change password") { ChangePasswordView().paper() }
-                    Button("Download my data") { openURL(model.webURL("settings")) }
-                    Button("Delete account…", role: .destructive) { showDelete = true }
+                Section(tr("Account")) {
+                    NavigationLink(tr("Change password")) { ChangePasswordView().paper() }
+                    Button(tr("Download my data")) { openURL(model.webURL("settings")) }
+                    Button(tr("Delete account…"), role: .destructive) { showDelete = true }
                 }
                 Section {
-                    Button("Privacy policy") { openURL(model.webURL("privacy")) }
-                    Button("Terms of service") { openURL(model.webURL("terms")) }
+                    Button(tr("Privacy policy")) { openURL(model.webURL("privacy")) }
+                    Button(tr("Terms of service")) { openURL(model.webURL("terms")) }
                 }
             }
             Section {
-                LabeledContent("Server", value: model.serverURL.host() ?? model.serverURL.absoluteString)
-                Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                LabeledContent(tr("Server"), value: model.serverURL.host() ?? model.serverURL.absoluteString)
+                Button(tr("Sign out"), role: .destructive) { Task { await model.signOut() } }
             }
         }
         .paper()
-        .navigationTitle("Settings")
+        .navigationTitle(tr("Settings"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showDelete) { DeleteAccountView() }
         .onAppear { home = model.roles?.homeAddress ?? "" }
@@ -55,7 +55,7 @@ struct SettingsView: View {
         Task {
             do {
                 try await model.api.send("PUT", "/me/home", body: ["address": home])
-                homeMsg = home.isEmpty ? "Removed." : "Saved."
+                homeMsg = home.isEmpty ? tr("Removed.") : tr("Saved.")
                 await model.refreshRoles()
             } catch { homeMsg = error.localizedDescription }
         }
@@ -86,12 +86,12 @@ struct NotificationsView: View {
                     }
                 }
             }
-            .overlay { if items.isEmpty { ContentUnavailableView("You're all caught up", systemImage: "bell.slash") } }
-            .navigationTitle("Notifications")
+            .overlay { if items.isEmpty { ContentUnavailableView(tr("You're all caught up"), systemImage: "bell.slash") } }
+            .navigationTitle(tr("Notifications"))
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Mark all read") {
+                    Button(tr("Mark all read")) {
                         Task {
                             try? await model.api.send("POST", "/notifications/read")
                             await load()
@@ -134,14 +134,14 @@ struct ChangePasswordView: View {
     var body: some View {
         Form {
             Section {
-                SecureField("Current password", text: $current).textContentType(.password)
-                SecureField("New password (8+ characters)", text: $new).textContentType(.newPassword)
-                SecureField("Confirm new password", text: $confirm).textContentType(.newPassword)
+                SecureField(tr("Current password"), text: $current).textContentType(.password)
+                SecureField(tr("New password (8+ characters)"), text: $new).textContentType(.newPassword)
+                SecureField(tr("Confirm new password"), text: $confirm).textContentType(.newPassword)
             } footer: {
-                Text("Your other devices will be signed out.")
+                Text(tr("Your other devices will be signed out."))
             }
             ErrorBanner(message: error)
-            Button("Change password") {
+            Button(tr("Change password")) {
                 Task {
                     busy = true
                     defer { busy = false }
@@ -153,7 +153,7 @@ struct ChangePasswordView: View {
             }
             .disabled(busy || current.isEmpty || new.count < 8 || new != confirm)
         }
-        .navigationTitle("Change password")
+        .navigationTitle(tr("Change password"))
     }
 }
 
@@ -168,18 +168,18 @@ struct DeleteAccountView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("This can't be undone. Your account is deleted straight away.")
+                    Text(tr("This can't be undone. Your account is deleted straight away."))
                     if model.user?.isGuardian == true {
-                        Text("If you're the last guardian in your household, your children's profiles and logins are deleted too.")
+                        Text(tr("If you're the last guardian in your household, your children's profiles and logins are deleted too."))
                     }
-                    Text("Messages you posted in team chats stay, without your name.")
+                    Text(tr("Messages you posted in team chats stay, without your name."))
                 }
                 .font(.barlow(.subheadline))
-                Section("Enter your password to confirm") {
-                    SecureField("Password", text: $password).textContentType(.password)
+                Section(tr("Enter your password to confirm")) {
+                    SecureField(tr("Password"), text: $password).textContentType(.password)
                 }
                 ErrorBanner(message: error)
-                Button("Delete my account", role: .destructive) {
+                Button(tr("Delete my account"), role: .destructive) {
                     Task {
                         busy = true
                         defer { busy = false }
@@ -191,9 +191,9 @@ struct DeleteAccountView: View {
                 }
                 .disabled(busy || password.isEmpty)
             }
-            .navigationTitle("Delete account")
+            .navigationTitle(tr("Delete account"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } } }
         }
     }
 }

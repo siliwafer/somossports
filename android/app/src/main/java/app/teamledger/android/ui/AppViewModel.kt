@@ -151,7 +151,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun downloadClip(context: android.content.Context, clip: app.teamledger.android.data.Clip): Boolean {
         val path = clip.downloadUrl ?: return false
         val req = android.app.DownloadManager.Request(android.net.Uri.parse(absolute(path)))
-            .setTitle(clip.title ?: "TeamLedger clip")
+            .setTitle(clip.title ?: tr("TeamLedger clip"))
             .setMimeType("video/mp4")
             .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, "${(clip.title ?: "clip").replace(Regex("[^\\w -]"), "")}-${clip.id}.mp4")

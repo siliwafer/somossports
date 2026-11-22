@@ -1,5 +1,7 @@
 package app.teamledger.android.data
 
+import app.teamledger.android.ui.tr
+
 import kotlinx.serialization.Serializable
 
 // Mirrors web/src/lib/types.ts and docs/API.md. Timestamps are ISO 8601 strings (UTC).
@@ -337,7 +339,7 @@ import kotlinx.serialization.Serializable
     val status: String, val winnerTeamId: String? = null, val refs: List<MatchRef>,
 ) {
     val bothKnown get() = home.teamId != null && away.teamId != null
-    fun label(side: MatchSide) = side.name ?: if (status == "final" && side.teamId == null) "Bye" else "TBD"
+    fun label(side: MatchSide) = side.name ?: if (status == "final" && side.teamId == null) tr("Bye") else "TBD"
 }
 @Serializable data class Division(
     val id: String, val leagueId: String, val name: String, val ageGroup: String? = null, val gender: String, val format: String,

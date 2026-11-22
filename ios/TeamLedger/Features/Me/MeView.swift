@@ -21,7 +21,7 @@ struct MeView: View {
                         ProfileHeader(user: u, household: model.household?.name)
                             .listRowBackground(Theme.card)
                         if u.emailVerified == false {
-                            Button(verificationSent ? "Sent: check your inbox" : "Email not confirmed · Resend", systemImage: "exclamationmark.circle") {
+                            Button(verificationSent ? tr("Sent: check your inbox") : tr("Email not confirmed · Resend"), systemImage: "exclamationmark.circle") {
                                 Task {
                                     do { try await model.resendVerification(); verificationSent = true } catch { self.error = error.localizedDescription }
                                 }
@@ -32,7 +32,7 @@ struct MeView: View {
                         }
                         Button { showNotifications = true } label: {
                             HStack {
-                                Label("Notifications", systemImage: "bell")
+                                Label(tr("Notifications"), systemImage: "bell")
                                 Spacer()
                                 if model.unreadNotifications > 0 { CountPill(n: model.unreadNotifications) }
                             }
@@ -47,23 +47,23 @@ struct MeView: View {
                                 .listRowBackground(Theme.card)
                         }
                         if model.teams.isEmpty {
-                            Text("Not on a team yet. Enter the code your coach sent, or find a team near you.")
+                            Text(tr("Not on a team yet. Enter the code your coach sent, or find a team near you."))
                                 .font(.barlow(.callout)).foregroundStyle(.secondary)
                                 .listRowBackground(Theme.card)
                         }
-                        ActionRow(title: "Join with an invite code", symbol: "ticket") { askingCode = true }
+                        ActionRow(title: tr("Join with an invite code"), symbol: "ticket") { askingCode = true }
                         NavigationLink {
                             DiscoverView()
                         } label: {
-                            Label("Find a team near you", systemImage: "magnifyingglass").font(.barlow(.body, .medium))
+                            Label(tr("Find a team near you"), systemImage: "magnifyingglass").font(.barlow(.body, .medium))
                         }
                         .foregroundStyle(Theme.pitch)
                         .listRowBackground(Theme.card)
                         if u.tier == .adult {
-                            ActionRow(title: "Start a team", symbol: "plus") { creating = true }
+                            ActionRow(title: tr("Start a team"), symbol: "plus") { creating = true }
                         }
                     } header: {
-                        SectionHeading("Your teams", count: model.teams.count)
+                        SectionHeading(tr("Your teams"), count: model.teams.count)
                     }
 
                     if let h = model.household {
@@ -73,7 +73,7 @@ struct MeView: View {
                                     .listRowBackground(Theme.card)
                             }
                             if u.isGuardian {
-                                ActionRow(title: "Add a player", symbol: "person.badge.plus") { addingPlayer = true }
+                                ActionRow(title: tr("Add a player"), symbol: "person.badge.plus") { addingPlayer = true }
                             }
                             NavigationLink {
                                 GuardiansView()
@@ -81,7 +81,7 @@ struct MeView: View {
                                 LabeledContent {
                                     Text("\(h.guardians.count)").font(.barlow(.subheadline))
                                 } label: {
-                                    Label("Parents & guardians", systemImage: "person.2").font(.barlow(.body))
+                                    Label(tr("Parents & guardians"), systemImage: "person.2").font(.barlow(.body))
                                 }
                             }
                             .listRowBackground(Theme.card)
@@ -98,13 +98,13 @@ struct MeView: View {
                                         .frame(width: 34, height: 34).background(Theme.pitch.opacity(0.12), in: .rect(cornerRadius: 8))
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(c.name).font(.barlow(.body, .semibold))
-                                        Text(c.roles.map(\.capitalized).joined(separator: ", ")).font(.barlow(.caption)).foregroundStyle(.secondary)
+                                        Text(c.roles.map { tr($0.capitalized) }.joined(separator: ", ")).font(.barlow(.caption)).foregroundStyle(.secondary)
                                     }
                                 }
                                 .listRowBackground(Theme.card)
                             }
                         } header: {
-                            SectionHeading("Clubs")
+                            SectionHeading(tr("Clubs"))
                         }
                     }
 
@@ -113,25 +113,25 @@ struct MeView: View {
                     }
                     Section {
                         if let pid = u.playerId ?? model.roles?.selfPlayerId {
-                            NavigationLink { PlayerProfileView(playerId: pid) } label: { Label("My player profile", systemImage: "person.text.rectangle") }
+                            NavigationLink { PlayerProfileView(playerId: pid) } label: { Label(tr("My player profile"), systemImage: "person.text.rectangle") }
                         }
-                        NavigationLink { PaymentsView().paper() } label: { Label("Payments", systemImage: "dollarsign.circle") }
-                        NavigationLink { ProfileView(userId: u.id) } label: { Label("My highlights", systemImage: "film") }
+                        NavigationLink { PaymentsView().paper() } label: { Label(tr("Payments"), systemImage: "dollarsign.circle") }
+                        NavigationLink { ProfileView(userId: u.id) } label: { Label(tr("My highlights"), systemImage: "film") }
                             .listRowBackground(Theme.card)
-                        NavigationLink { RefsView() } label: { Label("Refereeing", systemImage: "figure.run") }
+                        NavigationLink { RefsView() } label: { Label(tr("Refereeing"), systemImage: "figure.run") }
                             .listRowBackground(Theme.card)
-                        NavigationLink { OrgsView() } label: { Label("Leagues and organizations", systemImage: "trophy") }
+                        NavigationLink { OrgsView() } label: { Label(tr("Leagues and organizations"), systemImage: "trophy") }
                             .listRowBackground(Theme.card)
                     }
 
                     Section {
-                        NavigationLink { CalendarSyncView().paper() } label: { Label("Calendar sync", systemImage: "calendar.badge.plus") }
+                        NavigationLink { CalendarSyncView().paper() } label: { Label(tr("Calendar sync"), systemImage: "calendar.badge.plus") }
                             .listRowBackground(Theme.card)
                         Button { showRoles = true } label: {
-                            LabeledContent { Text(model.roles?.roles.joined(separator: ", ") ?? "").font(.barlow(.caption)) } label: { Label("What you do here", systemImage: "person.text.rectangle") }
+                            LabeledContent { Text(model.roles?.roles.joined(separator: ", ") ?? "").font(.barlow(.caption)) } label: { Label(tr("What you do here"), systemImage: "person.text.rectangle") }
                         }
                         .foregroundStyle(.primary)
-                        NavigationLink { SettingsView() } label: { Label("Settings", systemImage: "gearshape") }
+                        NavigationLink { SettingsView() } label: { Label(tr("Settings"), systemImage: "gearshape") }
                             .listRowBackground(Theme.card)
                     }
                     ErrorBanner(message: error).listRowBackground(Color.clear)
@@ -140,7 +140,7 @@ struct MeView: View {
             .sheet(isPresented: $showRoles, onDismiss: { Task { await model.refreshRoles() } }) { WelcomeView() }
             .listSectionSpacing(20)
             .paper()
-            .navigationTitle("Me")
+            .navigationTitle(tr("Me"))
             .navigationDestination(for: TeamRoute.self) { TeamDetailView(teamId: $0.id).paper() }
             .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
             .navigationDestination(for: Player.self) { PlayerDetailView(playerId: $0.id).paper() }
@@ -151,17 +151,17 @@ struct MeView: View {
             .sheet(item: Binding(get: { joining.map(IdentifiedString.init) }, set: { joining = $0?.value })) { c in
                 JoinTeamView(code: c.value) { code = "" }
             }
-            .alert("Join a team", isPresented: $askingCode) {
-                TextField("Code, e.g. K7Q-4MZ", text: $code)
+            .alert(tr("Join a team"), isPresented: $askingCode) {
+                TextField(tr("Code, e.g. K7Q-4MZ"), text: $code)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
-                Button("Cancel", role: .cancel) { code = "" }
-                Button("Next") {
+                Button(tr("Cancel"), role: .cancel) { code = "" }
+                Button(tr("Next")) {
                     let c = code.trimmingCharacters(in: .whitespaces).uppercased()
                     if !c.isEmpty { joining = c }
                 }
             } message: {
-                Text("Coaches share a code for each team. Each parent or guardian joins with their own login.")
+                Text(tr("Coaches share a code for each team. Each parent or guardian joins with their own login."))
             }
         }
     }

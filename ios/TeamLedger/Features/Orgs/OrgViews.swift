@@ -15,18 +15,18 @@ struct OrgsView: View {
                     NavigationLink { OrgDetailView(orgId: o.id).paper() } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(o.name).font(.barlow(.body, .semibold))
-                            Text([o.city, "\(o.leagueCount) league\(o.leagueCount == 1 ? "" : "s")", o.roles.isEmpty ? "Your team plays here" : o.roles.joined(separator: ", ")].compactMap { $0 }.joined(separator: " · "))
+                            Text([o.city, "\(o.leagueCount) league\(o.leagueCount == 1 ? "" : "s")", o.roles.isEmpty ? tr("Your team plays here") : o.roles.joined(separator: ", ")].compactMap { $0 }.joined(separator: " · "))
                                 .font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
                     }
                     .listRowBackground(Theme.card)
                 }
-                if orgs.isEmpty { Text("You don't run an organization, and none of your teams are in a league yet.").font(.barlow(.callout)).foregroundStyle(.secondary).listRowBackground(Theme.card) }
-                ActionRow(title: "New organization", symbol: "plus") { creating = true }
+                if orgs.isEmpty { Text(tr("You don't run an organization, and none of your teams are in a league yet.")).font(.barlow(.callout)).foregroundStyle(.secondary).listRowBackground(Theme.card) }
+                ActionRow(title: tr("New organization"), symbol: "plus") { creating = true }
             } header: {
-                SectionHeading("Yours")
+                SectionHeading(tr("Yours"))
             } footer: {
-                Text("Rec centers, leagues and schools run seasons here: divisions by age and gender, team registration, brackets or round robins, and refs.").font(.barlow(.footnote))
+                Text(tr("Rec centers, leagues and schools run seasons here: divisions by age and gender, team registration, brackets or round robins, and refs.")).font(.barlow(.footnote))
             }
             if !open.isEmpty {
                 Section {
@@ -40,16 +40,16 @@ struct OrgsView: View {
                         }
                         .listRowBackground(Theme.card)
                     }
-                } header: { SectionHeading("Leagues taking teams") }
+                } header: { SectionHeading(tr("Leagues taking teams")) }
             }
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .paper()
-        .navigationTitle("Leagues")
+        .navigationTitle(tr("Leagues"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
-        .alert("New organization", isPresented: $creating) {
+        .alert(tr("New organization"), isPresented: $creating) {
             OrgCreateFields { await load() }
         }
     }
@@ -69,10 +69,10 @@ private struct OrgCreateFields: View {
     @State private var name = ""
     @State private var city = ""
     var body: some View {
-        TextField("Name, e.g. San Mateo Parks & Rec", text: $name)
-        TextField("Town or city", text: $city)
-        Button("Cancel", role: .cancel) {}
-        Button("Create") {
+        TextField(tr("Name, e.g. San Mateo Parks & Rec"), text: $name)
+        TextField(tr("Town or city"), text: $city)
+        Button(tr("Cancel"), role: .cancel) {}
+        Button(tr("Create")) {
             Task {
                 let _: OrgDetail? = try? await model.api.send("POST", "/orgs", body: ["name": .string(name), "city": .opt(city), "kind": .string("rec_center")] as JSONBody)
                 await onDone()
@@ -99,14 +99,14 @@ struct OrgDetailView: View {
 
     private func ageWindow(_ d: Division) -> String {
         switch (d.bornAfter, d.bornBefore) {
-        case (nil, nil): "Any age"
-        case let (a?, nil): "Born on or after \(a)"
-        case let (nil, b?): "Born on or before \(b)"
-        case let (a?, b?): "Born \(a) to \(b)"
+        case (nil, nil): tr("Any age")
+        case let (a?, nil): tr("Born on or after {0}", a)
+        case let (nil, b?): tr("Born on or before {0}", b)
+        case let (a?, b?): tr("Born {0} to {1}", a, b)
         }
     }
 
-    private let genders = ["coed": "Coed", "girls": "Girls", "boys": "Boys", "women": "Women", "men": "Men", "open": "Open"]
+    private let genders = ["coed": tr("Coed"), "girls": tr("Girls"), "boys": tr("Boys"), "women": tr("Women"), "men": tr("Men"), "open": tr("Open")]
 
     var body: some View {
         List {
@@ -116,7 +116,7 @@ struct OrgDetailView: View {
                         Text(o.name).font(Theme.display(26, relativeTo: .title2))
                         Text([o.city, o.about].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.caption)).foregroundStyle(.secondary)
                     }
-                    if o.canManage { ActionRow(title: "New league", symbol: "plus") { newLeague = true } }
+                    if o.canManage { ActionRow(title: tr("New league"), symbol: "plus") { newLeague = true } }
                 }
                 .listRowBackground(Theme.card)
 
@@ -124,13 +124,13 @@ struct OrgDetailView: View {
                     Section {
                         if o.public == true, let slug = o.slug {
                             Link(destination: model.webURL("l/\(slug)")) { Label("/l/\(slug)", systemImage: "globe") }
-                            ShareLink(item: model.webURL("l/\(slug)")) { Label("Share the link", systemImage: "square.and.arrow.up") }
-                            Button("Unpublish", role: .destructive) { act { try await model.api.send("PUT", "/orgs/\(o.id)/public", body: ["public": JSONValue.bool(false)]) } }
+                            ShareLink(item: model.webURL("l/\(slug)")) { Label(tr("Share the link"), systemImage: "square.and.arrow.up") }
+                            Button(tr("Unpublish"), role: .destructive) { act { try await model.api.send("PUT", "/orgs/\(o.id)/public", body: ["public": JSONValue.bool(false)]) } }
                         } else {
-                            Button("Publish", systemImage: "globe") { act { try await model.api.send("PUT", "/orgs/\(o.id)/public", body: ["public": JSONValue.bool(true)]) } }
+                            Button(tr("Publish"), systemImage: "globe") { act { try await model.api.send("PUT", "/orgs/\(o.id)/public", body: ["public": JSONValue.bool(true)]) } }
                         }
-                    } header: { SectionHeading("Public league page") } footer: {
-                        Text("Schedules, brackets and standings for your website. Team names only: no players or addresses.").font(.barlow(.footnote))
+                    } header: { SectionHeading(tr("Public league page")) } footer: {
+                        Text(tr("Schedules, brackets and standings for your website. Team names only: no players or addresses.")).font(.barlow(.footnote))
                     }
                     .listRowBackground(Theme.card)
                 }
@@ -138,17 +138,17 @@ struct OrgDetailView: View {
                 ForEach(o.leagues) { l in
                     Section {
                         HStack {
-                            Kicker(l.registrationOpen ? "Taking teams" : "Registration closed", color: l.registrationOpen ? Theme.going : .secondary, size: 11)
+                            Kicker(l.registrationOpen ? tr("Taking teams") : tr("Registration closed"), color: l.registrationOpen ? Theme.going : .secondary, size: 11)
                             Spacer()
                             if l.canManage {
-                                Button(l.registrationOpen ? "Close" : "Open") { act { try await model.api.send("PATCH", "/leagues/\(l.id)", body: ["registrationOpen": JSONValue.bool(!l.registrationOpen)]) } }
-                                Button("+ Division") { newDivisionFor = l }
-                                if org?.isAdmin == true { Button("+ Waiver") { act { try await model.api.send("POST", "/leagues/\(l.id)/forms", body: ["kind": "waiver", "title": "\(l.name) waiver"]) } } }
+                                Button(l.registrationOpen ? tr("Close") : tr("Open")) { act { try await model.api.send("PATCH", "/leagues/\(l.id)", body: ["registrationOpen": JSONValue.bool(!l.registrationOpen)]) } }
+                                Button(tr("+ Division")) { newDivisionFor = l }
+                                if org?.isAdmin == true { Button(tr("+ Waiver")) { act { try await model.api.send("POST", "/leagues/\(l.id)/forms", body: ["kind": "waiver", "title": "\(l.name) waiver"]) } } }
                             }
                         }
                         .buttonStyle(.borderless).font(.barlow(.caption, .bold))
                         ForEach(l.divisions) { d in divisionView(l, d) }
-                        if l.divisions.isEmpty { Text("No divisions yet.").font(.barlow(.callout)).foregroundStyle(.secondary) }
+                        if l.divisions.isEmpty { Text(tr("No divisions yet.")).font(.barlow(.callout)).foregroundStyle(.secondary) }
                     } header: {
                         SectionHeading("\(l.name) · \(l.season)")
                     }
@@ -158,7 +158,7 @@ struct OrgDetailView: View {
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .listSectionSpacing(16)
-        .navigationTitle(org?.name ?? "Organization")
+        .navigationTitle(org?.name ?? tr("Organization"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
@@ -184,10 +184,10 @@ struct OrgDetailView: View {
             HStack {
                 Text("\(d.feeCents.map { "\(money($0)) a team" } ?? "No fee") · \(ageWindow(d))").font(.barlow(.caption)).foregroundStyle(.secondary)
                 Spacer()
-                if l.canManage { Button("Fee and ages") { rulesFor = d }.font(.barlow(.caption, .bold)).buttonStyle(.borderless) }
+                if l.canManage { Button(tr("Fee and ages")) { rulesFor = d }.font(.barlow(.caption, .bold)).buttonStyle(.borderless) }
             }
             if l.canManage, let n = d.freeAgents, n > 0 {
-                Button("\(n) player\(n == 1 ? "" : "s") looking for a team", systemImage: "person.badge.plus") { agentsFor = d }
+                Button(tr("{0} player{1} looking for a team", n, n == 1 ? "" : "s"), systemImage: "person.badge.plus") { agentsFor = d }
                     .font(.barlow(.caption, .bold)).buttonStyle(.bordered)
             }
             if let table = d.standings, table.contains(where: { $0.played > 0 }) {
@@ -195,7 +195,7 @@ struct OrgDetailView: View {
                     HStack {
                         Text("\(i + 1). \(r.teamName)").font(.barlow(.caption, .semibold))
                         Spacer()
-                        Text("\(r.w)-\(r.l)-\(r.t) · \(r.diff >= 0 ? "+" : "")\(r.diff) · \(r.pts) pts").font(.barlow(.caption).monospacedDigit())
+                        Text(tr("{0}-{1}-{2} · {3}{4} · {5} pts", r.w, r.l, r.t, r.diff >= 0 ? "+" : "", r.diff, r.pts)).font(.barlow(.caption).monospacedDigit())
                     }
                 }
             }
@@ -207,24 +207,24 @@ struct OrgDetailView: View {
                     Spacer()
                     if t.status == "pending" {
                         if l.canManage {
-                            Button("Accept") { act { try await model.api.send("POST", "/divisions/\(d.id)/teams/\(t.teamId)", body: ["action": "accept"]) } }.buttonStyle(.borderedProminent)
-                            Button("Decline") { act { try await model.api.send("POST", "/divisions/\(d.id)/teams/\(t.teamId)", body: ["action": "decline"]) } }.buttonStyle(.bordered)
-                        } else { Kicker("Waiting", color: Theme.maybe, size: 11) }
-                    } else if t.status == "declined" { Kicker("Declined", color: .secondary, size: 11) }
-                    if let f = t.fee { Kicker(f == "paid" ? "Paid" : f == "due" ? "Fee due" : "Waived", color: f == "due" ? Theme.cone : Theme.going, size: 10) }
-                    if (t.ineligible ?? 0) > 0 { Kicker("\(t.ineligible!) over age", color: Theme.out, size: 10) }
+                            Button(tr("Accept")) { act { try await model.api.send("POST", "/divisions/\(d.id)/teams/\(t.teamId)", body: ["action": "accept"]) } }.buttonStyle(.borderedProminent)
+                            Button(tr("Decline")) { act { try await model.api.send("POST", "/divisions/\(d.id)/teams/\(t.teamId)", body: ["action": "decline"]) } }.buttonStyle(.bordered)
+                        } else { Kicker(tr("Waiting"), color: Theme.maybe, size: 11) }
+                    } else if t.status == "declined" { Kicker(tr("Declined"), color: .secondary, size: 11) }
+                    if let f = t.fee { Kicker(f == "paid" ? tr("Paid") : f == "due" ? tr("Fee due") : tr("Waived"), color: f == "due" ? Theme.cone : Theme.going, size: 10) }
+                    if (t.ineligible ?? 0) > 0 { Kicker(tr("{0} over age", t.ineligible!), color: Theme.out, size: 10) }
                 }
                 .font(.barlow(.caption, .bold))
             }
             if l.registrationOpen && !d.scheduled {
                 let mine = myTeams.filter { $0.sport == l.sport && $0.access == "staff" && !d.teams.map(\.teamId).contains($0.id) }
                 ForEach(mine) { t in
-                    Button("Enter \(t.name)", systemImage: "plus.circle") { act { try await model.api.send("POST", "/divisions/\(d.id)/teams", body: ["teamId": t.id]) } }
+                    Button(tr("Enter {0}", t.name), systemImage: "plus.circle") { act { try await model.api.send("POST", "/divisions/\(d.id)/teams", body: ["teamId": t.id]) } }
                         .font(.barlow(.caption, .bold)).buttonStyle(.borderless)
                 }
             }
             if l.canManage && !d.scheduled && accepted.count >= 2 {
-                Button(d.format == "single_elim" ? "Make the bracket" : "Make the schedule", systemImage: "calendar.badge.plus") { scheduling = d }
+                Button(d.format == "single_elim" ? tr("Make the bracket") : tr("Make the schedule"), systemImage: "calendar.badge.plus") { scheduling = d }
                     .buttonStyle(.borderedProminent).font(.barlow(.subheadline, .bold))
             }
             if d.scheduled {
@@ -259,8 +259,8 @@ struct OrgDetailView: View {
             if !m.refs.isEmpty { Label(m.refs.map { $0.name + ($0.status == "requested" ? " (asked)" : "") }.joined(separator: ", "), systemImage: "figure.run").font(.barlow(.caption2)) }
             if m.bothKnown && (l.canManage || org?.roles.contains("ref_coordinator") == true) {
                 HStack {
-                    if l.canManage { Button("Score") { scoring = m } }
-                    Button("Refs") { refFor = (m, l.sport) }
+                    if l.canManage { Button(tr("Score")) { scoring = m } }
+                    Button(tr("Refs")) { refFor = (m, l.sport) }
                 }
                 .buttonStyle(.borderless).font(.barlow(.caption, .bold))
             }
@@ -299,7 +299,7 @@ private struct FormShell<Content: View>: View {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(action) { Task { do { try await save(); dismiss() } catch { self.error = error.localizedDescription } } }
                     }
@@ -315,12 +315,12 @@ private struct NewLeagueForm: View {
     @State private var sport = "soccer"
     @State private var season = ""
     var body: some View {
-        FormShell(title: "New league", action: "Create", save: {
+        FormShell(title: tr("New league"), action: tr("Create"), save: {
             try await model.api.send("POST", "/orgs/\(orgId)/leagues", body: ["name": .string(name), "sport": .string(sport), "season": .string(season)] as JSONBody)
         }) {
-            TextField("League name, e.g. Spring Rec Soccer", text: $name)
-            Picker("Sport", selection: $sport) { ForEach(Sport.all) { Label($0.label, systemImage: $0.symbol).tag($0.id) } }
-            TextField("Season, e.g. Spring 2027", text: $season)
+            TextField(tr("League name, e.g. Spring Rec Soccer"), text: $name)
+            Picker(tr("Sport"), selection: $sport) { ForEach(Sport.all) { Label($0.label, systemImage: $0.symbol).tag($0.id) } }
+            TextField(tr("Season, e.g. Spring 2027"), text: $season)
         }
     }
 }
@@ -334,14 +334,14 @@ private struct NewDivisionForm: View {
     @State private var format = "single_elim"
     @State private var maxTeams = 8
     var body: some View {
-        FormShell(title: "New division", action: "Add", save: {
+        FormShell(title: tr("New division"), action: tr("Add"), save: {
             try await model.api.send("POST", "/leagues/\(leagueId)/divisions", body: ["name": .string(name), "ageGroup": .opt(ageGroup), "gender": .string(gender), "format": .string(format), "maxTeams": .int(maxTeams)] as JSONBody)
         }) {
-            TextField("Division name, e.g. U10 Coed", text: $name)
-            TextField("Ages, e.g. U10", text: $ageGroup)
-            Picker("Who plays", selection: $gender) { ForEach(["coed", "girls", "boys", "women", "men", "open"], id: \.self) { Text($0.capitalized).tag($0) } }
-            Picker("Format", selection: $format) { Text("Bracket").tag("single_elim"); Text("Round robin").tag("round_robin") }.pickerStyle(.segmented)
-            Stepper("Up to \(maxTeams) teams", value: $maxTeams, in: 2...64)
+            TextField(tr("Division name, e.g. U10 Coed"), text: $name)
+            TextField(tr("Ages, e.g. U10"), text: $ageGroup)
+            Picker(tr("Who plays"), selection: $gender) { ForEach(["coed", "girls", "boys", "women", "men", "open"], id: \.self) { Text(tr($0.capitalized)).tag($0) } }
+            Picker(tr("Format"), selection: $format) { Text(tr("Bracket")).tag("single_elim"); Text(tr("Round robin")).tag("round_robin") }.pickerStyle(.segmented)
+            Stepper(tr("Up to {0} teams", maxTeams), value: $maxTeams, in: 2...64)
         }
     }
 }
@@ -355,17 +355,17 @@ private struct ScheduleDivisionForm: View {
     @State private var venue = ""
     @State private var address = ""
     var body: some View {
-        FormShell(title: division.format == "single_elim" ? "Make the bracket" : "Make the schedule", action: "Make it", save: {
+        FormShell(title: division.format == "single_elim" ? tr("Make the bracket") : tr("Make the schedule"), action: tr("Make it"), save: {
             try await model.api.send("POST", "/divisions/\(division.id)/schedule", body: [
                 "firstGameAt": .date(first), "gameMinutes": .int(minutes), "daysBetweenRounds": .int(days), "locationName": .opt(venue), "address": .opt(address)
             ] as JSONBody)
         }) {
-            DatePicker("First game", selection: $first)
-            Stepper("Games last \(minutes) min", value: $minutes, in: 15...300, step: 15)
-            Stepper("\(days) days between rounds", value: $days, in: 0...30)
-            TextField("Venue", text: $venue)
-            TextField("Address", text: $address)
-            Section(footer: Text(division.format == "single_elim" ? "Top seeds get byes when the count isn't a power of two. Winners move on automatically, and each game goes on both teams' schedules." : "Everyone plays everyone once. Each game goes on both teams' schedules.")) {}
+            DatePicker(tr("First game"), selection: $first)
+            Stepper(tr("Games last {0} min", minutes), value: $minutes, in: 15...300, step: 15)
+            Stepper(tr("{0} days between rounds", days), value: $days, in: 0...30)
+            TextField(tr("Venue"), text: $venue)
+            TextField(tr("Address"), text: $address)
+            Section(footer: Text(division.format == "single_elim" ? tr("Top seeds get byes when the count isn't a power of two. Winners move on automatically, and each game goes on both teams' schedules.") : tr("Everyone plays everyone once. Each game goes on both teams' schedules."))) {}
         }
     }
 }
@@ -376,7 +376,7 @@ private struct ScoreForm: View {
     @State private var home = 0
     @State private var away = 0
     var body: some View {
-        FormShell(title: "Final score", action: "Save", save: {
+        FormShell(title: tr("Final score"), action: tr("Save"), save: {
             try await model.api.send("POST", "/matches/\(match.id)/score", body: ["homeScore": .int(home), "awayScore": .int(away)] as JSONBody)
         }) {
             Stepper("\(match.label(match.home)): \(home)", value: $home, in: 0...300)
@@ -402,18 +402,18 @@ private struct AssignRefForm: View {
                             Text(r.city ?? "").font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Assign") { place(r, "assign") }.buttonStyle(.borderedProminent)
-                        Button("Ask") { place(r, "request") }.buttonStyle(.bordered)
+                        Button(tr("Assign")) { place(r, "assign") }.buttonStyle(.borderedProminent)
+                        Button(tr("Ask")) { place(r, "request") }.buttonStyle(.bordered)
                     }
                     .font(.barlow(.caption, .bold))
                 }
-                if refs.isEmpty { Text("No other refs for this sport.").foregroundStyle(.secondary) }
+                if refs.isEmpty { Text(tr("No other refs for this sport.")).foregroundStyle(.secondary) }
                 ErrorBanner(message: error)
             }
             .paper()
-            .navigationTitle("Refs: \(match.label(match.home)) vs. \(match.label(match.away))")
+            .navigationTitle(tr("Refs: {0} vs. {1}", match.label(match.home), match.label(match.away)))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Close")) { dismiss() } } }
         }
     }
     private func place(_ r: RefProfile, _ mode: String) {
@@ -442,21 +442,21 @@ private struct DivisionRulesForm: View {
         NavigationStack {
             Form {
                 if admin {
-                    Section { TextField("Fee per team ($), blank for free", text: $fee).keyboardType(.decimalPad) } footer: {
-                        Text("Teams owe it when you accept them; coaches pay from the app.")
+                    Section { TextField(tr("Fee per team ($), blank for free"), text: $fee).keyboardType(.decimalPad) } footer: {
+                        Text(tr("Teams owe it when you accept them; coaches pay from the app."))
                     }
                 }
                 Section {
-                    TextField("Born on or after (YYYY-MM-DD)", text: $after).keyboardType(.numbersAndPunctuation)
-                    TextField("Born on or before (YYYY-MM-DD)", text: $before).keyboardType(.numbersAndPunctuation)
-                } footer: { Text("Teams with players outside this window can't enter.") }
+                    TextField(tr("Born on or after (YYYY-MM-DD)"), text: $after).keyboardType(.numbersAndPunctuation)
+                    TextField(tr("Born on or before (YYYY-MM-DD)"), text: $before).keyboardType(.numbersAndPunctuation)
+                } footer: { Text(tr("Teams with players outside this window can't enter.")) }
                 ErrorBanner(message: error)
             }
             .navigationTitle(division.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { save() } }
             }
             .onAppear {
                 fee = division.feeCents.map { String(format: $0 % 100 == 0 ? "%.0f" : "%.2f", Double($0) / 100) } ?? ""
@@ -494,11 +494,11 @@ private struct FreeAgentsSheet: View {
                 ForEach(agents) { f in
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(f.playerName) · \(f.age)").font(.barlow(.body, .semibold))
-                        Text([f.positions ?? "Any position", f.note].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.caption)).foregroundStyle(.secondary)
+                        Text([f.positions ?? tr("Any position"), f.note].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.caption)).foregroundStyle(.secondary)
                         if f.status == "placed" {
-                            Kicker("On \(f.teamName ?? "a team")", color: Theme.going, size: 11)
+                            Kicker(tr("On {0}", f.teamName ?? "a team"), color: Theme.going, size: 11)
                         } else {
-                            Menu("Place on a team") {
+                            Menu(tr("Place on a team")) {
                                 ForEach(division.teams.filter { $0.status == "accepted" }) { t in
                                     Button(t.name) { place(f, t.teamId) }
                                 }
@@ -511,9 +511,9 @@ private struct FreeAgentsSheet: View {
                 ErrorBanner(message: error).listRowBackground(Color.clear)
             }
             .paper()
-            .navigationTitle("Looking for a team")
+            .navigationTitle(tr("Looking for a team"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
             .task { agents = (try? await model.api.get("/divisions/\(division.id)/free-agents")) ?? [] }
         }
     }

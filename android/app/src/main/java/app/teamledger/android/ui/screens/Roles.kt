@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,14 +47,14 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private val CHOICES = listOf(
-    Triple("parent", "I'm a parent or guardian", "Schedules, RSVPs, rides and payments for my kids"),
-    Triple("player", "I play", "Rec leagues, pickup teams, subbing for teams that are short"),
-    Triple("coach", "I coach or manage a team", "Schedule, roster, dues, live scores"),
-    Triple("ref", "I ref", "See my games and answer requests from leagues"),
-    Triple("organizer", "I run a league or rec center", "Divisions, brackets, fields, refs, registration fees"),
+    Triple("parent", tr("I'm a parent or guardian"), tr("Schedules, RSVPs, rides and payments for my kids")),
+    Triple("player", tr("I play"), tr("Rec leagues, pickup teams, subbing for teams that are short")),
+    Triple("coach", tr("I coach or manage a team"), tr("Schedule, roster, dues, live scores")),
+    Triple("ref", tr("I ref"), tr("See my games and answer requests from leagues")),
+    Triple("organizer", tr("I run a league or rec center"), tr("Divisions, brackets, fields, refs, registration fees")),
 )
 
-/** "What brings you here?" for new accounts (and from Me → What you do here), then the setup checklist. */
+/** tr("What brings you here?") for new accounts (and from Me → What you do here), then the setup checklist. */
 @Composable
 fun WelcomeScreen(vm: AppViewModel, onDone: (MyRoles?) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -60,11 +62,11 @@ fun WelcomeScreen(vm: AppViewModel, onDone: (MyRoles?) -> Unit) {
     var saved by remember { mutableStateOf<MyRoles?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp).systemBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (saved == null) "What brings you here?" else "Where to start", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 30.sp)
+        Text(if (saved == null) tr("What brings you here?") else tr("Where to start"), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 30.sp)
         ErrorText(error)
         val s = saved
         if (s == null) {
-            Text("Pick all that fit. TeamLedger puts what you need first, and you can change this anytime from Me.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("Pick all that fit. TeamLedger puts what you need first, and you can change this anytime from Me."), color = MaterialTheme.colorScheme.onSurfaceVariant)
             CHOICES.forEach { (id, title, detail) ->
                 val on = id in picked
                 Row(
@@ -76,7 +78,7 @@ fun WelcomeScreen(vm: AppViewModel, onDone: (MyRoles?) -> Unit) {
                         Text(title, fontWeight = FontWeight.SemiBold)
                         Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (on) Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+                    if (on) Icon(Icons.Default.Check, contentDescription = tr("Selected"), tint = MaterialTheme.colorScheme.primary)
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -87,12 +89,12 @@ fun WelcomeScreen(vm: AppViewModel, onDone: (MyRoles?) -> Unit) {
                         saved = vm.api.send("PUT", "/me/roles", body("roles" to order))
                     } catch (e: Exception) { error = e.message }
                 }
-            }, enabled = picked.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("Continue") }
+            }, enabled = picked.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text(tr("Continue")) }
         } else {
             s.setup.forEach { SetupRow(it) }
-            Text("You'll find each of these under Me. The checklist stays on Today until it's done.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("You'll find each of these under Me. The checklist stays on Today until it's done."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
-            Button(onClick = { onDone(saved) }, modifier = Modifier.fillMaxWidth()) { Text("Done") }
+            Button(onClick = { onDone(saved) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Done")) }
         }
     }
 }
@@ -115,10 +117,10 @@ fun OrgModeMenu(vm: AppViewModel) {
     if (orgs.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { open = true }) { Text(orgs.firstOrNull { it.id == vm.orgMode }?.name ?: "Viewing as you", maxLines = 1) }
+        TextButton(onClick = { open = true }) { Text(orgs.firstOrNull { it.id == vm.orgMode }?.name ?: tr("Viewing as you"), maxLines = 1) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text("${vm.user?.name?.substringBefore(' ') ?: "Me"} (you)") }, onClick = { vm.chooseOrgMode(""); open = false })
-            orgs.forEach { o -> DropdownMenuItem(text = { Text("Organizer: ${o.name}") }, onClick = { vm.chooseOrgMode(o.id); open = false }) }
+            orgs.forEach { o -> DropdownMenuItem(text = { Text(tr("Organizer: {0}", o.name)) }, onClick = { vm.chooseOrgMode(o.id); open = false }) }
         }
     }
 }
@@ -137,7 +139,7 @@ fun OrgTodayScreen(vm: AppViewModel, orgId: String, onOrg: (String) -> Unit, onC
     fun act(op: suspend () -> Unit) = scope.launch { try { op(); load() } catch (e: Exception) { error = e.message } }
     LaunchedEffect(orgId) { while (true) { load(); delay(30_000) } }
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(t?.org?.name ?: "Organizer", fontWeight = FontWeight.Bold, maxLines = 1) }, actions = { OrgModeMenu(vm) })
+        TopAppBar(title = { Text(t?.org?.name ?: tr("Organizer"), fontWeight = FontWeight.Bold, maxLines = 1) }, actions = { OrgModeMenu(vm) })
         LazyColumn(Modifier.fillMaxSize()) {
             item { ErrorText(error) }
             val d = t ?: return@LazyColumn
@@ -149,37 +151,37 @@ fun OrgTodayScreen(vm: AppViewModel, orgId: String, onOrg: (String) -> Unit, onC
                     Tile(money(d.unpaid.cents), "${d.unpaid.count} league fees unpaid", d.unpaid.count > 0)
                 }
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onOrg(d.org.id) }) { Text("Leagues") }
-                    d.channelId?.let { c -> OutlinedButton(onClick = { onChat(c) }) { Text("Coaches channel") } }
+                    OutlinedButton(onClick = { onOrg(d.org.id) }) { Text(tr("Leagues")) }
+                    d.channelId?.let { c -> OutlinedButton(onClick = { onChat(c) }) { Text(tr("Coaches channel")) } }
                 }
             }
-            val fields = d.games.groupBy { it.locationName ?: "No field set" }
-            item { SectionLabel("Today on every field") }
-            if (fields.isEmpty()) item { Text("No league games today.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            val fields = d.games.groupBy { it.locationName ?: tr("No field set") }
+            item { SectionLabel(tr("Today on every field")) }
+            if (fields.isEmpty()) item { Text(tr("No league games today."), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             fields.toSortedMap().forEach { (field, games) ->
                 item { Text(field.uppercase(), style = kicker(12), modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
                 items(games, key = { it.matchId }) { OrgGameRow(it) }
             }
             if (d.scoresToEnter.isNotEmpty()) {
-                item { SectionLabel("Scores to enter · ${d.scoresToEnter.size}") }
+                item { SectionLabel(tr("Scores to enter · {0}", d.scoresToEnter.size)) }
                 items(d.scoresToEnter, key = { "s" + it.matchId }) { g ->
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Text(g.label, fontWeight = FontWeight.SemiBold)
                         Text(g.divisionName, style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             val cur = scores[g.matchId] ?: ("" to "")
-                            OutlinedTextField(cur.first, { scores[g.matchId] = it to cur.second }, Modifier.weight(1f), label = { Text(g.home?.name ?: "Home", maxLines = 1) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                            OutlinedTextField(cur.second, { scores[g.matchId] = cur.first to it }, Modifier.weight(1f), label = { Text(g.away?.name ?: "Away", maxLines = 1) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                            OutlinedTextField(cur.first, { scores[g.matchId] = it to cur.second }, Modifier.weight(1f), label = { Text(g.home?.name ?: tr("Home"), maxLines = 1) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                            OutlinedTextField(cur.second, { scores[g.matchId] = cur.first to it }, Modifier.weight(1f), label = { Text(g.away?.name ?: tr("Away"), maxLines = 1) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                             Button(onClick = {
                                 val h = cur.first.toIntOrNull(); val a = cur.second.toIntOrNull()
-                                if (h == null || a == null) error = "Enter both scores" else act { vm.api.call("POST", "/matches/${g.matchId}/score", body("homeScore" to h, "awayScore" to a)) }
-                            }) { Text("Save") }
+                                if (h == null || a == null) error = tr("Enter both scores") else act { vm.api.call("POST", "/matches/${g.matchId}/score", body("homeScore" to h, "awayScore" to a)) }
+                            }) { Text(tr("Save")) }
                         }
                     }
                 }
             }
             if (d.needRefs.isNotEmpty()) {
-                item { SectionLabel("Games without a ref · ${d.needRefs.size}") }
+                item { SectionLabel(tr("Games without a ref · {0}", d.needRefs.size)) }
                 items(d.needRefs, key = { "r" + it.matchId }) { g ->
                     Column(Modifier.fillMaxWidth().clickable { onOrg(d.org.id) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Text(g.label, fontWeight = FontWeight.SemiBold)
@@ -188,17 +190,17 @@ fun OrgTodayScreen(vm: AppViewModel, orgId: String, onOrg: (String) -> Unit, onC
                 }
             }
             if (d.registrations.isNotEmpty()) {
-                item { SectionLabel("Teams waiting to join") }
+                item { SectionLabel(tr("Teams waiting to join")) }
                 items(d.registrations, key = { it.divisionId + it.teamId }) { r ->
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) { Text(r.teamName, fontWeight = FontWeight.SemiBold); Text("${r.leagueName} · ${r.divisionName}", style = MaterialTheme.typography.bodySmall) }
-                        Button(onClick = { act { vm.api.call("POST", "/divisions/${r.divisionId}/teams/${r.teamId}", body("action" to "accept")) } }) { Text("Accept") }
-                        OutlinedButton(onClick = { act { vm.api.call("POST", "/divisions/${r.divisionId}/teams/${r.teamId}", body("action" to "decline")) } }) { Text("Decline") }
+                        Button(onClick = { act { vm.api.call("POST", "/divisions/${r.divisionId}/teams/${r.teamId}", body("action" to "accept")) } }) { Text(tr("Accept")) }
+                        OutlinedButton(onClick = { act { vm.api.call("POST", "/divisions/${r.divisionId}/teams/${r.teamId}", body("action" to "decline")) } }) { Text(tr("Decline")) }
                     }
                 }
             }
             if (d.freeAgents.isNotEmpty()) {
-                item { SectionLabel("Players looking for a team") }
+                item { SectionLabel(tr("Players looking for a team")) }
                 items(d.freeAgents, key = { it.id }) { f ->
                     Column(Modifier.fillMaxWidth().clickable { onOrg(d.org.id) }.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Text("${f.playerName} · ${f.age}", fontWeight = FontWeight.SemiBold)
@@ -230,9 +232,9 @@ fun OrgGameRow(g: OrgGame) {
             Text(g.label, fontWeight = FontWeight.SemiBold)
             Text("${Sport.of(g.sport).label} · ${g.leagueName} · ${g.divisionName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val bits = listOfNotNull(
-                g.live?.let { "● Live ${it.home}–${it.away}${it.period?.let { p -> " · $p" } ?: ""}" },
-                if (g.status == "final") "Final ${g.homeScore ?: 0}–${g.awayScore ?: 0}" else null,
-                if (g.refs.isEmpty()) "No ref" else "Ref: ${g.refs.joinToString { it.name }}",
+                g.live?.let { tr("● Live {0}–{1}{2}", it.home, it.away, it.period?.let { p -> " · $p" } ?: "") },
+                if (g.status == "final") tr("Final {0}–{1}", g.homeScore ?: 0, g.awayScore ?: 0) else null,
+                if (g.refs.isEmpty()) tr("No ref") else tr("Ref: {0}", g.refs.joinToString { it.name }),
             )
             Text(bits.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                 color = if (g.live != null) Color(0xFFE11D48) else if (g.refs.isEmpty()) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -254,7 +256,7 @@ fun OrgScheduleScreen(vm: AppViewModel, orgId: String) {
     val days = (0 until 7).map { weekStart.plusDays(it.toLong()) }
     fun on(d: LocalDate) = week?.games.orEmpty().filter { g -> g.startsAt?.let { Instant.parse(it).atZone(ZoneId.systemDefault()).toLocalDate() == d } ?: false }
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("Fields", fontWeight = FontWeight.Bold) }, actions = { OrgModeMenu(vm) })
+        TopAppBar(title = { Text(tr("Fields"), fontWeight = FontWeight.Bold) }, actions = { OrgModeMenu(vm) })
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { weekStart = weekStart.minusDays(7); selected = 0 }) { Text("‹") }
             days.forEachIndexed { i, d ->
@@ -274,8 +276,8 @@ fun OrgScheduleScreen(vm: AppViewModel, orgId: String) {
         ErrorText(error)
         val games = on(days[selected])
         LazyColumn(Modifier.fillMaxSize()) {
-            if (games.isEmpty()) item { Text("No games on ${days[selected].format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))}.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            games.groupBy { it.locationName ?: "No field set" }.toSortedMap().forEach { (field, gs) ->
+            if (games.isEmpty()) item { Text(tr("No games on {0}.", days[selected].format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            games.groupBy { it.locationName ?: tr("No field set") }.toSortedMap().forEach { (field, gs) ->
                 item { SectionLabel(field) }
                 items(gs.sortedBy { it.startsAt }, key = { it.matchId }) { OrgGameRow(it) }
             }

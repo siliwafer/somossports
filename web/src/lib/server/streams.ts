@@ -6,6 +6,7 @@
  * can cut clips to download, and post them to their profile for their family
  * or the public.
  */
+import { tl } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -188,7 +189,7 @@ export async function startStream(user: SessionUser, eventId: string, input: { t
 		now(),
 		now()
 	);
-	await notify(await teamAudience(e.team_id), { kind: 'live', title: `${e.team_name} is live`, body: `${user.name} is streaming ${displayTitle(e, [])}. Tap to watch.`, eventId }, { except: user.id });
+	await notify(await teamAudience(e.team_id), { kind: 'live', title: tl("{0} is live", [e.team_name]), body: tl("{0} is streaming {1}. Tap to watch.", [user.name, displayTitle(e, [])]), eventId }, { except: user.id });
 	return getStream(user, sid);
 }
 
@@ -247,7 +248,7 @@ export async function processStreams() {
 				s.id
 			);
 			await media.cleanupLive(s.provider, s.provider_ref ?? s.id).catch(() => {});
-			await notify(await teamAudience(e.team_id), { kind: 'video_ready', title: 'Game video is ready', body: `${displayTitle(e, [])}: watch, mark moments and make clips.`, eventId: e.id });
+			await notify(await teamAudience(e.team_id), { kind: 'video_ready', title: tl("Game video is ready"), body: tl("{0}: watch, mark moments and make clips.", [displayTitle(e, [])]), eventId: e.id });
 		} catch (err) {
 			console.error('processStreams', s.id, err);
 		}

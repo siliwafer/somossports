@@ -6,6 +6,7 @@
  * the bracket, and the team gets a recap built from the score, the stats and
  * the coach's video tags.
  */
+import { tl } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -138,7 +139,7 @@ export async function setScore(user: SessionUser, eventId: string, input: { us?:
 		...([us, them, ...(period === undefined ? [] : [period]), status ?? null, user.id, now(), eventId] as (string | number | null)[])
 	);
 	const after = (await scoreRow(eventId))!;
-	if (!before) await notify(await teamAudience(e.team_id), { kind: 'score', title: `${e.team_name} is playing`, body: `Follow the live score${e.opponent ? ` against ${e.opponent}` : ''}.`, eventId }, { except: user.id });
+	if (!before) await notify(await teamAudience(e.team_id), { kind: 'score', title: tl("{0} is playing", [e.team_name]), body: tl("Follow the live score{0}.", [e.opponent ? ` against ${e.opponent}` : '']), eventId }, { except: user.id });
 	if (after.status === 'final' && before?.status !== 'final') await goFinal(user, e, after);
 	return gameSheet(user, eventId);
 }
@@ -190,7 +191,7 @@ export async function setScorekeeper(user: SessionUser, eventId: string, userId:
 	if (!(await canManageSchedule(user, e.team_id))) throw forbidden('Only coaches and managers choose the scorekeeper');
 	const uid = typeof userId === 'string' && userId ? userId : null;
 	await run('UPDATE events SET scorekeeper_id = ? WHERE id = ?', uid, eventId);
-	if (uid) await notify([uid], { kind: 'score', title: 'You’re keeping score', body: `${e.team_name}${e.opponent ? ` vs. ${e.opponent}` : ''}: open the game to start.`, eventId });
+	if (uid) await notify([uid], { kind: 'score', title: tl("You’re keeping score"), body: tl("{0}{1}: open the game to start.", [e.team_name, e.opponent ? ` vs. ${e.opponent}` : '']), eventId });
 	return gameSheet(user, eventId);
 }
 
@@ -224,7 +225,7 @@ async function goFinal(user: SessionUser, e: EventRow, s: ScoreRow) {
 	const result = s.us > s.them ? 'Win' : s.us < s.them ? 'Loss' : 'Tie';
 	await notify(
 		await teamAudience(e.team_id),
-		{ kind: 'score', title: `Final: ${e.team_name} ${s.us}, ${e.opponent ?? 'Opponent'} ${s.them}`, body: `${result}. ${(await recap(e.id)) ?? ''}`.slice(0, 240), eventId: e.id },
+		{ kind: 'score', title: tl("Final: {0} {1}, {2} {3}", [e.team_name, s.us, e.opponent ?? 'Opponent', s.them]), body: `${result}. ${(await recap(e.id)) ?? ''}`.slice(0, 240), eventId: e.id },
 		{ except: user.id }
 	);
 }

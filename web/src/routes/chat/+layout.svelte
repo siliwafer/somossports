@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import Icon from '#lib/components/Icon.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -44,13 +45,13 @@
 	}
 </script>
 
-<svelte:head><title>Chat · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Chat · TeamLedger")}</title></svelte:head>
 
 <div class="chat" class:open={!!openId}>
 	<aside class="card list">
 		<div class="row between pad" style="padding:12px 14px">
-			<h1 style="font-size:1.25rem">Chat</h1>
-			<span class="row" style="gap:6px"><a class="small" href="/chat/reports">Reports</a><button class="small primary" onclick={openPicker}>New message</button></span>
+			<h1 style="font-size:1.25rem">{tr("Chat")}</h1>
+			<span class="row" style="gap:6px"><a class="small" href="/chat/reports">{tr("Reports")}</a><button class="small primary" onclick={openPicker}>{tr("New message")}</button></span>
 		</div>
 		<div class="scroll">
 			{#each groups.teams as [team, channels] (team)}
@@ -60,20 +61,20 @@
 						<span class="ic"><Icon name={icon[c.kind]} size={17} /></span>
 						<span class="grow">
 							<span class="row between"><span class="bold">{c.name}</span>{#if c.lastMessage}<span class="tiny faint">{ago(c.lastMessage.createdAt)}</span>{/if}</span>
-							<span class="small muted ellipsis" style="display:block">{c.lastMessage ? `${c.lastMessage.senderName ? c.lastMessage.senderName.split(' ')[0] + ': ' : ''}${c.lastMessage.body}` : 'No messages yet'}</span>
+							<span class="small muted ellipsis" style="display:block">{c.lastMessage ? `${c.lastMessage.senderName ? c.lastMessage.senderName.split(' ')[0] + ': ' : ''}${c.lastMessage.body}` : tr("No messages yet")}</span>
 						</span>
 						{#if c.unread}<span class="count">{c.unread}</span>{/if}
 					</a>
 				{/each}
 			{/each}
-			{#if groups.direct.length}<div class="section-title grp">Direct messages</div>{/if}
+			{#if groups.direct.length}<div class="section-title grp">{tr("Direct messages")}</div>{/if}
 			{#each groups.direct as c (c.id)}
 				<a href="/chat/{c.id}" class="item" class:on={openId === c.id}>
 					<span class="ic"><Icon name="chat" size={17} /></span>
 					<span class="grow">
 						<span class="row between"><span class="bold ellipsis">{c.name}</span>{#if c.lastMessage}<span class="tiny faint">{ago(c.lastMessage.createdAt)}</span>{/if}</span>
-						<span class="small muted ellipsis" style="display:block">{c.lastMessage?.body ?? 'No messages yet'}</span>
-						{#if c.members?.some((m) => m.reason === 'guardian_copy')}<span class="tiny faint"><Icon name="shield" size={12} /> Guardian copied</span>{/if}
+						<span class="small muted ellipsis" style="display:block">{c.lastMessage?.body ?? tr("No messages yet")}</span>
+						{#if c.members?.some((m) => m.reason === 'guardian_copy')}<span class="tiny faint"><Icon name="shield" size={12} /> {tr("Guardian copied")}</span>{/if}
 					</span>
 					{#if c.unread}<span class="count">{c.unread}</span>{/if}
 				</a>
@@ -85,22 +86,22 @@
 
 {#if picking}
 	<div class="backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && (picking = false)}>
-		<div class="card pad stack modal" role="dialog" aria-label="New message">
-			<div class="row between"><h2>New message</h2><button class="ghost small" onclick={() => (picking = false)}>Close</button></div>
+		<div class="card pad stack modal" role="dialog" aria-label={tr("New message")}>
+			<div class="row between"><h2>{tr("New message")}</h2><button class="ghost small" onclick={() => (picking = false)}>{tr("Close")}</button></div>
 			{#if error}<div class="error-box">{error}</div>{/if}
-			<input placeholder="Search people on your teams" bind:value={query} />
+			<input placeholder={tr("Search people on your teams")} bind:value={query} />
 			<div class="people">
 				{#each contacts.filter((c) => c.name.toLowerCase().includes(query.toLowerCase())) as c (c.id)}
 					<label class="row person">
 						<input type="checkbox" value={c.id} bind:group={chosen} />
-						<span class="grow"><span class="bold">{c.name}</span>{#if c.tier === 'teen'}<span class="badge warn" style="margin-left:6px">Under 18</span>{/if}<br /><span class="small muted">{c.relation}</span></span>
+						<span class="grow"><span class="bold">{c.name}</span>{#if c.tier === 'teen'}<span class="badge warn" style="margin-left:6px">{tr("Under 18")}</span>{/if}<br /><span class="small muted">{c.relation}</span></span>
 					</label>
 				{:else}
-					<p class="muted small">No one to message yet.</p>
+					<p class="muted small">{tr("No one to message yet.")}</p>
 				{/each}
 			</div>
-			{#if anyMinor}<p class="small badge warn" style="padding:8px 10px">This includes a player under 18, so their parents or guardians will be copied automatically.</p>{/if}
-			<button class="primary" disabled={!chosen.length} onclick={start}>Start conversation</button>
+			{#if anyMinor}<p class="small badge warn" style="padding:8px 10px">{tr("This includes a player under 18, so their parents or guardians will be copied automatically.")}</p>{/if}
+			<button class="primary" disabled={!chosen.length} onclick={start}>{tr("Start conversation")}</button>
 		</div>
 	</div>
 {/if}

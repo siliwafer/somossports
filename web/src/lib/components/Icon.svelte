@@ -49,6 +49,7 @@
 </script>
 
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	let { name, size = 18, label }: { name: IconName; size?: number; label?: string } = $props();
 </script>
 
@@ -63,7 +64,7 @@
 	stroke-linecap="round"
 	stroke-linejoin="round"
 	role={label ? 'img' : undefined}
-	aria-label={label}
+	aria-label={label && tr(label)}
 	aria-hidden={label ? undefined : 'true'}
 ><path d={paths[name]} /></svg>
 

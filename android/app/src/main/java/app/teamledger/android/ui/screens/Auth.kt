@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -91,60 +93,60 @@ fun LoginScreen(vm: AppViewModel) {
         PitchHeader()
         Spacer(Modifier.height(4.dp))
         Text(
-            if (signup) "Each parent and guardian gets their own login. Add your kids next." else "Every kid, every team, every game, all in one place.",
+            if (signup) tr("Each parent and guardian gets their own login. Add your kids next.") else tr("Every kid, every team, every game, all in one place."),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (signup) OutlinedTextField(name, { name = it }, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true,
+        if (signup) OutlinedTextField(name, { name = it }, label = { Text(tr("Your name")) }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(email, { email = it }, label = { Text(tr("Email")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true,
+        OutlinedTextField(password, { password = it }, label = { Text(tr("Password")) }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
         if (signup) {
-            OutlinedTextField(household, { household = it }, label = { Text("Household name, e.g. Rivera family") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(invite, { invite = it.uppercase() }, label = { Text("Invite code (optional)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(household, { household = it }, label = { Text(tr("Household name, e.g. Rivera family")) }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(invite, { invite = it.uppercase() }, label = { Text(tr("Invite code (optional)")) }, modifier = Modifier.fillMaxWidth())
         }
         ErrorText(error)
         Button(onClick = { submit() }, enabled = !busy && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-            Text(if (busy) "Please wait…" else if (signup) "Create account" else "Sign in")
+            Text(if (busy) tr("Please wait…") else if (signup) tr("Create account") else tr("Sign in"))
         }
         if (signup) {
             Text(
-                "By creating an account you confirm you're 18 or older and agree to the terms and privacy policy. We'll email you a link to confirm your address.",
+                tr("By creating an account you confirm you're 18 or older and agree to the terms and privacy policy. We'll email you a link to confirm your address."),
                 style = MaterialTheme.typography.bodySmall,
             )
             Row {
-                TextButton(onClick = { uriHandler.openUri(vm.webUrl("terms")) }) { Text("Terms") }
-                TextButton(onClick = { uriHandler.openUri(vm.webUrl("privacy")) }) { Text("Privacy policy") }
+                TextButton(onClick = { uriHandler.openUri(vm.webUrl("terms")) }) { Text(tr("Terms")) }
+                TextButton(onClick = { uriHandler.openUri(vm.webUrl("privacy")) }) { Text(tr("Privacy policy")) }
             }
         } else {
-            TextButton(onClick = { uriHandler.openUri(vm.webUrl("forgot")) }) { Text("Forgot password?") }
+            TextButton(onClick = { uriHandler.openUri(vm.webUrl("forgot")) }) { Text(tr("Forgot password?")) }
         }
-        TextButton(onClick = { signup = !signup }) { Text(if (signup) "I already have an account" else "Create a family account") }
+        TextButton(onClick = { signup = !signup }) { Text(if (signup) tr("I already have an account") else tr("Create a family account")) }
         if (!signup && BuildConfig.DEBUG) {
-            Text("Try a demo account", style = MaterialTheme.typography.labelMedium)
+            Text(tr("Try a demo account"), style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Ana" to "ana", "Leo (14)" to "leo", "Coach Dana" to "coach.dana").forEach { (label, who) ->
+                listOf(tr("Ana") to "ana", tr("Leo (14)") to "leo", tr("Coach Dana") to "coach.dana").forEach { (label, who) ->
                     OutlinedButton(onClick = { email = "$who@demo.teamledger.app"; password = "teamledger-demo" }) { Text(label) }
                 }
             }
         }
-        TextButton(onClick = { editServer = true }) { Text("Server: ${vm.server}") }
+        TextButton(onClick = { editServer = true }) { Text(tr("Server: {0}", vm.server)) }
     }
 
     if (editServer) {
         var url by remember { mutableStateOf(vm.server) }
         AlertDialog(
             onDismissRequest = { editServer = false },
-            title = { Text("Server address") },
+            title = { Text(tr("Server address")) },
             text = {
                 Column {
-                    Text("The emulator reaches your computer's localhost at 10.0.2.2.", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("The emulator reaches your computer's localhost at 10.0.2.2."), style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(url, { url = it }, singleLine = true)
                 }
             },
-            confirmButton = { TextButton(onClick = { scope.launch { vm.setServer(url) }; editServer = false }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { editServer = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { scope.launch { vm.setServer(url) }; editServer = false }) { Text(tr("Save")) } },
+            dismissButton = { TextButton(onClick = { editServer = false }) { Text(tr("Cancel")) } },
         )
     }
 }

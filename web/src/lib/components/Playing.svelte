@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
@@ -55,35 +56,35 @@
 </script>
 
 <section class="stack" id="playing">
-	<h2>Playing</h2>
+	<h2>{tr("Playing")}</h2>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	{#if !roles.selfPlayerId && !who.length}
 		<form class="card pad stack" onsubmit={addSelf}>
-			<p><span class="bold">Do you play?</span> Add yourself as a player so leagues can put you on a team and teams can ask you to sub.</p>
-			<div class="row wrap"><label class="field" style="max-width:220px">Your birthday <input type="date" bind:value={birthdate} required /></label><button class="primary" style="align-self:flex-end">Add me as a player</button></div>
+			<p><span class="bold">{tr("Do you play?")}</span> {tr("Add yourself as a player so leagues can put you on a team and teams can ask you to sub.")}</p>
+			<div class="row wrap"><label class="field" style="max-width:220px">{tr("Your birthday")} <input type="date" bind:value={birthdate} required /></label><button class="primary" style="align-self:flex-end">{tr("Add me as a player")}</button></div>
 		</form>
 	{/if}
 
 	{#if avail && (roles.selfPlayerId || who.length)}
 		<div class="card pad stack">
-			<label class="row bold"><input type="checkbox" bind:checked={avail.available} style="width:auto" /> Available to sub for other teams</label>
+			<label class="row bold"><input type="checkbox" bind:checked={avail.available} style="width:auto" /> {tr("Available to sub for other teams")}</label>
 			{#if avail.available}
 				{#if who.length > 1}
-					<label class="field" style="max-width:260px">Who would play
+					<label class="field" style="max-width:260px">{tr("Who would play")}
 						<select bind:value={avail.playerId}>{#each who as p (p.id)}<option value={p.id}>{p.firstName}</option>{/each}</select>
 					</label>
 				{/if}
 				<div class="row wrap chips">
 					{#each SPORTS.filter((s) => !s.solo) as s (s.id)}
-						<button type="button" class="chip" class:on={avail.sports.includes(s.id)} onclick={() => toggleSport(s.id)}>{s.emoji} {s.label}</button>
+						<button type="button" class="chip" class:on={avail.sports.includes(s.id)} onclick={() => toggleSport(s.id)}>{s.emoji} {tr(s.label)}</button>
 					{/each}
 				</div>
 				<div class="grid-2">
-					<label class="field">Positions <input bind:value={avail.positions} placeholder="Goalkeeper, defense" /></label>
-					<label class="field">Town <input bind:value={avail.city} placeholder="San Mateo" /></label>
+					<label class="field">{tr("Positions")} <input bind:value={avail.positions} placeholder={tr("Goalkeeper, defense")} /></label>
+					<label class="field">{tr("Town")} <input bind:value={avail.city} placeholder={tr("San Mateo")} /></label>
 				</div>
 			{/if}
-			<div class="row"><button class="primary small" onclick={saveAvail}>Save</button>{#if saved}<span class="small muted">Saved. Coaches who need a sub can find you.</span>{/if}</div>
+			<div class="row"><button class="primary small" onclick={saveAvail}>{tr("Save")}</button>{#if saved}<span class="small muted">{tr("Saved. Coaches who need a sub can find you.")}</span>{/if}</div>
 		</div>
 	{/if}
 
@@ -91,10 +92,10 @@
 		{#each signups as f (f.id)}
 			<div class="line row wrap">
 				<span class="grow"><span class="bold">{f.leagueName}</span> · {f.divisionName}<br /><span class="small muted">{f.orgName} · {f.playerName}</span></span>
-				{#if f.status === 'placed'}<span class="badge brand">On {f.teamName}</span>{:else}<span class="badge accent">Waiting for a team</span><button class="small ghost" onclick={() => withdraw(f)}>Withdraw</button>{/if}
+				{#if f.status === 'placed'}<span class="badge brand">{tr("On {0}", [f.teamName])}</span>{:else}<span class="badge accent">{tr("Waiting for a team")}</span><button class="small ghost" onclick={() => withdraw(f)}>{tr("Withdraw")}</button>{/if}
 			</div>
 		{/each}
-		<a class="line row" href="/discover#leagues"><Icon name="search" size={18} /><span class="grow">Find a league to join on your own</span><span class="faint">›</span></a>
+		<a class="line row" href="/discover#leagues"><Icon name="search" size={18} /><span class="grow">{tr("Find a league to join on your own")}</span><span class="faint">›</span></a>
 	</div>
 </section>
 

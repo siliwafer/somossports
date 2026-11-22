@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { sport } from '#lib/sports.ts';
 	import { page } from '$app/state';
 	import { refreshAll } from '$app/navigation';
@@ -39,7 +40,7 @@
 		});
 	};
 	const setColor = (p: Player, color: string) => run(() => api.patch(`/household/players/${p.id}`, { color }));
-	const removePlayer = (p: Player) => confirm(`Remove ${p.firstName} from your household? Their RSVPs and team spots are removed too.`) && run(() => api.del(`/household/players/${p.id}`));
+	const removePlayer = (p: Player) => confirm(tr("Remove {0} from your household? Their RSVPs and team spots are removed too.", [p.firstName])) && run(() => api.del(`/household/players/${p.id}`));
 	const makeInvite = () => run(async () => (invite = await api.post('/household/invites')));
 	const createLogin = (e: SubmitEvent, p: Player) => {
 		e.preventDefault();
@@ -60,23 +61,23 @@
 	const swatches = ['#e11d48', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#4d7c0f'];
 </script>
 
-<svelte:head><title>Family · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Family · TeamLedger")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:860px">
-	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px"><span class="kicker">Household</span><h1>{h.name}</h1></div>
+	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px"><span class="kicker">{tr("Household")}</span><h1>{h.name}</h1></div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 
 	<section class="card pad stack">
 		<div class="row between wrap">
-			<h2>Kids</h2>
-			{#if guardian}<button class="small primary" onclick={() => (adding = !adding)}>+ Add a player</button>{/if}
+			<h2>{tr("Kids")}</h2>
+			{#if guardian}<button class="small primary" onclick={() => (adding = !adding)}>{tr("+ Add a player")}</button>{/if}
 		</div>
 		{#if adding}
 			<form class="grid-3 sub" onsubmit={addPlayer}>
-				<label class="field">First name <input bind:value={np.firstName} required /></label>
-				<label class="field">Last name <input bind:value={np.lastName} placeholder={h.name.replace(/ family$/i, '')} /></label>
-				<label class="field">Birthday <input type="date" bind:value={np.birthdate} required /></label>
-				<div class="row"><button class="primary">Add</button><button type="button" class="ghost" onclick={() => (adding = false)}>Cancel</button></div>
+				<label class="field">{tr("First name")} <input bind:value={np.firstName} required /></label>
+				<label class="field">{tr("Last name")} <input bind:value={np.lastName} placeholder={h.name.replace(/ family$/i, '')} /></label>
+				<label class="field">{tr("Birthday")} <input type="date" bind:value={np.birthdate} required /></label>
+				<div class="row"><button class="primary">{tr("Add")}</button><button type="button" class="ghost" onclick={() => (adding = false)}>{tr("Cancel")}</button></div>
 			</form>
 		{/if}
 		{#each h.players as p (p.id)}
@@ -84,78 +85,78 @@
 				<div class="row wrap">
 					<span class="avatar" style="background:{p.color}">{p.firstName[0]}</span>
 					<div class="grow">
-						<div class="bold">{p.firstName} {p.lastName} <span class="muted small">· age {p.age}</span></div>
+						<div class="bold">{p.firstName} {p.lastName} <span class="muted small">{tr("· age {0}", [p.age])}</span></div>
 						<div class="small muted">{tierText[p.tier]}</div>
 					</div>
 					{#if guardian}
-						<div class="row swatches" aria-label="Calendar colour for {p.firstName}">
-							{#each swatches as s}<button class="sw" class:on={p.color === s} style="background:{s}" aria-label="Colour {s}" onclick={() => setColor(p, s)}></button>{/each}
+						<div class="row swatches" aria-label={tr("Calendar colour for {0}", [p.firstName])}>
+							{#each swatches as s}<button class="sw" class:on={p.color === s} style="background:{s}" aria-label={tr("Colour {0}", [s])} onclick={() => setColor(p, s)}></button>{/each}
 						</div>
 					{/if}
 				</div>
 				<div class="row wrap small">
-					{#each p.teams as t (t.id)}<a class="chip" href="/teams/{t.id}">{sport(t.sport).label} · {t.name}{t.jersey ? ` #${t.jersey}` : ''}</a>{:else}<span class="faint">Not on a team yet: use the coach's invite code on the <a href="/me">Me page</a>, or <a href="/discover">find a team</a>.</span>{/each}
+					{#each p.teams as t (t.id)}<a class="chip" href="/teams/{t.id}">{tr(sport(t.sport).label)} · {t.name}{t.jersey ? ` #${t.jersey}` : ''}</a>{:else}<span class="faint">{tr("Not on a team yet: use the coach's invite code on the")} <a href="/me">{tr("Me page")}</a>{tr(", or")} <a href="/discover">{tr("find a team")}</a>.</span>{/each}
 				</div>
 				{#if guardian}
 					<div class="row wrap small">
 						{#if p.hasLogin}
-							<span class="badge ok">Has a login · {p.loginEmail}</span>
-							{#if p.tier === 'teen'}<button class="small" onclick={() => showActivity(p)}>{activity?.id === p.id ? 'Hide activity' : 'View activity'}</button>{/if}
-							<button class="small ghost danger" onclick={() => removeLogin(p)}>Remove login</button>
+							<span class="badge ok">{tr("Has a login · {0}", [p.loginEmail])}</span>
+							{#if p.tier === 'teen'}<button class="small" onclick={() => showActivity(p)}>{activity?.id === p.id ? tr("Hide activity") : tr("View activity")}</button>{/if}
+							<button class="small ghost danger" onclick={() => removeLogin(p)}>{tr("Remove login")}</button>
 						{:else if p.consentPending}
-							<span class="badge warn">Waiting for your consent: check your email</span>
-							<button class="small" onclick={() => (loginFor = loginFor === p.id ? null : p.id)}>Send again</button>
-							<button class="small ghost danger" onclick={() => removeLogin(p)}>Cancel request</button>
+							<span class="badge warn">{tr("Waiting for your consent: check your email")}</span>
+							<button class="small" onclick={() => (loginFor = loginFor === p.id ? null : p.id)}>{tr("Send again")}</button>
+							<button class="small ghost danger" onclick={() => removeLogin(p)}>{tr("Cancel request")}</button>
 						{:else}
-							<button class="small" onclick={() => (loginFor = loginFor === p.id ? null : p.id)}>Give {p.firstName} a login</button>
+							<button class="small" onclick={() => (loginFor = loginFor === p.id ? null : p.id)}>{tr("Give {0} a login", [p.firstName])}</button>
 						{/if}
-						<button class="small" onclick={() => (detailsFor = detailsFor === p.id ? null : p.id)}>{detailsFor === p.id ? 'Hide private details' : 'Private details'}</button>
-						<button class="small ghost danger" onclick={() => removePlayer(p)}>Remove</button>
+						<button class="small" onclick={() => (detailsFor = detailsFor === p.id ? null : p.id)}>{detailsFor === p.id ? tr("Hide private details") : tr("Private details")}</button>
+						<button class="small ghost danger" onclick={() => removePlayer(p)}>{tr("Remove")}</button>
 					</div>
 				{/if}
 				{#if detailsFor === p.id}<div class="sub"><PlayerProfile playerId={p.id} color={p.color} /></div>{/if}
 				{#if loginFor === p.id}
 					<form class="stack sub" onsubmit={(e) => createLogin(e, p)}>
 						{#if p.tier === 'child'}
-							<p class="small badge warn" style="padding:8px 10px">{p.firstName} is under 13. Their login is restricted to the schedule, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link to confirm, and the login is created only when you do.</p>
+							<p class="small badge warn" style="padding:8px 10px">{tr("{0} is under 13. Their login is restricted to the schedule, with no messaging or RSVPs. US law (COPPA) needs your verified consent: we'll email you a notice and a link to confirm, and the login is created only when you do.", [p.firstName])}</p>
 						{/if}
 						<div class="grid-2">
-							<label class="field">{p.firstName}'s email <input type="email" bind:value={login.email} required /></label>
-							<label class="field">Password <input type="password" minlength="8" maxlength="200" bind:value={login.password} required /></label>
+							<label class="field">{tr("{0}'s email", [p.firstName])} <input type="email" bind:value={login.email} required /></label>
+							<label class="field">{tr("Password")} <input type="password" minlength="8" maxlength="200" bind:value={login.password} required /></label>
 						</div>
 						{#if p.tier === 'child'}
-							<label class="row small"><input type="checkbox" bind:checked={login.parentalConsent} required /> I am {p.firstName}'s parent or legal guardian and I consent to this restricted account.</label>
+							<label class="row small"><input type="checkbox" bind:checked={login.parentalConsent} required /> {tr("I am {0}'s parent or legal guardian and I consent to this restricted account.", [p.firstName])}</label>
 						{/if}
-						<div class="row"><button class="primary small">{p.tier === 'child' ? 'Email me the consent request' : 'Create login'}</button></div>
+						<div class="row"><button class="primary small">{p.tier === 'child' ? tr("Email me the consent request") : tr("Create login")}</button></div>
 					</form>
 				{/if}
 				{#if activity?.id === p.id}
 					<div class="sub stack">
-						<h3 class="section-title">Recent RSVPs</h3>
-						{#each activity.data.rsvps as r}<div class="small"><span class="st st-{r.status}">{r.status === 'yes' ? 'Going' : r.status === 'no' ? 'Out' : 'Maybe'}</span> {r.label} <span class="faint">· {ago(r.at)}</span></div>{:else}<p class="small faint">None yet.</p>{/each}
-						<h3 class="section-title">Recent messages</h3>
-						{#each activity.data.messages as m}<div class="small"><a href="/chat/{m.channelId}">{m.channelName || 'Direct message'}</a>: {m.body} <span class="faint">· {ago(m.at)}</span></div>{:else}<p class="small faint">None yet.</p>{/each}
+						<h3 class="section-title">{tr("Recent RSVPs")}</h3>
+						{#each activity.data.rsvps as r}<div class="small"><span class="st st-{r.status}">{r.status === 'yes' ? tr("Going") : r.status === 'no' ? tr("Out") : tr("Maybe")}</span> {tr(r.label)} <span class="faint">· {ago(r.at)}</span></div>{:else}<p class="small faint">{tr("None yet.")}</p>{/each}
+						<h3 class="section-title">{tr("Recent messages")}</h3>
+						{#each activity.data.messages as m}<div class="small"><a href="/chat/{m.channelId}">{m.channelName || tr("Direct message")}</a>: {m.body} <span class="faint">· {ago(m.at)}</span></div>{:else}<p class="small faint">{tr("None yet.")}</p>{/each}
 					</div>
 				{/if}
 			</div>
 		{:else}
-			<p class="muted">No kids yet. Add each child once, then they can join any number of teams.</p>
+			<p class="muted">{tr("No kids yet. Add each child once, then they can join any number of teams.")}</p>
 		{/each}
 	</section>
 
 	<section class="card pad stack">
 		<div class="row between wrap">
-			<h2>Parents & guardians</h2>
-			{#if guardian}<button class="small" onclick={makeInvite}>Invite another guardian</button>{/if}
+			<h2>{tr("Parents & guardians")}</h2>
+			{#if guardian}<button class="small" onclick={makeInvite}>{tr("Invite another guardian")}</button>{/if}
 		</div>
 		{#each h.guardians as g (g.id)}
 			<div class="row"><span class="avatar neutral">{g.name[0]}</span><div class="grow"><div class="bold">{g.name}{g.id === data.user?.id ? ' (you)' : ''}</div><div class="small muted">{g.email}</div></div></div>
 		{/each}
 		{#if invite}
 			<div class="sub stack">
-				<p class="small">Send this to a co-parent, step-parent or grandparent. They get their own login, notifications, calendar and payment method.</p>
+				<p class="small">{tr("Send this to a co-parent, step-parent or grandparent. They get their own login, notifications, calendar and payment method.")}</p>
 				<code class="inline" style="font-size:1rem">{page.url.origin}/signup?invite={invite.code}</code>
-				<p class="tiny faint">Code {invite.code} · expires in 14 days</p>
+				<p class="tiny faint">{tr("Code {0} · expires in 14 days", [invite.code])}</p>
 			</div>
 		{/if}
 	</section>

@@ -6,6 +6,7 @@
  * is not that minor's guardian, all of the minor's guardians are added to the
  * conversation ("guardian copy"). Under-13 logins cannot message at all.
  */
+import { tl } from './locale.ts';
 import { EventEmitter } from 'node:events';
 import { all, get, run, now, id, inList, publish, listen, tx } from './db.ts';
 import type { SessionUser } from './auth.ts';
@@ -429,8 +430,8 @@ export async function reportMessage(user: SessionUser, messageId: string, reason
 	const mods = (await moderatorsFor(c, await channelMemberIds(c))).filter((u) => u !== m.sender_id);
 	await notify(mods, {
 		kind: 'safety',
-		title: 'A message was reported',
-		body: `${user.name.split(' ')[0]} reported a message in ${c.kind === 'direct' ? 'a private conversation' : `${c.team_name} ${c.name}`}: ${why.slice(0, 100)}`
+		title: tl("A message was reported"),
+		body: tl("{0} reported a message in {1}: {2}", [user.name.split(' ')[0], c.kind === 'direct' ? 'a private conversation' : `${c.team_name} ${c.name}`, why.slice(0, 100)])
 	});
 }
 

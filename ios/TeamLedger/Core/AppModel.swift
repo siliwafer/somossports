@@ -122,11 +122,11 @@ final class AppModel {
 
     /// Download a clip to a temporary file so it can be saved or shared.
     func downloadClip(_ clip: Clip) async throws -> URL {
-        guard let path = clip.downloadUrl, let url = absolute(path) else { throw APIError(status: 0, code: "not_ready", message: "This clip isn't ready yet") }
+        guard let path = clip.downloadUrl, let url = absolute(path) else { throw APIError(status: 0, code: "not_ready", message: tr("This clip isn't ready yet")) }
         var req = URLRequest(url: url)
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") }
         let (file, response) = try await URLSession.shared.download(for: req)
-        guard ((response as? HTTPURLResponse)?.statusCode ?? 0) < 300 else { throw APIError(status: 0, code: "download", message: "Couldn't download the clip") }
+        guard ((response as? HTTPURLResponse)?.statusCode ?? 0) < 300 else { throw APIError(status: 0, code: "download", message: tr("Couldn't download the clip")) }
         let name = (clip.title ?? "clip").replacingOccurrences(of: "/", with: "-")
         let dest = FileManager.default.temporaryDirectory.appending(path: "\(name)-\(clip.id).mp4")
         try? FileManager.default.removeItem(at: dest)

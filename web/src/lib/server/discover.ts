@@ -3,6 +3,7 @@
  * families send them. A listing shows only the team's own details (sport,
  * age group, where, who coaches), never its players.
  */
+import { tl } from './locale.ts';
 import { all, get, run, now, id, tx, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -135,7 +136,7 @@ export async function requestToJoin(user: SessionUser, teamId: string, input: { 
 	});
 	if (names.length) {
 		const staff = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', teamId)).map((s) => s.user_id);
-		await notify(staff, { kind: 'join_request', title: `${team.name}: request to join`, body: `${user.name} asked for ${names.join(' & ')} to join.` });
+		await notify(staff, { kind: 'join_request', title: tl("{0}: request to join", [team.name]), body: tl("{0} asked for {1} to join.", [user.name, names.join(' & ')]) });
 	}
 	return { requested: names.length };
 }

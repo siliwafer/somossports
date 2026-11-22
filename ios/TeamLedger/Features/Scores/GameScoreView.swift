@@ -33,13 +33,13 @@ struct GameScoreSection: View {
                             }
                             .swipeActions {
                                 if sheet.canKeep && s?.isLive == true {
-                                    Button("Undo", role: .destructive) { act { try await model.api.send("DELETE", "/stats/\(x.id)") as GameSheet } }
+                                    Button(tr("Undo"), role: .destructive) { act { try await model.api.send("DELETE", "/stats/\(x.id)") as GameSheet } }
                                 }
                             }
                         }
                     }
                     ErrorBanner(message: error)
-                } header: { SectionHeading("Score") }
+                } header: { SectionHeading(tr("Score")) }
                 .listRowBackground(Theme.card)
             }
         }
@@ -50,8 +50,8 @@ struct GameScoreSection: View {
                 if sheet?.score?.isLive == true && !busy { await load() }
             }
         }
-        .confirmationDialog("End the game and send everyone the final score?", isPresented: $confirmFinal, titleVisibility: .visible) {
-            Button("Final") { set(["status": .string("final")]) }
+        .confirmationDialog(tr("End the game and send everyone the final score?"), isPresented: $confirmFinal, titleVisibility: .visible) {
+            Button(tr("Final")) { set(["status": .string("final")]) }
         }
     }
 
@@ -63,12 +63,12 @@ struct GameScoreSection: View {
             }
             Spacer()
             VStack(spacing: 2) {
-                if s.isLive { Label("Live", systemImage: "circle.fill").font(.barlow(.caption, .bold)).foregroundStyle(.red).symbolEffect(.pulse) } else { Text("FINAL").font(.barlow(.caption, .bold)) }
+                if s.isLive { Label(tr("Live"), systemImage: "circle.fill").font(.barlow(.caption, .bold)).foregroundStyle(.red).symbolEffect(.pulse) } else { Text(tr("FINAL")).font(.barlow(.caption, .bold)) }
                 if let p = s.period { Text(p).font(.barlow(.caption)).foregroundStyle(.secondary) }
             }
             Spacer()
             VStack(alignment: .trailing) {
-                Kicker(s.opponent ?? "Opponent", color: .secondary, size: 12)
+                Kicker(s.opponent ?? tr("Opponent"), color: .secondary, size: 12)
                 Text("\(s.them)").font(Theme.display(compact ? 34 : 48, relativeTo: .largeTitle)).monospacedDigit()
             }
         }
@@ -77,41 +77,41 @@ struct GameScoreSection: View {
 
     @ViewBuilder private func keeper(_ sheet: GameSheet) -> some View {
         if s == nil {
-            Button("Start keeping score", systemImage: "bolt.fill") { set(["period": .string(sheet.periods.first ?? "")]) }
+            Button(tr("Start keeping score"), systemImage: "bolt.fill") { set(["period": .string(sheet.periods.first ?? "")]) }
                 .font(.barlow(.body, .bold))
-            Text("Everyone on the team sees the score live, and gets the final with a recap.").font(.barlow(.caption)).foregroundStyle(.secondary)
+            Text(tr("Everyone on the team sees the score live, and gets the final with a recap.")).font(.barlow(.caption)).foregroundStyle(.secondary)
         } else if s?.isLive == true {
-            Picker("Period", selection: Binding(get: { s?.period ?? "" }, set: { set(["period": .string($0)]) })) {
+            Picker(tr("Period"), selection: Binding(get: { s?.period ?? "" }, set: { set(["period": .string($0)]) })) {
                 ForEach(sheet.periods, id: \.self) { Text($0).tag($0) }
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
-                    chip("Team", on: player.isEmpty) { player = "" }
+                    chip(tr("Team"), on: player.isEmpty) { player = "" }
                     ForEach(sheet.players) { p in chip("\(p.jersey.map { "#\($0) " } ?? "")\(p.firstName)", on: player == p.id) { player = p.id } }
                 }
             }
             FlowButtons(kinds: sheet.kinds) { k in stat(k.id, side: "us") }
             HStack {
-                Text(s?.opponent ?? "Them").font(.barlow(.subheadline, .bold))
+                Text(s?.opponent ?? tr("Them")).font(.barlow(.subheadline, .bold))
                 ForEach(Array(Set(sheet.kinds.filter { $0.points > 0 }.map(\.points))).sorted(), id: \.self) { p in
                     Button("+\(p)") { if let k = sheet.kinds.first(where: { $0.points == p }) { stat(k.id, side: "them") } }.buttonStyle(.bordered)
                 }
                 Spacer()
-                Button("Final", role: .destructive) { confirmFinal = true }.buttonStyle(.bordered)
+                Button(tr("Final"), role: .destructive) { confirmFinal = true }.buttonStyle(.bordered)
             }
             HStack {
-                Button("−1 us") { set(["us": .int(max(0, (s?.us ?? 0) - 1))]) }.disabled((s?.us ?? 0) == 0)
-                Button("−1 them") { set(["them": .int(max(0, (s?.them ?? 0) - 1))]) }.disabled((s?.them ?? 0) == 0)
+                Button(tr("−1 us")) { set(["us": .int(max(0, (s?.us ?? 0) - 1))]) }.disabled((s?.us ?? 0) == 0)
+                Button(tr("−1 them")) { set(["them": .int(max(0, (s?.them ?? 0) - 1))]) }.disabled((s?.them ?? 0) == 0)
             }
             .buttonStyle(.borderless).font(.barlow(.caption, .bold))
         } else {
-            Button("Reopen to fix the score") { set(["status": .string("live")]) }.font(.barlow(.subheadline))
+            Button(tr("Reopen to fix the score")) { set(["status": .string("live")]) }.font(.barlow(.subheadline))
         }
         if !sheet.helpers.isEmpty {
-            Picker("Scorekeeper", selection: Binding(get: { sheet.scorekeeper?.id ?? "" }, set: { id in
+            Picker(tr("Scorekeeper"), selection: Binding(get: { sheet.scorekeeper?.id ?? "" }, set: { id in
                 act { try await model.api.send("PUT", "/events/\(eventId)/scorekeeper", body: ["userId": id.isEmpty ? JSONValue.null : .string(id)] as JSONBody) as GameSheet }
             })) {
-                Text("Coaches only").tag("")
+                Text(tr("Coaches only")).tag("")
                 ForEach(sheet.helpers) { Text($0.name).tag($0.id) }
             }
         }

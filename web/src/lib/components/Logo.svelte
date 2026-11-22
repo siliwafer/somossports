@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	let { size = 30, wordmark = true }: { size?: number; wordmark?: boolean } = $props();
 </script>
 

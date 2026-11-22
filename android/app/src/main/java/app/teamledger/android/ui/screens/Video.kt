@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
@@ -96,11 +98,11 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
         }
     }
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
-        if (granted.values.all { it }) act { vm.api.call("POST", "/events/$eventId/streams", body("simulate" to false)) } else error = "Allow camera and microphone to go live."
+        if (granted.values.all { it }) act { vm.api.call("POST", "/events/$eventId/streams", body("simulate" to false)) } else error = tr("Allow camera and microphone to go live.")
     }
 
     Column(Modifier.fillMaxSize()) {
-        BackBar("Game video", onBack)
+        BackBar(tr("Game video"), onBack)
         val v = video ?: run { ErrorText(error); return@Column }
         val selected: GameStream? = v.streams.firstOrNull { it.id == selectedId } ?: v.streams.firstOrNull { it.status == "live" } ?: v.streams.firstOrNull { it.status == "ready" } ?: v.streams.firstOrNull()
         // Stay on the stream being watched when it ends, rather than jumping to another.
@@ -112,29 +114,29 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
             if (myLive != null) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("● You're live", color = Color(0xFFE11D48), fontWeight = FontWeight.Bold)
+                        Text(tr("● You're live"), color = Color(0xFFE11D48), fontWeight = FontWeight.Bold)
                         val whip = myLive.ingest?.whipUrl
                         val rtmp = myLive.ingest?.rtmpUrl
                         when {
                             whip != null -> LiveCamera(whip) { cameraStatus = it }
-                            rtmp != null -> Text("Publish from any RTMP camera app:\n$rtmp/${myLive.ingest.streamKey}", style = MaterialTheme.typography.bodySmall)
-                            else -> Text("Streaming a test pattern (development server)", style = MaterialTheme.typography.bodySmall)
+                            rtmp != null -> Text(tr("Publish from any RTMP camera app:\n{0}/{1}", rtmp, myLive.ingest.streamKey), style = MaterialTheme.typography.bodySmall)
+                            else -> Text(tr("Streaming a test pattern (development server)"), style = MaterialTheme.typography.bodySmall)
                         }
                         if (cameraStatus.isNotEmpty()) Text(cameraStatus, style = MaterialTheme.typography.labelSmall)
-                        Button(enabled = !busy, onClick = { act { vm.api.call("DELETE", "/streams/${myLive.id}") } }) { Text("End stream") }
+                        Button(enabled = !busy, onClick = { act { vm.api.call("DELETE", "/streams/${myLive.id}") } }) { Text(tr("End stream")) }
                     }
                 }
             } else if (v.canGoLive) {
-                SectionLabel("Go live")
-                Text("Everyone on the team can watch while you stream, and it's recorded for families who can't be there.", style = MaterialTheme.typography.bodySmall)
+                SectionLabel(tr("Go live"))
+                Text(tr("Everyone on the team can watch while you stream, and it's recorded for families who can't be there."), style = MaterialTheme.typography.bodySmall)
                 if (v.provider == "cloud") Button(enabled = !busy, onClick = {
                     val perms = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
                     if (perms.all { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }) act { vm.api.call("POST", "/events/$eventId/streams", body("simulate" to false)) }
                     else askCamera.launch(perms)
-                }) { Text("Go live with this camera") }
+                }) { Text(tr("Go live with this camera")) }
                 if (v.provider == "local") {
-                    Button(enabled = !busy, onClick = { act { vm.api.call("POST", "/events/$eventId/streams", body("simulate" to true)) } }) { Text("Test pattern (development)") }
-                    OutlinedButton(enabled = !busy, onClick = { act { vm.api.call("POST", "/events/$eventId/streams", body("simulate" to false)) } }) { Text("Go live from an RTMP camera app") }
+                    Button(enabled = !busy, onClick = { act { vm.api.call("POST", "/events/$eventId/streams", body("simulate" to true)) } }) { Text(tr("Test pattern (development)")) }
+                    OutlinedButton(enabled = !busy, onClick = { act { vm.api.call("POST", "/events/$eventId/streams", body("simulate" to false)) } }) { Text(tr("Go live from an RTMP camera app")) }
                 }
             } else v.goLiveReason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 
@@ -142,40 +144,40 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
                 v.streams.forEach { s -> FilterChip(selected?.id == s.id, { selectedId = s.id; playOverride = null }, label = { Text("${if (s.status == "live") "● " else ""}${s.startedBy ?: "Stream"} ${timeOf(s.startedAt)}") }) }
             }
             if (selected == null) {
-                if (!v.canGoLive) Text("No one has streamed this game.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (!v.canGoLive) Text(tr("No one has streamed this game."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 return@Column
             }
             val url = playOverride ?: selected.playbackUrl
             if (url != null) {
                 HlsPlayer(vm.absolute(url), seekTo, onTime = { now = it })
-            } else Text(if (selected.status == "processing") "The recording is being processed. It'll be ready in a few minutes." else "Waiting for video…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (selected.status == "live") "Live · ${selected.startedBy ?: ""}" else "Recorded by ${selected.startedBy ?: "a parent"} · ${fmt(selected.durationSeconds ?: 0.0)}", style = MaterialTheme.typography.labelMedium)
-            if (playOverride != null) TextButton(onClick = { playOverride = null }) { Text("Back to full game") }
+            } else Text(if (selected.status == "processing") tr("The recording is being processed. It'll be ready in a few minutes.") else tr("Waiting for video…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (selected.status == "live") tr("Live · {0}", selected.startedBy ?: "") else tr("Recorded by {0} · {1}", selected.startedBy ?: "a parent", fmt(selected.durationSeconds ?: 0.0)), style = MaterialTheme.typography.labelMedium)
+            if (playOverride != null) TextButton(onClick = { playOverride = null }) { Text(tr("Back to full game")) }
 
             if (selected.status == "ready") {
-                SectionLabel("Moments · ${selected.markers.size}")
+                SectionLabel(tr("Moments · {0}", selected.markers.size))
                 selected.markers.forEach { m ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { playOverride = null; seekTo = maxOf(0.0, m.atSeconds - 5) }) { Text(fmt(m.atSeconds), fontWeight = FontWeight.Bold) }
-                        Text((if (m.kind == "moment") "Family" else m.kind).uppercase(), style = MaterialTheme.typography.labelSmall, color = if (m.visibility == "family") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
+                        Text((if (m.kind == "moment") tr("Family") else m.kind).uppercase(), style = MaterialTheme.typography.labelSmall, color = if (m.visibility == "family") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
                         Text(listOfNotNull(m.label, m.playerName).joinToString(" · "), modifier = Modifier.weight(1f))
                         if (m.mine || (v.canTag && m.visibility == "team")) TextButton(onClick = { act { vm.api.call("DELETE", "/markers/${m.id}") } }) { Text("×") }
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(markKind == "moment", { markKind = "moment" }, label = { Text("My family's moment") })
+                    FilterChip(markKind == "moment", { markKind = "moment" }, label = { Text(tr("My family's moment")) })
                     if (v.canTag) listOf("score", "save", "penalty", "foul", "substitution", "highlight", "note").forEach { k -> FilterChip(markKind == k, { markKind = k }, label = { Text(k.replaceFirstChar(Char::uppercase)) }) }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     v.players.filter { v.canTag || it.mine }.forEach { p -> FilterChip(markPlayer == p.id, { markPlayer = if (markPlayer == p.id) null else p.id }, label = { Text(p.firstName) }) }
                 }
-                OutlinedTextField(markLabel, { markLabel = it }, label = { Text("What happened?") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(markLabel, { markLabel = it }, label = { Text(tr("What happened?")) }, modifier = Modifier.fillMaxWidth())
                 OutlinedButton(enabled = !busy, onClick = {
                     act { vm.api.call("POST", "/streams/${selected.id}/markers", body("atSeconds" to now.toInt(), "kind" to markKind, "label" to markLabel, "playerId" to markPlayer)); markLabel = "" }
-                }) { Text("Mark at ${fmt(now)}") }
-                Text("Coaches tag the game for everyone. Your family's moments are only for your family.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }) { Text(tr("Mark at {0}", fmt(now))) }
+                Text(tr("Coaches tag the game for everyone. Your family's moments are only for your family."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                SectionLabel("Clips · ${selected.clips.size}")
+                SectionLabel(tr("Clips · {0}", selected.clips.size))
                 if (selected.playbackUrl != null) Button(onClick = { playOverride = null; editing = true }) { Text("✂  Make a clip") }
                 if (editing && selected.playbackUrl != null) {
                     ClipEditor(
@@ -207,15 +209,15 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
 fun ClipItem(c: Clip, onPlay: () -> Unit, onSave: () -> Unit, onPost: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(c.title ?: "Clip", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text(c.title ?: tr("Clip"), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Text("${fmt(c.startSeconds)}–${fmt(c.endSeconds)}", style = MaterialTheme.typography.labelSmall)
             if (c.status == "pending") Text("  Cutting…", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelSmall)
             if (c.status == "failed") Text("  Failed", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
         }
         if (c.status == "ready") Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = onPlay) { Text("Play") }
-            OutlinedButton(onClick = onSave) { Text("Save") }
-            if (onPost != null) OutlinedButton(onClick = onPost) { Text("Post") }
+            OutlinedButton(onClick = onPlay) { Text(tr("Play")) }
+            OutlinedButton(onClick = onSave) { Text(tr("Save")) }
+            if (onPost != null) OutlinedButton(onClick = onPost) { Text(tr("Post")) }
         }
     }
 }
@@ -228,20 +230,20 @@ private fun PostClipDialog(vm: AppViewModel, clip: Clip, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDone,
-        title = { Text("Post to profile") },
+        title = { Text(tr("Post to profile")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(caption, { caption = it }, label = { Text("Caption") })
+                OutlinedTextField(caption, { caption = it }, label = { Text(tr("Caption")) })
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(visibility == "family", { visibility = "family" }, label = { Text("My family") })
-                    if (vm.user?.tier == "adult") FilterChip(visibility == "public", { visibility = "public" }, label = { Text("Public") })
+                    FilterChip(visibility == "family", { visibility = "family" }, label = { Text(tr("My family")) })
+                    if (vm.user?.tier == "adult") FilterChip(visibility == "public", { visibility = "public" }, label = { Text(tr("Public")) })
                 }
-                Text("Public posts can be seen by anyone on TeamLedger. Only adults can post publicly.", style = MaterialTheme.typography.bodySmall)
+                Text(tr("Public posts can be seen by anyone on TeamLedger. Only adults can post publicly."), style = MaterialTheme.typography.bodySmall)
                 ErrorText(error)
             }
         },
-        confirmButton = { TextButton(onClick = { scope.launch { try { vm.api.call("POST", "/posts", body("clipId" to clip.id, "caption" to caption, "visibility" to visibility)); onDone() } catch (e: Exception) { error = e.message } } }) { Text("Post") } },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { scope.launch { try { vm.api.call("POST", "/posts", body("clipId" to clip.id, "caption" to caption, "visibility" to visibility)); onDone() } catch (e: Exception) { error = e.message } } }) { Text(tr("Post")) } },
+        dismissButton = { TextButton(onClick = onDone) { Text(tr("Cancel")) } },
     )
 }
 
@@ -279,7 +281,7 @@ fun LiveCamera(whipUrl: String, onStatus: (String) -> Unit) {
             WebView(ctx).apply {
                 settings.javaScriptEnabled = true
                 settings.mediaPlaybackRequiresUserGesture = false
-                addJavascriptInterface(object { @JavascriptInterface fun status(s: String) { post { onStatus(s) } } }, "Status")
+                addJavascriptInterface(object { @JavascriptInterface fun status(s: String) { post { onStatus(s) } } }, tr("Status"))
                 webChromeClient = object : WebChromeClient() {
                     override fun onPermissionRequest(request: PermissionRequest) = request.grant(request.resources)
                 }
@@ -330,11 +332,11 @@ fun ProfileScreen(vm: AppViewModel, userId: String, onBack: () -> Unit) {
     suspend fun load() { try { profile = vm.api.get("/profiles/$userId") } catch (e: Exception) { error = e.message } }
     LaunchedEffect(userId) { load() }
     Column(Modifier.fillMaxSize()) {
-        BackBar(profile?.name ?: "Profile", onBack)
+        BackBar(profile?.name ?: tr("Profile"), onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(error)
             val p = profile ?: return@Column
-            Text(listOfNotNull(p.householdName, if (p.isRef) "Referee" else null).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(listOfNotNull(p.householdName, if (p.isRef) tr("Referee") else null).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
             playing?.let { HlsPlayer(vm.absolute(it)) }
             p.posts.forEach { post ->
                 Card(Modifier.fillMaxWidth()) {
@@ -344,14 +346,14 @@ fun ProfileScreen(vm: AppViewModel, userId: String, onBack: () -> Unit) {
                         ClipItem(post.clip, onPlay = { playing = post.clip.playbackUrl }, onSave = { vm.downloadClip(ctx, post.clip) }, onPost = null)
                         if (post.mine) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             TextButton(onClick = { scope.launch { runCatching { vm.api.call("PATCH", "/posts/${post.id}", body("visibility" to if (post.visibility == "public") "family" else "public")) }.onFailure { error = it.message }; load() } }) {
-                                Text(if (post.visibility == "public") "Make family only" else "Make public")
+                                Text(if (post.visibility == "public") tr("Make family only") else tr("Make public"))
                             }
-                            TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/posts/${post.id}") }; load() } }) { Text("Remove") }
+                            TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/posts/${post.id}") }; load() } }) { Text(tr("Remove")) }
                         }
                     }
                 }
             }
-            if (p.posts.isEmpty()) Text("No clips posted yet. Make a clip from a game video and post it here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (p.posts.isEmpty()) Text(tr("No clips posted yet. Make a clip from a game video and post it here."), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

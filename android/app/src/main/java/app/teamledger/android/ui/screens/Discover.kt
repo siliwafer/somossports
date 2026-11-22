@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.tr
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -74,8 +76,8 @@ private fun standing(t: DiscoverTeam, kids: List<Player>): Pair<String, Boolean>
     val on = kids.filter { it.id in t.myPlayerIds }.map { it.firstName }
     if (on.isNotEmpty()) return "${on.joinToString(" & ")} ${if (on.size == 1) "plays" else "play"} here" to true
     val asked = kids.filter { t.pending(it.id) }.map { it.firstName }
-    if (asked.isNotEmpty()) return "Asked for ${asked.joinToString(" & ")}" to false
-    return if (!t.recruiting) "Full for now" to false else null
+    if (asked.isNotEmpty()) return tr("Asked for {0}", asked.joinToString(" & ")) to false
+    return if (!t.recruiting) tr("Full for now") to false else null
 }
 
 /** Rec and club teams coaches have listed, in any sport. */
@@ -105,26 +107,26 @@ fun DiscoverScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (String) -> Uni
 
     val kids = vm.household?.players.orEmpty()
     Column(Modifier.fillMaxSize()) {
-        BackBar("Find a team", onBack)
+        BackBar(tr("Find a team"), onBack)
         LazyColumn(Modifier.fillMaxSize()) {
             item { OpenSubs(vm) }
             item { OpenLeagues(vm) }
             item {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(query, { query = it }, placeholder = { Text("Team, club, town or age") }, singleLine = true,
+                    OutlinedTextField(query, { query = it }, placeholder = { Text(tr("Team, club, town or age")) }, singleLine = true,
                         leadingIcon = { Icon(Icons.Filled.Search, null) }, shape = RoundedCornerShape(50), modifier = Modifier.fillMaxWidth())
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(sport == null, { sport = null }, label = { Text("All sports") })
+                        FilterChip(sport == null, { sport = null }, label = { Text(tr("All sports")) })
                         allSports.forEach { s ->
                             FilterChip(sport == s.id, { sport = if (sport == s.id) null else s.id }, label = { Text("${Sport.of(s.id).emoji} ${s.label}") })
                         }
                     }
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         LEVELS.forEach { (id, label) -> FilterChip(level == id, { level = if (level == id) null else id }, label = { Text(label) }) }
-                        FilterChip(gender == "girls", { gender = if (gender == "girls") null else "girls" }, label = { Text("Girls & coed") })
-                        FilterChip(gender == "boys", { gender = if (gender == "boys") null else "boys" }, label = { Text("Boys & coed") })
+                        FilterChip(gender == "girls", { gender = if (gender == "girls") null else "girls" }, label = { Text(tr("Girls & coed")) })
+                        FilterChip(gender == "boys", { gender = if (gender == "boys") null else "boys" }, label = { Text(tr("Boys & coed")) })
                     }
-                    Text("Teams whose coaches chose to list them. You see each team's details, never its players.",
+                    Text(tr("Teams whose coaches chose to list them. You see each team's details, never its players."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ErrorText(error)
                 }
@@ -133,7 +135,7 @@ fun DiscoverScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (String) -> Uni
             if (teams != null) {
                 item { SectionLabel("${sport?.let { Sport.of(it).label } ?: "All sports"} · ${teams.size}") }
                 items(teams, key = { it.id }) { t -> DiscoverCard(t, kids) { onOpen(t.id) } }
-                if (teams.isEmpty()) item { Text("No teams match. Try another sport or clear the filters.", Modifier.padding(16.dp)) }
+                if (teams.isEmpty()) item { Text(tr("No teams match. Try another sport or clear the filters."), Modifier.padding(16.dp)) }
             }
         }
     }
@@ -157,8 +159,8 @@ private fun DiscoverCard(t: DiscoverTeam, kids: List<Player>, onClick: () -> Uni
                 if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 t.about?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium) }
                 val st = standing(t, kids)
-                Text(st?.first ?: "Taking new players", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium,
-                    color = if (st == null || st.second) MaterialTheme.colorScheme.primary else if (st.first.startsWith("Asked")) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(st?.first ?: tr("Taking new players"), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium,
+                    color = if (st == null || st.second) MaterialTheme.colorScheme.primary else if (st.first.startsWith(tr("Asked"))) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -180,7 +182,7 @@ fun DiscoverTeamScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit) {
     val kids = vm.household?.players.orEmpty()
 
     Column(Modifier.fillMaxSize()) {
-        BackBar(team?.name ?: "Team", onBack)
+        BackBar(team?.name ?: tr("Team"), onBack)
         val t = team ?: run { ErrorText(error); return@Column }
         val s = Sport.of(t.sport)
         val eligible = kids.filter { it.id !in t.myPlayerIds && !t.pending(it.id) }
@@ -191,29 +193,29 @@ fun DiscoverTeamScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit) {
             Text(t.name, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 30.sp)
             Text(listOfNotNull(t.city, t.clubName).joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            SectionLabel("Joining")
+            SectionLabel(tr("Joining"))
             kids.filter { it.id in t.myPlayerIds || t.pending(it.id) }.forEach { k ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Dot(hex(k.color)); Text(k.firstName, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    if (k.id in t.myPlayerIds) Text("On the team", color = MaterialTheme.colorScheme.primary)
+                    if (k.id in t.myPlayerIds) Text(tr("On the team"), color = MaterialTheme.colorScheme.primary)
                     else {
-                        Text("Waiting for the coach", color = MaterialTheme.colorScheme.secondary)
-                        TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/teams/${t.id}/join?playerId=${k.id}"); load() }.onFailure { error = it.message } } }) { Text("Withdraw") }
+                        Text(tr("Waiting for the coach"), color = MaterialTheme.colorScheme.secondary)
+                        TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/teams/${t.id}/join?playerId=${k.id}"); load() }.onFailure { error = it.message } } }) { Text(tr("Withdraw")) }
                     }
                 }
             }
             when {
-                vm.user?.isGuardian != true -> Text("A parent or guardian can ask for you to join from their TeamLedger account.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                !t.recruiting -> Text("This team isn't taking new players right now.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                kids.isEmpty() -> Text("Add your child on the Me tab first, then ask to join.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                vm.user?.isGuardian != true -> Text(tr("A parent or guardian can ask for you to join from their TeamLedger account."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                !t.recruiting -> Text(tr("This team isn't taking new players right now."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                kids.isEmpty() -> Text(tr("Add your child on the Me tab first, then ask to join."), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 eligible.isNotEmpty() -> {
-                    Text("Who wants to join?", fontWeight = FontWeight.SemiBold)
+                    Text(tr("Who wants to join?"), fontWeight = FontWeight.SemiBold)
                     eligible.forEach { k ->
                         Row(Modifier.fillMaxWidth().clickable { chosen = if (k.id in chosen) chosen - k.id else chosen + k.id }, verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(k.id in chosen, null); Dot(hex(k.color)); Text("  ${k.firstName} · ${k.age}")
                         }
                     }
-                    OutlinedTextField(note, { note = it }, label = { Text("Note to the coach (optional)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(note, { note = it }, label = { Text(tr("Note to the coach (optional)")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
                     Button(enabled = chosen.isNotEmpty() && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
                         busy = true
                         scope.launch {
@@ -222,20 +224,20 @@ fun DiscoverTeamScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit) {
                                 load(); chosen = emptySet(); note = ""
                             } catch (e: Exception) { error = e.message } finally { busy = false }
                         }
-                    }) { Text("Ask to join") }
-                    Text("The coach sees your child's name and age and your note. If they accept, the schedule and team chat appear in TeamLedger.",
+                    }) { Text(tr("Ask to join")) }
+                    Text(tr("The coach sees your child's name and age and your note. If they accept, the schedule and team chat appear in TeamLedger."),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             ErrorText(error)
-            t.about?.let { SectionLabel("About"); Text(it) }
-            SectionLabel("Details")
-            Fact("Level", "${levelLabel(t.level)}: ${LEVEL_HINTS[t.level] ?: ""}")
-            t.ageGroup?.let { Fact("Ages", it) }
-            t.gender?.let { g -> Fact("Who plays", GENDERS.firstOrNull { it.first == g }?.second ?: g) }
-            Fact("Season", t.season)
-            if (t.coaches.isNotEmpty()) Fact(if (t.coaches.size == 1) "Coach" else "Coaches", t.coaches.joinToString(", "))
-            Fact("Team size", if (t.rosterCount == 0) "New this season" else "${t.rosterCount} players")
+            t.about?.let { SectionLabel(tr("About")); Text(it) }
+            SectionLabel(tr("Details"))
+            Fact(tr("Level"), "${levelLabel(t.level)}: ${LEVEL_HINTS[t.level] ?: ""}")
+            t.ageGroup?.let { Fact(tr("Ages"), it) }
+            t.gender?.let { g -> Fact(tr("Who plays"), GENDERS.firstOrNull { it.first == g }?.second ?: g) }
+            Fact(tr("Season"), t.season)
+            if (t.coaches.isNotEmpty()) Fact(if (t.coaches.size == 1) tr("Coach") else tr("Coaches"), t.coaches.joinToString(", "))
+            Fact(tr("Team size"), if (t.rosterCount == 0) tr("New this season") else "${t.rosterCount} players")
         }
     }
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr, dateLocale } from '#lib/i18n/index.svelte.ts';
 	import EventCard from '#lib/components/EventCard.svelte';
 	import { dayKey, dayParts, time } from '#lib/format.ts';
 	import Icon from '#lib/components/Icon.svelte';
@@ -58,7 +59,7 @@
 			const k = dayKey(d.toISOString());
 			return { date: d, key: k, inMonth: d.getMonth() === first.getMonth(), events: filtered.filter((e) => dayKey(e.startsAt) === k) };
 		});
-		return { label: first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }), cells };
+		return { label: first.toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' }), cells };
 	});
 	const todayKey = dayKey(new Date().toISOString());
 
@@ -67,7 +68,7 @@
 	const isOn = (f: Filter) => JSON.stringify(f) === JSON.stringify(filter);
 </script>
 
-<svelte:head><title>Schedule · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Schedule · TeamLedger")}</title></svelte:head>
 
 {#if org}
 	<OrgSchedule orgId={org.id} orgName={org.name} />
@@ -75,26 +76,26 @@
 <div class="stack" style="gap:20px">
 	<div class="page-head">
 		<div class="stack" style="gap:8px">
-			<span class="kicker">Schedule</span>
-			<h1>{data.household ? `${data.household.name.replace(/ family$/i, '')} family` : 'Upcoming'}</h1>
+			<span class="kicker">{tr("Schedule")}</span>
+			<h1>{data.household ? `${data.household.name.replace(/ family$/i, '')} family` : tr("Upcoming")}</h1>
 		</div>
 		<div class="row">
 			<div class="segmented">
-				<button class:on={view === 'agenda'} onclick={() => (view = 'agenda')}>Agenda</button>
-				<button class:on={view === 'month'} onclick={() => (view = 'month')}>Month</button>
+				<button class:on={view === 'agenda'} onclick={() => (view = 'agenda')}>{tr("Agenda")}</button>
+				<button class:on={view === 'month'} onclick={() => (view = 'month')}>{tr("Month")}</button>
 			</div>
-			{#if staffTeams.length}<a class="btn btn-primary small" href="/events/new"><Icon name="plus" size={16} /> Event</a>{/if}
+			{#if staffTeams.length}<a class="btn btn-primary small" href="/events/new"><Icon name="plus" size={16} /> {tr("Event")}</a>{/if}
 		</div>
 	</div>
 
 	<div class="tally">
-		<div><span class="display-num">{filtered.length}</span><span>Upcoming</span></div>
-		<div class:hot={needsReply > 0}><span class="display-num">{needsReply}</span><span>Need a reply</span></div>
-		<div class:hot={conflicts >= 1}><span class="display-num">{Math.ceil(conflicts)}</span><span>Overlap{Math.ceil(conflicts) === 1 ? '' : 's'}</span></div>
+		<div><span class="display-num">{filtered.length}</span><span>{tr("Upcoming")}</span></div>
+		<div class:hot={needsReply > 0}><span class="display-num">{needsReply}</span><span>{tr("Need a reply")}</span></div>
+		<div class:hot={conflicts >= 1}><span class="display-num">{Math.ceil(conflicts)}</span><span>{tr("Overlap{0}", [Math.ceil(conflicts) === 1 ? '' : 's'])}</span></div>
 	</div>
 
 	<div class="row wrap filters">
-		<button class="chip" class:sel={isOn({ kind: 'all' })} onclick={() => (filter = { kind: 'all' })}>Everyone</button>
+		<button class="chip" class:sel={isOn({ kind: 'all' })} onclick={() => (filter = { kind: 'all' })}>{tr("Everyone")}</button>
 		{#each players as p (p.id)}
 			<button class="chip" class:sel={isOn({ kind: 'player', id: p.id })} onclick={() => (filter = { kind: 'player', id: p.id })}>
 				<span class="dot" style="background:{p.color}"></span>{p.firstName}
@@ -105,24 +106,24 @@
 				<span class="dot" style="background:{t.color}"></span>{t.name}
 			</button>
 		{/each}
-		<button class="chip" class:sel={isOn({ kind: 'mine' })} onclick={() => (filter = { kind: 'mine' })}><Icon name="car" size={16} /> My days</button>
+		<button class="chip" class:sel={isOn({ kind: 'mine' })} onclick={() => (filter = { kind: 'mine' })}><Icon name="car" size={16} /> {tr("My days")}</button>
 	</div>
-	<div class="row wrap filters" aria-label="Where">
+	<div class="row wrap filters" aria-label={tr("Where")}>
 		{#each [['any', 'Anywhere'], ['home', 'Home'], ['away', 'Away'], ['travel', 'Travel']] as [k, label] (k)}
-			<button class="chip" class:sel={where === k} onclick={() => (where = k as typeof where)}>{label}{k === 'travel' && travelCount ? ` ${travelCount}` : ''}</button>
+			<button class="chip" class:sel={where === k} onclick={() => (where = k as typeof where)}>{tr(label)}{k === 'travel' && travelCount ? ` ${travelCount}` : ''}</button>
 		{/each}
-		{#if where === 'travel' && !hasHome}<a class="small" href="/settings">Add your home address</a><span class="small faint">to spot games over 3 hours away</span>{/if}
+		{#if where === 'travel' && !hasHome}<a class="small" href="/settings">{tr("Add your home address")}</a><span class="small faint">{tr("to spot games over 3 hours away")}</span>{/if}
 	</div>
 
 	{#if !data.events.length}
 		<div class="card empty stack" style="align-items:center">
-			<p class="bold">Nothing on the schedule yet</p>
+			<p class="bold">{tr("Nothing on the schedule yet")}</p>
 			{#if !players.length && data.user?.isGuardian}
-				<p class="small">Start by adding your kids, then join their teams with the code from the coach.</p>
-				<a class="btn btn-primary" href="/family">Add your kids</a>
+				<p class="small">{tr("Start by adding your kids, then join their teams with the code from the coach.")}</p>
+				<a class="btn btn-primary" href="/family">{tr("Add your kids")}</a>
 			{:else}
-				<p class="small">Join a team with an invite code, or create one if you coach.</p>
-				<a class="btn btn-primary" href="/teams">Go to teams</a>
+				<p class="small">{tr("Join a team with an invite code, or create one if you coach.")}</p>
+				<a class="btn btn-primary" href="/teams">{tr("Go to teams")}</a>
 			{/if}
 		</div>
 	{:else if view === 'agenda'}
@@ -138,14 +139,14 @@
 				{/each}
 			</section>
 		{:else}
-			<div class="card empty">No events match this filter.</div>
+			<div class="card empty">{tr("No events match this filter.")}</div>
 		{/each}
 	{:else}
 		<div class="card month">
 			<div class="row between pad" style="padding:12px 14px">
-				<button class="small" onclick={() => monthOffset--} aria-label="Previous month">‹</button>
-				<h2>{month.label}</h2>
-				<button class="small" onclick={() => monthOffset++} aria-label="Next month">›</button>
+				<button class="small" onclick={() => monthOffset--} aria-label={tr("Previous month")}>‹</button>
+				<h2>{tr(month.label)}</h2>
+				<button class="small" onclick={() => monthOffset++} aria-label={tr("Next month")}>›</button>
 			</div>
 			<div class="grid">
 				{#each ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as d}<div class="dow">{d}</div>{/each}
@@ -158,7 +159,7 @@
 								{time(e.startsAt)} {e.players.map((p) => p.firstName).join(' & ') || e.teamName}
 							</a>
 						{/each}
-						{#if c.events.length > 3}<span class="tiny faint">+{c.events.length - 3} more</span>{/if}
+						{#if c.events.length > 3}<span class="tiny faint">{tr("+{0} more", [c.events.length - 3])}</span>{/if}
 					</div>
 				{/each}
 			</div>

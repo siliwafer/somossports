@@ -762,5 +762,65 @@ CREATE TABLE event_scouts (
 );
 CREATE INDEX event_scouts_event ON event_scouts(event_id)
 `
+	},
+	{
+		version: 8,
+		name: 'recruiting links, trip checklists, costs and check-ins',
+		sql: /* sql */ `
+-- A player's profile shared with one scout or coach by private link; we count opens.
+CREATE TABLE share_links (
+  id              TEXT PRIMARY KEY,
+  token           TEXT NOT NULL UNIQUE,
+  player_id       TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  scout_id        TEXT REFERENCES event_scouts(id) ON DELETE SET NULL,
+  recipient_name  TEXT NOT NULL,
+  recipient_org   TEXT,
+  recipient_email TEXT,
+  include         TEXT NOT NULL DEFAULT '[]',
+  clip_ids        TEXT NOT NULL DEFAULT '[]',
+  note            TEXT,
+  views           INTEGER NOT NULL DEFAULT 0,
+  first_viewed_at TEXT,
+  last_viewed_at  TEXT,
+  expires_at      TEXT NOT NULL,
+  revoked_at      TEXT,
+  created_by      TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX share_links_player ON share_links(player_id);
+
+-- Trips: a packing list families tick off, the cost charge, and where the hotel is.
+ALTER TABLE trips ADD COLUMN checklist TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE trips ADD COLUMN charge_id TEXT REFERENCES charges(id) ON DELETE SET NULL;
+ALTER TABLE trips ADD COLUMN hotel_lat DOUBLE PRECISION;
+ALTER TABLE trips ADD COLUMN hotel_lng DOUBLE PRECISION;
+ALTER TABLE trips ADD COLUMN hotel_geocoded_at TEXT;
+CREATE TABLE trip_checks (
+  trip_id    TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  item_id    TEXT NOT NULL,
+  player_id  TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  checked_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  checked_at TEXT NOT NULL,
+  PRIMARY KEY (trip_id, item_id, player_id)
+);
+-- Chaperones tick players off as they depart, land, reach the hotel, get home.
+CREATE TABLE trip_checkins (
+  trip_id    TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+  player_id  TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  stage      TEXT NOT NULL CHECK (stage IN ('departed','landed','hotel','home')),
+  by_user    TEXT REFERENCES users(id) ON DELETE SET NULL,
+  at         TEXT NOT NULL,
+  PRIMARY KEY (trip_id, player_id, stage)
+)
+`
+	},
+	{
+		version: 9,
+		name: 'language',
+		sql: /* sql */ `
+-- en, es or zh. NULL follows the device or browser (device_locale, seen on each request).
+ALTER TABLE users ADD COLUMN locale TEXT;
+ALTER TABLE users ADD COLUMN device_locale TEXT
+`
 	}
 ];

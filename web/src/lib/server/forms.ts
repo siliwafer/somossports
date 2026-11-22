@@ -8,6 +8,7 @@
  * Eligibility: a division can set a birthdate window; rosters are checked
  * when a team registers and when the organizer looks at registrations.
  */
+import { tl } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -134,7 +135,7 @@ export async function createForm(user: SessionUser, scope: { teamId?: string; le
 	const families = new Set<string>();
 	if (f.team_id) for (const u of await teamAudience(f.team_id)) families.add(u);
 	else for (const t of await all<{ team_id: string }>("SELECT dt.team_id FROM divisions d JOIN division_teams dt ON dt.division_id = d.id AND dt.status = 'accepted' WHERE d.league_id = ?", f.league_id)) for (const u of await teamAudience(t.team_id)) families.add(u);
-	await notify([...families], { kind: 'form', title: `${f.from_name}: ${title}`, body: 'Please fill this in for your player.' }, { except: user.id });
+	await notify([...families], { kind: 'form', title: `${f.from_name}: ${title}`, body: tl("Please fill this in for your player.") }, { except: user.id });
 	return toForm(user, f);
 }
 

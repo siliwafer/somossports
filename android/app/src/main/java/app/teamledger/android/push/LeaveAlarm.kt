@@ -1,5 +1,7 @@
 package app.teamledger.android.push
 
+import app.teamledger.android.ui.tr
+
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -23,7 +25,7 @@ object LeaveAlarm {
         val at = Instant.parse(d.leaveAt).minusSeconds(5 * 60).toEpochMilli()
         if (at <= System.currentTimeMillis()) return
         val intent = Intent(context, LeaveReceiver::class.java)
-            .putExtra("title", "Leave in 5 minutes")
+            .putExtra("title", tr("Leave in 5 minutes"))
             .putExtra("body", "$title: ${d.minutes} min drive${if (d.source == "traffic") " with traffic" else ""}.")
             .putExtra("eventId", d.eventId)
         val pi = PendingIntent.getBroadcast(context, d.eventId.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

@@ -108,9 +108,9 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
         nav.navigate(route) { launchSingleTop = true }
     }
     val tabs = buildList {
-        add(TabItem("today", "Today", Icons.Filled.Star))
-        add(TabItem("schedule", "Schedule", Icons.Filled.DateRange))
-        if (vm.user?.canMessage == true) add(TabItem("chat", "Chat", Icons.Filled.Email))
+        add(TabItem("today", tr("Today"), Icons.Filled.Star))
+        add(TabItem("schedule", tr("Schedule"), Icons.Filled.DateRange))
+        if (vm.user?.canMessage == true) add(TabItem("chat", tr("Chat"), Icons.Filled.Email))
         // Teams, family, calendar sync and settings live under Me.
         add(TabItem("me", "Me", Icons.Filled.Person))
     }

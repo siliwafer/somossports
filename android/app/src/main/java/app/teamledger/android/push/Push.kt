@@ -1,5 +1,7 @@
 package app.teamledger.android.push
 
+import app.teamledger.android.ui.tr
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.provider.Settings
@@ -64,11 +66,11 @@ object Push {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CHANNEL_SCHEDULE, "Schedule changes", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "New events, time and place changes, cancellations and weather alerts"
+                NotificationChannel(CHANNEL_SCHEDULE, tr("Schedule changes"), NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = tr("New events, time and place changes, cancellations and weather alerts")
                 },
-                NotificationChannel(CHANNEL_CHAT, "Chat messages", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Team chat, announcements and direct messages"
+                NotificationChannel(CHANNEL_CHAT, tr("Chat messages"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = tr("Team chat, announcements and direct messages")
                 },
             ),
         )

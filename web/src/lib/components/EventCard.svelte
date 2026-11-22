@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import type { TeamEvent } from '#lib/types.ts';
 	import { time, timeParts, eventTypeLabel } from '#lib/format.ts';
 	import RsvpButtons from './RsvpButtons.svelte';
@@ -15,22 +16,22 @@
 	<div class="stub" style="--stripe: linear-gradient({stripe})">
 		<span class="clock display-num">{t.clock}</span>
 		{#if t.period}<span class="period">{t.period}</span>{/if}
-		{#if event.arriveAt}<span class="arrive">Arrive {time(event.arriveAt)}</span>{/if}
+		{#if event.arriveAt}<span class="arrive">{tr("Arrive {0}", [time(event.arriveAt)])}</span>{/if}
 	</div>
 	<div class="body">
 		<div class="row wrap" style="gap:6px">
 			<span class="type type-{event.type}">{eventTypeLabel(event.type, event.sport)}</span>
-			{#if event.homeAway === 'home' || event.homeAway === 'away'}<span class="ha">{event.homeAway}</span>{/if}
-			{#if event.travel}<span class="badge brand" title={event.driveMinutes ? `About ${Math.round(event.driveMinutes / 60)} hours by car` : 'Trip posted'}>Travel{event.tripId ? ' · trip posted' : ''}</span>{/if}
-			{#if event.status === 'cancelled'}<span class="badge danger">Cancelled</span>{/if}
-			{#if event.conflicts.length}<span class="badge warn" title={event.conflicts.map((c) => c.displayTitle).join('\n')}><Icon name="alert" size={13} /> Overlaps {event.conflicts.length}</span>{/if}
+			{#if event.homeAway === 'home' || event.homeAway === 'away'}<span class="ha">{tr(event.homeAway === 'home' ? 'Home' : 'Away')}</span>{/if}
+			{#if event.travel}<span class="badge brand" title={event.driveMinutes ? `About ${Math.round(event.driveMinutes / 60)} hours by car` : tr("Trip posted")}>{tr("Travel{0}", [event.tripId ? ' · trip posted' : ''])}</span>{/if}
+			{#if event.status === 'cancelled'}<span class="badge danger">{tr("Cancelled")}</span>{/if}
+			{#if event.conflicts.length}<span class="badge warn" title={event.conflicts.map((c) => c.displayTitle).join('\n')}><Icon name="alert" size={13} /> {tr("Overlaps {0}", [event.conflicts.length])}</span>{/if}
 		</div>
 		<span class="title">{event.displayTitle}</span>
 		<div class="small muted ellipsis">
-			{event.locationName ?? event.address ?? 'Location TBD'}{event.players.length ? ` · ${event.teamName}` : ''}
+			{event.locationName ?? event.address ?? tr("Location TBD")}{event.players.length ? ` · ${event.teamName}` : ''}
 		</div>
 		{#if event.notes && !compact}<div class="small note"><Icon name="note" size={15} /> {event.notes}</div>{/if}
-		{#if event.drivers.length && !compact}<div class="small muted"><Icon name="car" size={15} /> {event.drivers.join(', ')} driving</div>{/if}
+		{#if event.drivers.length && !compact}<div class="small muted"><Icon name="car" size={15} /> {tr("{0} driving", [event.drivers.join(', ')])}</div>{/if}
 		{#if !compact && event.status === 'scheduled' && event.players.length}
 			<div class="rsvps">
 				{#each event.players as p (p.id)}

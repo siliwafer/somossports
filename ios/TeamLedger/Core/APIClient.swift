@@ -45,12 +45,13 @@ nonisolated final class APIClient: Sendable {
         // `path` may carry a query string, so join as text rather than with appending(path:).
         let base = baseURL.absoluteString.hasSuffix("/") ? String(baseURL.absoluteString.dropLast()) : baseURL.absoluteString
         guard let url = URL(string: "\(base)/api/v1\(path)") else {
-            throw APIError(status: 0, code: "bad_url", message: "Invalid server address")
+            throw APIError(status: 0, code: "bad_url", message: tr("Invalid server address"))
         }
         var req = URLRequest(url: url)
         req.httpMethod = method
         req.setValue("ios", forHTTPHeaderField: "x-client")
         req.setValue("application/json", forHTTPHeaderField: "accept")
+        req.setValue(L10n.acceptLanguage, forHTTPHeaderField: "accept-language")
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "authorization") }
         if let body {
             req.setValue("application/json", forHTTPHeaderField: "content-type")
@@ -62,7 +63,7 @@ nonisolated final class APIClient: Sendable {
             if let env = try? Self.decoder.decode(ErrorEnvelope.self, from: data) {
                 throw APIError(status: status, code: env.error.code, message: env.error.message)
             }
-            throw APIError(status: status, code: "http_\(status)", message: "Server error (\(status))")
+            throw APIError(status: status, code: "http_\(status)", message: tr("Server error ({0})", status))
         }
         return data
     }

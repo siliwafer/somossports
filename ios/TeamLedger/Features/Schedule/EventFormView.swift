@@ -28,49 +28,49 @@ struct EventFormView: View {
         NavigationStack {
             Form {
                 if existing == nil {
-                    Picker("Team", selection: $teamId) {
+                    Picker(tr("Team"), selection: $teamId) {
                         ForEach(teams) { Text($0.name).tag($0.id) }
                     }
                 }
-                Picker("Type", selection: $type) {
+                Picker(tr("Type"), selection: $type) {
                     ForEach(EventType.allCases, id: \.self) { Text($0.label(for: sport)).tag($0) }
                 }
                 if type == .game {
-                    TextField(Sport.of(sport).solo ? "Opponent or meet name (optional)" : "Opponent", text: $opponent)
-                    Picker("Home or away", selection: $homeAway) {
-                        Text("Home").tag("home"); Text("Away").tag("away"); Text("Neutral").tag("neutral")
+                    TextField(Sport.of(sport).solo ? tr("Opponent or meet name (optional)") : tr("Opponent"), text: $opponent)
+                    Picker(tr("Home or away"), selection: $homeAway) {
+                        Text(tr("Home")).tag("home"); Text(tr("Away")).tag("away"); Text(tr("Neutral")).tag("neutral")
                     }
                 } else {
-                    TextField(type == .practice ? "Title (optional)" : type == .expo ? "Title, e.g. College ID Showcase" : "Title", text: $title)
+                    TextField(type == .practice ? tr("Title (optional)") : type == .expo ? tr("Title, e.g. College ID Showcase") : tr("Title"), text: $title)
                     if type == .tournament {
-                        Picker("Home or away", selection: $homeAway) {
-                            Text("Home").tag("home"); Text("Away").tag("away"); Text("Neutral").tag("neutral")
+                        Picker(tr("Home or away"), selection: $homeAway) {
+                            Text(tr("Home")).tag("home"); Text(tr("Away")).tag("away"); Text(tr("Neutral")).tag("neutral")
                         }
                     }
                     if type == .expo || type == .practice {
-                        Text("On the schedule only: never in standings or brackets. Add the scouts coming once it's saved.")
+                        Text(tr("On the schedule only: never in standings or brackets. Add the scouts coming once it's saved."))
                             .font(.barlow(.caption)).foregroundStyle(.secondary)
                     }
                 }
-                Section("Time") {
-                    DatePicker("Starts", selection: $start)
-                    Stepper("Length: \(duration) min", value: $duration, in: 15...600, step: 15)
-                    Stepper("Arrive \(arriveEarly) min early", value: $arriveEarly, in: 0...120, step: 5)
+                Section(tr("Time")) {
+                    DatePicker(tr("Starts"), selection: $start)
+                    Stepper(tr("Length: {0} min", duration), value: $duration, in: 15...600, step: 15)
+                    Stepper(tr("Arrive {0} min early", arriveEarly), value: $arriveEarly, in: 0...120, step: 5)
                 }
-                Section("Location") {
-                    TextField("Field or venue", text: $locationName)
-                    TextField("Address", text: $address).textContentType(.fullStreetAddress)
+                Section(tr("Location")) {
+                    TextField(tr("Field or venue"), text: $locationName)
+                    TextField(tr("Address"), text: $address).textContentType(.fullStreetAddress)
                 }
-                Section(footer: Text(existing == nil ? "Families get a notification." : "Families are told what changed.")) {
-                    TextField("Notes for families, e.g. white jersey", text: $notes, axis: .vertical)
+                Section(footer: Text(existing == nil ? tr("Families get a notification.") : tr("Families are told what changed."))) {
+                    TextField(tr("Notes for families, e.g. white jersey"), text: $notes, axis: .vertical)
                 }
                 ErrorBanner(message: error)
             }
-            .navigationTitle(existing == nil ? "New event" : "Edit event")
+            .navigationTitle(existing == nil ? tr("New event") : tr("Edit event"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(existing == nil ? "Add" : "Save") { Task { await save() } }.disabled(busy || teamId.isEmpty)
+                    Button(existing == nil ? tr("Add") : tr("Save")) { Task { await save() } }.disabled(busy || teamId.isEmpty)
                 }
             }
             .onAppear(perform: prefill)

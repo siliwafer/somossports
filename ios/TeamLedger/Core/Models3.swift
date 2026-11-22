@@ -102,9 +102,41 @@ nonisolated struct Trip: Codable, Sendable, Hashable, Identifiable {
     let eventIds: [String]
     let events: [TripEventRef]
     let roster: [TripPerson]
+    var travelers: [TripPerson] = []
+    var checklist: [TripCheckItem] = []
+    var checkins: [TripCheckin] = []
+    var chargeId: String? = nil
+    var itinerary: [ItineraryItem] = []
     let canEdit: Bool
     let updatedAt: Date
 }
+
+nonisolated struct TripCheckMine: Codable, Sendable, Hashable { let playerId: String; let name: String; let checked: Bool }
+nonisolated struct TripCheckItem: Codable, Sendable, Hashable, Identifiable { let id: String; let label: String; let done: Int; let mine: [TripCheckMine] }
+nonisolated struct TripCheckin: Codable, Sendable, Hashable { let playerId: String; let name: String; let stage: String; let at: Date }
+nonisolated struct ItineraryItem: Codable, Sendable, Hashable {
+    let kind: String
+    let at: Date
+    let title: String
+    let detail: String?
+    let eventId: String?
+    let driveMinutes: Int?
+    let leaveAt: Date?
+}
+
+nonisolated struct ProfileLink: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let url: String
+    let recipientName: String
+    let recipientOrg: String?
+    let recipientEmail: String?
+    let views: Int
+    let lastViewedAt: Date?
+    let active: Bool
+}
+nonisolated struct ShareableClip: Codable, Sendable, Hashable, Identifiable { let id: String; let title: String; let eventLabel: String; let seconds: Int; let tagged: Bool }
+nonisolated struct ScoutOption: Codable, Sendable, Hashable, Identifiable { let id: String; let name: String; let organization: String?; let email: String?; let event: String }
+nonisolated struct SentCount: Codable, Sendable { let sent: Int }
 
 nonisolated struct TripEnvelope: Codable, Sendable { let trip: Trip? }
 

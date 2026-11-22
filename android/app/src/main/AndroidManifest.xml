@@ -14,6 +14,7 @@
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 
     <application
+        android:localeConfig="@xml/locales_config"
         android:name=".TeamLedgerApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

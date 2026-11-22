@@ -4,6 +4,7 @@
  * can request a ref for their own games. A ref sees each game they're on:
  * when, where, both teams, coaches and rosters (names and jerseys).
  */
+import { tl } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -130,7 +131,7 @@ export async function answerRef(user: SessionUser, assignmentId: string, action:
 	if (!a || a.ref_user_id !== user.id) throw notFound('Assignment not found');
 	if (a.status === 'cancelled') throw badRequest('This game no longer needs you');
 	await run('UPDATE ref_assignments SET status = ?, decided_at = ? WHERE id = ?', action === 'accept' ? 'accepted' : 'declined', now(), assignmentId);
-	if (a.assigned_by) await notify([a.assigned_by], { kind: 'ref_request', title: `${user.name} ${action === 'accept' ? 'will ref' : 'can’t ref'}`, body: 'Open the game for details.' });
+	if (a.assigned_by) await notify([a.assigned_by], { kind: 'ref_request', title: `${user.name} ${action === 'accept' ? 'will ref' : 'can’t ref'}`, body: tl("Open the game for details.") });
 	return (await gamesFor(user.id, [assignmentId]))[0] ?? null;
 }
 
@@ -140,7 +141,7 @@ export async function removeRef(user: SessionUser, assignmentId: string) {
 	if (!a) throw notFound('Assignment not found');
 	if ((await canPlaceRefs(user, { matchId: a.match_id, eventId: a.event_id })) === false) throw forbidden();
 	await run("UPDATE ref_assignments SET status = 'cancelled', decided_at = ? WHERE id = ?", now(), assignmentId);
-	await notify([a.ref_user_id], { kind: 'ref_assignment', title: 'A game you were reffing changed', body: 'You’re no longer needed for it.' });
+	await notify([a.ref_user_id], { kind: 'ref_assignment', title: tl("A game you were reffing changed"), body: tl("You’re no longer needed for it.") });
 }
 
 /** Refs on an event (directly or through its match), for the event page. */

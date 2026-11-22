@@ -20,8 +20,8 @@ struct EventExtrasSections: View {
             NavigationLink { GameVideoView(eventId: event.id).paper() } label: {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Game video").font(.barlow(.body, .semibold))
-                        Text("Watch live, recordings, moments and clips").font(.barlow(.caption)).foregroundStyle(.secondary)
+                        Text(tr("Game video")).font(.barlow(.body, .semibold))
+                        Text(tr("Watch live, recordings, moments and clips")).font(.barlow(.caption)).foregroundStyle(.secondary)
                     }
                 } icon: { Image(systemName: "video.fill").foregroundStyle(Theme.pitch) }
             }
@@ -33,7 +33,7 @@ struct EventExtrasSections: View {
                 ForEach(subs) { r in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text("\(r.filled)/\(r.spots) filled").font(.barlow(.body, .semibold))
+                            Text(tr("{0}/{1} filled", r.filled, r.spots)).font(.barlow(.body, .semibold))
                             if let p = r.position { Text("· \(p)").font(.barlow(.subheadline)) }
                             Spacer()
                             Kicker(r.status, color: r.status == "open" ? Theme.maybe : Theme.going, size: 11)
@@ -42,11 +42,11 @@ struct EventExtrasSections: View {
                         ForEach(r.offers) { o in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(o.playerName) · \(o.age)").font(.barlow(.subheadline, .semibold))
-                                Text("Offered by \(o.offeredBy ?? "a family")\(o.message.map { ": “\($0)”" } ?? "")").font(.barlow(.caption)).foregroundStyle(.secondary)
+                                Text(tr("Offered by {0}{1}", o.offeredBy ?? "a family", o.message.map { ": “\($0)”" } ?? "")).font(.barlow(.caption)).foregroundStyle(.secondary)
                                 if o.status == "pending" && r.canDecide {
                                     HStack {
-                                        Button("Accept") { act { try await model.api.send("POST", "/subs/offers/\(o.id)", body: ["action": "accept"]) } }.buttonStyle(.borderedProminent)
-                                        Button("Decline") { act { try await model.api.send("POST", "/subs/offers/\(o.id)", body: ["action": "decline"]) } }.buttonStyle(.bordered)
+                                        Button(tr("Accept")) { act { try await model.api.send("POST", "/subs/offers/\(o.id)", body: ["action": "accept"]) } }.buttonStyle(.borderedProminent)
+                                        Button(tr("Decline")) { act { try await model.api.send("POST", "/subs/offers/\(o.id)", body: ["action": "decline"]) } }.buttonStyle(.bordered)
                                     }
                                     .font(.barlow(.caption, .bold))
                                 } else {
@@ -64,27 +64,27 @@ struct EventExtrasSections: View {
                                             Text([a.positions, a.city].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.caption)).foregroundStyle(.secondary)
                                         }
                                         Spacer()
-                                        if asked.contains(a.userId) { Text("Asked").font(.barlow(.caption, .bold)).foregroundStyle(.secondary) }
-                                        else { Button("Ask") { invite(r.id, a.userId) }.buttonStyle(.bordered).font(.barlow(.caption, .bold)) }
+                                        if asked.contains(a.userId) { Text(tr("Asked")).font(.barlow(.caption, .bold)).foregroundStyle(.secondary) }
+                                        else { Button(tr("Ask")) { invite(r.id, a.userId) }.buttonStyle(.bordered).font(.barlow(.caption, .bold)) }
                                     }
                                     .padding(.leading, 8)
                                 }
-                                if pool.isEmpty { Text("Nobody has said they're available for this sport yet.").font(.barlow(.caption)).foregroundStyle(.secondary) }
+                                if pool.isEmpty { Text(tr("Nobody has said they're available for this sport yet.")).font(.barlow(.caption)).foregroundStyle(.secondary) }
                             } else {
-                                Button("Players available to sub nearby") { Task { subPool = try? await model.api.get("/teams/\(event.teamId)/available-subs") } }
+                                Button(tr("Players available to sub nearby")) { Task { subPool = try? await model.api.get("/teams/\(event.teamId)/available-subs") } }
                                     .font(.barlow(.caption, .bold)).buttonStyle(.borderless)
                             }
                         }
                         if event.canManage && r.status != "cancelled" {
-                            Button("Stop looking", role: .destructive) { act { try await model.api.send("DELETE", "/subs/\(r.id)") } }.font(.barlow(.caption, .bold)).buttonStyle(.borderless)
+                            Button(tr("Stop looking"), role: .destructive) { act { try await model.api.send("DELETE", "/subs/\(r.id)") } }.font(.barlow(.caption, .bold)).buttonStyle(.borderless)
                         }
                     }
                     .listRowBackground(Theme.card)
                 }
                 if event.canManage && upcoming {
-                    Button("Ask for subs", systemImage: "hand.raised") { asking = true }.listRowBackground(Theme.card)
+                    Button(tr("Ask for subs"), systemImage: "hand.raised") { asking = true }.listRowBackground(Theme.card)
                 }
-            } header: { SectionHeading("Subs") }
+            } header: { SectionHeading(tr("Subs")) }
         }
 
         if !refs.isEmpty || event.canManage {
@@ -94,16 +94,16 @@ struct EventExtrasSections: View {
                         Text(r.name).font(.barlow(.body, .semibold))
                         Text(r.role).font(.barlow(.caption)).foregroundStyle(.secondary)
                         Spacer()
-                        Kicker(r.status == "requested" ? "Asked" : "Confirmed", color: r.status == "requested" ? Theme.maybe : Theme.going, size: 11)
+                        Kicker(r.status == "requested" ? tr("Asked") : tr("Confirmed"), color: r.status == "requested" ? Theme.maybe : Theme.going, size: 11)
                     }
-                    .swipeActions { if event.canManage { Button("Remove", role: .destructive) { act { try await model.api.send("DELETE", "/refs/assignments/\(r.id)") } } } }
+                    .swipeActions { if event.canManage { Button(tr("Remove"), role: .destructive) { act { try await model.api.send("DELETE", "/refs/assignments/\(r.id)") } } } }
                     .listRowBackground(Theme.card)
                 }
-                if refs.isEmpty { Text("No refs on this game yet.").font(.barlow(.callout)).foregroundStyle(.secondary).listRowBackground(Theme.card) }
+                if refs.isEmpty { Text(tr("No refs on this game yet.")).font(.barlow(.callout)).foregroundStyle(.secondary).listRowBackground(Theme.card) }
                 if event.canManage && upcoming {
-                    Button("Request a ref", systemImage: "person.badge.plus") { pickingRef = true }.listRowBackground(Theme.card)
+                    Button(tr("Request a ref"), systemImage: "person.badge.plus") { pickingRef = true }.listRowBackground(Theme.card)
                 }
-            } header: { SectionHeading("Refs") }
+            } header: { SectionHeading(tr("Refs")) }
         }
         if let error { ErrorBanner(message: error).listRowBackground(Color.clear) }
 
@@ -145,19 +145,19 @@ private struct AskSubsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Stepper("Players needed: \(spots)", value: $spots, in: 1...20)
-                TextField("Position (optional)", text: $position)
-                TextField("Ages, experience, what to bring", text: $note, axis: .vertical)
-                Section(footer: Text("Families nearby see it on Find a team for the next week: the time, town and venue name. They get the address once you accept them.")) {}
+                Stepper(tr("Players needed: {0}", spots), value: $spots, in: 1...20)
+                TextField(tr("Position (optional)"), text: $position)
+                TextField(tr("Ages, experience, what to bring"), text: $note, axis: .vertical)
+                Section(footer: Text(tr("Families nearby see it on Find a team for the next week: the time, town and venue name. They get the address once you accept them."))) {}
                 ErrorBanner(message: error)
             }
             .paper()
-            .navigationTitle("Ask for subs")
+            .navigationTitle(tr("Ask for subs"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Post") {
+                    Button(tr("Post")) {
                         Task {
                             do {
                                 try await model.api.send("POST", "/events/\(eventId)/subs", body: ["spots": .int(spots), "position": .opt(position), "note": .opt(note)] as JSONBody)
@@ -187,7 +187,7 @@ private struct PickRefView: View {
                             Text([r.city, r.sports.map { Sport.of($0).label }.joined(separator: ", ")].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Button("Ask") {
+                        Button(tr("Ask")) {
                             Task {
                                 do {
                                     var body: JSONBody = ["refUserId": .string(r.userId), "mode": .string("request")]
@@ -200,13 +200,13 @@ private struct PickRefView: View {
                         .buttonStyle(.bordered)
                     }
                 }
-                if refs.isEmpty { Text("No refs for this sport have a profile yet.").foregroundStyle(.secondary) }
+                if refs.isEmpty { Text(tr("No refs for this sport have a profile yet.")).foregroundStyle(.secondary) }
                 ErrorBanner(message: error)
             }
             .paper()
-            .navigationTitle("Request a ref")
+            .navigationTitle(tr("Request a ref"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Close")) { dismiss() } } }
             .task { refs = (try? await model.api.get("/refs?sport=\(event.sport)")) ?? [] }
         }
     }

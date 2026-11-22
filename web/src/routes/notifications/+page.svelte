@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import { refreshAll } from '$app/navigation';
 	import { api } from '#lib/client/api.ts';
@@ -13,10 +14,10 @@
 	}
 </script>
 
-<svelte:head><title>Notifications · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Notifications · TeamLedger")}</title></svelte:head>
 
 <div class="stack" style="max-width:720px">
-	<div class="page-head"><h1>Notifications</h1>{#if data.unread}<button class="small" onclick={readAll}>Mark all read</button>{/if}</div>
+	<div class="page-head"><h1>{tr("Notifications")}</h1>{#if data.unread}<button class="small" onclick={readAll}>{tr("Mark all read")}</button>{/if}</div>
 	<div class="card">
 		{#each data.items as n (n.id)}
 			<a class="item row" class:unread={!n.read} href={n.eventId ? `/events/${n.eventId}` : '#'} onclick={() => api.post('/notifications/read', { ids: [n.id] })}>
@@ -25,7 +26,7 @@
 				<span class="tiny faint">{ago(n.createdAt)}</span>
 			</a>
 		{:else}
-			<p class="empty">You're all caught up.</p>
+			<p class="empty">{tr("You're all caught up.")}</p>
 		{/each}
 	</div>
 </div>

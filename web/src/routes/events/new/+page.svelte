@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
 	import EventForm from '#lib/components/EventForm.svelte';
@@ -23,12 +24,12 @@
 </script>
 
 <div class="stack" style="max-width:640px">
-	<a href="/" class="back">← Schedule</a>
-	<h1>New event</h1>
+	<a href="/" class="back">{tr("← Schedule")}</a>
+	<h1>{tr("New event")}</h1>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	{#if data.teams.length}
 		<EventForm teams={data.teams} teamId={data.teamId} {busy} onsubmit={create} />
 	{:else}
-		<div class="card empty">Only coaches and team managers can add events. <a href="/teams">Create a team</a></div>
+		<div class="card empty">{tr("Only coaches and team managers can add events.")} <a href="/teams">{tr("Create a team")}</a></div>
 	{/if}
 </div>

@@ -14,14 +14,14 @@ struct RefsView: View {
                 Section {
                     if let p = d.profile {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("You ref \(p.sports.map { Sport.of($0).label }.joined(separator: ", "))").font(.barlow(.body, .semibold))
+                            Text(tr("You ref {0}", p.sports.map { Sport.of($0).label }.joined(separator: ", "))).font(.barlow(.body, .semibold))
                             Text("\(p.city ?? "") · \(p.available ? "taking new games" : "not taking new games")").font(.barlow(.caption)).foregroundStyle(.secondary)
                         }
-                        Button("Edit profile", systemImage: "pencil") { editing = true }
+                        Button(tr("Edit profile"), systemImage: "pencil") { editing = true }
                     } else {
-                        Text("Turn on a ref profile and rec centers, leagues and coaches can assign you to games or ask you to ref. You'll see each game's time, place, teams and rosters here.")
+                        Text(tr("Turn on a ref profile and rec centers, leagues and coaches can assign you to games or ask you to ref. You'll see each game's time, place, teams and rosters here."))
                             .font(.barlow(.callout)).foregroundStyle(.secondary)
-                        Button("Set up a ref profile", systemImage: "figure.run") { editing = true }.font(.barlow(.body, .bold))
+                        Button(tr("Set up a ref profile"), systemImage: "figure.run") { editing = true }.font(.barlow(.body, .bold))
                     }
                 }
                 .listRowBackground(Theme.card)
@@ -32,7 +32,7 @@ struct RefsView: View {
                             HStack {
                                 Kicker("\(Sport.of(g.sport).label) · \(g.role)\(g.orgName.map { " · \($0)" } ?? "")", color: Theme.cone, size: 12)
                                 Spacer()
-                                Kicker(g.status == "requested" ? "Asked" : "Confirmed", color: g.status == "requested" ? Theme.maybe : Theme.going, size: 11)
+                                Kicker(g.status == "requested" ? tr("Asked") : tr("Confirmed"), color: g.status == "requested" ? Theme.maybe : Theme.going, size: 11)
                             }
                             Text(g.title).font(Theme.display(19, relativeTo: .headline))
                             Text("\(g.startsAt.formatted(.dateTime.weekday().month().day().hour().minute())) – \(g.endsAt.formatted(date: .omitted, time: .shortened))").font(.barlow(.subheadline))
@@ -40,23 +40,23 @@ struct RefsView: View {
                                 if let m = g.mapsUrl, let url = URL(string: m) { Link("\(loc) ↗", destination: url).font(.barlow(.caption)) } else { Text(loc).font(.barlow(.caption)) }
                             }
                             if let n = g.note { Text("“\(n)” · \(g.assignedBy ?? "")").font(.barlow(.caption)).foregroundStyle(.secondary) }
-                            if !g.otherRefs.isEmpty { Text("Also reffing: " + g.otherRefs.map { "\($0.name) (\($0.role))" }.joined(separator: ", ")).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                            if !g.otherRefs.isEmpty { Text(tr("Also reffing: ") + g.otherRefs.map { "\($0.name) (\($0.role))" }.joined(separator: ", ")).font(.barlow(.caption)).foregroundStyle(.secondary) }
                             HStack {
                                 if g.status == "requested" {
-                                    Button("I'll ref it") { answer(g, "accept") }.buttonStyle(.borderedProminent)
-                                    Button("Can't make it") { answer(g, "decline") }.buttonStyle(.bordered)
+                                    Button(tr("I'll ref it")) { answer(g, "accept") }.buttonStyle(.borderedProminent)
+                                    Button(tr("Can't make it")) { answer(g, "decline") }.buttonStyle(.bordered)
                                 } else {
-                                    Button("Back out") { answer(g, "decline") }.buttonStyle(.bordered)
+                                    Button(tr("Back out")) { answer(g, "decline") }.buttonStyle(.bordered)
                                 }
                                 Spacer()
-                                Button(open == g.id ? "Hide rosters" : "Rosters") { open = open == g.id ? nil : g.id }.buttonStyle(.borderless)
+                                Button(open == g.id ? tr("Hide rosters") : tr("Rosters")) { open = open == g.id ? nil : g.id }.buttonStyle(.borderless)
                             }
                             .font(.barlow(.caption, .bold))
                             if open == g.id {
                                 ForEach(g.teams) { t in
                                     VStack(alignment: .leading, spacing: 2) {
                                         HStack { KidDot(hex: t.color); Text(t.name).font(.barlow(.subheadline, .bold)) }
-                                        Text("Coach: " + t.coaches.joined(separator: ", ")).font(.barlow(.caption)).foregroundStyle(.secondary)
+                                        Text(tr("Coach: ") + t.coaches.joined(separator: ", ")).font(.barlow(.caption)).foregroundStyle(.secondary)
                                         ForEach(Array(t.roster.enumerated()), id: \.offset) { _, p in
                                             Text("\(p.jersey ?? "–")  \(p.firstName) \(p.lastName)").font(.barlow(.caption)).monospacedDigit()
                                         }
@@ -68,13 +68,13 @@ struct RefsView: View {
                         .padding(.vertical, 4)
                         .listRowBackground(Theme.card)
                     }
-                    if d.games.isEmpty { Text("No games yet.").font(.barlow(.callout)).foregroundStyle(.secondary).listRowBackground(Theme.card) }
-                } header: { SectionHeading("Your games", count: d.games.count) }
+                    if d.games.isEmpty { Text(tr("No games yet.")).font(.barlow(.callout)).foregroundStyle(.secondary).listRowBackground(Theme.card) }
+                } header: { SectionHeading(tr("Your games"), count: d.games.count) }
             }
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .paper()
-        .navigationTitle("Refereeing")
+        .navigationTitle(tr("Refereeing"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
@@ -104,27 +104,27 @@ private struct RefProfileForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Sports you ref") {
+                Section(tr("Sports you ref")) {
                     ForEach(Sport.all) { s in
                         PickRow(on: sports.contains(s.id)) { if sports.contains(s.id) { sports.remove(s.id) } else { sports.insert(s.id) } } label: {
                             Label(s.label, systemImage: s.symbol)
                         }
                     }
                 }
-                TextField("Town or city", text: $city)
-                TextField("Certifications, experience", text: $bio, axis: .vertical)
-                Toggle("Taking new games", isOn: $available)
+                TextField(tr("Town or city"), text: $city)
+                TextField(tr("Certifications, experience"), text: $bio, axis: .vertical)
+                Toggle(tr("Taking new games"), isOn: $available)
                 if profile != nil {
-                    Button("Turn off ref profile", role: .destructive) { save(enabled: false) }
+                    Button(tr("Turn off ref profile"), role: .destructive) { save(enabled: false) }
                 }
                 ErrorBanner(message: error)
             }
             .paper()
-            .navigationTitle("Ref profile")
+            .navigationTitle(tr("Ref profile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(enabled: true) } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { save(enabled: true) } }
             }
             .onAppear {
                 sports = Set(profile?.sports ?? []); city = profile?.city ?? ""; bio = profile?.bio ?? ""; available = profile?.available ?? true

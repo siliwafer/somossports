@@ -40,38 +40,38 @@ struct GameVideoView: View {
                                 .clipShape(.rect(cornerRadius: 10))
                                 .listRowInsets(EdgeInsets())
                         } else if let rtmp = mine.ingest?.rtmpUrl, let key = mine.ingest?.streamKey {
-                            Text("Publish from any RTMP camera app:").font(.barlow(.callout))
+                            Text(tr("Publish from any RTMP camera app:")).font(.barlow(.callout))
                             Text("\(rtmp)/\(key)").font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                         } else {
-                            Label("Streaming a test pattern (development server)", systemImage: "tv").font(.barlow(.callout))
+                            Label(tr("Streaming a test pattern (development server)"), systemImage: "tv").font(.barlow(.callout))
                         }
                         if !cameraStatus.isEmpty { Text(cameraStatus.capitalized).font(.barlow(.caption)).foregroundStyle(.secondary) }
-                        Button("End stream", systemImage: "stop.circle.fill", role: .destructive) { act { try await model.api.send("DELETE", "/streams/\(mine.id)") } }
+                        Button(tr("End stream"), systemImage: "stop.circle.fill", role: .destructive) { act { try await model.api.send("DELETE", "/streams/\(mine.id)") } }
                             .font(.barlow(.body, .bold))
                     } header: {
-                        Label("You're live", systemImage: "dot.radiowaves.left.and.right").foregroundStyle(.red).font(.barlow(.subheadline, .bold))
+                        Label(tr("You're live"), systemImage: "dot.radiowaves.left.and.right").foregroundStyle(.red).font(.barlow(.subheadline, .bold))
                     }
                     .listRowBackground(Theme.card)
                 } else if v.canGoLive {
                     Section {
-                        Text("Everyone on the team can watch while you stream, and it's recorded for families who can't be there.")
+                        Text(tr("Everyone on the team can watch while you stream, and it's recorded for families who can't be there."))
                             .font(.barlow(.callout)).foregroundStyle(.secondary)
                         if v.provider == "cloud" {
-                            Button("Go live with this camera", systemImage: "video.fill") { goLive(simulate: false) }
+                            Button(tr("Go live with this camera"), systemImage: "video.fill") { goLive(simulate: false) }
                                 .font(.barlow(.body, .bold)).disabled(busy)
                         }
                         if v.provider == "local" {
-                            Button("Test pattern (development)", systemImage: "tv") { goLive(simulate: true) }.disabled(busy)
-                            Button("Go live from an RTMP camera app", systemImage: "video") { goLive(simulate: false) }.disabled(busy)
+                            Button(tr("Test pattern (development)"), systemImage: "tv") { goLive(simulate: true) }.disabled(busy)
+                            Button(tr("Go live from an RTMP camera app"), systemImage: "video") { goLive(simulate: false) }.disabled(busy)
                         }
-                    } header: { SectionHeading("Go live") }
+                    } header: { SectionHeading(tr("Go live")) }
                     .listRowBackground(Theme.card)
                 } else if let reason = v.goLiveReason {
                     Text(reason).font(.barlow(.footnote)).foregroundStyle(.secondary).listRowBackground(Color.clear)
                 }
 
                 if v.streams.count > 1 {
-                    Picker("Stream", selection: Binding(get: { selected?.id ?? "" }, set: { selectedId = $0; loadPlayer() })) {
+                    Picker(tr("Stream"), selection: Binding(get: { selected?.id ?? "" }, set: { selectedId = $0; loadPlayer() })) {
                         ForEach(v.streams) { s in Text("\(s.status == "live" ? "● " : "")\(s.startedBy ?? "Stream") \(s.startedAt.formatted(date: .omitted, time: .shortened))").tag(s.id) }
                     }
                     .listRowBackground(Theme.card)
@@ -84,10 +84,10 @@ struct GameVideoView: View {
                                 .aspectRatio(16 / 9, contentMode: .fit)
                                 .listRowInsets(EdgeInsets())
                         } else {
-                            Text(s.status == "processing" ? "The recording is being processed. It'll be ready in a few minutes." : "Waiting for video…")
+                            Text(s.status == "processing" ? tr("The recording is being processed. It'll be ready in a few minutes.") : tr("Waiting for video…"))
                                 .font(.barlow(.callout)).foregroundStyle(.secondary)
                         }
-                        Text(s.status == "live" ? "Live · \(s.startedBy ?? "")" : "Recorded by \(s.startedBy ?? "a parent") · \(fmt(s.durationSeconds ?? 0))")
+                        Text(s.status == "live" ? tr("Live · {0}", s.startedBy ?? "") : tr("Recorded by {0} · {1}", s.startedBy ?? "a parent", fmt(s.durationSeconds ?? 0)))
                             .font(.barlow(.caption)).foregroundStyle(.secondary)
                     }
                     .listRowBackground(Theme.card)
@@ -97,41 +97,41 @@ struct GameVideoView: View {
                             ForEach(s.markers) { m in
                                 HStack {
                                     Button(fmt(m.atSeconds)) { seek(max(0, m.atSeconds - 5)) }.font(.barlow(.subheadline, .bold)).monospacedDigit().buttonStyle(.borderless)
-                                    Kicker(m.kind == "moment" ? "Family" : m.kind, color: m.visibility == "family" ? Theme.pitch : Theme.cone, size: 12)
+                                    Kicker(m.kind == "moment" ? tr("Family") : m.kind, color: m.visibility == "family" ? Theme.pitch : Theme.cone, size: 12)
                                     Text([m.label, m.playerName].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.callout)).lineLimit(2)
                                     Spacer()
                                 }
                                 .swipeActions {
                                     if m.mine || (v.canTag && m.visibility == "team") {
-                                        Button("Remove", role: .destructive) { act { try await model.api.send("DELETE", "/markers/\(m.id)") } }
+                                        Button(tr("Remove"), role: .destructive) { act { try await model.api.send("DELETE", "/markers/\(m.id)") } }
                                     }
                                 }
                             }
-                            Picker("Kind", selection: $markKind) {
-                                Text("My family's moment").tag("moment")
-                                if v.canTag { ForEach(["score", "save", "penalty", "foul", "substitution", "highlight", "note"], id: \.self) { Text("\($0.capitalized) (team)").tag($0) } }
+                            Picker(tr("Kind"), selection: $markKind) {
+                                Text(tr("My family's moment")).tag("moment")
+                                if v.canTag { ForEach(["score", "save", "penalty", "foul", "substitution", "highlight", "note"], id: \.self) { Text(tr("{0} (team)", $0.capitalized)).tag($0) } }
                             }
-                            Picker("Player", selection: $markPlayer) {
-                                Text("No player").tag("")
+                            Picker(tr("Player"), selection: $markPlayer) {
+                                Text(tr("No player")).tag("")
                                 ForEach(v.players.filter { v.canTag || $0.mine }) { Text($0.firstName).tag($0.id) }
                             }
-                            TextField("What happened?", text: $markLabel)
-                            Button("Mark at \(fmt(now))", systemImage: "flag.fill") {
+                            TextField(tr("What happened?"), text: $markLabel)
+                            Button(tr("Mark at {0}", fmt(now)), systemImage: "flag.fill") {
                                 act {
                                     try await model.api.send("POST", "/streams/\(s.id)/markers", body: ["atSeconds": .int(Int(now)), "kind": .string(markKind), "label": .opt(markLabel), "playerId": .opt(markPlayer)] as JSONBody)
                                     markLabel = ""
                                 }
                             }
                         } header: {
-                            SectionHeading("Moments", count: s.markers.count)
+                            SectionHeading(tr("Moments"), count: s.markers.count)
                         } footer: {
-                            Text("Coaches tag the game for everyone. Your family's moments are only for your family.").font(.barlow(.footnote))
+                            Text(tr("Coaches tag the game for everyone. Your family's moments are only for your family.")).font(.barlow(.footnote))
                         }
                         .listRowBackground(Theme.card)
 
                         Section {
                             if s.playbackUrl != nil {
-                                Button("Make a clip", systemImage: "scissors") {
+                                Button(tr("Make a clip"), systemImage: "scissors") {
                                     player.pause()
                                     editing = true
                                 }
@@ -139,19 +139,19 @@ struct GameVideoView: View {
                             }
                             ForEach(s.clips) { c in ClipRow(clip: c, onPlay: { play(c) }, onSave: { save(c) }, onPost: { posting = c }) }
                         } header: {
-                            SectionHeading("Clips", count: s.clips.count)
+                            SectionHeading(tr("Clips"), count: s.clips.count)
                         }
                         .listRowBackground(Theme.card)
                     }
                 } else if !v.canGoLive {
-                    ContentUnavailableView("No video yet", systemImage: "video.slash", description: Text("No one has streamed this game."))
+                    ContentUnavailableView(tr("No video yet"), systemImage: "video.slash", description: Text(tr("No one has streamed this game.")))
                         .listRowBackground(Color.clear)
                 }
             }
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .listSectionSpacing(16)
-        .navigationTitle("Game video")
+        .navigationTitle(tr("Game video"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); if needsRefresh { await load() } } }
         .onAppear { timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 2), queue: .main) { t in MainActor.assumeIsolated { now = t.seconds.isFinite ? t.seconds : 0 } } }
@@ -215,7 +215,7 @@ struct GameVideoView: View {
             busy = true
             defer { busy = false }
             if !simulate, video?.provider == "cloud", !(await CapturePermission.request()) {
-                error = "Allow camera and microphone in Settings to go live."
+                error = tr("Allow camera and microphone in Settings to go live.")
                 return
             }
             do {
@@ -243,18 +243,18 @@ struct ClipRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(clip.title ?? "Clip").font(.barlow(.body, .semibold))
+                Text(clip.title ?? tr("Clip")).font(.barlow(.body, .semibold))
                 Text(String(format: "%d:%02d–%d:%02d", Int(clip.startSeconds) / 60, Int(clip.startSeconds) % 60, Int(clip.endSeconds) / 60, Int(clip.endSeconds) % 60))
                     .font(.barlow(.caption)).foregroundStyle(.secondary)
                 Spacer()
-                if clip.status == "pending" { Kicker("Cutting…", color: Theme.maybe, size: 11) }
-                if clip.status == "failed" { Kicker("Failed", color: Theme.out, size: 11) }
+                if clip.status == "pending" { Kicker(tr("Cutting…"), color: Theme.maybe, size: 11) }
+                if clip.status == "failed" { Kicker(tr("Failed"), color: Theme.out, size: 11) }
             }
             if clip.status == "ready" {
                 HStack {
-                    Button("Play", systemImage: "play.fill", action: onPlay)
-                    Button("Save", systemImage: "square.and.arrow.down", action: onSave)
-                    Button("Post", systemImage: "person.crop.square", action: onPost)
+                    Button(tr("Play"), systemImage: "play.fill", action: onPlay)
+                    Button(tr("Save"), systemImage: "square.and.arrow.down", action: onSave)
+                    Button(tr("Post"), systemImage: "person.crop.square", action: onPost)
                 }
                 .buttonStyle(.bordered).font(.barlow(.caption, .bold))
             }
@@ -273,22 +273,22 @@ struct PostClipView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Caption", text: $caption, axis: .vertical)
-                Picker("Who can see it", selection: $visibility) {
-                    Text("My family").tag("family")
-                    if model.user?.tier == .adult { Text("Public").tag("public") }
+                TextField(tr("Caption"), text: $caption, axis: .vertical)
+                Picker(tr("Who can see it"), selection: $visibility) {
+                    Text(tr("My family")).tag("family")
+                    if model.user?.tier == .adult { Text(tr("Public")).tag("public") }
                 }
                 .pickerStyle(.segmented)
-                Section(footer: Text("Public posts can be seen by anyone on TeamLedger. Only adults can post publicly.")) {}
+                Section(footer: Text(tr("Public posts can be seen by anyone on TeamLedger. Only adults can post publicly."))) {}
                 ErrorBanner(message: error)
             }
             .paper()
-            .navigationTitle("Post to profile")
+            .navigationTitle(tr("Post to profile"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Post") {
+                    Button(tr("Post")) {
                         Task {
                             do {
                                 try await model.api.send("POST", "/posts", body: ["clipId": .string(clip.id), "caption": .opt(caption), "visibility": .string(visibility)] as JSONBody)
@@ -326,7 +326,7 @@ struct ProfileView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(p.name).font(Theme.display(26, relativeTo: .title2))
-                        Text([p.householdName, p.isRef ? "Referee" : nil].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.subheadline)).foregroundStyle(.secondary)
+                        Text([p.householdName, p.isRef ? tr("Referee") : nil].compactMap { $0 }.joined(separator: " · ")).font(.barlow(.subheadline)).foregroundStyle(.secondary)
                     }
                 }
                 .listRowBackground(Theme.card)
@@ -339,21 +339,21 @@ struct ProfileView: View {
                             HStack {
                                 Text(post.eventTitle).font(.barlow(.caption)).foregroundStyle(.secondary)
                                 Spacer()
-                                Kicker(post.visibility == "public" ? "Public" : "Family", color: post.visibility == "public" ? Theme.cone : Theme.pitch, size: 11)
+                                Kicker(post.visibility == "public" ? tr("Public") : tr("Family"), color: post.visibility == "public" ? Theme.cone : Theme.pitch, size: 11)
                             }
                             if let c = post.caption { Text(c).font(.barlow(.body)) }
                             HStack {
-                                Button("Play", systemImage: "play.fill") {
+                                Button(tr("Play"), systemImage: "play.fill") {
                                     if let path = post.clip.playbackUrl, let url = model.absolute(path) { player = AVPlayer(url: url); player?.play() }
                                 }
-                                Button("Save", systemImage: "square.and.arrow.down") {
+                                Button(tr("Save"), systemImage: "square.and.arrow.down") {
                                     Task { do { sharing = try await model.downloadClip(post.clip) } catch { self.error = error.localizedDescription } }
                                 }
                                 if post.mine {
-                                    Button(post.visibility == "public" ? "Family only" : "Make public") {
+                                    Button(post.visibility == "public" ? tr("Family only") : tr("Make public")) {
                                         act { try await model.api.send("PATCH", "/posts/\(post.id)", body: ["visibility": .string(post.visibility == "public" ? "family" : "public")] as JSONBody) }
                                     }
-                                    Button("Remove", role: .destructive) { act { try await model.api.send("DELETE", "/posts/\(post.id)") } }
+                                    Button(tr("Remove"), role: .destructive) { act { try await model.api.send("DELETE", "/posts/\(post.id)") } }
                                 }
                             }
                             .buttonStyle(.bordered).font(.barlow(.caption, .bold))
@@ -362,14 +362,14 @@ struct ProfileView: View {
                     .listRowBackground(Theme.card)
                 }
                 if p.posts.isEmpty {
-                    ContentUnavailableView("No clips posted yet", systemImage: "film", description: Text("Make a clip from a game video and post it here."))
+                    ContentUnavailableView(tr("No clips posted yet"), systemImage: "film", description: Text(tr("Make a clip from a game video and post it here.")))
                         .listRowBackground(Color.clear)
                 }
             }
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .paper()
-        .navigationTitle(profile?.name ?? "Profile")
+        .navigationTitle(profile?.name ?? tr("Profile"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .sheet(item: Binding(get: { sharing.map(IdentifiedURL.init) }, set: { sharing = $0?.url })) { ShareSheet(items: [$0.url]) }

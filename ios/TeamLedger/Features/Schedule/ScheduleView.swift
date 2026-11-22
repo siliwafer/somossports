@@ -6,7 +6,7 @@ enum ScheduleFilter: Hashable {
 
 /// Where the game is: home, away, or far enough to travel for (a trip, or over three hours' drive).
 enum WhereFilter: String, CaseIterable { case any, home, away, travel
-    var label: String { self == .any ? "Anywhere" : rawValue.capitalized }
+    var label: String { tr(self == .any ? tr("Anywhere") : rawValue.capitalized) }
 }
 
 struct ScheduleView: View {
@@ -99,15 +99,15 @@ private struct PersonalSchedule: View {
             .overlay {
                 if loaded && events.isEmpty {
                     ContentUnavailableView {
-                        Label("Nothing scheduled yet", systemImage: "calendar")
+                        Label(tr("Nothing scheduled yet"), systemImage: "calendar")
                     } description: {
                         Text(model.household?.players.isEmpty ?? true
-                             ? "Add your kids on the Me tab, then join a team with the coach's invite code or find one near you."
-                             : "On the Me tab, join a team with an invite code or find one near you.")
+                             ? tr("Add your kids on the Me tab, then join a team with the coach's invite code or find one near you.")
+                             : tr("On the Me tab, join a team with an invite code or find one near you."))
                     }
                 }
             }
-            .navigationTitle(model.household.map { "\($0.name.replacingOccurrences(of: " family", with: "")) family" } ?? "Schedule")
+            .navigationTitle(model.household.map { "\($0.name.replacingOccurrences(of: " family", with: "")) family" } ?? tr("Schedule"))
             .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
             .onChange(of: model.pendingEventId, initial: true) { _, id in
                 guard let id else { return }
@@ -122,7 +122,7 @@ private struct PersonalSchedule: View {
                 }
                 if !staffTeams.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("New event", systemImage: "plus") { showNewEvent = true }
+                        Button(tr("New event"), systemImage: "plus") { showNewEvent = true }
                     }
                 }
             }
@@ -139,11 +139,11 @@ private struct PersonalSchedule: View {
     private var tally: some View {
         let overlaps = Int((Double(filtered.filter { !$0.conflicts.isEmpty }.count) / 2).rounded(.up))
         return HStack(spacing: 0) {
-            tallyBox(filtered.count, "Upcoming", hot: false)
+            tallyBox(filtered.count, tr("Upcoming"), hot: false)
             Rectangle().fill(Theme.rule).frame(width: 1.5)
-            tallyBox(needsReply, "Need a reply", hot: needsReply > 0)
+            tallyBox(needsReply, tr("Need a reply"), hot: needsReply > 0)
             Rectangle().fill(Theme.rule).frame(width: 1.5)
-            tallyBox(overlaps, overlaps == 1 ? "Overlap" : "Overlaps", hot: overlaps > 0)
+            tallyBox(overlaps, overlaps == 1 ? tr("Overlap") : tr("Overlaps"), hot: overlaps > 0)
         }
         .fixedSize(horizontal: false, vertical: true)
         .background(Theme.card)
@@ -168,14 +168,14 @@ private struct PersonalSchedule: View {
     private var whoBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("Everyone", selected: filter == .all) { filter = .all }
+                chip(tr("Everyone"), selected: filter == .all) { filter = .all }
                 ForEach(model.household?.players ?? []) { p in
                     chip(p.firstName, color: p.color, selected: filter == .player(p.id)) { filter = .player(p.id) }
                 }
                 ForEach(staffTeams) { t in
                     chip(t.name, color: t.color, selected: filter == .team(t.id)) { filter = .team(t.id) }
                 }
-                chip("My days", symbol: "car.fill", selected: filter == .mine) { filter = .mine }
+                chip(tr("My days"), symbol: "car.fill", selected: filter == .mine) { filter = .mine }
             }
             .padding(.vertical, 4)
         }
@@ -193,7 +193,7 @@ private struct PersonalSchedule: View {
                     .padding(.vertical, 2)
                 }
                 if place == .travel && model.roles?.homeAddress == nil && !events.contains(where: { $0.driveMinutes != nil }) {
-                    Text("Add your home address in Settings to spot games over 3 hours away.")
+                    Text(tr("Add your home address in Settings to spot games over 3 hours away."))
                         .font(.barlow(.caption)).foregroundStyle(.secondary)
                 }
             }
@@ -256,7 +256,7 @@ struct EventRow: View {
                     .foregroundStyle(event.isCancelled ? .secondary : .primary)
                 if !period.isEmpty { Kicker(period, size: 13) }
                 if let arrive = event.arriveAt {
-                    Text("Arrive \(arrive.formatted(date: .omitted, time: .shortened))").font(.barlow(.caption2)).foregroundStyle(.tertiary).padding(.top, 4)
+                    Text(tr("Arrive {0}", arrive.formatted(date: .omitted, time: .shortened))).font(.barlow(.caption2)).foregroundStyle(.tertiary).padding(.top, 4)
                 }
             }
             .frame(width: 68, alignment: .leading)
@@ -265,24 +265,24 @@ struct EventRow: View {
                     Kicker(event.type.label(for: event.sport), color: event.type == .game || event.type == .tournament ? Theme.cone : .secondary, size: 13)
                         .fixedSize()
                     if event.homeAway == "home" || event.homeAway == "away" { Kicker(event.homeAway!, size: 12).fixedSize() }
-                    if event.isCancelled { badge("Cancelled", Theme.out) }
+                    if event.isCancelled { badge(tr("Cancelled"), Theme.out) }
                 }
                 if event.travel == true || !event.conflicts.isEmpty {
                     HStack(spacing: 6) {
-                        if event.travel == true { badge(event.tripId != nil ? "Trip posted" : "Travel", Theme.cone, symbol: "airplane") }
-                        if !event.conflicts.isEmpty { badge("Overlaps \(event.conflicts.count)", Theme.maybe, symbol: "exclamationmark.triangle.fill") }
+                        if event.travel == true { badge(event.tripId != nil ? tr("Trip posted") : tr("Travel"), Theme.cone, symbol: "airplane") }
+                        if !event.conflicts.isEmpty { badge(tr("Overlaps {0}", event.conflicts.count), Theme.maybe, symbol: "exclamationmark.triangle.fill") }
                     }
                 }
                 Text(event.displayTitle.replacingOccurrences(of: "CANCELLED: ", with: ""))
                     .font(.barlow(.subheadline, .semibold))
                     .strikethrough(event.isCancelled)
                     .foregroundStyle(event.isCancelled ? .secondary : .primary)
-                Text(event.locationName ?? event.address ?? "Location TBD")
+                Text(event.locationName ?? event.address ?? tr("Location TBD"))
                     .font(.barlow(.caption)).foregroundStyle(.secondary).lineLimit(1)
                 if !event.drivers.isEmpty {
                     HStack(spacing: 5) {
                         Image(systemName: "car.fill").font(.system(size: 10))
-                        Text("\(event.drivers.joined(separator: ", ")) driving").lineLimit(1)
+                        Text(tr("{0} driving", event.drivers.joined(separator: ", "))).lineLimit(1)
                     }
                     .font(.barlow(.caption)).foregroundStyle(.secondary)
                 }
@@ -353,7 +353,7 @@ struct RsvpMenu: View {
         HStack(spacing: 6) {
             KidDot(hex: player.color, size: 8)
             Text(player.firstName).font(.barlow(.caption, .semibold))
-            Text((player.rsvp?.label ?? "Reply").uppercased())
+            Text((player.rsvp?.label ?? tr("Reply")).uppercased())
                 .font(Theme.display(14)).tracking(0.8)
                 .foregroundStyle(player.rsvp == nil ? Theme.cone : Theme.onFill)
                 .padding(.horizontal, 6).padding(.vertical, 2)
@@ -376,7 +376,7 @@ struct DayHeader: View {
     let day: Date
     var body: some View {
         let cal = Calendar.current
-        let rel: String? = cal.isDateInToday(day) ? "Today" : cal.isDateInTomorrow(day) ? "Tomorrow" : nil
+        let rel: String? = cal.isDateInToday(day) ? tr("Today") : cal.isDateInTomorrow(day) ? tr("Tomorrow") : nil
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text((rel ?? day.formatted(.dateTime.weekday(.wide))).uppercased())
                 .font(Theme.display(24))

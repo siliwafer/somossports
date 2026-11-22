@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	/** Game video link, subs and refs for an event page. Loads its own data. */
 	import { onMount } from 'svelte';
 	import Icon from '#lib/components/Icon.svelte';
@@ -46,7 +47,7 @@
 		asked[userId] = true;
 	}
 	const decide = (offerId: string, action: 'accept' | 'decline') => run(() => api.post(`/subs/offers/${offerId}`, { action }));
-	const cancelReq = (id: string) => confirm('Stop looking for subs?') && run(() => api.del(`/subs/${id}`));
+	const cancelReq = (id: string) => confirm(tr("Stop looking for subs?")) && run(() => api.del(`/subs/${id}`));
 	async function openRefs() {
 		pickingRef = !pickingRef;
 		if (pickingRef) available = await api.get<RefProfile[]>(`/refs?sport=${ev.sport}`).catch(() => []);
@@ -64,56 +65,56 @@
 
 <a class="card pad row video" href="/events/{ev.id}/video">
 	<Icon name="video" size={22} />
-	<span class="grow"><span class="bold">Game video</span><br /><span class="small muted">Watch live, recordings, moments and clips. Parents can go live from an hour before.</span></span>
+	<span class="grow"><span class="bold">{tr("Game video")}</span><br /><span class="small muted">{tr("Watch live, recordings, moments and clips. Parents can go live from an hour before.")}</span></span>
 	<span class="faint">›</span>
 </a>
 
 {#if subs.length || (ev.canManage && upcoming && !ev.asSub)}
 	<section class="card pad stack">
 		<div class="row between wrap">
-			<h2><Icon name="hand" size={20} /> Subs</h2>
-			{#if ev.canManage && upcoming && !asking}<button class="small" onclick={() => (asking = true)}>Ask for subs</button>{/if}
+			<h2><Icon name="hand" size={20} /> {tr("Subs")}</h2>
+			{#if ev.canManage && upcoming && !asking}<button class="small" onclick={() => (asking = true)}>{tr("Ask for subs")}</button>{/if}
 		</div>
 		{#if asking}
 			<div class="row wrap">
-				<label class="field" style="max-width:90px">How many <input type="number" min="1" max="20" bind:value={spots} /></label>
-				<label class="field" style="max-width:180px">Position <input bind:value={position} placeholder="Any" /></label>
-				<label class="field grow">Note <input bind:value={note} placeholder="Ages, experience, what to bring" /></label>
+				<label class="field" style="max-width:90px">{tr("How many")} <input type="number" min="1" max="20" bind:value={spots} /></label>
+				<label class="field" style="max-width:180px">{tr("Position")} <input bind:value={position} placeholder={tr("Any")} /></label>
+				<label class="field grow">{tr("Note")} <input bind:value={note} placeholder={tr("Ages, experience, what to bring")} /></label>
 			</div>
-			<p class="small muted">Families nearby see it on Find a team for the next week (time, town and venue name; the address only once you accept them).</p>
-			<div class="row"><button class="primary small" onclick={ask}>Post request</button><button class="small ghost" onclick={() => (asking = false)}>Cancel</button></div>
+			<p class="small muted">{tr("Families nearby see it on Find a team for the next week (time, town and venue name; the address only once you accept them).")}</p>
+			<div class="row"><button class="primary small" onclick={ask}>{tr("Post request")}</button><button class="small ghost" onclick={() => (asking = false)}>{tr("Cancel")}</button></div>
 		{/if}
 		{#each subs as r (r.id)}
 			<div class="stack req">
 				<div class="row between wrap">
-					<span><span class="bold">{r.filled}/{r.spots} filled</span>{r.position ? ` · ${r.position}` : ''} <span class="badge {r.status === 'open' ? 'warn' : 'ok'}">{r.status}</span></span>
-					{#if ev.canManage && r.status !== 'cancelled'}<button class="small ghost" onclick={() => cancelReq(r.id)}>Stop looking</button>{/if}
+					<span><span class="bold">{tr("{0}/{1} filled", [r.filled, r.spots])}</span>{r.position ? ` · ${r.position}` : ''} <span class="badge {r.status === 'open' ? 'warn' : 'ok'}">{r.status}</span></span>
+					{#if ev.canManage && r.status !== 'cancelled'}<button class="small ghost" onclick={() => cancelReq(r.id)}>{tr("Stop looking")}</button>{/if}
 				</div>
 				{#if r.note}<p class="small muted">{r.note}</p>{/if}
 				{#each r.offers as o (o.id)}
 					<div class="row wrap offer">
-						<span class="grow"><span class="bold">{o.playerName}</span> · {o.age} <span class="small muted">offered by {o.offeredBy} {ago(o.createdAt)}</span>{#if o.message}<br /><span class="small">“{o.message}”</span>{/if}</span>
+						<span class="grow"><span class="bold">{o.playerName}</span> · {o.age} <span class="small muted">{tr("offered by {0} {1}", [o.offeredBy, ago(o.createdAt)])}</span>{#if o.message}<br /><span class="small">“{o.message}”</span>{/if}</span>
 						{#if o.status === 'pending' && r.canDecide}
-							<button class="small primary" onclick={() => decide(o.id, 'accept')}>Accept</button>
-							<button class="small" onclick={() => decide(o.id, 'decline')}>Decline</button>
+							<button class="small primary" onclick={() => decide(o.id, 'accept')}>{tr("Accept")}</button>
+							<button class="small" onclick={() => decide(o.id, 'decline')}>{tr("Decline")}</button>
 						{:else}
 							<span class="badge {o.status === 'accepted' ? 'ok' : ''}">{o.status}</span>
 						{/if}
 					</div>
 				{:else}
-					<p class="small faint">No offers yet.</p>
+					<p class="small faint">{tr("No offers yet.")}</p>
 				{/each}
 				{#if ev.canManage && r.status === 'open'}
 					{#if subPool === null}
-						<button class="small ghost" onclick={loadAvailable}>Players available to sub nearby</button>
+						<button class="small ghost" onclick={loadAvailable}>{tr("Players available to sub nearby")}</button>
 					{:else}
 						{#each subPool as a (a.userId)}
 							<div class="row wrap offer">
 								<span class="grow"><span class="bold">{a.name}</span> · {a.age} <span class="small muted">{a.positions ?? ''}{a.city ? ` · ${a.city}` : ''}</span></span>
-								{#if asked[a.userId]}<span class="badge">Asked</span>{:else}<button class="small" onclick={() => invite(r.id, a.userId)}>Ask</button>{/if}
+								{#if asked[a.userId]}<span class="badge">{tr("Asked")}</span>{:else}<button class="small" onclick={() => invite(r.id, a.userId)}>{tr("Ask")}</button>{/if}
 							</div>
 						{:else}
-							<p class="small faint">Nobody has said they’re available for this sport yet.</p>
+							<p class="small faint">{tr("Nobody has said they’re available for this sport yet.")}</p>
 						{/each}
 					{/if}
 				{/if}
@@ -125,19 +126,19 @@
 {#if refs.length || ev.canManage}
 	<section class="card pad stack">
 		<div class="row between wrap">
-			<h2><Icon name="whistle" size={20} /> Refs</h2>
-			{#if ev.canManage && upcoming}<button class="small" onclick={openRefs}>{pickingRef ? 'Close' : 'Request a ref'}</button>{/if}
+			<h2><Icon name="whistle" size={20} /> {tr("Refs")}</h2>
+			{#if ev.canManage && upcoming}<button class="small" onclick={openRefs}>{pickingRef ? tr("Close") : tr("Request a ref")}</button>{/if}
 		</div>
 		{#each refs as r (r.id)}
 			<div class="row"><span class="grow bold">{r.name}</span><span class="small muted">{r.role}</span><span class="badge {r.status === 'requested' ? 'warn' : 'ok'}">{r.status === 'requested' ? 'asked' : 'confirmed'}</span>{#if ev.canManage}<button class="small ghost" onclick={() => removeRef(r.id)}>×</button>{/if}</div>
 		{:else}
-			<p class="small muted">No refs on this game yet.</p>
+			<p class="small muted">{tr("No refs on this game yet.")}</p>
 		{/each}
 		{#if pickingRef}
 			{#each available as r (r.userId)}
-				<div class="row"><span class="grow"><span class="bold">{r.name}</span> <span class="small muted">{r.city ?? ''} · {r.sports.join(', ')}</span></span><button class="small" onclick={() => requestRef(r)}>Ask</button></div>
+				<div class="row"><span class="grow"><span class="bold">{r.name}</span> <span class="small muted">{r.city ?? ''} · {r.sports.join(', ')}</span></span><button class="small" onclick={() => requestRef(r)}>{tr("Ask")}</button></div>
 			{:else}
-				<p class="small muted">No refs for this sport have a profile yet.</p>
+				<p class="small muted">{tr("No refs for this sport have a profile yet.")}</p>
 			{/each}
 		{/if}
 	</section>

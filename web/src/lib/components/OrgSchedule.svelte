@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr, dateLocale } from '#lib/i18n/index.svelte.ts';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { time } from '#lib/format.ts';
 	import type { OrgGame, OrgSchedule } from '#lib/types.ts';
@@ -33,25 +34,25 @@
 </script>
 
 <div class="stack" style="gap:16px">
-	<div class="page-head"><div><span class="kicker">{orgName}</span><h1>Fields</h1></div></div>
+	<div class="page-head"><div><span class="kicker">{orgName}</span><h1>{tr("Fields")}</h1></div></div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	<div class="days">
-		<button class="small ghost" aria-label="Earlier" onclick={() => move(-7)}>‹</button>
+		<button class="small ghost" aria-label={tr("Earlier")} onclick={() => move(-7)}>‹</button>
 		{#each days as d, i (d.getTime())}
 			<button class="day" class:on={i === selected} onclick={() => (selected = i)}>
-				<span class="small">{d.toLocaleDateString(undefined, { weekday: 'short' })}</span>
+				<span class="small">{d.toLocaleDateString(dateLocale(), { weekday: 'short' })}</span>
 				<span class="bold">{d.getDate()}</span>
 				<span class="dots">{count(d) || ''}</span>
 			</button>
 		{/each}
-		<button class="small ghost" aria-label="Later" onclick={() => move(7)}>›</button>
+		<button class="small ghost" aria-label={tr("Later")} onclick={() => move(7)}>›</button>
 	</div>
 	{#if !games.length}
-		<div class="card empty">No games on {days[selected].toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}.</div>
+		<div class="card empty">{tr("No games on {0}.", [days[selected].toLocaleDateString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric' })])}</div>
 	{:else}
 		<div class="grid-wrap card">
 			<table>
-				<thead><tr><th>Time</th>{#each fields as f}<th>{f}</th>{/each}</tr></thead>
+				<thead><tr><th>{tr("Time")}</th>{#each fields as f}<th>{f}</th>{/each}</tr></thead>
 				<tbody>
 					{#each slots as slot (slot)}
 						<tr>
@@ -63,7 +64,7 @@
 											<span class="bold">{label(g)}</span>
 											<span class="small muted">{g.divisionName}</span>
 											<span class="small">
-												{#if g.status === 'final'}Final {g.homeScore}–{g.awayScore}{:else if g.live}<span class="live">Live {g.live.home}–{g.live.away}</span>{:else}{g.refs.length ? `Ref: ${g.refs.map((r) => r.name.split(' ')[0]).join(', ')}` : 'No ref yet'}{/if}
+												{#if g.status === 'final'}{tr("Final {0}–{1}", [g.homeScore, g.awayScore])}{:else if g.live}<span class="live">{tr("Live {0}–{1}", [g.live.home, g.live.away])}</span>{:else}{g.refs.length ? `Ref: ${g.refs.map((r) => r.name.split(' ')[0]).join(', ')}` : tr("No ref yet")}{/if}
 											</span>
 										</a>
 									{/each}

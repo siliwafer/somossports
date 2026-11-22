@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app.teamledger.android.ui.L10n.init(this)
         enableEdgeToEdge()
         val inviteCode = intent?.data?.pathSegments?.takeIf { it.firstOrNull() == "join" }?.getOrNull(1)
         if (savedInstanceState == null) openFromNotification(intent)

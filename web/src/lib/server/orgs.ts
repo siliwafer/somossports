@@ -5,6 +5,7 @@
  * or a round-robin schedule, assigns refs and records scores. Each game shows
  * up on both teams' schedules as an ordinary event linked to the match.
  */
+import { tl } from './locale.ts';
 import { all, get, run, now, id, tx, inList } from './db.ts';
 import { findUserByEmail, type SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -323,7 +324,7 @@ export async function registerTeam(user: SessionUser, divisionId: string, teamId
 		user.id,
 		now()
 	);
-	await notify(await orgAdmins(d.org_id), { kind: 'league', title: `${d.league_name}: new team`, body: `${team.name} wants to join ${d.name}.` });
+	await notify(await orgAdmins(d.org_id), { kind: 'league', title: tl("{0}: new team", [d.league_name]), body: tl("{0} wants to join {1}.", [team.name, d.name]) });
 	return division(user, divisionId);
 }
 
@@ -502,7 +503,7 @@ export async function recordScore(user: SessionUser, matchId: string, input: { h
 	const names = await all<{ id: string; name: string }>('SELECT id, name FROM teams WHERE id IN (?, ?)', m.home_team_id, m.away_team_id);
 	const label = (t: string) => names.find((n) => n.id === t)?.name ?? '';
 	const body = `${label(m.home_team_id)} ${home}, ${label(m.away_team_id)} ${away}`;
-	await notify([...(await teamAudience(m.home_team_id)), ...(await teamAudience(m.away_team_id))], { kind: 'league', title: `Final · ${d.name}`, body });
+	await notify([...(await teamAudience(m.home_team_id)), ...(await teamAudience(m.away_team_id))], { kind: 'league', title: tl("Final · {0}", [d.name]), body });
 	return division(user, d.id);
 }
 

@@ -18,10 +18,10 @@ struct SectionHeading: View {
 /// What you are on a team, in plain words.
 private func teamRoleLabel(_ access: String) -> String {
         switch access {
-        case "staff": "You coach"
-        case "club": "Club staff"
-        case "player": "You play"
-        default: "Family"
+        case "staff": tr("You coach")
+        case "club": tr("Club staff")
+        case "player": tr("You play")
+        default: tr("Family")
         }
 }
 extension Team { var roleLabel: String { teamRoleLabel(access) } }
@@ -86,7 +86,7 @@ struct JoinTeamView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(header: Text("Which of your players are on this team?")) {
+                Section(header: Text(tr("Which of your players are on this team?"))) {
                     ForEach(model.household?.players ?? []) { p in
                         PickRow(on: chosen.contains(p.id)) {
                             if chosen.contains(p.id) { chosen.remove(p.id) } else { chosen.insert(p.id) }
@@ -95,17 +95,17 @@ struct JoinTeamView: View {
                         }
                     }
                     if model.household?.players.isEmpty ?? true {
-                        Text("Add your kids on the Me tab first. Coaches can join with no players selected.")
+                        Text(tr("Add your kids on the Me tab first. Coaches can join with no players selected."))
                             .foregroundStyle(.secondary)
                     }
                 }
                 ErrorBanner(message: error)
             }
-            .navigationTitle("Join \(code)")
+            .navigationTitle(tr("Join {0}", code))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Join") {
+                    Button(tr("Join")) {
                         Task {
                             do {
                                 let _: AcceptResult = try await model.api.send("POST", "/invites/accept", body: ["code": .string(code), "playerIds": JSONValue.array(chosen.map { .string($0) })])
@@ -140,36 +140,36 @@ struct CreateTeamView: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Team name", text: $name)
-                Picker("Sport", selection: $sport) {
+                TextField(tr("Team name"), text: $name)
+                Picker(tr("Sport"), selection: $sport) {
                     ForEach(Sport.all) { s in Label(s.label, systemImage: s.symbol).tag(s.id) }
-                    Label("Something else", systemImage: "sportscourt").tag("other")
+                    Label(tr("Something else"), systemImage: "sportscourt").tag("other")
                 }
                 if sport == "other" {
-                    TextField("Which sport?", text: $otherSport)
+                    TextField(tr("Which sport?"), text: $otherSport)
                 }
-                TextField("Season, e.g. Fall 2026", text: $season)
-                TextField("Ages, e.g. U12 or 8–10", text: $ageGroup)
+                TextField(tr("Season, e.g. Fall 2026"), text: $season)
+                TextField(tr("Ages, e.g. U12 or 8–10"), text: $ageGroup)
                 Section {
-                    Picker("Level", selection: $level) { ForEach(TeamLevel.allCases, id: \.self) { Text($0.label).tag($0) } }
-                    Picker("Who plays", selection: $gender) { ForEach(TeamGender.allCases, id: \.self) { Text($0.label).tag($0) } }
+                    Picker(tr("Level"), selection: $level) { ForEach(TeamLevel.allCases, id: \.self) { Text($0.label).tag($0) } }
+                    Picker(tr("Who plays"), selection: $gender) { ForEach(TeamGender.allCases, id: \.self) { Text($0.label).tag($0) } }
                 } footer: {
                     Text(level.hint)
                 }
                 Section {
-                    Toggle("List publicly", isOn: $listed)
-                    if listed { TextField("Town or city", text: $city) }
+                    Toggle(tr("List publicly"), isOn: $listed)
+                    if listed { TextField(tr("Town or city"), text: $city) }
                 } footer: {
-                    Text("Listed teams show up when families look for a team. They see the team's details, never its players. You can change this later.")
+                    Text(tr("Listed teams show up when families look for a team. They see the team's details, never its players. You can change this later."))
                 }
-                Section(footer: Text("You'll get an invite code for families. Team chat, a parents-only thread and an announcements channel are created for you.")) {}
+                Section(footer: Text(tr("You'll get an invite code for families. Team chat, a parents-only thread and an announcements channel are created for you."))) {}
                 ErrorBanner(message: error)
             }
-            .navigationTitle("New team")
+            .navigationTitle(tr("New team"))
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Create") {
+                    Button(tr("Create")) {
                         Task {
                             do {
                                 let body: JSONBody = [
@@ -207,27 +207,27 @@ struct ListingEditView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("List publicly", isOn: $listed)
-                Toggle("Taking new players", isOn: $recruiting).disabled(!listed)
+                Toggle(tr("List publicly"), isOn: $listed)
+                Toggle(tr("Taking new players"), isOn: $recruiting).disabled(!listed)
             } footer: {
-                Text("Families see the team's name, sport, ages, level, town, coaches and the note below. Never the roster.")
+                Text(tr("Families see the team's name, sport, ages, level, town, coaches and the note below. Never the roster."))
             }
-            Section("Details") {
-                Picker("Level", selection: $level) { ForEach(TeamLevel.allCases, id: \.self) { Text($0.label).tag($0) } }
-                Picker("Who plays", selection: $gender) { ForEach(TeamGender.allCases, id: \.self) { Text($0.label).tag($0) } }
-                TextField("Town or city", text: $city)
+            Section(tr("Details")) {
+                Picker(tr("Level"), selection: $level) { ForEach(TeamLevel.allCases, id: \.self) { Text($0.label).tag($0) } }
+                Picker(tr("Who plays"), selection: $gender) { ForEach(TeamGender.allCases, id: \.self) { Text($0.label).tag($0) } }
+                TextField(tr("Town or city"), text: $city)
             }
             Section {
-                TextField("What should families know? Practice days, tryouts, cost…", text: $about, axis: .vertical)
+                TextField(tr("What should families know? Practice days, tryouts, cost…"), text: $about, axis: .vertical)
                     .lineLimit(3...8)
-            } header: { Text("About the team") }
+            } header: { Text(tr("About the team")) }
             ErrorBanner(message: error)
         }
-        .navigationTitle("Public listing")
+        .navigationTitle(tr("Public listing"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { Task { await save() } }.disabled(busy)
+                Button(tr("Save")) { Task { await save() } }.disabled(busy)
             }
         }
         .onAppear {
@@ -270,15 +270,15 @@ struct JoinRequestRow: View {
                 Text(request.createdAt, format: .relative(presentation: .named)).font(.barlow(.caption)).foregroundStyle(.secondary)
             }
             if let by = request.requestedBy {
-                Text("Asked by \(by)").font(.barlow(.caption)).foregroundStyle(.secondary)
+                Text(tr("Asked by {0}", by)).font(.barlow(.caption)).foregroundStyle(.secondary)
             }
             if let m = request.message {
                 Text(m).font(.barlow(.callout)).padding(10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.paper, in: .rect(cornerRadius: 8))
             }
             HStack {
-                Button("Accept") { act("accept") }.buttonStyle(.borderedProminent)
-                Button("Decline") { act("decline") }.buttonStyle(.bordered)
+                Button(tr("Accept")) { act("accept") }.buttonStyle(.borderedProminent)
+                Button(tr("Decline")) { act("decline") }.buttonStyle(.bordered)
             }
             .font(.barlow(.subheadline, .bold))
             .disabled(busy)
@@ -313,11 +313,11 @@ struct TeamDetailView: View {
                 Section {
                     HStack(spacing: 10) {
                         Button { Task { await openChat(t) } } label: {
-                            Label("Team chat", systemImage: "bubble.left.and.bubble.right.fill").frame(maxWidth: .infinity)
+                            Label(tr("Team chat"), systemImage: "bubble.left.and.bubble.right.fill").frame(maxWidth: .infinity)
                         }
                         if t.canManage {
                             Button { addingEvent = true } label: {
-                                Label("Add event", systemImage: "plus").frame(maxWidth: .infinity)
+                                Label(tr("Add event"), systemImage: "plus").frame(maxWidth: .infinity)
                             }
                         }
                     }
@@ -333,9 +333,9 @@ struct TeamDetailView: View {
                                 .listRowBackground(Theme.card)
                         }
                     } header: {
-                        SectionHeading("Asking to join", count: requests.count)
+                        SectionHeading(tr("Asking to join"), count: requests.count)
                     } footer: {
-                        Text("From Find a team. Accepting adds the player to the roster and their family gets the schedule and team chat.").font(.barlow(.footnote))
+                        Text(tr("From Find a team. Accepting adds the player to the roster and their family gets the schedule and team chat.")).font(.barlow(.footnote))
                     }
                 }
                 Section {
@@ -359,16 +359,16 @@ struct TeamDetailView: View {
                         .listRowBackground(Theme.card)
                     }
                     if events.isEmpty {
-                        Text("Nothing scheduled yet.").foregroundStyle(.secondary).listRowBackground(Theme.card)
+                        Text(tr("Nothing scheduled yet.")).foregroundStyle(.secondary).listRowBackground(Theme.card)
                     }
-                } header: { SectionHeading("Coming up") }
+                } header: { SectionHeading(tr("Coming up")) }
                 if let code = t.familyInviteCode {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
-                            Kicker("Family invite code", size: 13)
+                            Kicker(tr("Family invite code"), size: 13)
                             Text(code).font(Theme.display(34, relativeTo: .largeTitle)).tracking(2).textSelection(.enabled)
-                            ShareLink(item: "\(model.serverURL.absoluteString)/join/\(code)", message: Text("Join \(t.name) on TeamLedger")) {
-                                Label("Share invite link", systemImage: "square.and.arrow.up").font(.barlow(.subheadline, .bold))
+                            ShareLink(item: "\(model.serverURL.absoluteString)/join/\(code)", message: Text(tr("Join {0} on TeamLedger", t.name))) {
+                                Label(tr("Share invite link"), systemImage: "square.and.arrow.up").font(.barlow(.subheadline, .bold))
                             }
                             .padding(.top, 4)
                         }
@@ -378,14 +378,14 @@ struct TeamDetailView: View {
                             LabeledContent {
                                 Text(staff).font(.barlow(.body, .bold)).monospaced().textSelection(.enabled)
                             } label: {
-                                Text("Coach code").font(.barlow(.body))
+                                Text(tr("Coach code")).font(.barlow(.body))
                             }
                             .listRowBackground(Theme.card)
                         }
                     } header: {
-                        SectionHeading("Invite families")
+                        SectionHeading(tr("Invite families"))
                     } footer: {
-                        Text("Parents enter the family code on the Me tab, then pick which of their kids are on the team.").font(.barlow(.footnote))
+                        Text(tr("Parents enter the family code on the Me tab, then pick which of their kids are on the team.")).font(.barlow(.footnote))
                     }
                 }
                 if !divisions.isEmpty {
@@ -398,11 +398,11 @@ struct TeamDetailView: View {
                                 }
                                 Spacer()
                                 switch d.status {
-                                case "accepted": Kicker("In", color: Theme.going, size: 11)
-                                case "pending": Kicker("Waiting", color: Theme.maybe, size: 11)
-                                case "declined": Kicker("Declined", color: .secondary, size: 11)
+                                case "accepted": Kicker(tr("In"), color: Theme.going, size: 11)
+                                case "pending": Kicker(tr("Waiting"), color: Theme.maybe, size: 11)
+                                case "declined": Kicker(tr("Declined"), color: .secondary, size: 11)
                                 default:
-                                    Button("Enter") {
+                                    Button(tr("Enter")) {
                                         Task {
                                             do {
                                                 let _: Division = try await model.api.send("POST", "/divisions/\(d.divisionId)/teams", body: ["teamId": t.id])
@@ -415,7 +415,7 @@ struct TeamDetailView: View {
                             }
                             .listRowBackground(Theme.card)
                         }
-                    } header: { SectionHeading("Leagues") }
+                    } header: { SectionHeading(tr("Leagues")) }
                 }
                 TeamExtrasSections(teamId: t.id, staff: t.canManage)
                 TeamTripsSection(teamId: t.id, staff: t.canManage, events: events, mine: t.myPlayerIds)
@@ -431,14 +431,14 @@ struct TeamDetailView: View {
                                     .frame(width: 34, height: 34)
                                     .background((t.listed == true ? Theme.pitch : Color.secondary).opacity(0.12), in: .rect(cornerRadius: 8))
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(t.listed == true ? "Listed publicly" : "Not listed publicly").font(.barlow(.body, .semibold))
-                                    Text(t.listed == true ? (t.recruiting == false ? "Shown as full: no new requests" : "Families can ask to join") : "Only people with your invite code can find this team")
+                                    Text(t.listed == true ? tr("Listed publicly") : tr("Not listed publicly")).font(.barlow(.body, .semibold))
+                                    Text(t.listed == true ? (t.recruiting == false ? tr("Shown as full: no new requests") : tr("Families can ask to join")) : tr("Only people with your invite code can find this team"))
                                         .font(.barlow(.caption)).foregroundStyle(.secondary)
                                 }
                             }
                         }
                         .listRowBackground(Theme.card)
-                    } header: { SectionHeading("Finding players") }
+                    } header: { SectionHeading(tr("Finding players")) }
                 }
                 Section {
                     ForEach(t.roster) { r in
@@ -449,32 +449,32 @@ struct TeamDetailView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
                                     Text("\(r.firstName) \(r.lastName)").font(.barlow(.body, .semibold))
-                                    if t.myPlayerIds.contains(r.playerId) { Kicker("Yours", color: Theme.pitch, size: 12) }
+                                    if t.myPlayerIds.contains(r.playerId) { Kicker(tr("Yours"), color: Theme.pitch, size: 12) }
                                 }
                                 if !r.guardians.isEmpty {
-                                    Text("Parents: " + r.guardians.map(\.name).joined(separator: ", "))
+                                    Text(tr("Parents: ") + r.guardians.map(\.name).joined(separator: ", "))
                                         .font(.barlow(.caption)).foregroundStyle(.secondary)
                                 }
                             }
                         }
                         .listRowBackground(Theme.card)
                     }
-                } header: { SectionHeading("Roster", count: t.roster.count) }
+                } header: { SectionHeading(tr("Roster"), count: t.roster.count) }
                 Section {
                     ForEach(t.staff) { s in
                         LabeledContent {
-                            Text(s.role.capitalized).font(.barlow(.subheadline))
+                            Text(tr(s.role.capitalized)).font(.barlow(.subheadline))
                         } label: {
                             Text(s.name).font(.barlow(.body, .semibold))
                         }
                         .listRowBackground(Theme.card)
                     }
-                } header: { SectionHeading("Coaches and staff") }
+                } header: { SectionHeading(tr("Coaches and staff")) }
             }
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .listSectionSpacing(20)
-        .navigationTitle(team?.name ?? "Team")
+        .navigationTitle(team?.name ?? tr("Team"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
@@ -528,7 +528,7 @@ private struct TeamBanner: View {
                 Text(team.name).font(Theme.display(30, relativeTo: .title))
                 Text([team.season, team.clubName].compactMap { $0 }.joined(separator: " · "))
                     .font(.barlow(.subheadline)).foregroundStyle(.secondary)
-                Text("\(team.roleLabel) · \(team.roster.count) on the roster")
+                Text(tr("{0} · {1} on the roster", team.roleLabel, team.roster.count))
                     .font(.barlow(.caption, .semibold)).foregroundStyle(Theme.pitch)
                     .padding(.top, 2)
             }

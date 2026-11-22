@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { sport } from '#lib/sports.ts';
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -23,28 +24,28 @@
 	}
 </script>
 
-<svelte:head><title>{c.name} · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("{0} · TeamLedger", [c.name])}</title></svelte:head>
 
 <div class="stack" style="gap:18px">
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px">
-		<span class="kicker">Club</span>
+		<span class="kicker">{tr("Club")}</span>
 		<h1>{c.name}</h1>
-		<p class="muted small">Your roles: {c.roles.map(cap).join(', ')}</p>
+		<p class="muted small">{tr("Your roles: {0}", [c.roles.map(cap).join(', ')])}</p>
 	</div>
 	<div class="stats">
 		{#each [['Teams', c.totals.teams], ['Players', c.totals.players], ['Coaches', c.totals.coaches], ['Upcoming events', c.totals.events]] as [label, n]}
-			<div class="card pad"><div class="section-title">{label}</div><div class="num">{n}</div></div>
+			<div class="card pad"><div class="section-title">{tr(String(label))}</div><div class="num">{n}</div></div>
 		{/each}
 	</div>
 	<section class="card">
-		<div class="row between pad"><h2>Teams</h2><a class="btn small" href="/teams">+ New team</a></div>
+		<div class="row between pad"><h2>{tr("Teams")}</h2><a class="btn small" href="/teams">{tr("+ New team")}</a></div>
 		<table>
-			<thead><tr><th>Team</th><th>Sport</th><th>Coaches</th><th class="r">Players</th><th class="r">Upcoming</th></tr></thead>
+			<thead><tr><th>{tr("Team")}</th><th>{tr("Sport")}</th><th>{tr("Coaches")}</th><th class="r">{tr("Players")}</th><th class="r">{tr("Upcoming")}</th></tr></thead>
 			<tbody>
 				{#each c.teams as t (t.id)}
 					<tr>
 						<td><a href="/teams/{t.id}" class="row"><span class="dot" style="background:{t.color}"></span>{t.name}</a></td>
-						<td>{sport(t.sport).label} · {t.season}</td>
+						<td>{tr(sport(t.sport).label)} · {t.season}</td>
 						<td class="muted">{t.staff ?? '—'}</td>
 						<td class="r">{t.rosterCount}</td>
 						<td class="r">{t.upcomingEvents}</td>
@@ -54,22 +55,22 @@
 		</table>
 	</section>
 	<section class="card pad stack">
-		<h2>Club staff</h2>
+		<h2>{tr("Club staff")}</h2>
 		{#each c.staff as s (s.userId + s.role)}
 			<div class="row"><span class="grow"><span class="bold">{s.name}</span> <span class="small muted">{s.email}</span></span><span class="badge brand">{cap(s.role)}</span></div>
 		{/each}
 		{#if c.roles.includes('owner')}
 			{#if error}<div class="error-box">{error}</div>{/if}
 			<form class="row wrap" onsubmit={addRole}>
-				<input type="email" style="max-width:260px" bind:value={email} placeholder="Their account email" required />
+				<input type="email" style="max-width:260px" bind:value={email} placeholder={tr("Their account email")} required />
 				<select style="width:auto" bind:value={role}>
-					<option value="director">Director</option><option value="registrar">Registrar</option><option value="treasurer">Treasurer</option><option value="scheduler">Field & referee scheduler</option><option value="owner">Owner</option>
+					<option value="director">{tr("Director")}</option><option value="registrar">{tr("Registrar")}</option><option value="treasurer">{tr("Treasurer")}</option><option value="scheduler">{tr("Field & referee scheduler")}</option><option value="owner">{tr("Owner")}</option>
 				</select>
-				<button>Add</button>
+				<button>{tr("Add")}</button>
 			</form>
 		{/if}
 	</section>
-	<p class="small faint">Registration, payments and compliance tools arrive in Phase 2.</p>
+	<p class="small faint">{tr("Registration, payments and compliance tools arrive in Phase 2.")}</p>
 </div>
 
 <style>

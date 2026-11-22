@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { goto, invalidateAll } from '$app/navigation';
 	import Icon, { type IconName } from '#lib/components/Icon.svelte';
 	import Logo from '#lib/components/Logo.svelte';
@@ -36,13 +37,13 @@
 	}
 </script>
 
-<svelte:head><title>Welcome · TeamLedger</title></svelte:head>
+<svelte:head><title>{tr("Welcome · TeamLedger")}</title></svelte:head>
 
 <div class="wrap">
 	<Logo size={30} />
 	{#if !saved}
-		<h1>What brings you here?</h1>
-		<p class="muted">Pick all that fit. TeamLedger puts what you need first, and you can change this anytime in Settings.</p>
+		<h1>{tr("What brings you here?")}</h1>
+		<p class="muted">{tr("Pick all that fit. TeamLedger puts what you need first, and you can change this anytime in Settings.")}</p>
 		{#if error}<div class="error-box">{error}</div>{/if}
 		<div class="choices">
 			{#each CHOICES as c (c.id)}
@@ -53,9 +54,9 @@
 				</button>
 			{/each}
 		</div>
-		<button class="primary big" disabled={!picked.length || busy} onclick={save}>Continue</button>
+		<button class="primary big" disabled={!picked.length || busy} onclick={save}>{tr("Continue")}</button>
 	{:else}
-		<h1>You’re set. Here’s where to start.</h1>
+		<h1>{tr("You’re set. Here’s where to start.")}</h1>
 		<div class="card">
 			{#each saved.setup as s (s.id)}
 				<a class="step" href={s.href} class:done={s.done}>
@@ -65,7 +66,7 @@
 				</a>
 			{/each}
 		</div>
-		<button class="primary big" onclick={() => goto('/today')}>Go to Today</button>
+		<button class="primary big" onclick={() => goto('/today')}>{tr("Go to Today")}</button>
 	{/if}
 </div>
 
