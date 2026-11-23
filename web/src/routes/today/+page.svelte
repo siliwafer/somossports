@@ -135,7 +135,7 @@
 	{/if}
 
 	{#if needs.length}
-		<section class="stack">
+		<section class="stack" id="needs">
 			<h2>{tr("Needs you")} <span class="faint small">{needs.length}</span></h2>
 			<div class="card">
 				{#each needs as n (n.id)}

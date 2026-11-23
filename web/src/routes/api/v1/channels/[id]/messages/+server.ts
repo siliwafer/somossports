@@ -1,6 +1,6 @@
 import { api } from '#lib/server/api.ts';
 import { limit, LIMITS } from '#lib/server/ratelimit.ts';
-import { listMessages, sendMessage } from '#lib/server/chat.ts';
+import { listMessages, sendMessage, MESSAGE_MAX_BODY } from '#lib/server/chat.ts';
 
 /** GET ?after=seq (poll for new) or ?before=seq (page back). */
 export const GET = api(({ user, params, url }) =>
@@ -10,7 +10,11 @@ export const GET = api(({ user, params, url }) =>
 		limit: Number(url.searchParams.get('limit')) || undefined
 	})
 );
-export const POST = api(async ({ user, params, body }) => {
-	await limit(`msg:${user.id}`, LIMITS.messagesPerUser);
-	return sendMessage(user, params.id!, String(body.body ?? ''));
-});
+/** Body: { body, attachments?: [{ name, data (base64) }] }. */
+export const POST = api(
+	async ({ user, params, body }) => {
+		await limit(`msg:${user.id}`, LIMITS.messagesPerUser);
+		return sendMessage(user, params.id!, String(body.body ?? ''), body.attachments);
+	},
+	{ maxBody: MESSAGE_MAX_BODY }
+);

@@ -15,6 +15,8 @@ final class AppModel {
     var teams: [TeamSummary] = []
     var unreadNotifications = 0
     var unreadChat = 0
+    /// RSVPs, payments, forms and requests waiting on you (from Today).
+    var needs: [NeedsAnswer] = []
     var pushToken: String?
     /// The selected tab, and a screen to open there (from a tapped notification).
     var selectedTab: AppTab = .today
@@ -42,6 +44,19 @@ final class AppModel {
         let fallback = Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "http://localhost:5173"
         serverURL = URL(string: saved ?? fallback) ?? URL(string: fallback)!
         token = Keychain.read("session")
+        // Open signed in from the last saved snapshot, so the app works without a connection.
+        if token != nil, let snap: AccountSnapshot = LocalCache.read("account", "me") {
+            user = snap.user
+            clubs = snap.clubs
+            household = snap.household
+            teams = snap.teams
+            roles = snap.roles
+        }
+    }
+
+    private func saveSnapshot() {
+        guard let user else { return }
+        LocalCache.write("account", "me", AccountSnapshot(user: user, clubs: clubs, household: household, teams: teams, roles: roles))
     }
 
     // MARK: Auth
@@ -94,6 +109,7 @@ final class AppModel {
 
     func refreshMe() async throws {
         let me: MeResponse = try await api.get("/me")
+        if LocalCache.userId != me.user.id { LocalCache.setUser(me.user.id) }
         user = me.user
         // A language chosen on the web (or another device) applies here too.
         if let l = me.user.locale, L10n.chosen != l, ["en", "es", "zh"].contains(l) {
@@ -107,6 +123,7 @@ final class AppModel {
         }
         teams = (try? await teamsTask) ?? []
         await refreshRoles()
+        saveSnapshot()
         await refreshBadges()
     }
 
@@ -117,10 +134,18 @@ final class AppModel {
         }
     }
 
+    func refreshNeeds() async {
+        let start = Calendar.current.startOfDay(for: .now)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
+        let f = ISO8601.withFraction
+        if let t: TodayResponse = try? await api.get("/today?from=\(f.string(from: start))&to=\(f.string(from: end))") { needs = t.needs }
+    }
+
     func refreshBadges() async {
         if let n: NotificationsResponse = try? await api.get("/notifications") { unreadNotifications = n.unread }
         if user?.canMessage == true, let ch: [Channel] = try? await api.get("/channels") {
             unreadChat = ch.reduce(0) { $0 + $1.unread }
+            LocalCache.saveChannels(ch)
         }
     }
 
@@ -186,6 +211,7 @@ final class AppModel {
         orgMode = ""
         Keychain.delete("session")
         InstantSync.shared.disable()
+        LocalCache.clear()
     }
 
     // MARK: Push

@@ -27,7 +27,6 @@ private struct PersonalToday: View {
     @State private var today: TodayResponse?
     @State private var error: String?
     @State private var kid = ""
-    @State private var answered: [String: RsvpStatus] = [:]
     @State private var drives: [String: DriveTime?] = [:]
     @State private var locating = false
     @State private var location = OneShotLocation()
@@ -35,10 +34,7 @@ private struct PersonalToday: View {
     @State private var showNeeds = false
 
     /// RSVPs, payments, forms and requests waiting on you, for the kid picked above.
-    private var needs: [NeedsAnswer] { (today?.needs ?? []).filter { kid.isEmpty || $0.playerId == nil || $0.playerId == kid } }
-    /// Still waiting: an RSVP answered from the sheet stops counting.
-    private var openNeeds: Int { needs.filter { answered[$0.id] == nil }.count }
-    @Environment(\.openURL) private var openURL
+    private var needs: [NeedsAnswer] { model.needs.filter { kid.isEmpty || $0.playerId == nil || $0.playerId == kid } }
 
     var body: some View {
         List {
@@ -125,86 +121,12 @@ private struct PersonalToday: View {
         .navigationTitle(Date.now.formatted(.dateTime.locale(L10n.locale).weekday(.wide).month(.wide).day()))
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                if !needs.isEmpty { NeedsButton(count: openNeeds) { showNeeds = true } }
+                if !needs.isEmpty { NeedsButton(count: needs.count) { showNeeds = true } }
             }
         }
-        .sheet(isPresented: $showNeeds, onDismiss: { Task { await load() } }) {
-            NavigationStack {
-                List {
-                    ForEach(needs) { n in needRow(n).listRowBackground(Theme.card) }
-                    if needs.isEmpty {
-                        ContentUnavailableView(tr("You're all caught up"), systemImage: "checkmark.circle").listRowBackground(Color.clear)
-                    }
-                }
-                .paper()
-                .navigationTitle(tr("Needs you"))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { showNeeds = false } } }
-                .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
-                .navigationDestination(for: RefRoute.self) { _ in RefsView() }
-                .navigationDestination(for: FormRoute.self) { FormFillView(formId: $0.formId, playerId: $0.playerId).paper() }
-                .navigationDestination(for: PaymentsRoute.self) { _ in PaymentsView().paper() }
-            }
-        }
+        .sheet(isPresented: $showNeeds, onDismiss: { Task { await load() } }) { NeedsSheet(kid: kid) }
         .refreshable { await load() }
         .task { await load(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(30)); await load() } }
-    }
-
-    @ViewBuilder private func needRow(_ n: NeedsAnswer) -> some View {
-        let sub = n.kind == "rsvp"
-            ? "\(n.title) · \(n.startsAt?.formatted(.dateTime.locale(L10n.locale).weekday().month().day().hour().minute()) ?? "")"
-            : n.detail + (n.startsAt.map { " · " + (n.kind == "payment" ? tr("due {0}", $0.formatted(.dateTime.locale(L10n.locale).month().day())) : $0.formatted(.dateTime.locale(L10n.locale).month().day())) } ?? "")
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Image(systemName: needSymbol(n.kind)).frame(width: 28, height: 28)
-                    .background(n.color.map { Color(hex: $0) } ?? Color.secondary.opacity(0.15), in: .circle)
-                    .foregroundStyle(n.color == nil ? Color.primary : .white)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(n.kind == "rsvp" ? n.detail : n.title).font(.barlow(.body, .semibold))
-                    Text(sub).font(.barlow(.caption)).foregroundStyle(.secondary)
-                }
-            }
-            switch n.kind {
-            case "rsvp":
-                if let a = answered[n.id] {
-                    Text(a.label).font(.barlow(.caption, .bold)).foregroundStyle(a.color)
-                } else {
-                    HStack {
-                        Button(tr("Going")) { rsvp(n, .yes) }.buttonStyle(.borderedProminent).tint(Theme.going)
-                        Button(tr("Can't")) { rsvp(n, .no) }.buttonStyle(.bordered)
-                        Button(tr("Maybe")) { rsvp(n, .maybe) }.buttonStyle(.bordered)
-                    }
-                    .font(.barlow(.subheadline, .bold))
-                }
-            case "payment":
-                Button(tr("Pay {0}", money(n.amountCents ?? 0))) { pay(n) }.buttonStyle(.borderedProminent).font(.barlow(.subheadline, .bold))
-            case "form":
-                let parts = n.id.split(separator: ":").map(String.init)
-                NavigationLink(tr("Fill in and sign"), value: FormRoute(formId: parts[0], playerId: parts.count > 1 ? parts[1] : nil)).font(.barlow(.subheadline, .bold))
-            case "ref_request":
-                NavigationLink(tr("Answer"), value: RefRoute()).font(.barlow(.subheadline, .bold))
-            case "sub_offer":
-                if let e = n.eventId { NavigationLink(tr("Review offers"), value: EventRoute(id: e)).font(.barlow(.subheadline, .bold)) }
-            case "report":
-                Button(tr("Review in Chat")) { model.selectedTab = .chat }.font(.barlow(.subheadline, .bold))
-            default:
-                Button(tr("Open in Me")) { model.selectedTab = .me }.font(.barlow(.subheadline, .bold))
-            }
-        }
-        .padding(.vertical, 4)
-    }
-
-    private func needSymbol(_ kind: String) -> String {
-        switch kind {
-        case "rsvp": "calendar"
-        case "payment": "dollarsign"
-        case "form": "doc.text"
-        case "sub_offer": "hand.raised"
-        case "join_request": "person.badge.plus"
-        case "ref_request": "flag.checkered"
-        case "report": "shield"
-        default: "trophy"
-        }
     }
 
     private func load() async {
@@ -213,30 +135,10 @@ private struct PersonalToday: View {
         let f = ISO8601.withFraction
         do {
             today = try await model.api.get("/today?from=\(f.string(from: start))&to=\(f.string(from: end))")
+            model.needs = today?.needs ?? []
             error = nil
         } catch is CancellationError {
         } catch { self.error = error.localizedDescription }
-    }
-
-    private func rsvp(_ n: NeedsAnswer, _ s: RsvpStatus) {
-        guard let e = n.eventId, let p = n.playerId else { return }
-        Task {
-            do {
-                try await model.api.send("PUT", "/events/\(e)/rsvps/\(p)", body: ["status": s.rawValue])
-                answered[n.id] = s
-            } catch { self.error = error.localizedDescription }
-        }
-    }
-
-    private func pay(_ n: NeedsAnswer) {
-        Task {
-            do {
-                let c: CheckoutURL = try await model.api.send("POST", "/payments/\(n.id)/checkout")
-                if let url = model.absolute(c.url) { openURL(url) }
-                try? await Task.sleep(for: .seconds(1))
-                await load()
-            } catch { self.error = error.localizedDescription }
-        }
     }
 
     /// Drive times from here (or the saved home address), and a "leave in 5 minutes" alert for each.
@@ -317,6 +219,129 @@ private struct TodayRow: View {
         .padding(.vertical, 4)
         .fixedSize(horizontal: false, vertical: true)
     }
+}
+
+
+/// RSVPs, payments, forms and requests waiting on you, answered right here. Opened from the "!" on
+/// Today and from Needs you on Me.
+struct NeedsSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    /// Only this kid's (and the household's) items; empty for everyone.
+    var kid = ""
+    /// Answered from here: shown as answered until the sheet closes.
+    @State private var answered: [String: RsvpStatus] = [:]
+    @State private var shown: [NeedsAnswer] = []
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ErrorBanner(message: error).listRowBackground(Color.clear)
+                ForEach(shown) { n in row(n).listRowBackground(Theme.card) }
+                if shown.isEmpty {
+                    ContentUnavailableView(tr("You're all caught up"), systemImage: "checkmark.circle").listRowBackground(Color.clear)
+                }
+            }
+            .paper()
+            .navigationTitle(tr("Needs you"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Done")) { dismiss() } } }
+            .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
+            .navigationDestination(for: RefRoute.self) { _ in RefsView() }
+            .navigationDestination(for: FormRoute.self) { FormFillView(formId: $0.formId, playerId: $0.playerId).paper() }
+            .navigationDestination(for: PaymentsRoute.self) { _ in PaymentsView().paper() }
+            .refreshable { await model.refreshNeeds(); fill() }
+            .task { fill(); await model.refreshNeeds(); fill() }
+        }
+    }
+
+    /// Keeps answered RSVPs in the list (marked) while the sheet is open.
+    private func fill() {
+        let current = model.needs.filter { kid.isEmpty || $0.playerId == nil || $0.playerId == kid }
+        shown = current + shown.filter { s in answered[s.id] != nil && !current.contains { $0.id == s.id } }
+    }
+
+    @ViewBuilder private func row(_ n: NeedsAnswer) -> some View {
+        let sub = n.kind == "rsvp"
+            ? "\(n.title) · \(n.startsAt?.formatted(.dateTime.locale(L10n.locale).weekday().month().day().hour().minute()) ?? "")"
+            : n.detail + (n.startsAt.map { " · " + (n.kind == "payment" ? tr("due {0}", $0.formatted(.dateTime.locale(L10n.locale).month().day())) : $0.formatted(.dateTime.locale(L10n.locale).month().day())) } ?? "")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: needSymbol(n.kind)).frame(width: 28, height: 28)
+                    .background(n.color.map { Color(hex: $0) } ?? Color.secondary.opacity(0.15), in: .circle)
+                    .foregroundStyle(n.color == nil ? Color.primary : .white)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(n.kind == "rsvp" ? n.detail : n.title).font(.barlow(.body, .semibold))
+                    Text(sub).font(.barlow(.caption)).foregroundStyle(.secondary)
+                }
+            }
+            switch n.kind {
+            case "rsvp":
+                if let a = answered[n.id] {
+                    Text(a.label).font(.barlow(.caption, .bold)).foregroundStyle(a.color)
+                } else {
+                    HStack {
+                        Button(tr("Going")) { rsvp(n, .yes) }.buttonStyle(.borderedProminent).tint(Theme.going)
+                        Button(tr("Can't")) { rsvp(n, .no) }.buttonStyle(.bordered)
+                        Button(tr("Maybe")) { rsvp(n, .maybe) }.buttonStyle(.bordered)
+                    }
+                    .font(.barlow(.subheadline, .bold))
+                }
+            case "payment":
+                Button(tr("Pay {0}", money(n.amountCents ?? 0))) { pay(n) }.buttonStyle(.borderedProminent).font(.barlow(.subheadline, .bold))
+            case "form":
+                let parts = n.id.split(separator: ":").map(String.init)
+                NavigationLink(tr("Fill in and sign"), value: FormRoute(formId: parts[0], playerId: parts.count > 1 ? parts[1] : nil)).font(.barlow(.subheadline, .bold))
+            case "ref_request":
+                NavigationLink(tr("Answer"), value: RefRoute()).font(.barlow(.subheadline, .bold))
+            case "sub_offer":
+                if let e = n.eventId { NavigationLink(tr("Review offers"), value: EventRoute(id: e)).font(.barlow(.subheadline, .bold)) }
+            case "report":
+                Button(tr("Review in Chat")) { model.selectedTab = .chat }.font(.barlow(.subheadline, .bold))
+            default:
+                Button(tr("Open in Me")) { model.selectedTab = .me }.font(.barlow(.subheadline, .bold))
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func needSymbol(_ kind: String) -> String {
+        switch kind {
+        case "rsvp": "calendar"
+        case "payment": "dollarsign"
+        case "form": "doc.text"
+        case "sub_offer": "hand.raised"
+        case "join_request": "person.badge.plus"
+        case "ref_request": "flag.checkered"
+        case "report": "shield"
+        default: "trophy"
+        }
+    }
+
+    private func rsvp(_ n: NeedsAnswer, _ s: RsvpStatus) {
+        guard let e = n.eventId, let p = n.playerId else { return }
+        Task {
+            do {
+                try await model.api.send("PUT", "/events/\(e)/rsvps/\(p)", body: ["status": s.rawValue])
+                answered[n.id] = s
+                model.needs.removeAll { $0.id == n.id }
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func pay(_ n: NeedsAnswer) {
+        Task {
+            do {
+                let c: CheckoutURL = try await model.api.send("POST", "/payments/\(n.id)/checkout")
+                if let url = model.absolute(c.url) { openURL(url) }
+                try? await Task.sleep(for: .seconds(1))
+                await model.refreshNeeds()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
 }
 
 /// "!" in the toolbar for what needs you, with a pulsing dot while anything is waiting.

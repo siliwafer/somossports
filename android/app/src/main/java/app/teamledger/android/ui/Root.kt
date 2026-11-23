@@ -39,7 +39,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.teamledger.android.push.Push
 import app.teamledger.android.ui.screens.CalendarSyncScreen
-import app.teamledger.android.ui.screens.PlayingScreen
+import app.teamledger.android.ui.screens.ChatInfoScreen
+import app.teamledger.android.ui.screens.SubbingScreen
 import app.teamledger.android.ui.screens.PlayerProfileScreen
 import app.teamledger.android.ui.screens.TripEditorScreen
 import app.teamledger.android.ui.screens.ChatListScreen
@@ -154,7 +155,7 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
             composable("orgs") { ScheduleBack(nav) { back -> OrgsScreen(vm, onOrg = { id -> nav.navigate("org/$id") }, onBack = back) } }
             composable("org/{id}") { ScheduleBack(nav) { back -> OrgDetailScreen(vm, it.arguments!!.getString("id")!!, back) } }
             composable("profile/{id}") { ScheduleBack(nav) { back -> ProfileScreen(vm, it.arguments!!.getString("id")!!, back) } }
-            composable("playing") { ScheduleBack(nav) { back -> PlayingScreen(vm, back, onDiscover = { nav.navigate("discover") }) } }
+            composable("subbing") { ScheduleBack(nav) { back -> SubbingScreen(vm, back) } }
             composable("payments") { ScheduleBack(nav) { back -> PaymentsScreen(vm, back) } }
             composable("reports") { ScheduleBack(nav) { back -> ReportsScreen(vm, back) } }
             composable("welcome") { ScheduleBack(nav) { back -> WelcomeScreen(vm) { r -> if (r != null) vm.roles = r; back() } } }
@@ -172,7 +173,13 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
             composable("event-new") { ScheduleBack(nav) { back -> EventFormScreen(vm, null, back) } }
             composable("event-edit/{id}") { ScheduleBack(nav) { back -> EventFormScreen(vm, it.arguments!!.getString("id"), back) } }
             composable("chat") { ChatListScreen(vm, onOpen = { id -> nav.navigate("chat/$id") }, onReports = { nav.navigate("reports") }) }
-            composable("chat/{id}") { ScheduleBack(nav) { back -> ConversationScreen(vm, it.arguments!!.getString("id")!!, back) } }
+            composable("chat/{id}") {
+                val id = it.arguments!!.getString("id")!!
+                ScheduleBack(nav) { back -> ConversationScreen(vm, id, back, onInfo = { title -> nav.navigate("chat-info/$id?title=${android.net.Uri.encode(title)}") }, onRoute = { r -> nav.navigate(r) }) }
+            }
+            composable("chat-info/{id}?title={title}") {
+                ScheduleBack(nav) { back -> ChatInfoScreen(vm, it.arguments!!.getString("id")!!, it.arguments?.getString("title").orEmpty(), back, onRoute = { r -> nav.navigate(r) }) }
+            }
             composable("discover") { ScheduleBack(nav) { back -> DiscoverScreen(vm, back, onOpen = { id -> nav.navigate("discover/$id") }) } }
             composable("discover/{id}") { ScheduleBack(nav) { back -> DiscoverTeamScreen(vm, it.arguments!!.getString("id")!!, back) } }
             composable("me") {
@@ -191,7 +198,8 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
                     onPayments = { nav.navigate("payments") },
                     onPlayerProfile = { id -> nav.navigate("player-profile/$id") },
                     onRoles = { nav.navigate("welcome") },
-                    onPlaying = { nav.navigate("playing") },
+                    onSubbing = { nav.navigate("subbing") },
+                    onRoute = { r -> nav.navigate(r) },
                 )
             }
             composable("team/{id}") { ScheduleBack(nav) { back -> TeamDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEvent = { id -> nav.navigate("event/$id") }, onForm = { id -> nav.navigate("form/$id?player=") }, onTrip = { trip -> nav.navigate("trip-edit/${it.arguments!!.getString("id")!!}?trip=${trip.orEmpty()}&event=") }) } }

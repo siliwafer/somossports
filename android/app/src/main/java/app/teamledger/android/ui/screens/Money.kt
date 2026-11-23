@@ -370,69 +370,94 @@ fun GameScore(vm: AppViewModel, eventId: String, compact: Boolean = false) {
 
 // ---------- Me: playing ----------
 
-/** Me → Playing, on a screen of its own: subbing for other teams and league sign-ups. */
+/**
+ * Me → Subbing: whether teams that are short can ask you (or your teen) to play, and for what.
+ * Changes save as you make them. League sign-ups live in Find a team, next to the leagues.
+ */
 @Composable
-fun PlayingScreen(vm: AppViewModel, onBack: () -> Unit, onDiscover: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        BackBar(tr("Playing"), onBack)
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { PlayingSection(vm, onDiscover) }
-    }
-}
-
-/** The settings behind Me → Playing. */
-@Composable
-fun PlayingSection(vm: AppViewModel, onDiscover: () -> Unit) {
+fun SubbingScreen(vm: AppViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var avail by remember { mutableStateOf<SubAvailability?>(null) }
-    var signups by remember { mutableStateOf<List<FreeAgent>>(emptyList()) }
+    // What the server has, to know when there's something new to save.
+    var stored by remember { mutableStateOf<SubAvailability?>(null) }
     var birthday by remember { mutableStateOf("") }
-    var saved by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("idle") }
     var error by remember { mutableStateOf<String?>(null) }
     val who = vm.household?.players.orEmpty().filter { it.age >= 13 || it.id == vm.roles?.selfPlayerId }
-    suspend fun load() { avail = runCatching { vm.api.get<SubAvailability>("/me/sub-availability") }.getOrNull(); signups = runCatching { vm.api.get<List<FreeAgent>>("/me/free-agents") }.getOrDefault(emptyList()) }
+    val canSub = vm.roles?.selfPlayerId != null || who.isNotEmpty()
+    val needsSport = avail?.available == true && avail?.sports?.isEmpty() == true
+    suspend fun load() {
+        runCatching { vm.api.get<SubAvailability>("/me/sub-availability") }.onSuccess { got ->
+            // A parent with one teen has no one to pick: it's that teen.
+            val a = if (got.playerId == null || who.none { it.id == got.playerId }) got.copy(playerId = vm.roles?.selfPlayerId ?: who.firstOrNull()?.id) else got
+            stored = a; avail = a; error = null
+        }.onFailure { error = it.message }
+    }
     LaunchedEffect(Unit) { load() }
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(tr("Teams that are short can ask you to sub, and leagues can put you on a team."), style = MaterialTheme.typography.bodySmall)
-        ErrorText(error)
-        if (vm.roles?.selfPlayerId == null && who.isEmpty()) {
-            Text(tr("Do you play? Add yourself as a player so leagues can put you on a team and teams can ask you to sub."))
-            OutlinedTextField(birthday, { birthday = it }, label = { Text(tr("Your birthday (YYYY-MM-DD)")) }, singleLine = true)
-            Button(onClick = { scope.launch { try { vm.roles = vm.api.send("POST", "/me/player", body("birthdate" to birthday)); vm.refreshMe(); load() } catch (e: Exception) { error = e.message } } }) { Text(tr("Add me as a player")) }
-        }
-        val a = avail
-        if (a != null && (vm.roles?.selfPlayerId != null || who.isNotEmpty())) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Available to sub for other teams"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                Switch(a.available, { avail = a.copy(available = it); saved = false })
+    // Save a moment after the last change, once there's something valid to save.
+    LaunchedEffect(avail) {
+        val a = avail ?: return@LaunchedEffect
+        if (a == stored || needsSport) return@LaunchedEffect
+        kotlinx.coroutines.delay(600)
+        status = "saving"
+        try {
+            val saved = vm.api.send<SubAvailability>("PUT", "/me/sub-availability", app.teamledger.android.data.Api.json.encodeToJsonElement(SubAvailability.serializer(), a))
+            stored = saved
+            if (avail == a) avail = saved
+            status = "saved"; error = null
+        } catch (e: Exception) { status = "idle"; error = e.message }
+    }
+    Column(Modifier.fillMaxSize()) {
+        BackBar(tr("Subbing"), onBack)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!canSub) {
+                Text(tr("Do you play? Add yourself as a player so teams that are short can ask you to sub, and leagues can put you on a team."))
+                OutlinedTextField(birthday, { birthday = it }, label = { Text(tr("Your birthday (YYYY-MM-DD)")) }, singleLine = true)
+                Button(onClick = { scope.launch { try { vm.roles = vm.api.send("POST", "/me/player", body("birthdate" to birthday)); vm.refreshMe(); load() } catch (e: Exception) { error = e.message } } }) { Text(tr("Add me as a player")) }
+                ErrorText(error)
+                return@Column
             }
-            if (a.available) {
-                if (who.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    who.forEach { p -> FilterChip((a.playerId ?: who.first().id) == p.id, { avail = a.copy(playerId = p.id); saved = false }, label = { Text(p.firstName) }) }
+            val a = avail ?: run { ErrorText(error); return@Column }
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Available to sub"), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            when {
+                                needsSport -> tr("Pick at least one sport below.")
+                                status == "saving" -> tr("Saving…")
+                                status == "saved" -> if (a.available) tr("Saved. Coaches can find you.") else tr("Saved. Coaches won't see you.")
+                                a.available -> tr("Coaches can find you.")
+                                else -> tr("Off")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (needsSport) app.teamledger.android.ui.Maybe else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(a.available, { avail = a.copy(available = it) })
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Sport.all.filter { !it.solo }.forEach { sp ->
-                        FilterChip(sp.id in a.sports, { avail = a.copy(sports = if (sp.id in a.sports) a.sports - sp.id else a.sports + sp.id); saved = false }, label = { Text(sp.label) })
+            }
+            ErrorText(error)
+            who.singleOrNull()?.takeIf { it.id != vm.roles?.selfPlayerId }?.let { Text(tr("{0} would play.", it.firstName), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
+            Text(tr("Coaches near you who are short a player can find you and ask. You choose whether to go."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (a.available) {
+                if (who.size > 1) {
+                    SectionLabel(tr("Who would play"))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        who.forEach { p -> FilterChip((a.playerId ?: who.first().id) == p.id, { avail = a.copy(playerId = p.id) }, label = { Text(p.firstName) }) }
                     }
                 }
-                OutlinedTextField(a.positions ?: "", { avail = a.copy(positions = it); saved = false }, Modifier.fillMaxWidth(), label = { Text(tr("Positions")) }, singleLine = true)
-                OutlinedTextField(a.city ?: "", { avail = a.copy(city = it); saved = false }, Modifier.fillMaxWidth(), label = { Text(tr("Town")) }, singleLine = true)
-            }
-            Button(onClick = {
-                scope.launch {
-                    try { avail = vm.api.send("PUT", "/me/sub-availability", app.teamledger.android.data.Api.json.encodeToJsonElement(SubAvailability.serializer(), avail!!)); saved = true; error = null } catch (e: Exception) { error = e.message }
+                SectionLabel(tr("Sports"))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Sport.all.filter { !it.solo }.forEach { sp ->
+                        FilterChip(sp.id in a.sports, { avail = a.copy(sports = (if (sp.id in a.sports) a.sports - sp.id else a.sports + sp.id).sorted()) }, label = { Text(sp.label) })
+                    }
                 }
-            }, enabled = !saved) { Text(if (saved) tr("Saved") else tr("Save")) }
-        }
-        signups.forEach { f ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("${f.leagueName} · ${f.divisionName}", fontWeight = FontWeight.SemiBold)
-                    Text("${f.orgName} · ${f.playerName} · ${if (f.status == "placed") tr("on {0}", f.teamName ?: tr("a team")) else tr("waiting for a team")}", style = MaterialTheme.typography.bodySmall)
-                }
-                if (f.status == "waiting") TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/free-agents/${f.id}") }; load() } }) { Text(tr("Withdraw")) }
+                SectionLabel(tr("Details for coaches"))
+                OutlinedTextField(a.positions ?: "", { avail = a.copy(positions = it) }, Modifier.fillMaxWidth(), label = { Text(tr("Positions (e.g. goalkeeper)")) }, singleLine = true)
+                OutlinedTextField(a.city ?: "", { avail = a.copy(city = it) }, Modifier.fillMaxWidth(), label = { Text(tr("Town")) }, singleLine = true)
             }
         }
-        TextButton(onClick = onDiscover) { Text(tr("Find a league to join on your own ›")) }
     }
 }
 
@@ -445,12 +470,29 @@ fun OpenLeagues(vm: AppViewModel) {
     var signing by remember { mutableStateOf<Division?>(null) }
     val done = remember { mutableStateListOf<String>() }
     var error by remember { mutableStateOf<String?>(null) }
+    var signups by remember { mutableStateOf<List<FreeAgent>>(emptyList()) }
     val players = vm.household?.players.orEmpty().filter { it.age >= 13 || it.id == vm.roles?.selfPlayerId }
-    LaunchedEffect(Unit) { leagues = runCatching { vm.api.get<List<League>>("/leagues") }.getOrDefault(emptyList()) }
-    if (leagues.isEmpty()) return
+    suspend fun loadSignups() { signups = runCatching { vm.api.get<List<FreeAgent>>("/me/free-agents") }.getOrDefault(emptyList()) }
+    LaunchedEffect(Unit) { leagues = runCatching { vm.api.get<List<League>>("/leagues") }.getOrDefault(emptyList()); loadSignups() }
+    if (leagues.isEmpty() && signups.isEmpty()) return
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SectionLabel(tr("Leagues taking players"))
         ErrorText(error)
+        // Your sign-ups, with where each stands.
+        if (signups.isNotEmpty()) {
+            SectionLabel(tr("Your league sign-ups"))
+            signups.forEach { f ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${f.leagueName} · ${f.divisionName}", fontWeight = FontWeight.SemiBold)
+                        Text("${f.orgName} · ${f.playerName}", style = MaterialTheme.typography.bodySmall)
+                        Text(if (f.status == "placed") tr("On {0}", f.teamName ?: tr("a team")) else tr("Waiting for a team"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                            color = if (f.status == "placed") app.teamledger.android.ui.Going else app.teamledger.android.ui.Maybe)
+                    }
+                    if (f.status == "waiting") TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/free-agents/${f.id}") }.onFailure { error = it.message }; loadSignups() } }) { Text(tr("Withdraw")) }
+                }
+            }
+        }
+        if (leagues.isNotEmpty()) SectionLabel(tr("Leagues taking players"))
         leagues.forEach { l ->
             Text(l.name, fontWeight = FontWeight.SemiBold)
             Text("${Sport.of(l.sport).label} · ${l.orgName} · ${l.season}", style = MaterialTheme.typography.bodySmall)
@@ -464,7 +506,7 @@ fun OpenLeagues(vm: AppViewModel) {
                 }
             }
         }
-        if (players.isEmpty()) Text(tr("Add yourself as a player (Me → Playing) to sign up for a league on your own."), style = MaterialTheme.typography.bodySmall)
+        if (players.isEmpty() && leagues.isNotEmpty()) Text(tr("Add yourself as a player (Me → Subbing) to sign up for a league on your own."), style = MaterialTheme.typography.bodySmall)
     }
     signing?.let { d ->
         var who by remember { mutableStateOf(players.firstOrNull()?.id) }
@@ -480,7 +522,7 @@ fun OpenLeagues(vm: AppViewModel) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch { try { vm.api.call("POST", "/divisions/${d.id}/free-agents", body("playerId" to who, "positions" to positions)); done.add(d.id); signing = null } catch (e: Exception) { error = e.message; signing = null } }
+                    scope.launch { try { vm.api.call("POST", "/divisions/${d.id}/free-agents", body("playerId" to who, "positions" to positions)); done.add(d.id); signing = null; loadSignups() } catch (e: Exception) { error = e.message; signing = null } }
                 }) { Text(tr("Sign up")) }
             },
             dismissButton = { TextButton(onClick = { signing = null }) { Text(tr("Cancel")) } },

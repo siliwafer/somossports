@@ -77,7 +77,7 @@ fun TodayScreen(
     var hideSetup by remember { mutableStateOf(prefs.getBoolean("hideSetup", false)) }
     suspend fun load() {
         val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
-        try { today = vm.api.get("/today?from=$start&to=${start.plusSeconds(86400)}"); error = null } catch (e: Exception) { error = e.message }
+        try { today = vm.api.get<TodayResponse>("/today?from=$start&to=${start.plusSeconds(86400)}").also { vm.needs = it.needs }; error = null } catch (e: Exception) { error = e.message }
     }
     LaunchedEffect(Unit) { while (true) { load(); delay(30_000) } }
 
@@ -95,32 +95,21 @@ fun TodayScreen(
     // What needs you sits behind the "!" in the top bar, in a sheet.
     val needs = today?.needs.orEmpty().filter { kid.isEmpty() || it.playerId == null || it.playerId == kid }
     var showNeeds by remember { mutableStateOf(false) }
-    if (showNeeds) ModalBottomSheet(onDismissRequest = { showNeeds = false; scope.launch { load() } }) {
-        Text(tr("Needs you"), fontFamily = app.teamledger.android.ui.Display, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        if (needs.isEmpty()) Text(tr("You're all caught up"), Modifier.padding(16.dp))
-        LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            items(needs, key = { "need" + it.id }) { n ->
-                    NeedCard(n, answered[n.id],
-                        onRsvp = { status -> scope.launch { try { vm.api.call("PUT", "/events/${n.eventId}/rsvps/${n.playerId}", body("status" to status)); answered[n.id] = status } catch (e: Exception) { error = e.message } } },
-                        onPay = { scope.launch { try { val c: CheckoutUrl = vm.api.send("POST", "/payments/${n.id}/checkout"); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.absolute(c.url)))); load() } catch (e: Exception) { error = e.message } } },
-                        onOpen = {
-                            showNeeds = false
-                            when (n.kind) {
-                                "form" -> n.id.split(":").let { onForm(it[0], it.getOrNull(1)) }
-                                "ref_request" -> onRefs()
-                                "sub_offer" -> n.eventId?.let(onEvent)
-                                "report" -> onChat("reports")
-                                else -> onMe()
-                            }
-                        })
-            }
+    if (showNeeds) NeedsSheet(vm, kid, onDismiss = { showNeeds = false; scope.launch { load() } }) { n ->
+        showNeeds = false
+        when (n.kind) {
+            "form" -> n.id.split(":").let { onForm(it[0], it.getOrNull(1)) }
+            "ref_request" -> onRefs()
+            "sub_offer" -> n.eventId?.let(onEvent)
+            "report" -> onChat("reports")
+            else -> onMe()
         }
     }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { today?.let { driveTimes(it.events) } }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(DateTimeFormatter.ofPattern(if (L10n.language == "zh") "M月d日 EEEE" else if (L10n.language == "es") "EEEE, d 'de' MMMM" else "EEEE, MMMM d", L10n.locale).format(LocalDate.now()), fontWeight = FontWeight.Bold) }, actions = {
-            if (needs.isNotEmpty()) NeedsButton(needs.count { answered[it.id] == null }) { showNeeds = true }
+            if (needs.isNotEmpty()) NeedsButton(needs.size) { showNeeds = true }
             OrgModeMenu(vm)
         })
         LazyColumn(Modifier.fillMaxSize()) {
@@ -234,6 +223,40 @@ private fun TodayEventCard(e: TodayEvent, drive: DriveTime?, onClick: () -> Unit
             if (e.recordings > 0) tr("Video ({0})", e.recordings) else null,
         )
         if (bits.isNotEmpty()) Text(bits.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+    }
+}
+
+/**
+ * RSVPs, payments, forms and requests waiting on you, answered right here. Opened from the "!" on
+ * Today and from Needs you on Me. [onOpen] goes to the screen for items answered elsewhere.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NeedsSheet(vm: AppViewModel, kid: String = "", onDismiss: () -> Unit, onOpen: (NeedsAnswer) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val answered = remember { mutableStateMapOf<String, String>() }
+    var error by remember { mutableStateOf<String?>(null) }
+    // Answered RSVPs stay in the list, marked, while the sheet is open.
+    val shown = remember { mutableStateListOf<NeedsAnswer>() }
+    fun fill() {
+        val current = vm.needs.filter { kid.isEmpty() || it.playerId == null || it.playerId == kid }
+        val keep = shown.filter { s -> answered[s.id] != null && current.none { it.id == s.id } }
+        shown.clear(); shown.addAll(current + keep)
+    }
+    LaunchedEffect(Unit) { fill(); vm.refreshNeeds(); fill() }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Text(tr("Needs you"), fontFamily = app.teamledger.android.ui.Display, fontWeight = FontWeight.Bold, fontSize = 22.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        ErrorText(error)
+        if (shown.isEmpty()) Text(tr("You're all caught up"), Modifier.padding(16.dp))
+        LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            items(shown.toList(), key = { "need" + it.id }) { n ->
+                NeedCard(n, answered[n.id],
+                    onRsvp = { status -> scope.launch { try { vm.api.call("PUT", "/events/${n.eventId}/rsvps/${n.playerId}", body("status" to status)); answered[n.id] = status; vm.needs = vm.needs.filter { it.id != n.id } } catch (e: Exception) { error = e.message } } },
+                    onPay = { scope.launch { try { val c: CheckoutUrl = vm.api.send("POST", "/payments/${n.id}/checkout"); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.absolute(c.url)))); vm.refreshNeeds() } catch (e: Exception) { error = e.message } } },
+                    onOpen = { onOpen(n) })
+            }
+        }
     }
 }
 

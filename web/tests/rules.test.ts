@@ -4,7 +4,7 @@ import { seed } from '../scripts/seed.ts';
 import { get, all, run, closeDb } from '../src/lib/server/db.ts';
 import { loadUser, findUserByEmail, checkCredentials, createSession, userForToken } from '../src/lib/server/auth.ts';
 import { listEvents, setRsvp, displayTitle, offerRide, joinRide } from '../src/lib/server/events.ts';
-import { createDirect, sendMessage, listChannels, contacts } from '../src/lib/server/chat.ts';
+import { createDirect, sendMessage, listChannels, contacts, listMessages, channelInfo, attachmentBytes, linksIn } from '../src/lib/server/chat.ts';
 import { createFeed, renderFeed } from '../src/lib/server/calendar.ts';
 import { addPlayer, createPlayerLogin, getHousehold, confirmConsent, revokeConsentByToken, removePlayerLogin } from '../src/lib/server/households.ts';
 import { signup, confirmEmail, requestPasswordReset, resetPassword, changePassword, exportData, deleteAccount } from '../src/lib/server/accounts.ts';
@@ -99,6 +99,40 @@ test('announcement channels are staff-only for posting', async () => {
 	const ann = (await listChannels(ana)).find((c) => c.kind === 'announcements')!;
 	assert.equal(ann.canPost, false);
 	await assert.rejects(sendMessage(ana, ann.id, 'hi'), /announcements/);
+});
+
+test('chat carries photos and documents, and the info screen lists them with links and members', async () => {
+	const ana = await as('ana');
+	const room = (await listChannels(ana)).find((c) => c.kind === 'team')!;
+	const png = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a6a10000000049454e44ae426082', 'hex');
+	const sent = await sendMessage(ana, room.id, '', [{ name: 'goal.png', data: png.toString('base64') }, { name: 'Waiver.pdf', data: Buffer.from('%PDF-1.4 test').toString('base64') }]);
+	assert.deepEqual(sent.attachments?.map((a) => [a.kind, a.type]), [['photo', 'image/png'], ['file', 'application/pdf']]);
+	await assert.rejects(sendMessage(ana, room.id, '', [{ name: 'run.exe', data: Buffer.from('MZ').toString('base64') }]), /photos, PDFs/);
+	await assert.rejects(sendMessage(ana, room.id, ''), /empty/);
+
+	// Members can fetch the bytes only with the signed URL.
+	const url = new URL(sent.attachments![0].url, ORIGIN);
+	const att = await attachmentBytes(sent.attachments![0].id, url.searchParams.get('t'));
+	assert.equal(att?.bytes.length, png.length);
+	assert.equal(await attachmentBytes(sent.attachments![0].id, 'nope'), null);
+
+	await sendMessage(ana, room.id, `Directions: https://maps.example.com/x?y=1. Event: ${ORIGIN}/events/nope and ${ORIGIN}/teams/${room.teamId}`);
+	const listed = (await listMessages(ana, room.id)).find((m) => m.id === sent.id)!;
+	assert.equal(listed.attachments?.length, 2);
+	assert.equal((await listChannels(ana)).find((c) => c.id === room.id)!.lastMessage!.body.startsWith('Directions'), true);
+
+	const info = await channelInfo(ana, room.id, ORIGIN);
+	assert.equal(info.photos[0].name, 'goal.png');
+	assert.equal(info.files[0].name, 'Waiver.pdf');
+	const byUrl = Object.fromEntries(info.links.map((l) => [l.url, l]));
+	assert.equal(byUrl['https://maps.example.com/x?y=1'].path, null);
+	assert.equal(byUrl['https://maps.example.com/x?y=1'].title, 'maps.example.com');
+	assert.equal(byUrl[`${ORIGIN}/teams/${room.teamId}`].title, room.teamName);
+	assert.equal(byUrl[`${ORIGIN}/events/nope`].path, '/events/nope');
+	assert.ok(info.members.some((m) => m.you && m.name === ana.name));
+	assert.ok(info.members.some((m) => m.role === 'Coach'));
+	assert.equal(info.members.findIndex((m) => m.role === 'Coach'), 0);
+	assert.deepEqual(linksIn('see (https://a.example/b), ok'), ['https://a.example/b']);
 });
 
 test('teens do not see the parents-only channel', async () => {

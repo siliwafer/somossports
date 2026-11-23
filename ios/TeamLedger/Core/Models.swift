@@ -329,6 +329,56 @@ nonisolated struct Message: Codable, Sendable, Hashable, Identifiable {
     let system: Bool
     let createdAt: Date
     var deleted: Bool? = nil
+    /// Photos and documents sent with the message.
+    var attachments: [Attachment]? = nil
+
+    var photos: [Attachment] { (attachments ?? []).filter { $0.kind == "photo" } }
+    var files: [Attachment] { (attachments ?? []).filter { $0.kind == "file" } }
+}
+
+/// A photo or document sent in chat. `url` is signed and works for a day.
+nonisolated struct Attachment: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let kind: String
+    let name: String
+    let type: String
+    let size: Int
+    let url: String
+}
+
+/// A conversation's info screen: what's been shared, then who's in it.
+nonisolated struct ChannelInfo: Codable, Sendable, Hashable {
+    struct Item: Codable, Sendable, Hashable, Identifiable {
+        let id: String
+        let kind: String
+        let name: String
+        let type: String
+        let size: Int
+        let url: String
+        let messageId: String
+        let senderName: String?
+        let createdAt: Date
+        var attachment: Attachment { Attachment(id: id, kind: kind, name: name, type: type, size: size, url: url) }
+    }
+    struct Link: Codable, Sendable, Hashable, Identifiable {
+        var id: String { url }
+        let url: String
+        let title: String
+        let path: String?
+        let messageId: String
+        let senderName: String?
+        let createdAt: Date
+    }
+    struct Member: Codable, Sendable, Hashable, Identifiable {
+        let id: String
+        let name: String
+        let role: String
+        let you: Bool
+    }
+    let photos: [Item]
+    let files: [Item]
+    let links: [Link]
+    let members: [Member]
 }
 
 nonisolated struct Contact: Codable, Sendable, Hashable, Identifiable {

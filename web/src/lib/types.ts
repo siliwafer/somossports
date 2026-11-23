@@ -204,6 +204,34 @@ export interface Message {
 	createdAt: string;
 	/** Removed by the sender: the text is hidden from everyone. */
 	deleted?: boolean;
+	/** Photos and documents sent with the message. */
+	attachments?: Attachment[];
+}
+
+/** A photo or document sent in chat. `url` is signed and works for a day. */
+export interface Attachment {
+	id: string;
+	kind: 'photo' | 'file';
+	name: string;
+	type: string;
+	size: number;
+	url: string;
+}
+
+/** Something shared in a conversation, for its info screen. */
+export interface SharedItem {
+	messageId: string;
+	senderName: string | null;
+	createdAt: string;
+}
+
+/** A conversation's info screen: what's been shared, then who's in it. */
+export interface ChannelInfo {
+	photos: (Attachment & SharedItem)[];
+	files: (Attachment & SharedItem)[];
+	/** Links people posted. `path` is set for links to pages in this app (open them in the app). */
+	links: (SharedItem & { url: string; title: string; path: string | null })[];
+	members: { id: string; name: string; role: string; you: boolean }[];
 }
 
 export interface MessageReport {

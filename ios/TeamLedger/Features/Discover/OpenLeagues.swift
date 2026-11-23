@@ -1,16 +1,41 @@
 import SwiftUI
 
 /// Leagues taking registrations: players (or a teen) sign up on their own and the league places them on a team.
+/// Your sign-ups sit above them, with where each one stands.
 struct OpenLeaguesSection: View {
     @Environment(AppModel.self) private var model
     @State private var leagues: [League] = []
+    @State private var signups: [FreeAgent] = []
     @State private var signingUp: Division?
     @State private var done: Set<String> = []
+    @State private var error: String?
 
     private var players: [Player] { (model.household?.players ?? []).filter { $0.age >= 13 || $0.id == model.roles?.selfPlayerId } }
 
     var body: some View {
         Group {
+            if !signups.isEmpty {
+                Section {
+                    ForEach(signups) { f in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(f.leagueName) · \(f.divisionName)").font(.barlow(.body, .semibold))
+                                Text("\(f.orgName) · \(f.playerName)").font(.barlow(.caption)).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(f.status == "placed" ? tr("On {0}", f.teamName ?? tr("a team")) : tr("Waiting for a team"))
+                                .font(.barlow(.caption, .bold)).foregroundStyle(f.status == "placed" ? Theme.going : Theme.maybe)
+                        }
+                        .swipeActions { if f.status == "waiting" { Button(tr("Withdraw"), role: .destructive) { withdraw(f) } } }
+                    }
+                    ErrorBanner(message: error)
+                } header: {
+                    SectionHeading(tr("Your league sign-ups"), count: signups.count)
+                } footer: {
+                    Text(tr("Swipe a sign-up that's still waiting to withdraw it.")).font(.barlow(.footnote))
+                }
+                .listRowBackground(Theme.card)
+            }
             if !leagues.isEmpty {
                 Section {
                     ForEach(leagues) { l in
@@ -28,13 +53,24 @@ struct OpenLeaguesSection: View {
                         }
                         .padding(.vertical, 4)
                     }
-                    if players.isEmpty { Text(tr("Add yourself as a player (Me → Playing) to sign up for a league on your own.")).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                    if players.isEmpty { Text(tr("Add yourself as a player (Me → Subbing) to sign up for a league on your own.")).font(.barlow(.caption)).foregroundStyle(.secondary) }
                 } header: { SectionHeading(tr("Leagues taking players")) }
                 .listRowBackground(Theme.card)
             }
         }
-        .task { leagues = (try? await model.api.get("/leagues")) ?? [] }
-        .sheet(item: $signingUp) { d in FreeAgentForm(division: d, players: players) { done.insert(d.id) } }
+        .task {
+            leagues = (try? await model.api.get("/leagues")) ?? []
+            await loadSignups()
+        }
+        .sheet(item: $signingUp) { d in FreeAgentForm(division: d, players: players) { done.insert(d.id); Task { await loadSignups() } } }
+    }
+
+    private func loadSignups() async { signups = (try? await model.api.get("/me/free-agents")) ?? [] }
+
+    private func withdraw(_ f: FreeAgent) {
+        Task {
+            do { try await model.api.send("DELETE", "/free-agents/\(f.id)"); await loadSignups(); error = nil } catch { self.error = error.localizedDescription }
+        }
     }
 }
 

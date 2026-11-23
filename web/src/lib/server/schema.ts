@@ -831,5 +831,26 @@ ALTER TABLE users ADD COLUMN device_locale TEXT
 -- feed follows the reader's current language. NULL for text people wrote themselves.
 ALTER TABLE notifications ADD COLUMN texts TEXT
 `
+	},
+	{
+		version: 11,
+		name: 'chat_attachments',
+		sql: /* sql */ `
+-- Photos and documents sent in chat. Kept with the message (base64), served only
+-- through signed URLs handed to the conversation's members.
+CREATE TABLE message_attachments (
+  id          TEXT PRIMARY KEY,
+  message_id  TEXT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  channel_id  TEXT NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+  kind        TEXT NOT NULL CHECK (kind IN ('photo','file')),
+  name        TEXT NOT NULL,
+  type        TEXT NOT NULL,
+  size        INTEGER NOT NULL,
+  data        TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX message_attachments_message ON message_attachments(message_id);
+CREATE INDEX message_attachments_channel ON message_attachments(channel_id, created_at);
+`
 	}
 ];

@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.teamledger.android.data.Api
+import app.teamledger.android.data.LocalCache
 import app.teamledger.android.data.ApiException
 import app.teamledger.android.data.AuthResponse
 import app.teamledger.android.data.Channel
@@ -37,6 +38,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var teams by mutableStateOf<List<TeamSummary>>(emptyList()); private set
     var unreadNotifications by mutableIntStateOf(0)
     var unreadChat by mutableIntStateOf(0)
+    /** RSVPs, payments, forms and requests waiting on you (from Today). */
+    var needs by mutableStateOf<List<app.teamledger.android.data.NeedsAnswer>>(emptyList())
+    suspend fun refreshNeeds() {
+        val start = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant()
+        runCatching { api.get<app.teamledger.android.data.TodayResponse>("/today?from=$start&to=${start.plusSeconds(86400)}") }.onSuccess { needs = it.needs }
+    }
     /** A screen to open, from a tapped notification: "event/ID" or "chat/ID". */
     var pendingRoute by mutableStateOf<String?>(null)
     /** Parent, player, coach, ref, organizer; the setup checklist; organizations for organizer mode. */
@@ -49,6 +56,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun refreshRoles() {
         runCatching { api.get<app.teamledger.android.data.MyRoles>("/me/roles") }.getOrNull()?.let { r ->
             roles = r
+            user?.let { u -> LocalCache.saveAccount(app.teamledger.android.data.AccountSnapshot(u, clubs, household, teams, r)) }
             if (orgMode.isNotEmpty() && r.orgs.none { it.id == orgMode }) chooseOrgMode("")
         }
     }
@@ -60,6 +68,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             server = session.server()
             token = session.token()
+            // Open signed in from the last saved snapshot, so the app works without a connection.
+            LocalCache.init(getApplication())
+            if (token != null) LocalCache.account()?.let { s ->
+                clubs = s.clubs; household = s.household; teams = s.teams; roles = s.roles; user = s.user
+            }
             if (token != null) {
                 try { refreshMe() } catch (e: ApiException) { if (e.status == 401) signOutLocally() } catch (_: Exception) { }
             }
@@ -105,6 +118,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val me: MeResponse = api.get("/me")
         val h = if (me.user.householdId != null) api.get<Household>("/household") else null
         val t = api.get<List<TeamSummary>>("/teams")
+        if (LocalCache.userId != me.user.id) LocalCache.setUser(me.user.id)
+        LocalCache.saveAccount(app.teamledger.android.data.AccountSnapshot(me.user, me.clubs, h, t, roles))
         clubs = me.clubs
         household = h
         teams = t
@@ -135,7 +150,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun refreshBadges() {
         runCatching { api.get<NotificationsResponse>("/notifications") }.onSuccess { unreadNotifications = it.unread }
         if (user?.canMessage == true) {
-            runCatching { api.get<List<Channel>>("/channels") }.onSuccess { list -> unreadChat = list.sumOf { it.unread } }
+            runCatching { api.get<List<Channel>>("/channels") }.onSuccess { list -> unreadChat = list.sumOf { it.unread }; LocalCache.saveChannels(list) }
         }
     }
 
@@ -210,5 +225,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         chooseOrgMode("")
         session.saveToken(null)
         instantSync.disable()
+        LocalCache.clear()
+    }
+
+    /** Save a chat document to Downloads with the system download manager. */
+    fun downloadAttachment(context: android.content.Context, a: app.teamledger.android.data.Attachment) {
+        val req = android.app.DownloadManager.Request(android.net.Uri.parse(absolute(a.url)))
+            .setTitle(a.name)
+            .setMimeType(a.type)
+            .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, a.name)
+        (context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager).enqueue(req)
     }
 }

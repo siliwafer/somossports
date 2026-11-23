@@ -5,6 +5,7 @@ struct MeView: View {
     @Environment(AppModel.self) private var model
     @State private var showRoles = false
     @State private var showNotifications = false
+    @State private var showNeeds = false
     @State private var verificationSent = false
     @State private var askingCode = false
     @State private var code = ""
@@ -35,6 +36,16 @@ struct MeView: View {
                                 Label(tr("Notifications"), systemImage: "bell")
                                 Spacer()
                                 if model.unreadNotifications > 0 { CountPill(n: model.unreadNotifications) }
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                        .listRowBackground(Theme.card)
+                        Button { showNeeds = true } label: {
+                            HStack {
+                                Label(tr("Needs you"), systemImage: "exclamationmark.circle")
+                                Spacer()
+                                if !model.needs.isEmpty { CountPill(n: model.needs.count) }
+                                else { Text(tr("All caught up")).font(.barlow(.caption)).foregroundStyle(.secondary) }
                             }
                         }
                         .foregroundStyle(.primary)
@@ -86,7 +97,7 @@ struct MeView: View {
                             }
                             .listRowBackground(Theme.card)
                         } header: {
-                            SectionHeading(h.name)
+                            SectionHeading(familyName(h.name))
                         }
                     }
 
@@ -109,8 +120,8 @@ struct MeView: View {
                     }
 
                     Section {
-                        if model.roles?.roles.contains("player") == true || (model.household?.players ?? []).contains(where: { $0.age >= 13 }) {
-                            NavigationLink { PlayingView() } label: { Label(tr("Playing"), systemImage: "sportscourt") }
+                        if u.tier == .adult || model.roles?.roles.contains("player") == true {
+                            NavigationLink { SubbingView() } label: { Label(tr("Subbing"), systemImage: "arrow.triangle.swap") }
                                 .listRowBackground(Theme.card)
                         }
                         if let pid = u.playerId ?? model.roles?.selfPlayerId {
@@ -161,6 +172,8 @@ struct MeView: View {
             .navigationDestination(for: Player.self) { PlayerDetailView(playerId: $0.id).paper() }
             .refreshable { try? await model.refreshMe() }
             .sheet(isPresented: $showNotifications) { NotificationsView() }
+            .sheet(isPresented: $showNeeds) { NeedsSheet() }
+            .task { await model.refreshNeeds() }
             .sheet(isPresented: $creating) { CreateTeamView() }
             .sheet(isPresented: $addingPlayer) { AddPlayerView() }
             .sheet(item: Binding(get: { joining.map(IdentifiedString.init) }, set: { joining = $0?.value })) { c in

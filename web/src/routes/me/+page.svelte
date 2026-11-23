@@ -2,11 +2,21 @@
 	import { tr, trv, familyName } from '#lib/i18n/index.svelte.ts';
 	import { goto } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
-	import Playing from '#lib/components/Playing.svelte';
+	import Subbing from '#lib/components/Subbing.svelte';
 	import PlayerProfile from '#lib/components/PlayerProfile.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { SPORTS, LEVELS, GENDERS, sport } from '#lib/sports.ts';
-	import type { Team } from '#lib/types.ts';
+	import type { Team, Today } from '#lib/types.ts';
+	import { onMount } from 'svelte';
+
+	/** RSVPs, payments, forms and requests waiting on you (they're answered on Today). */
+	let needsCount = $state(0);
+	onMount(async () => {
+		const start = new Date();
+		start.setHours(0, 0, 0, 0);
+		const end = new Date(start.getTime() + 86400000);
+		needsCount = (await api.get<Today>(`/today?from=${start.toISOString()}&to=${end.toISOString()}`).catch(() => null))?.needs.length ?? 0;
+	});
 
 	let { data } = $props();
 	const user = $derived(data.user!);
@@ -52,7 +62,10 @@
 			<h1>{user.name}</h1>
 			<p class="muted small">{user.email}{data.household ? ` · ${familyName(data.household.name)}` : ''}</p>
 		</div>
-		<a class="btn small" href="/notifications"><Icon name="bell" size={16} /> {tr("Notifications")}</a>
+		<div class="row wrap" style="gap:6px; justify-content:flex-end">
+			<a class="btn small" href="/notifications"><Icon name="bell" size={16} /> {tr("Notifications")}</a>
+			<a class="btn small" href="/today#needs"><Icon name="alert" size={16} /> {tr("Needs you")}{#if needsCount}<span class="pill">{needsCount}</span>{/if}</a>
+		</div>
 	</div>
 
 	{#if user.playerId ?? data.roles?.selfPlayerId}
@@ -153,8 +166,8 @@
 		</section>
 	{/if}
 
-	{#if data.roles && (data.roles.roles.includes('player') || (data.household?.players ?? []).some((p) => p.age >= 13))}
-		<Playing roles={data.roles} players={(data.household?.players ?? []).map((p) => ({ id: p.id, firstName: p.firstName, age: p.age }))} />
+	{#if data.roles && (user.tier === 'adult' || data.roles.roles.includes('player'))}
+		<Subbing roles={data.roles} players={(data.household?.players ?? []).map((p) => ({ id: p.id, firstName: p.firstName, age: p.age }))} />
 	{/if}
 
 	<div class="card">
@@ -185,4 +198,5 @@
 	.kid:last-child { border-bottom: none; }
 	.kid:hover { text-decoration: none; background: var(--surface-2); }
 	.initial { width: 34px; height: 34px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
+	.pill { background: var(--accent, #f0521c); color: #fff; border-radius: 999px; padding: 0 7px; font-size: .75rem; font-weight: 700; margin-left: 4px; }
 </style>

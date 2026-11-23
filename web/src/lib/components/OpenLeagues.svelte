@@ -5,12 +5,22 @@
 	import { api, errorText } from '#lib/client/api.ts';
 	import { sport } from '#lib/sports.ts';
 	import { money } from '#lib/money.ts';
-	import type { League } from '#lib/types.ts';
+	import type { FreeAgent, League } from '#lib/types.ts';
 
 	/** Leagues taking registrations: coaches enter a team; players sign up on their own and get placed. */
 	let { players }: { players: { id: string; firstName: string }[] } = $props();
 
 	let leagues = $state<League[]>([]);
+	let signups = $state<FreeAgent[]>([]);
+	const loadSignups = async () => (signups = await api.get<FreeAgent[]>('/me/free-agents').catch(() => signups));
+	async function withdraw(f: FreeAgent) {
+		try {
+			await api.del(`/free-agents/${f.id}`);
+			await loadSignups();
+		} catch (e) {
+			error = errorText(e);
+		}
+	}
 	let open = $state<string | null>(null);
 	let form = $state({ playerId: '', positions: '', note: '' });
 	let done = $state<Record<string, boolean>>({});
@@ -19,6 +29,7 @@
 	onMount(async () => {
 		try {
 			leagues = await api.get<League[]>('/leagues');
+			await loadSignups();
 		} catch (e) {
 			error = errorText(e);
 		}
@@ -30,12 +41,27 @@
 			await api.post(`/divisions/${divisionId}/free-agents`, { playerId: form.playerId || players[0]?.id, positions: form.positions || null, note: form.note || null });
 			done[divisionId] = true;
 			open = null;
+			await loadSignups();
 		} catch (e) {
 			error = errorText(e);
 		}
 	}
 	const gender = (g: string) => ({ coed: tr("Coed"), girls: tr("Girls"), boys: tr("Boys"), women: tr("Women"), men: tr("Men"), open: tr("Open") })[g] ?? g;
 </script>
+
+{#if signups.length}
+	<section class="stack" id="signups">
+		<h2>{tr("Your league sign-ups")}</h2>
+		<div class="card">
+			{#each signups as f (f.id)}
+				<div class="div row wrap">
+					<span class="grow"><span class="bold">{f.leagueName}</span> · {f.divisionName}<br /><span class="small muted">{f.orgName} · {f.playerName}</span></span>
+					{#if f.status === 'placed'}<span class="badge brand">{tr("On {0}", [f.teamName])}</span>{:else}<span class="badge accent">{tr("Waiting for a team")}</span><button class="small ghost" onclick={() => withdraw(f)}>{tr("Withdraw")}</button>{/if}
+				</div>
+			{/each}
+		</div>
+	</section>
+{/if}
 
 {#if leagues.length}
 	<section class="stack" id="leagues">
@@ -50,7 +76,7 @@
 						<span class="grow">{d.name} <span class="small muted">{[d.ageGroup, gender(d.gender)].filter(Boolean).join(' · ')}{d.feeCents ? ` · ${money(d.feeCents)} a team` : ''}</span></span>
 						{#if done[d.id]}<span class="badge brand">{tr("Signed up")}</span>
 						{:else if players.length}<button class="small" onclick={() => (open = open === d.id ? null : d.id)}>{tr("Sign up as a player")}</button>
-						{:else}<a class="small" href="/me#playing">{tr("Add yourself as a player to sign up")}</a>{/if}
+						{:else}<a class="small" href="/me#subbing">{tr("Add yourself as a player to sign up")}</a>{/if}
 					</div>
 					{#if open === d.id}
 						<form class="div stack" onsubmit={(e) => (e.preventDefault(), signUp(d.id))}>

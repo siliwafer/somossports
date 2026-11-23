@@ -5,6 +5,9 @@
 	import { api, errorText } from '#lib/client/api.ts';
 	import { dayLabel, dayKey, time } from '#lib/format.ts';
 	import Icon from '#lib/components/Icon.svelte';
+	import ChatInfo from '#lib/components/ChatInfo.svelte';
+	import { ACCEPT, fileSize, linkify, readFiles, type Pending } from '#lib/client/attach.ts';
+	import { page } from '$app/state';
 	import type { Message } from '#lib/types.ts';
 
 	let { data } = $props();
@@ -12,6 +15,22 @@
 	let draft = $state('');
 	let error = $state('');
 	let scroller: HTMLDivElement | undefined = $state();
+	let pending = $state<Pending[]>([]);
+	let picker: HTMLInputElement | undefined = $state();
+	let sending = $state(false);
+	let showInfo = $state(false);
+	let viewing = $state<string | null>(null);
+
+	async function pick(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		if (!input.files?.length) return;
+		try {
+			pending = [...pending, ...(await readFiles(input.files))].slice(0, 10);
+		} catch (err) {
+			error = errorText(err);
+		}
+		input.value = '';
+	}
 
 	const me = $derived(data.user!.id);
 	const ch = $derived(data.channel);
@@ -19,6 +38,13 @@
 	async function toBottom() {
 		await tick();
 		scroller?.scrollTo({ top: scroller.scrollHeight });
+	}
+
+	/** Photos load after the scroll to the bottom; keep the newest message in view if we were already there. */
+	function keepAtBottom(e: Event) {
+		if (!scroller) return;
+		const h = (e.currentTarget as HTMLImageElement).height;
+		if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < h + 120) scroller.scrollTo({ top: scroller.scrollHeight });
 	}
 
 	function markRead() {
@@ -53,16 +79,22 @@
 	async function send(e: SubmitEvent) {
 		e.preventDefault();
 		const body = draft.trim();
-		if (!body) return;
+		const files = pending;
+		if ((!body && !files.length) || sending) return;
 		draft = '';
+		pending = [];
 		error = '';
+		sending = true;
 		try {
-			const m = await api.post<Message>(`/channels/${ch.id}/messages`, { body });
+			const m = await api.post<Message>(`/channels/${ch.id}/messages`, { body, attachments: files.map((f) => ({ name: f.name, data: f.data })) });
 			if (!messages.some((x) => x.id === m.id)) messages = [...messages, m];
 			toBottom();
 		} catch (err) {
 			error = errorText(err);
 			draft = body;
+			pending = files;
+		} finally {
+			sending = false;
 		}
 	}
 
@@ -94,7 +126,7 @@
 
 <div class="card convo">
 	<header class="row between">
-		<div class="grow">
+		<div class="grow" style="min-width:0">
 			<a href="/chat" class="back small">{tr("← All chats")}</a>
 			<h2 class="ellipsis">{ch.kind === 'direct' ? ch.name : `${ch.teamName} · ${ch.name}`}</h2>
 			<p class="small muted">
@@ -104,6 +136,7 @@
 			</p>
 			{#if ch.notice}<p class="notice small"><Icon name="shield" size={14} /> {ch.notice}</p>{/if}
 		</div>
+		<button class="icon ghost info-btn" aria-label={tr("Chat info")} aria-expanded={showInfo} onclick={() => (showInfo = !showInfo)}><Icon name="info" size={20} /></button>
 	</header>
 	<div class="msgs" bind:this={scroller}>
 		{#each messages as m, i (m.id)}
@@ -119,7 +152,21 @@
 						<div class="bubble removed">{tr("Message removed")}</div>
 					{:else}
 						<div class="bubble-row">
-							<div class="bubble">{m.body}</div>
+							<div class="stack-tight">
+								{#if m.attachments?.some((a) => a.kind === 'photo')}
+									<div class="photos" class:many={m.attachments.filter((a) => a.kind === 'photo').length > 1}>
+										{#each m.attachments.filter((a) => a.kind === 'photo') as a (a.id)}
+											<button class="photo" onclick={() => (viewing = a.url)} aria-label={tr("Open photo")}><img src={a.url} alt="" onload={keepAtBottom} /></button>
+										{/each}
+									</div>
+								{/if}
+								{#each m.attachments?.filter((a) => a.kind === 'file') ?? [] as a (a.id)}
+									<a class="file row" href={a.url} download={a.name}><Icon name="note" size={18} /><span class="grow ellipsis">{a.name}</span><span class="tiny faint">{fileSize(a.size)}</span></a>
+								{/each}
+								{#if m.body}
+									<div class="bubble">{#each linkify(m.body, page.url.origin) as part, j (j)}{#if part.href}<a href={part.href} target={part.internal ? undefined : '_blank'} rel={part.internal ? undefined : 'noopener noreferrer'}>{part.text}</a>{:else}{part.text}{/if}{/each}</div>
+								{/if}
+							</div>
 							<button class="more" aria-label={tr("Message options")} aria-expanded={menu === m.id} onclick={() => (menu = menu === m.id ? null : m.id)}>⋯</button>
 						</div>
 						{#if menu === m.id}
@@ -139,17 +186,53 @@
 	</div>
 	{#if error}<div class="error-box" style="margin:0 12px">{error}</div>{/if}
 	{#if ch.canPost}
+		{#if pending.length}
+			<div class="pending row">
+				{#each pending as f, i (i)}
+					<span class="chip">
+						{#if f.preview}<img src={f.preview} alt="" />{:else}<Icon name="note" size={16} />{/if}
+						<span class="ellipsis tiny">{f.name}</span>
+						<button type="button" class="icon ghost" aria-label={tr("Remove {0}", [f.name])} onclick={() => (pending = pending.filter((_, k) => k !== i))}><Icon name="x" size={14} /></button>
+					</span>
+				{/each}
+			</div>
+		{/if}
 		<form class="composer row" onsubmit={send}>
+			<input type="file" multiple accept={ACCEPT} hidden bind:this={picker} onchange={pick} />
+			<button type="button" class="icon ghost" aria-label={tr("Attach a photo or file")} onclick={() => picker?.click()}><Icon name="clip" size={20} /></button>
 			<input bind:value={draft} placeholder={tr("Message")} aria-label={tr("Message")} maxlength="4000" />
-			<button class="primary" disabled={!draft.trim()}>{tr("Send")}</button>
+			<button class="primary" disabled={sending || (!draft.trim() && !pending.length)}>{sending ? tr("Sending…") : tr("Send")}</button>
 		</form>
 	{:else}
 		<p class="small muted composer">{ch.kind === 'announcements' ? tr("Only coaches and managers post here.") : tr("Messaging is not available on this account.")}</p>
 	{/if}
+	{#if showInfo}<ChatInfo channelId={ch.id} title={ch.kind === 'direct' ? ch.name : `${ch.teamName} · ${ch.name}`} onclose={() => (showInfo = false)} />{/if}
 </div>
 
+{#if viewing}
+	<button class="viewer" onclick={() => (viewing = null)} aria-label={tr("Close")}><img src={viewing} alt="" /></button>
+{/if}
+
 <style>
-	.convo { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
+	.convo { display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative; }
+	.info-btn { flex: none; align-self: flex-start; }
+	.stack-tight { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+	.mine .stack-tight { align-items: flex-end; }
+	.photos { display: grid; gap: 3px; border-radius: 14px; overflow: hidden; max-width: 280px; }
+	.photos.many { grid-template-columns: 1fr 1fr; }
+	.photo { padding: 0; border: none; border-radius: 0; min-height: 0; background: var(--surface-2); display: block; }
+	.photo img { display: block; width: 100%; max-height: 320px; object-fit: cover; }
+	.photos.many .photo img { aspect-ratio: 1; height: 100%; }
+	.file { gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); max-width: 280px; }
+	.file:hover { text-decoration: none; background: var(--surface-2); }
+	.bubble a { color: inherit; text-decoration: underline; word-break: break-all; }
+	.pending { gap: 6px; padding: 8px 12px 0; flex-wrap: wrap; border-top: 1px solid var(--border); }
+	.pending + .composer { border-top: none; }
+	.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 6px; border: 1px solid var(--border); border-radius: 10px; max-width: 200px; background: var(--surface-2); }
+	.chip img { width: 28px; height: 28px; object-fit: cover; border-radius: 6px; }
+	.chip .icon { min-height: 0; padding: 2px; }
+	.viewer { position: fixed; inset: 0; background: rgb(0 0 0 / 0.85); display: grid; place-items: center; z-index: 50; border: none; border-radius: 0; padding: 24px; }
+	.viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
 	header { padding: 12px 16px; border-bottom: 1px solid var(--border); }
 	.back { display: none; }
 	.msgs { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 6px; }

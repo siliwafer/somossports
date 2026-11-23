@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 /// Chat is organised by team. Every team has the same three rooms, each with a different audience,
 /// so the list says who is in each room instead of repeating "Announcements / Team chat / Parents".
@@ -11,6 +12,13 @@ struct ChatListView: View {
     @State private var path = NavigationPath()
     @State private var showing: Kind = .teams
     @State private var loaded = false
+
+    init() {
+        // Last saved list first, so the tab opens instantly and works offline.
+        let cached = LocalCache.channels()
+        _channels = State(initialValue: cached ?? [])
+        _loaded = State(initialValue: cached != nil)
+    }
 
     enum Kind: Hashable { case teams, direct }
 
@@ -132,9 +140,13 @@ struct ChatListView: View {
         do {
             channels = try await model.api.get("/channels")
             model.unreadChat = channels.reduce(0) { $0 + $1.unread }
+            LocalCache.saveChannels(channels)
             loaded = true
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch {
+            // Offline with a saved list: show it without a scary banner.
+            if channels.isEmpty { self.error = error.localizedDescription }
+        }
     }
 }
 
@@ -249,18 +261,34 @@ struct ChannelRow: View {
 struct ConversationView: View {
     @Environment(AppModel.self) private var model
     let channel: Channel
-    @State private var messages: [Message] = []
+    @State private var messages: [Message]
     @State private var draft = ""
     @State private var error: String?
     @State private var reporting: Message?
     @State private var reason = ""
+    @State private var pending: [PendingAttachment] = []
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var pickingPhotos = false
+    @State private var pickingFiles = false
+    @State private var sending = false
+    @State private var opening: Attachment?
+    @State private var route: InAppLink?
     @FocusState private var focused: Bool
+
+    init(channel: Channel) {
+        self.channel = channel
+        // The messages saved last time, drawn immediately; new ones arrive on top of them.
+        _messages = State(initialValue: LocalCache.messages(channel.id))
+    }
+
+    private func save() { LocalCache.saveMessages(channel.id, messages) }
 
     private func remove(_ m: Message) async {
         do {
             try await model.api.send("DELETE", "/messages/\(m.id)")
             if let i = messages.firstIndex(where: { $0.id == m.id }) {
                 messages[i] = Message(id: m.id, seq: m.seq, channelId: m.channelId, senderId: m.senderId, senderName: m.senderName, body: "", system: false, createdAt: m.createdAt, deleted: true)
+                save()
             }
         } catch { self.error = error.localizedDescription }
     }
@@ -302,7 +330,8 @@ struct ConversationView: View {
                         }
                         MessageBubble(message: m, mine: m.senderId == model.user?.id,
                                       continued: i > 0 && messages[i - 1].senderId == m.senderId && !messages[i - 1].system
-                                          && m.createdAt.timeIntervalSince(messages[i - 1].createdAt) < 600)
+                                          && m.createdAt.timeIntervalSince(messages[i - 1].createdAt) < 600,
+                                      onOpen: { opening = $0 })
                             .id(m.id)
                             .contextMenu {
                                 if !m.system && m.deleted != true {
@@ -319,15 +348,29 @@ struct ConversationView: View {
                 .padding()
             }
             .defaultScrollAnchor(.bottom)
-            .onChange(of: messages.count) {
-                if let last = messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+            // Stay on the newest message as photos and newly loaded messages change the height.
+            .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .onChange(of: messages.count) { old, new in
+                guard let last = messages.last else { return }
+                // One new message slides in; a whole page (first load) jumps straight there.
+                if new - old == 1 { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } } else { proxy.scrollTo(last.id, anchor: .bottom) }
             }
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 6) {
                 ErrorBanner(message: error)
                 if channel.canPost {
+                    if !pending.isEmpty { PendingStrip(items: $pending) }
                     HStack {
+                        Menu {
+                            Button(tr("Photos"), systemImage: "photo.on.rectangle") { pickingPhotos = true }
+                            Button(tr("Document"), systemImage: "doc") { pickingFiles = true }
+                        } label: {
+                            Image(systemName: "plus").font(.barlow(.body, .bold)).frame(width: 36, height: 36)
+                        }
+                        .buttonStyle(.glass)
+                        .clipShape(.circle)
+                        .accessibilityLabel(tr("Attach a photo or file"))
                         TextField(tr("Message"), text: $draft, axis: .vertical)
                             .lineLimit(1...5)
                             .focused($focused)
@@ -340,7 +383,7 @@ struct ConversationView: View {
                         }
                         .buttonStyle(.glassProminent)
                         .clipShape(.circle)
-                        .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(sending || (draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && pending.isEmpty))
                     }
                 } else {
                     Text(channel.kind == .announcements ? tr("Only coaches and managers post here.") : tr("Messaging isn't available on this account."))
@@ -359,6 +402,35 @@ struct ConversationView: View {
         .navigationTitle(channel.name)
         .navigationSubtitle(channel.teamName ?? tr("Private"))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { ChannelInfoView(channel: channel) } label: { Image(systemName: "info.circle") }
+                    .accessibilityLabel(tr("Chat info"))
+            }
+        }
+        .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, maxSelectionCount: 10, matching: .images)
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
+            Task {
+                for item in items { if let p = await AttachmentReader.photo(item) { pending.append(p) } }
+                photoItems = []
+            }
+        }
+        .fileImporter(isPresented: $pickingFiles, allowedContentTypes: AttachmentReader.types, allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { pending += urls.compactMap(AttachmentReader.file) }
+        }
+        .opensAttachments($opening)
+        // Links to an event or team open here; anything else in the browser.
+        .environment(\.openURL, OpenURLAction { url in
+            if let r = InAppLink(url, server: model.serverURL) { route = r; return .handled }
+            return .systemAction
+        })
+        .navigationDestination(item: $route) { r in
+            switch r {
+            case .event(let id): EventDetailView(eventId: id).paper()
+            case .team(let id): TeamDetailView(teamId: id).paper()
+            }
+        }
         .task {
             await loadInitial()
             // Poll for new messages while the conversation is open. (The web app uses SSE.)
@@ -372,14 +444,19 @@ struct ConversationView: View {
     private func loadInitial() async {
         do {
             messages = try await model.api.get("/channels/\(channel.id)/messages?limit=100")
+            save()
             await markRead()
-        } catch { self.error = error.localizedDescription }
+        } catch {
+            // Offline: the saved messages stay on screen.
+            if messages.isEmpty { self.error = error.localizedDescription }
+        }
     }
 
     private func poll() async {
         let after = messages.last?.seq ?? 0
         guard let new: [Message] = try? await model.api.get("/channels/\(channel.id)/messages?after=\(after)"), !new.isEmpty else { return }
         messages.append(contentsOf: new.filter { m in !messages.contains { $0.id == m.id } })
+        save()
         await markRead()
     }
 
@@ -390,14 +467,23 @@ struct ConversationView: View {
 
     private func send() async {
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { return }
+        let files = pending
+        guard !body.isEmpty || !files.isEmpty, !sending else { return }
         draft = ""
+        pending = []
+        sending = true
+        defer { sending = false }
         do {
-            let m: Message = try await model.api.send("POST", "/channels/\(channel.id)/messages", body: ["body": body])
+            let attachments = JSONValue.array(files.map { .object(["name": .string($0.name), "data": .string($0.data.base64EncodedString())]) })
+            let m: Message = try await model.api.send("POST", "/channels/\(channel.id)/messages", body: ["body": JSONValue.string(body), "attachments": attachments])
+            // What we just sent is already on the phone; keep it so it shows offline without downloading.
+            for (a, f) in zip(m.attachments ?? [], files) { LocalCache.saveFile(a.id, f.data) }
             if !messages.contains(where: { $0.id == m.id }) { messages.append(m) }
+            save()
             error = nil
         } catch {
             draft = body
+            pending = files
             self.error = error.localizedDescription
         }
     }
@@ -451,6 +537,7 @@ struct MessageBubble: View {
     let message: Message
     let mine: Bool
     var continued = false
+    var onOpen: (Attachment) -> Void = { _ in }
 
     var body: some View {
         if message.system {
@@ -464,14 +551,21 @@ struct MessageBubble: View {
                 if !mine, !continued, let name = message.senderName {
                     Text(name).font(.barlow(.caption, .bold)).foregroundStyle(.secondary).padding(.leading, 4)
                 }
-                Text(message.deleted == true ? tr("Message removed") : message.body)
-                    .font(.barlow(.body))
-                    .italic(message.deleted == true)
-                    .padding(.horizontal, 13).padding(.vertical, 9)
-                    .foregroundStyle(mine ? Theme.onFill : .primary)
-                    .background(mine ? Theme.pitch : Theme.card, in: .rect(cornerRadius: 16))
-                    .overlay { if !mine { RoundedRectangle(cornerRadius: 16).stroke(Theme.line) } }
-                    .frame(maxWidth: 300, alignment: mine ? .trailing : .leading)
+                if message.deleted != true {
+                    if !message.photos.isEmpty { MessagePhotos(photos: message.photos, onOpen: onOpen) }
+                    ForEach(message.files) { FileChip(file: $0, mine: mine, onOpen: onOpen) }
+                }
+                if message.deleted == true || !message.body.isEmpty {
+                    Text(message.deleted == true ? AttributedString(tr("Message removed")) : linkedText(message.body))
+                        .font(.barlow(.body))
+                        .italic(message.deleted == true)
+                        .tint(mine ? Theme.onFill : Theme.pitch)
+                        .padding(.horizontal, 13).padding(.vertical, 9)
+                        .foregroundStyle(mine ? Theme.onFill : .primary)
+                        .background(mine ? Theme.pitch : Theme.card, in: .rect(cornerRadius: 16))
+                        .overlay { if !mine { RoundedRectangle(cornerRadius: 16).stroke(Theme.line) } }
+                        .frame(maxWidth: 300, alignment: mine ? .trailing : .leading)
+                }
                 Text(message.createdAt, format: .dateTime.hour().minute())
                     .font(.barlow(.caption2)).foregroundStyle(.tertiary).padding(.horizontal, 4)
             }

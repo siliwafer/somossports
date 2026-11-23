@@ -82,6 +82,16 @@ import app.teamledger.android.ui.components.ErrorText
 import app.teamledger.android.ui.timeOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.ui.platform.LocalContext
+import app.teamledger.android.data.Attachment
+import app.teamledger.android.data.LocalCache
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 private data class TeamGroup(val id: String, val name: String, val color: String, val channels: List<Channel>) {
     val unread get() = channels.sumOf { it.unread }
@@ -113,16 +123,18 @@ private fun kindTint(kind: String): Color = when (kind) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit, onReports: () -> Unit = {}) {
-    var channels by remember { mutableStateOf<List<Channel>>(emptyList()) }
-    var loaded by remember { mutableStateOf(false) }
+    // Last saved list first, so the tab opens instantly and works offline.
+    val cached = remember { LocalCache.channels() }
+    var channels by remember { mutableStateOf(cached.orEmpty()) }
+    var loaded by remember { mutableStateOf(cached != null) }
     var error by remember { mutableStateOf<String?>(null) }
     var composing by remember { mutableStateOf(false) }
     var privateTab by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             runCatching { vm.api.get<List<Channel>>("/channels") }
-                .onSuccess { channels = it; loaded = true; vm.unreadChat = it.sumOf { c -> c.unread }; error = null }
-                .onFailure { error = it.message }
+                .onSuccess { channels = it; loaded = true; vm.unreadChat = it.sumOf { c -> c.unread }; error = null; LocalCache.saveChannels(it) }
+                .onFailure { if (channels.isEmpty()) error = it.message }
             delay(10_000)
         }
     }
@@ -280,24 +292,42 @@ private fun NewMessageDialog(vm: AppViewModel, onDismiss: () -> Unit, onCreated:
 }
 
 @Composable
-fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) {
-    var channel by remember { mutableStateOf<Channel?>(null) }
-    var messages by remember { mutableStateOf<List<Message>>(emptyList()) }
+fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit, onInfo: (String) -> Unit = {}, onRoute: (String) -> Unit = {}) {
+    // The room and messages saved last time, drawn immediately; new ones arrive on top of them.
+    var channel by remember { mutableStateOf(LocalCache.channels()?.firstOrNull { it.id == channelId }) }
+    var messages by remember { mutableStateOf(LocalCache.messages(channelId)) }
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val list = rememberLazyListState()
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = messages.size)
     var reporting by remember { mutableStateOf<Message?>(null) }
     var reason by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
+    var pending by remember { mutableStateOf<List<PendingAttachment>>(emptyList()) }
+    var sending by remember { mutableStateOf(false) }
+    var attachMenu by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf<Attachment?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
+        scope.launch { pending = (pending + uris.mapNotNull { readPhoto(ctx, it) }).take(10) }
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        scope.launch { pending = (pending + uris.mapNotNull { readFile(ctx, it) }).take(10) }
+    }
+    val open: (Attachment) -> Unit = { a -> if (a.kind == "photo") viewing = a else vm.downloadAttachment(ctx, a) }
 
     suspend fun markRead() { messages.lastOrNull()?.let { runCatching { vm.api.call("POST", "/channels/$channelId/read", body("seq" to it.seq)) } } }
+    fun save() = LocalCache.saveMessages(channelId, messages)
 
     LaunchedEffect(channelId) {
         try {
             channel = vm.api.get("/channels/$channelId")
             messages = vm.api.get("/channels/$channelId/messages?limit=100")
+            save()
             markRead()
-        } catch (e: Exception) { error = e.message }
+        } catch (e: Exception) {
+            // Offline: the saved messages stay on screen.
+            if (messages.isEmpty()) error = e.message
+        }
         // Poll for new messages while the conversation is open. (The web app uses SSE.)
         while (true) {
             delay(3000)
@@ -305,6 +335,7 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
             val new = runCatching { vm.api.get<List<Message>>("/channels/$channelId/messages?after=$after") }.getOrDefault(emptyList())
             if (new.isNotEmpty()) {
                 messages = messages + new.filter { n -> messages.none { it.id == n.id } }
+                save()
                 markRead()
             }
         }
@@ -312,7 +343,9 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) list.animateScrollToItem(messages.size) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        BackBar(channel?.name ?: tr("Chat"), onBack)
+        BackBar(channel?.name ?: tr("Chat"), onBack) {
+            IconButton(onClick = { onInfo(channel?.title ?: tr("Chat")) }) { Icon(Icons.Filled.Info, tr("Chat info")) }
+        }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             channel?.let { c -> item(key = "intro") { RoomIntro(c) } }
@@ -323,14 +356,14 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
                 var menu by remember { mutableStateOf(false) }
                 Box {
                     Box(Modifier.combinedClickable(onClick = {}, onLongClick = { if (!m.system && !m.deleted) menu = true })) {
-                        Bubble(m, mine = mine, continued = prev != null && !prev.system && prev.senderId == m.senderId && dayKey(prev.createdAt) == dayKey(m.createdAt))
+                        Bubble(vm, m, mine = mine, continued = prev != null && !prev.system && prev.senderId == m.senderId && dayKey(prev.createdAt) == dayKey(m.createdAt), onOpen = open, onRoute = onRoute)
                     }
                     DropdownMenu(menu, { menu = false }) {
                         if (mine && channel?.minors != true) DropdownMenuItem(text = { Text(tr("Remove")) }, onClick = {
                             menu = false
                             scope.launch {
                                 runCatching { vm.api.call("DELETE", "/messages/${m.id}") }
-                                    .onSuccess { messages = messages.map { x -> if (x.id == m.id) x.copy(body = "", deleted = true) else x } }
+                                    .onSuccess { messages = messages.map { x -> if (x.id == m.id) x.copy(body = "", deleted = true) else x }; save() }
                                     .onFailure { error = it.message }
                             }
                         })
@@ -342,15 +375,36 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
         }
         ErrorText(error)
         if (channel?.canPost == true) {
+            if (pending.isNotEmpty()) PendingStrip(pending) { p -> pending = pending - p }
             Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    IconButton(onClick = { attachMenu = true }) { Icon(Icons.Filled.Add, tr("Attach a photo or file")) }
+                    DropdownMenu(attachMenu, { attachMenu = false }) {
+                        DropdownMenuItem(text = { Text(tr("Photos")) }, onClick = { attachMenu = false; photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
+                        DropdownMenuItem(text = { Text(tr("Document")) }, onClick = { attachMenu = false; filePicker.launch(DOCUMENT_TYPES) })
+                    }
+                }
                 OutlinedTextField(draft, { draft = it }, placeholder = { Text(tr("Message")) }, modifier = Modifier.weight(1f), maxLines = 5, shape = RoundedCornerShape(24.dp))
-                IconButton(enabled = draft.isNotBlank(), onClick = {
+                IconButton(enabled = !sending && (draft.isNotBlank() || pending.isNotEmpty()), onClick = {
                     val text = draft.trim()
+                    val files = pending
                     draft = ""
+                    pending = emptyList()
+                    sending = true
                     scope.launch {
-                        runCatching { vm.api.send<Message>("POST", "/channels/$channelId/messages", body("body" to text)) }
-                            .onSuccess { m -> if (messages.none { it.id == m.id }) messages = messages + m; error = null }
-                            .onFailure { draft = text; error = it.message }
+                        val attachments = JsonArray(files.map { f ->
+                            JsonObject(mapOf("name" to JsonPrimitive(f.name), "data" to JsonPrimitive(android.util.Base64.encodeToString(f.bytes, android.util.Base64.NO_WRAP))))
+                        })
+                        runCatching { vm.api.send<Message>("POST", "/channels/$channelId/messages", JsonObject(mapOf("body" to JsonPrimitive(text), "attachments" to attachments))) }
+                            .onSuccess { m ->
+                                // What we just sent is already on the phone; keep it so it shows offline without downloading.
+                                m.attachments.zip(files).forEach { (a, f) -> LocalCache.saveFile(a.id, f.bytes) }
+                                if (messages.none { it.id == m.id }) messages = messages + m
+                                save()
+                                error = null
+                            }
+                            .onFailure { draft = text; pending = files; error = it.message }
+                        sending = false
                     }
                 }) { Icon(Icons.AutoMirrored.Filled.Send, tr("Send")) }
             }
@@ -361,6 +415,7 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit) 
             )
         }
     }
+    viewing?.let { PhotoViewer(vm, it) { viewing = null } }
     reporting?.let { m ->
         AlertDialog(
             onDismissRequest = { reporting = null },
@@ -418,7 +473,7 @@ private fun DayDivider(iso: String) {
 }
 
 @Composable
-private fun Bubble(m: Message, mine: Boolean, continued: Boolean) {
+private fun Bubble(vm: AppViewModel, m: Message, mine: Boolean, continued: Boolean, onOpen: (Attachment) -> Unit, onRoute: (String) -> Unit) {
     if (m.system) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Text(m.body, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium,
@@ -432,11 +487,16 @@ private fun Bubble(m: Message, mine: Boolean, continued: Boolean) {
             Text(it, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, bottom = 2.dp))
         }
-        Text(
-            if (m.deleted) tr("Message removed") else m.body,
+        if (!m.deleted) {
+            if (m.photos.isNotEmpty()) Box(Modifier.padding(bottom = 3.dp)) { MessagePhotos(vm, m.photos, onOpen) }
+            m.files.forEach { Box(Modifier.padding(bottom = 3.dp)) { FileChip(it, mine, onOpen) } }
+        }
+        val fg = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+        if (m.deleted || m.body.isNotEmpty()) Text(
+            if (m.deleted) androidx.compose.ui.text.AnnotatedString(tr("Message removed")) else linkedText(m.body, vm.server, if (mine) fg else MaterialTheme.colorScheme.primary, onRoute),
             fontStyle = if (m.deleted) androidx.compose.ui.text.font.FontStyle.Italic else null,
             style = MaterialTheme.typography.bodyLarge,
-            color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            color = fg,
             modifier = Modifier.widthIn(max = 300.dp)
                 .background(if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp))
                 .then(if (mine) Modifier else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp)))

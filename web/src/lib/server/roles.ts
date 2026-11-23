@@ -58,9 +58,9 @@ async function setupSteps(user: SessionUser, roles: Role[], s: { kids: number; s
 		steps.push({ id: 'join_team', role: 'parent', title: t("Join your kid’s team"), detail: t("Use the coach’s invite code, or find a team near you."), href: '/me', done: onTeam > 0 });
 	}
 	if (roles.includes('player')) {
-		steps.push({ id: 'add_self', role: 'player', title: t("Add yourself as a player"), detail: t("So teams can put you on their roster."), href: '/me#playing', done: !!s.self });
+		steps.push({ id: 'add_self', role: 'player', title: t("Add yourself as a player"), detail: t("So teams can put you on their roster."), href: '/me#subbing', done: !!s.self });
 		const avail = await get('SELECT 1 FROM sub_availability WHERE user_id = ?', user.id);
-		steps.push({ id: 'sub_availability', role: 'player', title: t("Say when you can sub"), detail: t("Teams that are short will see you’re available."), href: '/me#playing', done: !!avail });
+		steps.push({ id: 'sub_availability', role: 'player', title: t("Say when you can sub"), detail: t("Teams that are short will see you’re available."), href: '/me#subbing', done: !!avail });
 		const fa = s.self ? await n("SELECT COUNT(*) n FROM free_agents WHERE player_id = ? AND status != 'withdrawn'", s.self) : 0;
 		steps.push({ id: 'find_league', role: 'player', title: t("Find a league or team"), detail: t("Sign up on your own and the league will place you on a team."), href: '/discover', done: fa > 0 || (!!s.self && (await n('SELECT COUNT(*) n FROM roster WHERE player_id = ?', s.self)) > 0) });
 	}
@@ -188,7 +188,7 @@ export async function needsAnswer(user: SessionUser): Promise<{ needs: NeedsAnsw
 	return { needs: needs.slice(0, 40), kids };
 }
 
-// ---------- Playing: subbing and free agents ----------
+// ---------- Subbing and free agents ----------
 
 export async function getSubAvailability(user: SessionUser): Promise<SubAvailability> {
 	const r = await get<{ player_id: string; sports: string; positions: string | null; city: string | null; max_miles: number | null; available: number }>('SELECT * FROM sub_availability WHERE user_id = ?', user.id);

@@ -72,9 +72,22 @@ fun MeScreen(
     onPayments: () -> Unit = {},
     onPlayerProfile: (String) -> Unit = {},
     onRoles: () -> Unit = {},
-    onPlaying: () -> Unit = {},
+    onSubbing: () -> Unit = {},
+    /** Opens the screen for something in Needs you: "event/ID", "form/ID?player=P", "refs", "reports". */
+    onRoute: (String) -> Unit = {},
 ) {
     val u = vm.user ?: return
+    var showNeeds by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.refreshNeeds() }
+    if (showNeeds) NeedsSheet(vm, onDismiss = { showNeeds = false }) { n ->
+        showNeeds = false
+        when (n.kind) {
+            "form" -> n.id.split(":").let { onRoute("form/${it[0]}?player=${it.getOrNull(1).orEmpty()}") }
+            "ref_request" -> onRoute("refs")
+            "sub_offer" -> n.eventId?.let { onRoute("event/$it") }
+            "report" -> onRoute("reports")
+        }
+    }
     var askingCode by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
@@ -98,6 +111,12 @@ fun MeScreen(
             }
             ListItem(modifier = Modifier.clickable(onClick = onNotifications), colors = rowColors, headlineContent = { Text(tr("Notifications")) },
                 trailingContent = { if (vm.unreadNotifications > 0) Text("${vm.unreadNotifications} new", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold) })
+            ListItem(modifier = Modifier.clickable { showNeeds = true }, colors = rowColors, headlineContent = { Text(tr("Needs you")) },
+                trailingContent = {
+                    if (vm.needs.isNotEmpty()) Text("${vm.needs.size}", color = MaterialTheme.colorScheme.onSecondary, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.background(MaterialTheme.colorScheme.secondary, androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 1.dp))
+                    else Text(tr("All caught up"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                })
 
             SectionLabel(tr("Your teams · {0}", vm.teams.size))
             vm.teams.forEach { t ->
@@ -148,8 +167,8 @@ fun MeScreen(
                 vm.clubs.forEach { c -> ListItem(colors = rowColors, headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(c.roles.joinToString { trv(it) }) }) }
             }
             SectionLabel(tr("Games and leagues"))
-            if (vm.roles?.roles?.contains("player") == true || kids.any { it.age >= 13 })
-                ListItem(modifier = Modifier.clickable(onClick = onPlaying), colors = rowColors, headlineContent = { Text(tr("Playing")) })
+            if (vm.user?.tier == "adult" || vm.roles?.roles?.contains("player") == true)
+                ListItem(modifier = Modifier.clickable(onClick = onSubbing), colors = rowColors, headlineContent = { Text(tr("Subbing")) })
             (vm.user?.playerId ?: vm.roles?.selfPlayerId)?.let { pid ->
                 ListItem(modifier = Modifier.clickable { onPlayerProfile(pid) }, colors = rowColors, headlineContent = { Text(tr("My player profile")) })
             }

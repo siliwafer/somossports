@@ -252,6 +252,28 @@ import kotlinx.serialization.Serializable
     val senderId: String? = null, val senderName: String? = null,
     val body: String, val system: Boolean, val createdAt: String,
     val deleted: Boolean = false,
+    /** Photos and documents sent with the message. */
+    val attachments: List<Attachment> = emptyList(),
+) {
+    val photos get() = attachments.filter { it.kind == "photo" }
+    val files get() = attachments.filter { it.kind == "file" }
+}
+
+/** A photo or document sent in chat. `url` is signed and works for a day. */
+@Serializable data class Attachment(val id: String, val kind: String, val name: String, val type: String, val size: Long, val url: String)
+
+/** A conversation's info screen: what's been shared, then who's in it. */
+@Serializable data class ChannelInfo(val photos: List<SharedFile>, val files: List<SharedFile>, val links: List<SharedLink>, val members: List<InfoMember>)
+@Serializable data class SharedFile(
+    val id: String, val kind: String, val name: String, val type: String, val size: Long, val url: String,
+    val messageId: String, val senderName: String? = null, val createdAt: String,
+) { val attachment get() = Attachment(id, kind, name, type, size, url) }
+@Serializable data class SharedLink(val url: String, val title: String, val path: String? = null, val messageId: String, val senderName: String? = null, val createdAt: String)
+@Serializable data class InfoMember(val id: String, val name: String, val role: String, val you: Boolean)
+
+/** Who you are and your teams, saved so the app opens signed in without a connection. */
+@Serializable data class AccountSnapshot(
+    val user: User, val clubs: List<ClubRef>, val household: Household? = null, val teams: List<TeamSummary>, val roles: MyRoles? = null,
 )
 
 @Serializable data class Contact(val id: String, val name: String, val relation: String, val tier: String)
