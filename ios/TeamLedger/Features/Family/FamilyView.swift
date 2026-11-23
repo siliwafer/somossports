@@ -40,7 +40,7 @@ struct GuardiansView: View {
         do {
             let res: InviteCode = try await model.api.send("POST", "/household/invites")
             invite = res.code
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -213,7 +213,7 @@ struct PlayerDetailView: View {
             try await op()
             try await model.refreshMe()
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -256,7 +256,7 @@ struct AddPlayerView: View {
                                 ])
                                 try? await model.refreshMe()
                                 dismiss()
-                            } catch { self.error = error.localizedDescription }
+                            } catch { self.error = error.userMessage }
                         }
                     }
                     .disabled(firstName.isEmpty)

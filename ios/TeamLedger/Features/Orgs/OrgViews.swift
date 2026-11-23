@@ -59,7 +59,7 @@ struct OrgsView: View {
             async let a: [OrgSummary] = model.api.get("/orgs")
             async let b: [League] = model.api.get("/leagues")
             (orgs, open) = try await (a, b)
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -278,10 +278,10 @@ struct OrgDetailView: View {
             myTeams = model.teams
             if o.canManage || o.roles.contains("ref_coordinator") { refs = (try? await model.api.get("/refs")) ?? [] }
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
     private func act(_ op: @escaping () async throws -> Void) {
-        Task { do { try await op(); await load(); try? await model.refreshMe() } catch { self.error = error.localizedDescription } }
+        Task { do { try await op(); await load(); try? await model.refreshMe() } catch { self.error = error.userMessage } }
     }
 }
 
@@ -301,7 +301,7 @@ private struct FormShell<Content: View>: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button(action) { Task { do { try await save(); dismiss() } catch { self.error = error.localizedDescription } } }
+                        Button(action) { Task { do { try await save(); dismiss() } catch { self.error = error.userMessage } } }
                     }
                 }
         }
@@ -421,7 +421,7 @@ private struct AssignRefForm: View {
             do {
                 try await model.api.send("POST", "/refs/assignments", body: ["matchId": .string(match.id), "refUserId": .string(r.userId), "mode": .string(mode)] as JSONBody)
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }
@@ -475,7 +475,7 @@ private struct DivisionRulesForm: View {
                 }
                 try await model.api.send("PUT", "/divisions/\(division.id)/eligibility", body: ["bornAfter": JSONValue.opt(after), "bornBefore": .opt(before)] as JSONBody)
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }
@@ -520,7 +520,7 @@ private struct FreeAgentsSheet: View {
 
     private func place(_ f: FreeAgent, _ teamId: String) {
         Task {
-            do { agents = try await model.api.send("POST", "/free-agents/\(f.id)", body: ["teamId": teamId]) } catch { self.error = error.localizedDescription }
+            do { agents = try await model.api.send("POST", "/free-agents/\(f.id)", body: ["teamId": teamId]) } catch { self.error = error.userMessage }
         }
     }
 }

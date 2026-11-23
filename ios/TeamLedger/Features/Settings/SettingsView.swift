@@ -83,6 +83,7 @@ struct NotificationsView: View {
     var body: some View {
         NavigationStack {
             List(items) { n in
+                Button { open(n) } label: {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: symbol(n.kind)).foregroundStyle(n.read ? Color.secondary : Color.accentColor).frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
@@ -90,7 +91,12 @@ struct NotificationsView: View {
                         Text(n.body).font(.barlow(.caption)).foregroundStyle(.secondary)
                         Text(n.createdAt, format: .relative(presentation: .named)).font(.barlow(.caption2)).foregroundStyle(.tertiary)
                     }
+                    Spacer(minLength: 0)
+                    if n.path != nil || n.eventId != nil { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
                 }
+                .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             .overlay { if items.isEmpty { ContentUnavailableView(tr("You're all caught up"), systemImage: "bell.slash") } }
             .navigationTitle(tr("Notifications"))
@@ -109,6 +115,18 @@ struct NotificationsView: View {
         }
     }
 
+    /// Opens what the notice is about (a form to sign, an event…) once this sheet has closed.
+    private func open(_ n: AppNotification) {
+        let link = n.path.flatMap { AppLink(path: $0) } ?? n.eventId.map { AppLink.event($0) }
+        Task { try? await model.api.send("POST", "/notifications/read", body: ["ids": JSONValue.array([.string(n.id)])]) }
+        guard let link else { return }
+        dismiss()
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            model.open(link)
+        }
+    }
+
     private func load() async {
         if let res: NotificationsResponse = try? await model.api.get("/notifications") {
             items = res.items
@@ -123,6 +141,7 @@ struct NotificationsView: View {
         case "event_changed": "pencil.circle"
         case "ride": "car"
         case "rsvp_reminder": "alarm"
+        case "form_reminder": "signature"
         default: "calendar.badge.plus"
         }
     }
@@ -154,7 +173,7 @@ struct ChangePasswordView: View {
                     do {
                         try await model.changePassword(current: current, new: new)
                         dismiss()
-                    } catch { self.error = error.localizedDescription }
+                    } catch { self.error = error.userMessage }
                 }
             }
             .disabled(busy || current.isEmpty || new.count < 8 || new != confirm)
@@ -192,7 +211,7 @@ struct DeleteAccountView: View {
                         do {
                             try await model.deleteAccount(password: password)
                             dismiss()
-                        } catch { self.error = error.localizedDescription }
+                        } catch { self.error = error.userMessage }
                     }
                 }
                 .disabled(busy || password.isEmpty)

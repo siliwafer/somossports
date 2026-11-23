@@ -286,6 +286,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class AppNotification(
     val id: String, val kind: String, val title: String, val body: String,
     val eventId: String? = null, val read: Boolean, val createdAt: String,
+    /** The page this opens, e.g. /forms/frm_1?player=ply_2. */
+    val path: String? = null,
 )
 @Serializable data class NotificationsResponse(val unread: Int, val items: List<AppNotification>)
 @Serializable data class InviteCode(val code: String)
@@ -378,3 +380,13 @@ import kotlinx.serialization.Serializable
     val isAdmin: Boolean = false, val slug: String? = null, val public: Boolean = false,
 )
 @Serializable data class TeamDivision(val divisionId: String, val divisionName: String, val leagueName: String, val orgName: String, val status: String? = null)
+
+@kotlinx.serialization.Serializable data class RemindResult(val players: Int, val people: Int, val posted: Boolean)
+
+/** A game a team has played, for "Past games" on the team page. */
+@kotlinx.serialization.Serializable data class PastGame(
+    val eventId: String, val startsAt: String, val type: String, val title: String? = null, val opponent: String? = null,
+    val homeAway: String? = null, val locationName: String? = null, val us: Int? = null, val them: Int? = null,
+    /** W, L or T once the score is final. */
+    val result: String? = null, val hasVideo: Boolean = false,
+)

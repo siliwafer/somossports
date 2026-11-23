@@ -180,7 +180,7 @@ struct GameVideoView: View {
             // Stay on the stream being watched when it ends, rather than jumping to another.
             if selectedId == nil { selectedId = selected?.id }
             if selected?.playbackUrl?.split(separator: "?").first != before || playerURL == nil { loadPlayer() }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     private func loadPlayer() {
@@ -206,7 +206,7 @@ struct GameVideoView: View {
 
     private func save(_ c: Clip) {
         Task {
-            do { sharing = try await model.downloadClip(c) } catch { self.error = error.localizedDescription }
+            do { sharing = try await model.downloadClip(c) } catch { self.error = error.userMessage }
         }
     }
 
@@ -222,7 +222,7 @@ struct GameVideoView: View {
                 let s: GameStream = try await model.api.send("POST", "/events/\(eventId)/streams", body: ["simulate": .bool(simulate)] as JSONBody)
                 selectedId = s.id
                 await load()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 
@@ -230,7 +230,7 @@ struct GameVideoView: View {
         Task {
             busy = true
             defer { busy = false }
-            do { try await op(); error = nil; await load() } catch { self.error = error.localizedDescription }
+            do { try await op(); error = nil; await load() } catch { self.error = error.userMessage }
         }
     }
 }
@@ -293,7 +293,7 @@ struct PostClipView: View {
                             do {
                                 try await model.api.send("POST", "/posts", body: ["clipId": .string(clip.id), "caption": .opt(caption), "visibility": .string(visibility)] as JSONBody)
                                 dismiss()
-                            } catch { self.error = error.localizedDescription }
+                            } catch { self.error = error.userMessage }
                         }
                     }
                 }
@@ -347,7 +347,7 @@ struct ProfileView: View {
                                     if let path = post.clip.playbackUrl, let url = model.absolute(path) { player = AVPlayer(url: url); player?.play() }
                                 }
                                 Button(tr("Save"), systemImage: "square.and.arrow.down") {
-                                    Task { do { sharing = try await model.downloadClip(post.clip) } catch { self.error = error.localizedDescription } }
+                                    Task { do { sharing = try await model.downloadClip(post.clip) } catch { self.error = error.userMessage } }
                                 }
                                 if post.mine {
                                     Button(post.visibility == "public" ? tr("Family only") : tr("Make public")) {
@@ -376,9 +376,9 @@ struct ProfileView: View {
     }
 
     private func load() async {
-        do { profile = try await model.api.get("/profiles/\(userId)") } catch { self.error = error.localizedDescription }
+        do { profile = try await model.api.get("/profiles/\(userId)") } catch { self.error = error.userMessage }
     }
     private func act(_ op: @escaping () async throws -> Void) {
-        Task { do { try await op(); await load() } catch { self.error = error.localizedDescription } }
+        Task { do { try await op(); await load() } catch { self.error = error.userMessage } }
     }
 }

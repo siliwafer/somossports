@@ -2,6 +2,7 @@
 	import { tr, trv } from '#lib/i18n/index.svelte.ts';
 	import TeamExtras from '#lib/components/TeamExtras.svelte';
 	import TeamTrips from '#lib/components/TeamTrips.svelte';
+	import PastGames from '#lib/components/PastGames.svelte';
 	import RosterTools from '#lib/components/RosterTools.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { page } from '$app/state';
@@ -214,7 +215,7 @@
 		<section class="card pad stack">
 			<h2>{tr("Upcoming")}</h2>
 			<ul class="list">
-				{#each data.events.slice(0, 12) as e (e.id)}
+				{#each data.events.filter((e) => new Date(e.endsAt) > new Date()).slice(0, 12) as e (e.id)}
 					<li><a href="/events/{e.id}" class="row ev" class:cx={e.status === 'cancelled'}>
 						<span class="tl">{eventTypeLabel(e.type, e.sport)}</span>
 						<span class="grow"><span class="bold">{e.displayTitle}</span><br /><span class="small muted">{shortDate(e.startsAt)} · {time(e.startsAt)} · {e.locationName ?? 'TBD'}</span></span>
@@ -224,6 +225,8 @@
 				{/each}
 			</ul>
 		</section>
+
+		<PastGames teamId={t.id} />
 	</div>
 </div>
 

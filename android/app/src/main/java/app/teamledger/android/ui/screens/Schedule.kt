@@ -108,7 +108,7 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
             mine = vm.api.get<List<TeamEvent>>("/events?scope=mine&from=$from&to=$to").map { it.id }.toSet()
             error = null
             if (sync) { vm.refreshMe(); vm.syncCalendar() }
-        } catch (e: Exception) { error = e.message }
+        } catch (e: Exception) { error = e.userMessage() }
     }
     LaunchedEffect(Unit) { load() }
 

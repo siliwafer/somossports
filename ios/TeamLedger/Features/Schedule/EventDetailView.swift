@@ -201,7 +201,7 @@ struct EventDetailView: View {
                     do {
                         try await model.api.send("DELETE", "/events/\(eventId)")
                         dismiss()
-                    } catch { self.error = error.localizedDescription }
+                    } catch { self.error = error.userMessage }
                 }
             }
         }
@@ -212,7 +212,7 @@ struct EventDetailView: View {
             event = try await model.api.get("/events/\(eventId)")
             error = nil
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -221,21 +221,21 @@ struct EventDetailView: View {
             try await op()
             await load()
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
     private func rsvp(_ playerId: String, _ s: RsvpStatus) async {
         do {
             event = try await model.api.send("PUT", "/events/\(eventId)/rsvps/\(playerId)", body: ["status": s.rawValue])
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     private func mark(_ playerId: String, _ present: Bool) async {
         do {
             let body: JSONBody = ["marks": .array([.object(["playerId": .string(playerId), "present": .bool(present)])])]
             event = try await model.api.send("PUT", "/events/\(eventId)/attendance", body: body)
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -330,7 +330,7 @@ struct OfferRideView: View {
                                 let e: EventDetail = try await model.api.send("POST", "/events/\(event.id)/rides", body: body)
                                 onUpdate(e)
                                 dismiss()
-                            } catch { self.error = error.localizedDescription }
+                            } catch { self.error = error.userMessage }
                         }
                     }
                 }

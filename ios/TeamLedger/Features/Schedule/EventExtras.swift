@@ -120,10 +120,10 @@ struct EventExtrasSections: View {
             (subs, refs) = try await (s, r)
         } catch is CancellationError {
         } catch let e as URLError where e.code == .cancelled {
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
     private func act(_ op: @escaping () async throws -> Void) {
-        Task { do { try await op(); error = nil; await load() } catch { self.error = error.localizedDescription } }
+        Task { do { try await op(); error = nil; await load() } catch { self.error = error.userMessage } }
     }
 
     private func invite(_ requestId: String, _ userId: String) {
@@ -162,7 +162,7 @@ private struct AskSubsView: View {
                             do {
                                 try await model.api.send("POST", "/events/\(eventId)/subs", body: ["spots": .int(spots), "position": .opt(position), "note": .opt(note)] as JSONBody)
                                 dismiss()
-                            } catch { self.error = error.localizedDescription }
+                            } catch { self.error = error.userMessage }
                         }
                     }
                 }
@@ -194,7 +194,7 @@ private struct PickRefView: View {
                                     if let m = event.matchId { body["matchId"] = .string(m) } else { body["eventId"] = .string(event.id) }
                                     try await model.api.send("POST", "/refs/assignments", body: body)
                                     dismiss()
-                                } catch { self.error = error.localizedDescription }
+                                } catch { self.error = error.userMessage }
                             }
                         }
                         .buttonStyle(.bordered)

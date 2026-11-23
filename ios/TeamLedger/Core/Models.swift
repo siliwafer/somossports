@@ -407,6 +407,8 @@ nonisolated struct AppNotification: Codable, Sendable, Hashable, Identifiable {
     let title: String
     let body: String
     let eventId: String?
+    /// The page this opens, e.g. /forms/frm_1?player=ply_2.
+    var path: String? = nil
     let read: Bool
     let createdAt: Date
 }

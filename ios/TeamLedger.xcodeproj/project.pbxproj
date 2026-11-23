@@ -21,6 +21,7 @@
 		32BD79DE20754E5C0FA4A62D /* EventFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87DE3F6A00A5E74A6E6CCE67 /* EventFormView.swift */; };
 		3346A223A051640C704A7E64 /* BarlowSemiCondensed-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 8F113939590A1229EE86928C /* BarlowSemiCondensed-ExtraBold.ttf */; };
 		35043E32BE629FD74582FF34 /* L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = A60C1D9F8C2B4233E081E0AF /* L10n.swift */; };
+		3C455C98849B408B479BDB4A /* PastGames.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEB127B83D8C94A4C3207CA1 /* PastGames.swift */; };
 		413651A4A676DFB4C3C20C9B /* RefsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D7C0358453B1C0763ED3D82 /* RefsView.swift */; };
 		44A550350368759D796B3766 /* MeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D041323A287B7578F16073FF /* MeView.swift */; };
 		473FFEEDA8DD6D17FF362E27 /* CalendarSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D4F8DF1B47571A6E3122506 /* CalendarSyncView.swift */; };
@@ -48,6 +49,7 @@
 		BB9662B8E8ADEEF9E560DA26 /* BarlowSemiCondensed-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 902C6CE97E2CE70AC48E43CD /* BarlowSemiCondensed-Bold.ttf */; };
 		BEA18102B185DFE73118A8F2 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 457A70F4652078EBEE4CDF07 /* Models.swift */; };
 		BEDA416E57F45C6BDB18DE36 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF3AD14BFEC2EE9DA56E5A6E /* TodayView.swift */; };
+		C9FD090841387C2A50A91E25 /* AppLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29BAD775BB9E581DFD50ED1A /* AppLinks.swift */; };
 		CB0DCAA4EBC856ECC4D9D041 /* Barlow-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = BBCB7F616346CEBB2A2E9028 /* Barlow-OFL.txt */; };
 		CCA4C942A5640A401671C4A3 /* ChatAttachments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CE4986BCE922E89E1D62870 /* ChatAttachments.swift */; };
 		CD6033605141BCB4D76ACDC7 /* BarlowSemiCondensed-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E85C0C0B3E98FB623FB5D7F8 /* BarlowSemiCondensed-SemiBold.ttf */; };
@@ -72,6 +74,7 @@
 		1912B6466CF2E938013D06EA /* PaymentsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentsViews.swift; sourceTree = "<group>"; };
 		1D4F8DF1B47571A6E3122506 /* CalendarSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSyncView.swift; sourceTree = "<group>"; };
 		1D7C0358453B1C0763ED3D82 /* RefsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefsView.swift; sourceTree = "<group>"; };
+		29BAD775BB9E581DFD50ED1A /* AppLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLinks.swift; sourceTree = "<group>"; };
 		2B5B13E4E41F23AD2DFE9E05 /* EventDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventDetailView.swift; sourceTree = "<group>"; };
 		2CE4986BCE922E89E1D62870 /* ChatAttachments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAttachments.swift; sourceTree = "<group>"; };
 		2F9297298AF8BC769C59166D /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -120,6 +123,7 @@
 		FACEE390032EE73A8FFD8877 /* OrgViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrgViews.swift; sourceTree = "<group>"; };
 		FB2FFCF2CE42FB8955025F0A /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		FB5745F9E735A1C4ADB1E29C /* es.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = es.json; sourceTree = "<group>"; };
+		FEB127B83D8C94A4C3207CA1 /* PastGames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PastGames.swift; sourceTree = "<group>"; };
 		FEB6557AE218266E5839C1D1 /* ClipEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipEditorView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -178,6 +182,7 @@
 		2DA009B5BE1589BFB69B0C22 /* Teams */ = {
 			isa = PBXGroup;
 			children = (
+				FEB127B83D8C94A4C3207CA1 /* PastGames.swift */,
 				E1BCD42F3D13EF4632DF568C /* TeamExtras.swift */,
 				C42AFCA93EBC23AF4A81F2E7 /* TeamsView.swift */,
 				5A91061F9E82ECF38BB2A3AE /* TravelViews.swift */,
@@ -237,6 +242,7 @@
 				2D14442DBF35FECAB772B8B5 /* Chat */,
 				2E1156D607AB73DA85E7DB6E /* Discover */,
 				13CFAB242AC77CDB2F162FB8 /* Family */,
+				6D17A829F605105A5A93DB18 /* Links */,
 				C47322D7909AE21DAAB3C35F /* Me */,
 				438149D10D051CDFA2EBF158 /* Orgs */,
 				382A0ECD426ECC36F56FE1B6 /* Payments */,
@@ -263,6 +269,14 @@
 				A52D525C22FCFCB38C000F6A /* i18n */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		6D17A829F605105A5A93DB18 /* Links */ = {
+			isa = PBXGroup;
+			children = (
+				29BAD775BB9E581DFD50ED1A /* AppLinks.swift */,
+			);
+			path = Links;
 			sourceTree = "<group>";
 		};
 		7379DEFAE73348399904929E /* Video */ = {
@@ -463,6 +477,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6C66B37FE4B69A944214AA8D /* APIClient.swift in Sources */,
+				C9FD090841387C2A50A91E25 /* AppLinks.swift in Sources */,
 				8BAF101472526E885245E165 /* AppModel.swift in Sources */,
 				473FFEEDA8DD6D17FF362E27 /* CalendarSyncView.swift in Sources */,
 				CCA4C942A5640A401671C4A3 /* ChatAttachments.swift in Sources */,
@@ -488,6 +503,7 @@
 				2DC76C91A1766A46154F4ADF /* OpenLeagues.swift in Sources */,
 				11AC5EA5647E36C6CB7BB030 /* OrgModeViews.swift in Sources */,
 				72A534093F65CB6BEB01DA10 /* OrgViews.swift in Sources */,
+				3C455C98849B408B479BDB4A /* PastGames.swift in Sources */,
 				E25E0F11634E0148127E5F2F /* PaymentsViews.swift in Sources */,
 				413651A4A676DFB4C3C20C9B /* RefsView.swift in Sources */,
 				D918F610F18E55B6D005B9B5 /* RootView.swift in Sources */,

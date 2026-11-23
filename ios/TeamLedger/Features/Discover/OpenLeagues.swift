@@ -69,7 +69,7 @@ struct OpenLeaguesSection: View {
 
     private func withdraw(_ f: FreeAgent) {
         Task {
-            do { try await model.api.send("DELETE", "/free-agents/\(f.id)"); await loadSignups(); error = nil } catch { self.error = error.localizedDescription }
+            do { try await model.api.send("DELETE", "/free-agents/\(f.id)"); await loadSignups(); error = nil } catch { self.error = error.userMessage }
         }
     }
 }
@@ -111,7 +111,7 @@ private struct FreeAgentForm: View {
                 try await model.api.send("POST", "/divisions/\(division.id)/free-agents", body: ["playerId": JSONValue.opt(playerId), "positions": .opt(positions), "note": .opt(note)] as JSONBody)
                 signedUp()
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }

@@ -10,7 +10,7 @@ import { createLeague, createDivision, registerTeam, decideRegistration, schedul
 import { myRoles, saveRoles, addSelfAsPlayer, needsAnswer, orgToday, orgSchedule, setSubAvailability, availableSubs, signUpFreeAgent, placeFreeAgent } from '../src/lib/server/roles.ts';
 import { createTeamCharge, myPayments, startCheckout, markLine, setDivisionFee, sendPaymentReminders } from '../src/lib/server/payments.ts';
 import { addStat, setScore, gameSheet, deleteStat, setScorekeeper, teamStats, standings } from '../src/lib/server/scores.ts';
-import { createForm, formTodos, submitForm, formStatus, setEligibility } from '../src/lib/server/forms.ts';
+import { createForm, formTodos, submitForm, formStatus, setEligibility, remindForm } from '../src/lib/server/forms.ts';
 import { listChannels, sendMessage, createDirect, deleteMessage, reportMessage, listReports } from '../src/lib/server/chat.ts';
 import { setPublic, publicOrg } from '../src/lib/server/publicpages.ts';
 import { driveTime } from '../src/lib/server/travel.ts';
@@ -212,6 +212,21 @@ test('forms: a team waiver shows up for families, gets signed, and staff see who
 	const status = await formStatus(dana, medical.id);
 	assert.equal(status.players.find((p) => p.playerId === mine.playerId)!.response!.answers.allergies, 'Peanuts');
 	await assert.rejects(formStatus(ana, medical.id), ApiError, 'families don’t see other families’ answers');
+});
+
+test('forms: a reminder reaches families who haven’t signed and opens the form for their player', async () => {
+	const dana = await as('coach.dana');
+	const thunder = await teamId('Bayside Thunder U12G');
+	const form = await createForm(dana, { teamId: thunder }, { kind: 'custom', title: 'Photo release', fields: [] });
+	await assert.rejects(remindForm(await as('ana'), form.id, {}, 'https://app.example'), ApiError, 'only staff remind');
+	const r = await remindForm(dana, form.id, { chat: true }, 'https://app.example');
+	assert.ok(r.players > 0 && r.people > 0 && r.posted);
+	const ana = await as('ana');
+	const n = await get<{ path: string; kind: string }>("SELECT path, kind FROM notifications WHERE user_id = ? AND kind = 'form_reminder' ORDER BY created_at DESC LIMIT 1", ana.id);
+	assert.match(n!.path, new RegExp(`^/forms/${form.id}\\?player=ply_`));
+	const parents = await get<{ id: string }>("SELECT id FROM channels WHERE team_id = ? AND kind = 'parents'", thunder);
+	const last = await get<{ body: string }>('SELECT body FROM messages WHERE channel_id = ? ORDER BY seq DESC LIMIT 1', parents!.id);
+	assert.ok(last!.body.includes(`https://app.example/forms/${form.id}`));
 });
 
 test('safer chat: guardians are included and nothing is deleted when minors are in it; reports reach the right people', async () => {

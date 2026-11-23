@@ -145,7 +145,7 @@ struct ChatListView: View {
             error = nil
         } catch {
             // Offline with a saved list: show it without a scary banner.
-            if channels.isEmpty { self.error = error.localizedDescription }
+            if channels.isEmpty { self.error = error.userMessage }
         }
     }
 }
@@ -272,7 +272,7 @@ struct ConversationView: View {
     @State private var pickingFiles = false
     @State private var sending = false
     @State private var opening: Attachment?
-    @State private var route: InAppLink?
+    @State private var route: AppLink?
     @FocusState private var focused: Bool
 
     init(channel: Channel) {
@@ -290,7 +290,7 @@ struct ConversationView: View {
                 messages[i] = Message(id: m.id, seq: m.seq, channelId: m.channelId, senderId: m.senderId, senderName: m.senderName, body: "", system: false, createdAt: m.createdAt, deleted: true)
                 save()
             }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     private func report() async {
@@ -299,7 +299,7 @@ struct ConversationView: View {
             try await model.api.send("POST", "/messages/\(m.id)/report", body: ["reason": reason])
             reporting = nil
             reason = ""
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     private var subtitle: String {
@@ -422,15 +422,10 @@ struct ConversationView: View {
         .opensAttachments($opening)
         // Links to an event or team open here; anything else in the browser.
         .environment(\.openURL, OpenURLAction { url in
-            if let r = InAppLink(url, server: model.serverURL) { route = r; return .handled }
+            if let r = AppLink(url, server: model.serverURL) { if r.isTab { model.open(r) } else { route = r }; return .handled }
             return .systemAction
         })
-        .navigationDestination(item: $route) { r in
-            switch r {
-            case .event(let id): EventDetailView(eventId: id).paper()
-            case .team(let id): TeamDetailView(teamId: id).paper()
-            }
-        }
+        .navigationDestination(item: $route) { $0.destination }
         .task {
             await loadInitial()
             // Poll for new messages while the conversation is open. (The web app uses SSE.)
@@ -448,7 +443,7 @@ struct ConversationView: View {
             await markRead()
         } catch {
             // Offline: the saved messages stay on screen.
-            if messages.isEmpty { self.error = error.localizedDescription }
+            if messages.isEmpty { self.error = error.userMessage }
         }
     }
 
@@ -484,7 +479,7 @@ struct ConversationView: View {
         } catch {
             draft = body
             pending = files
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }
@@ -628,7 +623,7 @@ struct NewMessageView: View {
             let ch: Channel = try await model.api.send("POST", "/channels/direct", body: ["userIds": JSONValue.array(chosen.map { .string($0) })])
             dismiss()
             onCreate(ch)
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -658,12 +653,12 @@ struct ReportsView: View {
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .navigationTitle(tr("Reported messages"))
-        .task { do { reports = try await model.api.get("/reports") } catch { self.error = error.localizedDescription } }
+        .task { do { reports = try await model.api.get("/reports") } catch { self.error = error.userMessage } }
     }
 
     private func resolve(_ r: MessageReport) {
         Task {
-            do { try await model.api.send("DELETE", "/reports/\(r.id)"); reports?.removeAll { $0.id == r.id } } catch { self.error = error.localizedDescription }
+            do { try await model.api.send("DELETE", "/reports/\(r.id)"); reports?.removeAll { $0.id == r.id } } catch { self.error = error.userMessage }
         }
     }
 }

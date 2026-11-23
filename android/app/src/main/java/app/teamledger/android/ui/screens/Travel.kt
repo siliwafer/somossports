@@ -133,7 +133,7 @@ fun PlayerProfileScreen(vm: AppViewModel, playerId: String, onBack: () -> Unit) 
         grad = x.gradDate?.take(7).orEmpty(); gpa = x.gpa?.let { "%.2f".format(it) }.orEmpty()
         shared.clear(); shared.addAll(x.teams.filter { it.shared }.map { it.id })
     }
-    LaunchedEffect(playerId) { try { fill(vm.api.get("/players/$playerId/profile")) } catch (e: Exception) { error = e.message } }
+    LaunchedEffect(playerId) { try { fill(vm.api.get("/players/$playerId/profile")) } catch (e: Exception) { error = e.userMessage() } }
 
     // Shrinks to 512px on the longest side and sends a JPEG.
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
@@ -147,7 +147,7 @@ fun PlayerProfileScreen(vm: AppViewModel, playerId: String, onBack: () -> Unit) 
                     Base64.encodeToString(bytes, Base64.NO_WRAP)
                 }
                 fill(vm.api.send("PUT", "/players/$playerId/photo", body("photo" to b64)))
-            } catch (e: Exception) { error = e.message }
+            } catch (e: Exception) { error = e.userMessage() }
         }
     }
 
@@ -160,7 +160,7 @@ fun PlayerProfileScreen(vm: AppViewModel, playerId: String, onBack: () -> Unit) 
                 RemotePhoto(vm, x.photoUrl, "${x.firstName.take(1)}${x.lastName.take(1)}", 72)
                 if (x.canEdit) Column {
                     TextButton(onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text(if (x.photoUrl == null) tr("Add a photo") else tr("Change photo")) }
-                    if (x.photoUrl != null) TextButton(onClick = { scope.launch { try { fill(vm.api.send("DELETE", "/players/$playerId/photo")) } catch (e: Exception) { error = e.message } } }) {
+                    if (x.photoUrl != null) TextButton(onClick = { scope.launch { try { fill(vm.api.send("DELETE", "/players/$playerId/photo")) } catch (e: Exception) { error = e.userMessage() } } }) {
                         Text(tr("Remove photo"), color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -198,7 +198,7 @@ fun PlayerProfileScreen(vm: AppViewModel, playerId: String, onBack: () -> Unit) 
                             "sharedTeamIds" to shared.toList(),
                         )))
                         saved = true
-                    } catch (e: Exception) { error = e.message }
+                    } catch (e: Exception) { error = e.userMessage() }
                 }
             }) { Text(if (saved) tr("Saved") else tr("Save details")) }
             if (x.canEdit && x.teams.isNotEmpty()) ShareLinksSection(vm, playerId, x.firstName)
@@ -316,7 +316,7 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
     val scope = rememberCoroutineScope()
     val stages = listOf("departed" to tr("On the way"), "landed" to tr("Landed"), "hotel" to tr("At the hotel"), "home" to tr("Home"))
     fun has(p: String, s: String) = trip.checkins.any { it.playerId == p && it.stage == s }
-    fun act(op: suspend () -> Trip) { scope.launch { try { live = op(); err = null } catch (e: Exception) { err = e.message } } }
+    fun act(op: suspend () -> Trip) { scope.launch { try { live = op(); err = null } catch (e: Exception) { err = e.userMessage() } } }
     val ctx = LocalContext.current
     val myRoom = trip.rooms.firstOrNull { r -> r.playerIds.any { it in mine } }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -503,7 +503,7 @@ fun TripEditorScreen(vm: AppViewModel, teamId: String, tripId: String?, eventId:
                 roster = vm.api.get<Team>("/teams/$teamId").roster.map { TripPerson(it.playerId, "${it.firstName} ${it.lastName}") }
             }
             loaded = true
-        } catch (e: Exception) { error = e.message }
+        } catch (e: Exception) { error = e.userMessage() }
     }
 
     fun save() = scope.launch {
@@ -520,7 +520,7 @@ fun TripEditorScreen(vm: AppViewModel, teamId: String, tripId: String?, eventId:
             ))
             if (tripId == null) vm.api.call("POST", "/teams/$teamId/trips", payload) else vm.api.call("PATCH", "/trips/$tripId", payload)
             onBack()
-        } catch (e: Exception) { error = e.message }
+        } catch (e: Exception) { error = e.userMessage() }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -617,7 +617,7 @@ fun TripEditorScreen(vm: AppViewModel, teamId: String, tripId: String?, eventId:
         onDismissRequest = { confirmDelete = false },
         title = { Text(tr("Delete this trip?")) },
         text = { Text(tr("Families won't see the hotel, rooms or flights any more.")) },
-        confirmButton = { TextButton(onClick = { scope.launch { try { vm.api.call("DELETE", "/trips/$tripId"); onBack() } catch (e: Exception) { error = e.message } } }) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) } },
+        confirmButton = { TextButton(onClick = { scope.launch { try { vm.api.call("DELETE", "/trips/$tripId"); onBack() } catch (e: Exception) { error = e.userMessage() } } }) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } },
     )
 }
@@ -689,7 +689,7 @@ fun EventTravel(vm: AppViewModel, e: app.teamledger.android.data.EventDetail, on
                         try {
                             scouts = vm.api.send<ScoutList>("POST", "/events/${e.id}/scouts", body("name" to name, "organization" to org, "title" to title, "email" to email, "notes" to notes)).scouts
                             adding = false
-                        } catch (ex: Exception) { err = ex.message }
+                        } catch (ex: Exception) { err = ex.userMessage() }
                     }
                 }) { Text(tr("Add")) }
             },
@@ -775,7 +775,7 @@ fun ShareLinksSection(vm: AppViewModel, playerId: String, firstName: String) {
                             vm.api.call("POST", "/players/$playerId/share-links", body("scoutId" to scoutId.ifEmpty { null }, "recipientName" to name, "recipientOrg" to org,
                                 "recipientEmail" to email, "note" to note, "include" to include.toList(), "clipIds" to clipIds.toList()))
                             creating = false; load()
-                        } catch (e: Exception) { err = e.message }
+                        } catch (e: Exception) { err = e.userMessage() }
                     }
                 }) { Text(tr("Create")) }
             },
@@ -820,7 +820,7 @@ fun RosterEmailButton(vm: AppViewModel, eventId: String) {
                         try {
                             sent = vm.api.send<app.teamledger.android.data.SentCount>("POST", "/events/$eventId/roster-email", body("to" to to, "note" to note, "fields" to fields.toList())).sent
                             open = false
-                        } catch (e: Exception) { err = e.message }
+                        } catch (e: Exception) { err = e.userMessage() }
                     }
                 }) { Text(tr("Send")) }
             },

@@ -77,7 +77,7 @@ fun TodayScreen(
     var hideSetup by remember { mutableStateOf(prefs.getBoolean("hideSetup", false)) }
     suspend fun load() {
         val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
-        try { today = vm.api.get<TodayResponse>("/today?from=$start&to=${start.plusSeconds(86400)}").also { vm.needs = it.needs }; error = null } catch (e: Exception) { error = e.message }
+        try { today = vm.api.get<TodayResponse>("/today?from=$start&to=${start.plusSeconds(86400)}").also { vm.needs = it.needs }; error = null } catch (e: Exception) { error = e.userMessage() }
     }
     LaunchedEffect(Unit) { while (true) { load(); delay(30_000) } }
 
@@ -252,8 +252,8 @@ fun NeedsSheet(vm: AppViewModel, kid: String = "", onDismiss: () -> Unit, onOpen
         LazyColumn(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             items(shown.toList(), key = { "need" + it.id }) { n ->
                 NeedCard(n, answered[n.id],
-                    onRsvp = { status -> scope.launch { try { vm.api.call("PUT", "/events/${n.eventId}/rsvps/${n.playerId}", body("status" to status)); answered[n.id] = status; vm.needs = vm.needs.filter { it.id != n.id } } catch (e: Exception) { error = e.message } } },
-                    onPay = { scope.launch { try { val c: CheckoutUrl = vm.api.send("POST", "/payments/${n.id}/checkout"); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.absolute(c.url)))); vm.refreshNeeds() } catch (e: Exception) { error = e.message } } },
+                    onRsvp = { status -> scope.launch { try { vm.api.call("PUT", "/events/${n.eventId}/rsvps/${n.playerId}", body("status" to status)); answered[n.id] = status; vm.needs = vm.needs.filter { it.id != n.id } } catch (e: Exception) { error = e.userMessage() } } },
+                    onPay = { scope.launch { try { val c: CheckoutUrl = vm.api.send("POST", "/payments/${n.id}/checkout"); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.absolute(c.url)))); vm.refreshNeeds() } catch (e: Exception) { error = e.userMessage() } } },
                     onOpen = { onOpen(n) })
             }
         }

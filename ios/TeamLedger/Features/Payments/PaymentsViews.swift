@@ -42,7 +42,7 @@ struct PaymentsView: View {
     }
 
     private func load() async {
-        do { p = try await model.api.get("/payments"); error = nil } catch is CancellationError {} catch { self.error = error.localizedDescription }
+        do { p = try await model.api.get("/payments"); error = nil } catch is CancellationError {} catch { self.error = error.userMessage }
     }
 
     private func pay(_ l: PaymentLine) {
@@ -51,7 +51,7 @@ struct PaymentsView: View {
                 let c: CheckoutURL = try await model.api.send("POST", "/payments/\(l.id)/checkout")
                 if let url = model.absolute(c.url) { openURL(url) }
                 await load()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }
@@ -94,6 +94,9 @@ struct FormFillView: View {
     @State private var signed = ""
     @State private var done = false
     @State private var error: String?
+    @State private var alsoChat = true
+    @State private var reminded: String?
+    @State private var reminding = false
 
     var body: some View {
         Form {
@@ -115,6 +118,19 @@ struct FormFillView: View {
                     Button(tr("Sign and submit")) { submit() }.font(.barlow(.body, .bold))
                 } else if done {
                     Label(tr("Signed. Thank you."), systemImage: "checkmark.seal.fill").foregroundStyle(Theme.going)
+                }
+                if status != nil {
+                    Section {
+                        Button(tr("Remind who hasn't signed"), systemImage: "bell.badge") { remind(form) }
+                            .disabled(reminding || form.done >= form.total)
+                        if form.teamId != nil { Toggle(tr("Also post in the parents chat"), isOn: $alsoChat).tint(Theme.pitch) }
+                        ShareLink(item: model.webURL("forms/\(form.id)"), subject: Text(form.title), message: Text(tr("Please fill in and sign: {0}", form.title))) {
+                            Label(tr("Share link"), systemImage: "square.and.arrow.up")
+                        }
+                        if let reminded { Label(reminded, systemImage: "checkmark.circle.fill").foregroundStyle(Theme.going).font(.barlow(.callout)) }
+                    } footer: {
+                        Text(tr("Remind sends a notification to every family that hasn't signed. Tapping it opens this form for their player.")).font(.barlow(.footnote))
+                    }
                 }
                 if let status {
                     Section {
@@ -157,7 +173,19 @@ struct FormFillView: View {
             todos = all.filter { $0.form.id == formId }
             if playerId == nil || !todos.contains(where: { $0.playerId == playerId }) { playerId = todos.first?.playerId }
             if form?.canManage == true { status = try await model.api.get("/forms/\(formId)/responses") }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
+    }
+
+    private func remind(_ form: TLForm) {
+        reminding = true
+        Task {
+            defer { reminding = false }
+            do {
+                let r: RemindResult = try await model.api.send("POST", "/forms/\(form.id)/remind", body: ["chat": JSONValue.bool(alsoChat && form.teamId != nil)])
+                reminded = r.players == 0 ? tr("Everyone has signed.") : r.posted ? tr("Reminded {0} families and posted in the parents chat.", r.people) : tr("Reminded {0} families.", r.people)
+                error = nil
+            } catch { self.error = error.userMessage }
+        }
     }
 
     private func submit() {
@@ -172,7 +200,9 @@ struct FormFillView: View {
                 todos.removeAll { $0.playerId == pid }
                 playerId = todos.first?.playerId
                 error = nil
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }
+
+nonisolated struct RemindResult: Decodable, Sendable { let players: Int; let people: Int; let posted: Bool }

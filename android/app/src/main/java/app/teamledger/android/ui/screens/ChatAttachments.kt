@@ -148,13 +148,31 @@ fun FileChip(f: Attachment, mine: Boolean, onOpen: (Attachment) -> Unit) {
     }
 }
 
-/** Where a link to a page of this app goes in the app ("event/ID", "team/ID"). Null opens it in the browser. */
+/**
+ * The app screen for a page of this app: /events/ID, /teams/ID, /forms/ID?player=P, /payments,
+ * /chat/ID, /discover, /today, /me. Null for anything else (it opens in the browser).
+ */
+fun routeForPath(path: String): String? {
+    val u = runCatching { Uri.parse(path) }.getOrNull() ?: return null
+    val parts = u.pathSegments
+    return when (parts.firstOrNull()) {
+        "events" -> parts.getOrNull(1)?.let { "event/$it" }
+        "teams" -> parts.getOrNull(1)?.let { "team/$it" }
+        "forms" -> parts.getOrNull(1)?.let { "form/$it?player=${u.getQueryParameter("player").orEmpty()}" }
+        "chat" -> parts.getOrNull(1)?.let { "chat/$it" }
+        "payments" -> "payments"
+        "discover" -> "discover"
+        "today", null -> "today"
+        "me" -> "me"
+        else -> null
+    }
+}
+
+/** The app screen for a full link on this app's server, or null to open it in the browser. */
 fun inAppRoute(url: String, server: String): String? {
     val u = runCatching { Uri.parse(url) }.getOrNull() ?: return null
     if (u.host != Uri.parse(server).host) return null
-    val parts = u.pathSegments
-    if (parts.size < 2) return null
-    return when (parts[0]) { "events" -> "event/${parts[1]}"; "teams" -> "team/${parts[1]}"; else -> null }
+    return routeForPath((u.path ?: "/") + (u.query?.let { "?$it" } ?: ""))
 }
 
 private val LINK = Regex("""\bhttps?://[^\s<>"'`]+""", RegexOption.IGNORE_CASE)
@@ -257,7 +275,7 @@ fun ChatInfoScreen(vm: AppViewModel, channelId: String, title: String, onBack: (
     LaunchedEffect(channelId) {
         runCatching { vm.api.get<ChannelInfo>("/channels/$channelId/info") }
             .onSuccess { i -> info = i; tab = when { i.photos.isNotEmpty() -> 0; i.files.isNotEmpty() -> 1; i.links.isNotEmpty() -> 2; else -> 0 } }
-            .onFailure { error = it.message }
+            .onFailure { error = it.userMessage() }
     }
     Column(Modifier.fillMaxSize()) {
         BackBar(title, onBack)

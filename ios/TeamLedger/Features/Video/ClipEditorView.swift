@@ -312,7 +312,7 @@ struct ClipEditorView: View {
                 try await onSave((start * 10).rounded(.down) / 10, (end * 10).rounded(.up) / 10, title.trimmingCharacters(in: .whitespaces).isEmpty ? nil : title)
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = error.userMessage
                 saving = false
             }
         }

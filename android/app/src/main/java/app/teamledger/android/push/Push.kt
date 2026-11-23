@@ -32,6 +32,7 @@ import kotlin.coroutines.resume
 object Push {
     const val EXTRA_EVENT_ID = "teamledger.eventId"
     const val EXTRA_CHANNEL_ID = "teamledger.channelId"
+    const val EXTRA_PATH = "teamledger.path"
     private const val CHANNEL_SCHEDULE = "schedule"
     private const val CHANNEL_CHAT = "chat"
 
@@ -81,14 +82,16 @@ object Push {
         val title = data["title"] ?: return
         val eventId = data["eventId"]
         val channelId = data["channelId"]
+        val path = data["path"]
         val chat = data["kind"] == "chat"
         val tap = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             eventId?.let { putExtra(EXTRA_EVENT_ID, it) }
             channelId?.let { putExtra(EXTRA_CHANNEL_ID, it) }
+            path?.let { putExtra(EXTRA_PATH, it) }
         }
         // One notification per conversation or event: a newer one replaces the older.
-        val key = channelId ?: eventId ?: title
+        val key = channelId ?: eventId ?: path ?: title
         val pending = PendingIntent.getActivity(context, key.hashCode(), tap, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, if (chat) CHANNEL_CHAT else CHANNEL_SCHEDULE)
             .setSmallIcon(R.drawable.ic_notification)

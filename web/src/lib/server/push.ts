@@ -25,6 +25,8 @@ export interface PushPayload {
 	kind: string;
 	eventId?: string;
 	channelId?: string;
+	/** A page to open when tapped, e.g. /forms/frm_1. */
+	path?: string;
 }
 
 interface OutboxRow {
@@ -106,7 +108,8 @@ export function apnsBody(p: PushPayload) {
 		},
 		kind: p.kind,
 		...(p.eventId ? { eventId: p.eventId } : {}),
-		...(p.channelId ? { channelId: p.channelId } : {})
+		...(p.channelId ? { channelId: p.channelId } : {}),
+		...(p.path ? { path: p.path } : {})
 	};
 }
 
@@ -221,6 +224,7 @@ export function fcmMessage(token: string, p: PushPayload) {
 	const data: Record<string, string> = { title: p.title, body: p.body, kind: p.kind };
 	if (p.eventId) data.eventId = p.eventId;
 	if (p.channelId) data.channelId = p.channelId;
+	if (p.path) data.path = p.path;
 	return { message: { token, data, android: { priority: 'HIGH', ttl: '86400s' } } };
 }
 

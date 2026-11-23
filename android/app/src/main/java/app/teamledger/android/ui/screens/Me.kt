@@ -195,7 +195,7 @@ fun MeScreen(
         confirmButton = { TextButton(enabled = code.isNotBlank(), onClick = { askingCode = false; onJoin(code.trim()); code = "" }) { Text(tr("Next")) } },
         dismissButton = { TextButton(onClick = { askingCode = false }) { Text(tr("Cancel")) } },
     )
-    if (creating) CreateTeamDialog(vm) { creating = false; scope.launch { runCatching { vm.refreshMe() }.onFailure { error = it.message } } }
+    if (creating) CreateTeamDialog(vm) { creating = false; scope.launch { runCatching { vm.refreshMe() }.onFailure { error = it.userMessage() } } }
 }
 
 @Composable

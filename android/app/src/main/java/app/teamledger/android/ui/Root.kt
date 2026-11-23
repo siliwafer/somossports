@@ -207,7 +207,7 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
             composable("family") { ScheduleBack(nav) { back -> FamilyScreen(vm, back, onProfile = { id -> nav.navigate("player-profile/$id") }) } }
             composable("settings") { ScheduleBack(nav) { back -> SettingsScreen(vm, back) } }
             composable("calendar") { ScheduleBack(nav) { back -> CalendarSyncScreen(vm, back) } }
-            composable("notifications") { ScheduleBack(nav) { back -> NotificationsScreen(vm, back, onEvent = { id -> nav.navigate("event/$id") }) } }
+            composable("notifications") { ScheduleBack(nav) { back -> NotificationsScreen(vm, back, onRoute = { r -> nav.navigate(r) }) } }
         }
     }
 }

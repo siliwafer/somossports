@@ -15,7 +15,7 @@ import { requireEvent, guestAccess, type EventRow } from './events.ts';
 import { finish, putOnSchedules } from './orgs.ts';
 import { notify, teamAudience } from './notify.ts';
 import { periods, statKinds } from '../sports.ts';
-import type { GameSheet, LiveScore, Standing, StatEntry, TeamStats } from '../types.ts';
+import type { GameSheet, LiveScore, PastGame, Standing, StatEntry, TeamStats } from '../types.ts';
 
 interface ScoreRow {
 	event_id: string;
@@ -338,3 +338,52 @@ export async function standings(divisionId: string): Promise<Standing[]> {
 	return table.sort((a, b) => b.pts - a.pts || b.diff - a.diff || b.pf - a.pf || a.teamName.localeCompare(b.teamName));
 }
 
+
+/**
+ * A team's past games, newest first: the score from the team's own scorekeeping, or the
+ * league's recorded result, and whether there's video to watch.
+ */
+export async function pastGames(user: SessionUser, teamId: string, limit = 50): Promise<PastGame[]> {
+	await requireTeamAccess(user, teamId);
+	const rows = await all<{
+		id: string; starts_at: string; type: 'game' | 'tournament'; title: string | null; opponent: string | null; home_away: PastGame['homeAway'];
+		location_name: string | null; us: number | null; them: number | null; score_status: string | null;
+		home_team_id: string | null; home_score: number | null; away_score: number | null; match_status: string | null; videos: number;
+	}>(
+		`SELECT e.id, e.starts_at, e.type, e.title, e.opponent, e.home_away, e.location_name,
+		        s.us, s.them, s.status score_status, m.home_team_id, m.home_score, m.away_score, m.status match_status,
+		        (SELECT COUNT(*)::int FROM streams st WHERE st.event_id = e.id) videos
+		 FROM events e LEFT JOIN game_scores s ON s.event_id = e.id LEFT JOIN matches m ON m.id = e.match_id
+		 WHERE e.team_id = ? AND e.type IN ('game', 'tournament') AND e.status != 'cancelled' AND e.starts_at < ?
+		 ORDER BY e.starts_at DESC LIMIT ?`,
+		teamId,
+		now(),
+		limit
+	);
+	return rows.map((r) => {
+		let us = r.us === null ? null : Number(r.us);
+		let them = r.them === null ? null : Number(r.them);
+		let final = r.score_status === 'final';
+		// No scorekeeping on the team side: use the league's result.
+		if (us === null && r.match_status === 'final' && r.home_score !== null && r.away_score !== null) {
+			const home = r.home_team_id === teamId;
+			us = Number(home ? r.home_score : r.away_score);
+			them = Number(home ? r.away_score : r.home_score);
+			final = true;
+		}
+		const result = final && us !== null && them !== null ? (us > them ? 'W' : us < them ? 'L' : 'T') : null;
+		return {
+			eventId: r.id,
+			startsAt: r.starts_at,
+			type: r.type,
+			title: r.title,
+			opponent: r.opponent,
+			homeAway: r.home_away,
+			locationName: r.location_name,
+			us,
+			them,
+			result,
+			hasVideo: Number(r.videos) > 0
+		};
+	});
+}

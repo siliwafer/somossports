@@ -22,6 +22,8 @@ final class AppModel {
     var selectedTab: AppTab = .today
     var pendingEventId: String?
     var pendingChannelId: String?
+    /// A page opened from a link or notification, shown over the tabs.
+    var presentedLink: AppLink?
     /// Parent, player, coach, ref, organizer; the setup checklist; organizations for organizer mode.
     var roles: MyRoles?
     /// Organizer mode: Today and Schedule show this organization instead of your own day. Empty for your own view.
@@ -230,7 +232,9 @@ final class AppModel {
 
     /// A tapped notification: open the event or conversation it is about.
     func open(pushUserInfo info: [AnyHashable: Any]) {
-        if let channelId = info["channelId"] as? String, !channelId.isEmpty, user?.canMessage == true {
+        if let path = info["path"] as? String, let link = AppLink(path: path) {
+            open(link)
+        } else if let channelId = info["channelId"] as? String, !channelId.isEmpty, user?.canMessage == true {
             selectedTab = .chat
             pendingChannelId = channelId
         } else if let eventId = info["eventId"] as? String, !eventId.isEmpty {

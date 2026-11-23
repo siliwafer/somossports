@@ -40,6 +40,30 @@
 		}
 	}
 
+	// Staff: nudge everyone who hasn't signed, or share the link anywhere.
+	let alsoChat = $state(true);
+	let reminded = $state('');
+	let copied = $state(false);
+	const link = $derived(form ? `${page.url.origin}/forms/${form.id}` : '');
+	async function remind() {
+		error = '';
+		try {
+			const r = await api.post<{ players: number; people: number; posted: boolean }>(`/forms/${form!.id}/remind`, { chat: alsoChat && !!form!.teamId });
+			reminded = r.players ? (r.posted ? tr("Reminded {0} families and posted in the parents chat.", [r.people]) : tr("Reminded {0} families.", [r.people])) : tr("Everyone has signed.");
+		} catch (err) {
+			error = errorText(err);
+		}
+	}
+	async function copyLink() {
+		try {
+			if (navigator.share) await navigator.share({ title: form!.title, url: link });
+			else await navigator.clipboard.writeText(link);
+			copied = true;
+		} catch {
+			/* closed the share sheet */
+		}
+	}
+
 	async function remove() {
 		if (!confirm(tr("Delete this form and everyone’s answers?"))) return;
 		await api.del(`/forms/${form!.id}`);
@@ -88,6 +112,15 @@
 				<div class="row between wrap">
 					<h2>{tr("Responses")} <span class="faint">{form.done}/{form.total}</span></h2>
 					<button class="small danger" onclick={remove}>{tr("Delete form")}</button>
+				</div>
+				<div class="card pad stack">
+					<p class="small muted">{tr("Remind sends a notification to every family that hasn't signed. Tapping it opens this form for their player.")}</p>
+					<div class="row wrap" style="gap:10px; align-items:center">
+						<button class="primary small" onclick={remind} disabled={form.done >= form.total}>{tr("Remind who hasn't signed")}</button>
+						{#if form.teamId}<label class="row small" style="gap:6px"><input type="checkbox" bind:checked={alsoChat} style="width:auto" /> {tr("Also post in the parents chat")}</label>{/if}
+						<button class="small" onclick={copyLink}>{copied ? tr("Link copied") : tr("Share link")}</button>
+					</div>
+					{#if reminded}<p class="small ok-text">{reminded}</p>{/if}
 				</div>
 				<div class="card">
 					{#each status.players as p (p.playerId)}

@@ -118,7 +118,7 @@ struct EventFormView: View {
             }
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }

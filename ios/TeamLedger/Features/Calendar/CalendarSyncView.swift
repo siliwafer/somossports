@@ -112,13 +112,13 @@ struct CalendarSyncView: View {
     }
 
     private func load() async {
-        do { feeds = try await model.api.get("/calendar/feeds") } catch { self.error = error.localizedDescription }
+        do { feeds = try await model.api.get("/calendar/feeds") } catch { self.error = error.userMessage }
     }
 
     private func run(_ op: () async throws -> Void) async {
         do {
             try await op()
             await load()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }

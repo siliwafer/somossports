@@ -78,7 +78,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     headlineContent = { Text(tr("Email not confirmed"), color = MaterialTheme.colorScheme.tertiary) },
                     trailingContent = {
                         TextButton(enabled = !verificationSent, onClick = {
-                            scope.launch { runCatching { vm.resendVerification() }.onSuccess { verificationSent = true }.onFailure { error = it.message } }
+                            scope.launch { runCatching { vm.resendVerification() }.onSuccess { verificationSent = true }.onFailure { error = it.userMessage() } }
                         }) { Text(if (verificationSent) tr("Sent") else tr("Resend email")) }
                     },
                 )
@@ -158,7 +158,7 @@ private fun ChangePasswordDialog(vm: AppViewModel, onClose: () -> Unit) {
         },
         confirmButton = {
             TextButton(enabled = current.isNotEmpty() && new.length >= 8 && new == confirm, onClick = {
-                scope.launch { runCatching { vm.changePassword(current, new) }.onSuccess { onClose() }.onFailure { error = it.message } }
+                scope.launch { runCatching { vm.changePassword(current, new) }.onSuccess { onClose() }.onFailure { error = it.userMessage() } }
             }) { Text(tr("Change")) }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(tr("Cancel")) } },
@@ -184,7 +184,7 @@ private fun DeleteAccountDialog(vm: AppViewModel, onClose: () -> Unit) {
         },
         confirmButton = {
             TextButton(enabled = password.isNotEmpty(), onClick = {
-                scope.launch { runCatching { vm.deleteAccount(password) }.onSuccess { onClose() }.onFailure { error = it.message } }
+                scope.launch { runCatching { vm.deleteAccount(password) }.onSuccess { onClose() }.onFailure { error = it.userMessage() } }
             }) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(tr("Cancel")) } },
@@ -192,7 +192,7 @@ private fun DeleteAccountDialog(vm: AppViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit, onEvent: (String) -> Unit) {
+fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit, onRoute: (String) -> Unit) {
     var items by remember { mutableStateOf<List<AppNotification>>(emptyList()) }
     val scope = rememberCoroutineScope()
     suspend fun load() {
@@ -207,7 +207,10 @@ fun NotificationsScreen(vm: AppViewModel, onBack: () -> Unit, onEvent: (String) 
         LazyColumn {
             items(items, key = { it.id }) { n ->
                 ListItem(
-                    modifier = Modifier.clickable(enabled = n.eventId != null) { n.eventId?.let(onEvent) },
+                    modifier = Modifier.clickable(enabled = n.path != null || n.eventId != null) {
+                        scope.launch { runCatching { vm.api.call("POST", "/notifications/read", app.teamledger.android.data.body("ids" to listOf(n.id))) } }
+                        (n.path?.let { routeForPath(it) } ?: n.eventId?.let { "event/$it" })?.let(onRoute)
+                    },
                     headlineContent = { Text(n.title, fontWeight = if (n.read) FontWeight.Normal else FontWeight.Bold) },
                     supportingContent = { Text(n.body) },
                     trailingContent = { Text(ago(n.createdAt), style = MaterialTheme.typography.labelSmall) },
@@ -227,7 +230,7 @@ fun CalendarSyncScreen(vm: AppViewModel, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var pickCalendar by remember { mutableStateOf<List<PhoneCalendar>?>(null) }
 
-    suspend fun load() { runCatching { vm.api.get<List<CalendarFeed>>("/calendar/feeds") }.onSuccess { feeds = it }.onFailure { error = it.message } }
+    suspend fun load() { runCatching { vm.api.get<List<CalendarFeed>>("/calendar/feeds") }.onSuccess { feeds = it }.onFailure { error = it.userMessage() } }
     LaunchedEffect(Unit) { load() }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
@@ -309,7 +312,7 @@ fun CalendarSyncScreen(vm: AppViewModel, onBack: () -> Unit) {
                         OutlinedButton(onClick = {
                             scope.launch {
                                 runCatching { vm.api.call("POST", "/calendar/feeds", body("scope" to o.scope, "scopeId" to o.scopeId)) }
-                                    .onFailure { error = it.message }
+                                    .onFailure { error = it.userMessage() }
                                 load()
                             }
                         }) { Text("+ ${o.label}") }

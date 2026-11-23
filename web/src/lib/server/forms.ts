@@ -12,7 +12,8 @@ import { tl, t } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
-import { canManageSchedule, canRsvpFor, isGuardian, myPlayerIds, requireTeamAccess } from './policy.ts';
+import { ageOn, canManageSchedule, canRsvpFor, guardianIdsForPlayer, isGuardian, myPlayerIds, requireTeamAccess, tierForAge } from './policy.ts';
+import { sendMessage } from './chat.ts';
 import { orgRoles } from './orgs.ts';
 import { notify, teamAudience } from './notify.ts';
 import type { Eligibility, Form, FormField, FormResponse, FormStatus, FormTodo } from '../types.ts';
@@ -229,6 +230,50 @@ export async function submitForm(user: SessionUser, formId: string, input: { pla
 		now()
 	);
 	return toForm(user, f);
+}
+
+/**
+ * Remind everyone whose player hasn't signed yet: a notification that opens the form for
+ * that player. With `chat`, the reminder and a link also go in the team's parents chat.
+ */
+export async function remindForm(user: SessionUser, formId: string, input: { chat?: unknown }, origin: string) {
+	const f = await get<FormRow>(`${FORM_SELECT} WHERE f.id = ?`, formId);
+	if (!f) throw notFound('Form not found');
+	if (!(await canManageForm(user, f))) throw forbidden();
+	const players = await playersFor(f);
+	const signed = new Set(
+		players.length
+			? (await all<{ player_id: string }>(`SELECT player_id FROM form_responses WHERE form_id = ? AND player_id IN (${inList(players.map((p) => p.id))})`, formId, ...players.map((p) => p.id))).map((r) => r.player_id)
+			: []
+	);
+	const waiting = players.filter((p) => !signed.has(p.id));
+	// Each parent hears once per child; an adult player with a login hears about themself.
+	const byUser = new Map<string, { id: string; name: string }[]>();
+	for (const p of waiting) {
+		const people = await guardianIdsForPlayer(p.id);
+		const self = await get<{ id: string; birthdate: string }>('SELECT u.id, pl.birthdate FROM users u JOIN players pl ON pl.id = u.player_id WHERE u.player_id = ?', p.id);
+		if (self && tierForAge(ageOn(self.birthdate)) === 'adult') people.push(self.id);
+		for (const u of people) byUser.set(u, [...(byUser.get(u) ?? []), { id: p.id, name: p.first_name }]);
+	}
+	for (const [userId, kids] of byUser) {
+		await notify([userId], {
+			kind: 'form_reminder',
+			title: tl('Please sign: {0}', [tl(f.title)]),
+			body: tl('{0} still needs it. Tap to fill it in and sign.', [kids.map((k) => k.name).join(' & ')]),
+			path: `/forms/${f.id}${kids.length === 1 ? `?player=${kids[0].id}` : ''}`
+		});
+	}
+	let posted = false;
+	if (input.chat === true && f.team_id && waiting.length) {
+		const room =
+			(await get<{ id: string }>("SELECT id FROM channels WHERE team_id = ? AND kind = 'parents'", f.team_id)) ??
+			(await get<{ id: string }>("SELECT id FROM channels WHERE team_id = ? AND kind = 'team'", f.team_id));
+		if (room) {
+			await sendMessage(user, room.id, t('Reminder: please fill in and sign “{0}” for {1}. {2}', [t(f.title), waiting.map((p) => p.first_name).join(', '), `${origin}/forms/${f.id}`]));
+			posted = true;
+		}
+	}
+	return { players: waiting.length, people: byUser.size, posted };
 }
 
 /** Who has and hasn't filled a form in (staff and organizers). Medical answers only for that team's staff. */

@@ -104,7 +104,7 @@ fun DiscoverScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (String) -> Uni
             result = r
             if (q.isEmpty()) allSports = r.sports
             error = null
-        } catch (e: Exception) { error = e.message }
+        } catch (e: Exception) { error = e.userMessage() }
     }
 
     val kids = vm.household?.players.orEmpty()
@@ -180,7 +180,7 @@ fun DiscoverTeamScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit) {
     suspend fun load() {
         team = vm.api.get<DiscoverResponse>("/discover").teams.firstOrNull { it.id == teamId }
     }
-    LaunchedEffect(teamId) { try { load() } catch (e: Exception) { error = e.message } }
+    LaunchedEffect(teamId) { try { load() } catch (e: Exception) { error = e.userMessage() } }
     val kids = vm.household?.players.orEmpty()
 
     Column(Modifier.fillMaxSize()) {
@@ -202,7 +202,7 @@ fun DiscoverTeamScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit) {
                     if (k.id in t.myPlayerIds) Text(tr("On the team"), color = MaterialTheme.colorScheme.primary)
                     else {
                         Text(tr("Waiting for the coach"), color = MaterialTheme.colorScheme.secondary)
-                        TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/teams/${t.id}/join?playerId=${k.id}"); load() }.onFailure { error = it.message } } }) { Text(tr("Withdraw")) }
+                        TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/teams/${t.id}/join?playerId=${k.id}"); load() }.onFailure { error = it.userMessage() } } }) { Text(tr("Withdraw")) }
                     }
                 }
             }
@@ -224,7 +224,7 @@ fun DiscoverTeamScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit) {
                             try {
                                 vm.api.call("POST", "/teams/${t.id}/join", body("playerIds" to chosen.toList(), "message" to note))
                                 load(); chosen = emptySet(); note = ""
-                            } catch (e: Exception) { error = e.message } finally { busy = false }
+                            } catch (e: Exception) { error = e.userMessage() } finally { busy = false }
                         }
                     }) { Text(tr("Ask to join")) }
                     Text(tr("The coach sees your child's name and age and your note. If they accept, the schedule and team chat appear in TeamLedger."),

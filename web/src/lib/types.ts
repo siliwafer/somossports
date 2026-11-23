@@ -265,6 +265,8 @@ export interface Notification {
 	title: string;
 	body: string;
 	eventId: string | null;
+	/** The page this opens, e.g. /forms/frm_1?player=ply_2. */
+	path: string | null;
 	read: boolean;
 	createdAt: string;
 }
@@ -1057,4 +1059,22 @@ export interface Scout {
 	title: string | null;
 	email: string | null;
 	notes: string | null;
+}
+
+/** A game a team has played, newest first, for "Past games" on the team page. */
+export interface PastGame {
+	eventId: string;
+	startsAt: string;
+	type: 'game' | 'tournament';
+	title: string | null;
+	opponent: string | null;
+	homeAway: 'home' | 'away' | 'neutral' | null;
+	locationName: string | null;
+	/** Our score and theirs, when someone kept score (or the league recorded it). */
+	us: number | null;
+	them: number | null;
+	/** W, L or T once the score is final; null if no score or still live. */
+	result: 'W' | 'L' | 'T' | null;
+	/** A game video or highlights to watch. */
+	hasVideo: boolean;
 }

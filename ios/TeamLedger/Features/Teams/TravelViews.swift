@@ -101,7 +101,7 @@ struct PlayerProfileView: View {
     }()
 
     private func load() async {
-        do { fill(try await model.api.get("/players/\(playerId)/profile")) } catch { self.error = error.localizedDescription }
+        do { fill(try await model.api.get("/players/\(playerId)/profile")) } catch { self.error = error.userMessage }
     }
 
     private func save() async {
@@ -119,7 +119,7 @@ struct PlayerProfileView: View {
             saved = true
             try? await Task.sleep(for: .seconds(2))
             saved = false
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     /// Shrinks to 512px on the longest side and sends a JPEG.
@@ -131,12 +131,12 @@ struct PlayerProfileView: View {
             let resized = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
             guard let jpeg = resized.jpegData(compressionQuality: 0.82) else { return }
             fill(try await model.api.send("PUT", "/players/\(playerId)/photo", body: ["photo": JSONValue.string(jpeg.base64EncodedString())]))
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
         photoItem = nil
     }
 
     private func removePhoto() async {
-        do { fill(try await model.api.send("DELETE", "/players/\(playerId)/photo", body: nil)) } catch { self.error = error.localizedDescription }
+        do { fill(try await model.api.send("DELETE", "/players/\(playerId)/photo", body: nil)) } catch { self.error = error.userMessage }
     }
 }
 
@@ -266,7 +266,7 @@ private struct RosterPdfView: View {
             error = nil
             return true
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
             return false
         }
     }
@@ -500,7 +500,7 @@ struct TripCardView: View {
     private func has(_ player: String, _ stage: String) -> Bool { trip.checkins.contains { $0.playerId == player && $0.stage == stage } }
     private func icon(_ s: String) -> String { ["departed": "car.fill", "landed": "airplane.arrival", "hotel": "bed.double.fill", "home": "house.fill"][s] ?? "checkmark" }
     private func act(_ op: @escaping () async throws -> Trip) {
-        Task { do { live = try await op(); error = nil } catch { self.error = error.localizedDescription } }
+        Task { do { live = try await op(); error = nil } catch { self.error = error.userMessage } }
     }
 
     private func block<C: View>(_ title: String, @ViewBuilder _ content: () -> C) -> some View {
@@ -678,7 +678,7 @@ struct TripEditorView: View {
                 : try await model.api.send("PATCH", "/trips/\(trip!.id)", body: body)
             onSaved(saved)
             dismiss()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     private func remove() async {
@@ -687,7 +687,7 @@ struct TripEditorView: View {
             try await model.api.send("DELETE", "/trips/\(t.id)")
             onSaved(nil)
             dismiss()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -859,7 +859,7 @@ private struct AddScoutView: View {
                                 let r: ScoutList = try await model.api.send("POST", "/events/\(eventId)/scouts", body: body)
                                 onSaved(r.scouts)
                                 dismiss()
-                            } catch { self.error = error.localizedDescription }
+                            } catch { self.error = error.userMessage }
                         }
                     }
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -985,7 +985,7 @@ private struct NewShareLinkView: View {
         do {
             let _: ProfileLink = try await model.api.send("POST", "/players/\(playerId)/share-links", body: body)
             dismiss()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -1027,7 +1027,7 @@ struct RosterEmailView: View {
                             do {
                                 let r: SentCount = try await model.api.send("POST", "/events/\(eventId)/roster-email", body: ["to": JSONValue.string(to), "note": .opt(note), "fields": .array(fields.map { .string($0) })])
                                 sent = r.sent; error = nil
-                            } catch { self.error = error.localizedDescription }
+                            } catch { self.error = error.userMessage }
                         }
                     }
                     .disabled(to.isEmpty || sent != nil)

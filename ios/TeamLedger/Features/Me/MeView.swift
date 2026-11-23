@@ -24,7 +24,7 @@ struct MeView: View {
                         if u.emailVerified == false {
                             Button(verificationSent ? tr("Sent: check your inbox") : tr("Email not confirmed · Resend"), systemImage: "exclamationmark.circle") {
                                 Task {
-                                    do { try await model.resendVerification(); verificationSent = true } catch { self.error = error.localizedDescription }
+                                    do { try await model.resendVerification(); verificationSent = true } catch { self.error = error.userMessage }
                                 }
                             }
                             .foregroundStyle(Theme.maybe)

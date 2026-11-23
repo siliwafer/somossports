@@ -127,7 +127,7 @@ struct SubbingView: View {
             stored = a
             avail = a
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     private func save(_ a: SubAvailability) async {
@@ -141,7 +141,7 @@ struct SubbingView: View {
             error = nil
         } catch {
             status = .idle
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 
@@ -153,7 +153,7 @@ struct SubbingView: View {
                 model.roles = try await model.api.send("POST", "/me/player", body: ["birthdate": f.string(from: birthday)])
                 try? await model.refreshMe()
                 await load()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }

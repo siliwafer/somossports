@@ -79,7 +79,7 @@ struct TeamExtrasSections: View {
             async let f: [TLForm] = model.api.get("/teams/\(teamId)/forms")
             async let s: TeamStats = model.api.get("/teams/\(teamId)/stats")
             (charges, forms, stats) = try await (c, f, s)
-        } catch is CancellationError {} catch { self.error = error.localizedDescription }
+        } catch is CancellationError {} catch { self.error = error.userMessage }
     }
 
     private func addForm(_ kind: String) {
@@ -87,7 +87,7 @@ struct TeamExtrasSections: View {
             do {
                 try await model.api.send("POST", "/teams/\(teamId)/forms", body: ["kind": kind])
                 await load()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }
@@ -138,7 +138,7 @@ private struct AskForMoneyView: View {
                 try await model.api.send("POST", "/teams/\(teamId)/charges", body: body)
                 done()
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }
@@ -185,7 +185,7 @@ struct ChargeView: View {
             do {
                 charge = try await model.api.send("PATCH", "/payments/\(l.id)", body: ["status": status])
                 changed(charge)
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }

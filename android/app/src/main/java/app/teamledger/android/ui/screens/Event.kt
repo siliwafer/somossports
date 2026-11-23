@@ -87,7 +87,7 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
         try {
             event = op() ?: vm.api.get("/events/$eventId")
             error = null
-        } catch (e: Exception) { error = e.message }
+        } catch (e: Exception) { error = e.userMessage() }
     }
     LaunchedEffect(eventId) { act { null } }
 
@@ -339,7 +339,7 @@ fun EventFormScreen(vm: AppViewModel, eventId: String?, onBack: () -> Unit) {
                         onBack()
                     } catch (e: java.time.format.DateTimeParseException) {
                         error = tr("Start must look like 2026-11-21 09:00")
-                    } catch (e: Exception) { error = e.message }
+                    } catch (e: Exception) { error = e.userMessage() }
                 }
             }) { Text(if (eventId == null) tr("Add to schedule") else tr("Save changes")) }
             Text(if (eventId == null) tr("Families get a notification.") else tr("Families are told what changed."),

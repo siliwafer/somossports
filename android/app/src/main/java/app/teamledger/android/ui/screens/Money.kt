@@ -48,7 +48,7 @@ fun PaymentsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     var p by remember { mutableStateOf<MyPayments?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    suspend fun load() { try { p = vm.api.get("/payments"); error = null } catch (e: Exception) { error = e.message } }
+    suspend fun load() { try { p = vm.api.get("/payments"); error = null } catch (e: Exception) { error = e.userMessage() } }
     // Back from the browser: check whether it went through.
     LifecycleResumeEffect(Unit) { scope.launch { load() }; onPauseOrDispose { } }
     Column(Modifier.fillMaxSize()) {
@@ -63,7 +63,7 @@ fun PaymentsScreen(vm: AppViewModel, onBack: () -> Unit) {
             d.due.forEach { l ->
                 LineRow(l) {
                     if (l.canPay && d.provider != null) Button(onClick = {
-                        scope.launch { try { val c: CheckoutUrl = vm.api.send("POST", "/payments/${l.id}/checkout"); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.absolute(c.url)))); load() } catch (e: Exception) { error = e.message } }
+                        scope.launch { try { val c: CheckoutUrl = vm.api.send("POST", "/payments/${l.id}/checkout"); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(vm.absolute(c.url)))); load() } catch (e: Exception) { error = e.userMessage() } }
                     }) { Text(tr("Pay")) }
                 }
             }
@@ -115,7 +115,7 @@ fun FormFillScreen(vm: AppViewModel, formId: String, initialPlayer: String?, onB
             todos = vm.api.get<List<FormTodo>>("/forms/todo").filter { it.form.id == formId }
             if (player == null || todos.none { it.playerId == player }) player = todos.firstOrNull()?.playerId
             if (form?.canManage == true) status = vm.api.get("/forms/$formId/responses")
-        } catch (e: Exception) { error = e.message }
+        } catch (e: Exception) { error = e.userMessage() }
     }
     Column(Modifier.fillMaxSize()) {
         BackBar(form?.title ?: tr("Form"), onBack)
@@ -144,9 +144,38 @@ fun FormFillScreen(vm: AppViewModel, formId: String, initialPlayer: String?, onB
                         try {
                             vm.api.call("POST", "/forms/$formId/responses", body("playerId" to pid, "signedName" to signed, "answers" to answers.toMap()))
                             done = true; answers.clear(); todos = todos.filter { it.playerId != pid }; player = todos.firstOrNull()?.playerId; error = null
-                        } catch (e: Exception) { error = e.message }
+                        } catch (e: Exception) { error = e.userMessage() }
                     }
                 }) { Text(tr("Sign and submit")) }
+            }
+            if (status != null) {
+                // Staff: nudge everyone who hasn't signed, or share the link anywhere.
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                var alsoChat by remember { mutableStateOf(true) }
+                var reminded by remember { mutableStateOf<String?>(null) }
+                Text(tr("Remind sends a notification to every family that hasn't signed. Tapping it opens this form for their player."), style = MaterialTheme.typography.bodySmall)
+                if (f.teamId != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Also post in the parents chat"), Modifier.weight(1f))
+                    Switch(alsoChat, { alsoChat = it })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = f.done < f.total, onClick = {
+                        scope.launch {
+                            try {
+                                val r: app.teamledger.android.data.RemindResult = vm.api.send("POST", "/forms/$formId/remind", body("chat" to (alsoChat && f.teamId != null)))
+                                reminded = if (r.players == 0) tr("Everyone has signed.") else if (r.posted) tr("Reminded {0} families and posted in the parents chat.", r.people) else tr("Reminded {0} families.", r.people)
+                                error = null
+                            } catch (e: Exception) { error = e.userMessage() }
+                        }
+                    }) { Text(tr("Remind who hasn't signed")) }
+                    OutlinedButton(onClick = {
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_SUBJECT, f.title)
+                            .putExtra(android.content.Intent.EXTRA_TEXT, tr("Please fill in and sign: {0}", f.title) + "\n" + vm.server.trimEnd('/') + "/forms/" + f.id)
+                        ctx.startActivity(android.content.Intent.createChooser(send, tr("Share link")))
+                    }) { Text(tr("Share link")) }
+                }
+                reminded?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
             }
             status?.let { s ->
                 SectionLabel(tr("Responses {0}/{1}", f.done, f.total))
@@ -178,9 +207,9 @@ fun TeamExtras(vm: AppViewModel, teamId: String, staff: Boolean, onForm: (String
     var asking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     suspend fun load() {
-        try { charges = vm.api.get("/teams/$teamId/charges"); forms = vm.api.get("/teams/$teamId/forms"); stats = vm.api.get("/teams/$teamId/stats") } catch (e: Exception) { error = e.message }
+        try { charges = vm.api.get("/teams/$teamId/charges"); forms = vm.api.get("/teams/$teamId/forms"); stats = vm.api.get("/teams/$teamId/stats") } catch (e: Exception) { error = e.userMessage() }
     }
-    fun act(op: suspend () -> Unit) = scope.launch { try { op(); load() } catch (e: Exception) { error = e.message } }
+    fun act(op: suspend () -> Unit) = scope.launch { try { op(); load() } catch (e: Exception) { error = e.userMessage() } }
     LaunchedEffect(teamId) { load() }
     ErrorText(error)
     SectionLabel(tr("Dues and costs"))
@@ -282,7 +311,7 @@ fun GameScore(vm: AppViewModel, eventId: String, compact: Boolean = false) {
             if (sheet?.score?.isLive != true) delay(25_000)
         }
     }
-    fun act(op: suspend () -> GameSheet) = scope.launch { try { sheet = op(); error = null } catch (e: Exception) { error = e.message } }
+    fun act(op: suspend () -> GameSheet) = scope.launch { try { sheet = op(); error = null } catch (e: Exception) { error = e.userMessage() } }
     fun set(vararg pairs: Pair<String, Any?>) = act { vm.api.send("PUT", "/events/$eventId/score", body(*pairs)) }
     fun stat(id: String, side: String) = act { vm.api.send("POST", "/events/$eventId/stats", body("stat" to id, "side" to side, "playerId" to if (side == "us" && player.isNotEmpty()) player else null)) }
     val sh = sheet ?: return
@@ -391,7 +420,7 @@ fun SubbingScreen(vm: AppViewModel, onBack: () -> Unit) {
             // A parent with one teen has no one to pick: it's that teen.
             val a = if (got.playerId == null || who.none { it.id == got.playerId }) got.copy(playerId = vm.roles?.selfPlayerId ?: who.firstOrNull()?.id) else got
             stored = a; avail = a; error = null
-        }.onFailure { error = it.message }
+        }.onFailure { error = it.userMessage() }
     }
     LaunchedEffect(Unit) { load() }
     // Save a moment after the last change, once there's something valid to save.
@@ -405,7 +434,7 @@ fun SubbingScreen(vm: AppViewModel, onBack: () -> Unit) {
             stored = saved
             if (avail == a) avail = saved
             status = "saved"; error = null
-        } catch (e: Exception) { status = "idle"; error = e.message }
+        } catch (e: Exception) { status = "idle"; error = e.userMessage() }
     }
     Column(Modifier.fillMaxSize()) {
         BackBar(tr("Subbing"), onBack)
@@ -413,7 +442,7 @@ fun SubbingScreen(vm: AppViewModel, onBack: () -> Unit) {
             if (!canSub) {
                 Text(tr("Do you play? Add yourself as a player so teams that are short can ask you to sub, and leagues can put you on a team."))
                 OutlinedTextField(birthday, { birthday = it }, label = { Text(tr("Your birthday (YYYY-MM-DD)")) }, singleLine = true)
-                Button(onClick = { scope.launch { try { vm.roles = vm.api.send("POST", "/me/player", body("birthdate" to birthday)); vm.refreshMe(); load() } catch (e: Exception) { error = e.message } } }) { Text(tr("Add me as a player")) }
+                Button(onClick = { scope.launch { try { vm.roles = vm.api.send("POST", "/me/player", body("birthdate" to birthday)); vm.refreshMe(); load() } catch (e: Exception) { error = e.userMessage() } } }) { Text(tr("Add me as a player")) }
                 ErrorText(error)
                 return@Column
             }
@@ -488,7 +517,7 @@ fun OpenLeagues(vm: AppViewModel) {
                         Text(if (f.status == "placed") tr("On {0}", f.teamName ?: tr("a team")) else tr("Waiting for a team"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                             color = if (f.status == "placed") app.teamledger.android.ui.Going else app.teamledger.android.ui.Maybe)
                     }
-                    if (f.status == "waiting") TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/free-agents/${f.id}") }.onFailure { error = it.message }; loadSignups() } }) { Text(tr("Withdraw")) }
+                    if (f.status == "waiting") TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/free-agents/${f.id}") }.onFailure { error = it.userMessage() }; loadSignups() } }) { Text(tr("Withdraw")) }
                 }
             }
         }
@@ -522,7 +551,7 @@ fun OpenLeagues(vm: AppViewModel) {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    scope.launch { try { vm.api.call("POST", "/divisions/${d.id}/free-agents", body("playerId" to who, "positions" to positions)); done.add(d.id); signing = null; loadSignups() } catch (e: Exception) { error = e.message; signing = null } }
+                    scope.launch { try { vm.api.call("POST", "/divisions/${d.id}/free-agents", body("playerId" to who, "positions" to positions)); done.add(d.id); signing = null; loadSignups() } catch (e: Exception) { error = e.userMessage(); signing = null } }
                 }) { Text(tr("Sign up")) }
             },
             dismissButton = { TextButton(onClick = { signing = null }) { Text(tr("Cancel")) } },
@@ -538,7 +567,7 @@ fun ReportsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var reports by remember { mutableStateOf<List<MessageReport>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { try { reports = vm.api.get("/reports") } catch (e: Exception) { error = e.message } }
+    LaunchedEffect(Unit) { try { reports = vm.api.get("/reports") } catch (e: Exception) { error = e.userMessage() } }
     Column(Modifier.fillMaxSize()) {
         BackBar(tr("Reported messages"), onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -852,5 +852,13 @@ CREATE TABLE message_attachments (
 CREATE INDEX message_attachments_message ON message_attachments(message_id);
 CREATE INDEX message_attachments_channel ON message_attachments(channel_id, created_at);
 `
+	},
+	{
+		version: 12,
+		name: 'notification_paths',
+		sql: /* sql */ `
+-- The page a notice opens, e.g. /forms/frm_123?player=ply_456 for a form reminder.
+ALTER TABLE notifications ADD COLUMN path TEXT
+`
 	}
 ];

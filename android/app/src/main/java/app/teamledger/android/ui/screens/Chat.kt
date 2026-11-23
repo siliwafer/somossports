@@ -134,7 +134,7 @@ fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit, onReports: () -> 
         while (true) {
             runCatching { vm.api.get<List<Channel>>("/channels") }
                 .onSuccess { channels = it; loaded = true; vm.unreadChat = it.sumOf { c -> c.unread }; error = null; LocalCache.saveChannels(it) }
-                .onFailure { if (channels.isEmpty()) error = it.message }
+                .onFailure { if (channels.isEmpty()) error = it.userMessage() }
             delay(10_000)
         }
     }
@@ -283,7 +283,7 @@ private fun NewMessageDialog(vm: AppViewModel, onDismiss: () -> Unit, onCreated:
             TextButton(enabled = chosen.isNotEmpty(), onClick = {
                 scope.launch {
                     runCatching { vm.api.send<Channel>("POST", "/channels/direct", body("userIds" to chosen.toList())) }
-                        .onSuccess(onCreated).onFailure { error = it.message }
+                        .onSuccess(onCreated).onFailure { error = it.userMessage() }
                 }
             }) { Text(tr("Start")) }
         },
@@ -326,7 +326,7 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit, 
             markRead()
         } catch (e: Exception) {
             // Offline: the saved messages stay on screen.
-            if (messages.isEmpty()) error = e.message
+            if (messages.isEmpty()) error = e.userMessage()
         }
         // Poll for new messages while the conversation is open. (The web app uses SSE.)
         while (true) {
@@ -364,7 +364,7 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit, 
                             scope.launch {
                                 runCatching { vm.api.call("DELETE", "/messages/${m.id}") }
                                     .onSuccess { messages = messages.map { x -> if (x.id == m.id) x.copy(body = "", deleted = true) else x }; save() }
-                                    .onFailure { error = it.message }
+                                    .onFailure { error = it.userMessage() }
                             }
                         })
                         if (mine && channel?.minors == true) DropdownMenuItem(text = { Text(tr("Messages can't be removed where players under 18 are in the conversation.")) }, onClick = { menu = false })
@@ -403,7 +403,7 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit, 
                                 save()
                                 error = null
                             }
-                            .onFailure { draft = text; pending = files; error = it.message }
+                            .onFailure { draft = text; pending = files; error = it.userMessage() }
                         sending = false
                     }
                 }) { Icon(Icons.AutoMirrored.Filled.Send, tr("Send")) }
@@ -428,7 +428,7 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit, 
             },
             confirmButton = {
                 TextButton(enabled = reason.isNotBlank(), onClick = {
-                    scope.launch { runCatching { vm.api.call("POST", "/messages/${m.id}/report", body("reason" to reason)) }.onFailure { error = it.message }; reporting = null; reason = "" }
+                    scope.launch { runCatching { vm.api.call("POST", "/messages/${m.id}/report", body("reason" to reason)) }.onFailure { error = it.userMessage() }; reporting = null; reason = "" }
                 }) { Text(tr("Report")) }
             },
             dismissButton = { TextButton(onClick = { reporting = null }) { Text(tr("Cancel")) } },

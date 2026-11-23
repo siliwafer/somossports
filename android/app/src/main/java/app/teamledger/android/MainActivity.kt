@@ -32,7 +32,9 @@ class MainActivity : ComponentActivity() {
     private fun openFromNotification(intent: Intent?) {
         val channelId = intent?.getStringExtra(Push.EXTRA_CHANNEL_ID)
         val eventId = intent?.getStringExtra(Push.EXTRA_EVENT_ID)
+        val path = intent?.getStringExtra(Push.EXTRA_PATH)
         vm.pendingRoute = when {
+            !path.isNullOrEmpty() && app.teamledger.android.ui.screens.routeForPath(path) != null -> app.teamledger.android.ui.screens.routeForPath(path)
             !channelId.isNullOrEmpty() -> "chat/$channelId"
             !eventId.isNullOrEmpty() -> "event/$eventId"
             else -> return

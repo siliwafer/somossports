@@ -67,7 +67,7 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
     val guardian = vm.user?.isGuardian == true
 
     fun act(op: suspend () -> Unit) = scope.launch {
-        try { op(); vm.refreshMe(); error = null } catch (e: Exception) { error = e.message }
+        try { op(); vm.refreshMe(); error = null } catch (e: Exception) { error = e.userMessage() }
     }
 
     Column(Modifier.fillMaxSize()) {

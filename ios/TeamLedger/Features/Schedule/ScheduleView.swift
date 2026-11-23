@@ -233,7 +233,7 @@ private struct PersonalSchedule: View {
                 await InstantSync.shared.sync(using: model.api)
             }
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
         loaded = true
     }

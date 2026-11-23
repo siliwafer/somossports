@@ -43,6 +43,8 @@ struct MainTabs: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         // New accounts first say what brought them here.
         .fullScreenCover(isPresented: Binding(get: { model.roles?.onboarded == false }, set: { _ in })) { WelcomeView().tint(Theme.pitch) }
+        // A page opened from a link, notification or push.
+        .sheet(item: $model.presentedLink) { PresentedLinkSheet(link: $0) }
         // Paper behind every list and form in the app.
         .scrollContentBackground(.hidden)
         .background(Theme.paper.ignoresSafeArea())

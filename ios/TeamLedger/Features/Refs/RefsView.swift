@@ -82,11 +82,11 @@ struct RefsView: View {
     }
 
     private func load() async {
-        do { data = try await model.api.get("/refs/me") } catch { self.error = error.localizedDescription }
+        do { data = try await model.api.get("/refs/me") } catch { self.error = error.userMessage }
     }
     private func answer(_ g: RefGame, _ action: String) {
         Task {
-            do { try await model.api.send("POST", "/refs/assignments/\(g.assignmentId)", body: ["action": action]); await load() } catch { self.error = error.localizedDescription }
+            do { try await model.api.send("POST", "/refs/assignments/\(g.assignmentId)", body: ["action": action]); await load() } catch { self.error = error.userMessage }
         }
     }
 }
@@ -140,7 +140,7 @@ private struct RefProfileForm: View {
                     : ["enabled": .bool(false)]
                 try await model.api.send("PUT", "/refs/me", body: body)
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }

@@ -112,7 +112,7 @@ struct JoinTeamView: View {
                                 try? await model.refreshMe()
                                 onDone()
                                 dismiss()
-                            } catch { self.error = error.localizedDescription }
+                            } catch { self.error = error.userMessage }
                         }
                     }
                 }
@@ -179,7 +179,7 @@ struct CreateTeamView: View {
                                 let _: Team = try await model.api.send("POST", "/teams", body: body)
                                 try? await model.refreshMe()
                                 dismiss()
-                            } catch { self.error = error.localizedDescription }
+                            } catch { self.error = error.userMessage }
                         }
                     }
                     .disabled(name.isEmpty || season.isEmpty || sportValue.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -251,7 +251,7 @@ struct ListingEditView: View {
             let t: Team = try await model.api.send("PATCH", "/teams/\(team.id)", body: body)
             onSave(t)
             dismiss()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -297,6 +297,8 @@ struct TeamDetailView: View {
     let teamId: String
     @State private var team: Team?
     @State private var events: [TeamEvent] = []
+    /// Coming up: anything not over yet. Finished games are under Past games.
+    private var upcoming: [TeamEvent] { events.filter { $0.endsAt > .now } }
     @State private var error: String?
     @State private var addingEvent = false
     @State private var requests: [JoinRequest] = []
@@ -339,7 +341,7 @@ struct TeamDetailView: View {
                     }
                 }
                 Section {
-                    ForEach(events.prefix(10)) { e in
+                    ForEach(upcoming.prefix(10)) { e in
                         NavigationLink(value: EventRoute(id: e.id)) {
                             HStack(spacing: 14) {
                                 VStack(spacing: 0) {
@@ -358,10 +360,11 @@ struct TeamDetailView: View {
                         }
                         .listRowBackground(Theme.card)
                     }
-                    if events.isEmpty {
+                    if upcoming.isEmpty {
                         Text(tr("Nothing scheduled yet.")).foregroundStyle(.secondary).listRowBackground(Theme.card)
                     }
                 } header: { SectionHeading(tr("Coming up")) }
+                PastGamesSection(teamId: t.id)
                 if let code = t.familyInviteCode {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
@@ -407,7 +410,7 @@ struct TeamDetailView: View {
                                             do {
                                                 let _: Division = try await model.api.send("POST", "/divisions/\(d.divisionId)/teams", body: ["teamId": t.id])
                                                 await load()
-                                            } catch { self.error = error.localizedDescription }
+                                            } catch { self.error = error.userMessage }
                                         }
                                     }
                                     .buttonStyle(.bordered).font(.barlow(.caption, .bold))
@@ -495,14 +498,14 @@ struct TeamDetailView: View {
             } else {
                 requests = []
             }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     private func decide(_ r: JoinRequest, _ action: String) async {
         do {
             requests = try await model.api.send("POST", "/teams/\(teamId)/requests/\(r.id)", body: ["action": action])
             if action == "accept" { team = try await model.api.get("/teams/\(teamId)") }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     /// Jump to this team's chat room on the Chat tab.
@@ -512,7 +515,7 @@ struct TeamDetailView: View {
             guard let c = channels.first(where: { $0.teamId == t.id && $0.kind == .team }) else { return }
             model.pendingChannelId = c.id
             model.selectedTab = .chat
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 

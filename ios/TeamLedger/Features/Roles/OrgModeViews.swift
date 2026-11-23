@@ -149,7 +149,7 @@ struct OrgTodayView: View {
             t = try await model.api.get("/orgs/\(orgId)/today?from=\(f.string(from: start))&to=\(f.string(from: start.addingTimeInterval(86400)))")
             error = nil
         } catch is CancellationError {
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     private func enter(_ g: OrgGame) {
@@ -158,7 +158,7 @@ struct OrgTodayView: View {
             do {
                 try await model.api.send("POST", "/matches/\(g.matchId)/score", body: ["homeScore": JSONValue.int(h), "awayScore": .int(a)] as JSONBody)
                 await load()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 
@@ -167,7 +167,7 @@ struct OrgTodayView: View {
             do {
                 try await model.api.send("POST", "/divisions/\(r.divisionId)/teams/\(r.teamId)", body: ["action": JSONValue.string(action)] as JSONBody)
                 await load()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 }
@@ -270,6 +270,6 @@ struct OrgScheduleView: View {
             week = try await model.api.get("/orgs/\(orgId)/schedule?from=\(f.string(from: weekStart))&to=\(f.string(from: weekStart.addingTimeInterval(7 * 86400)))")
             error = nil
         } catch is CancellationError {
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }

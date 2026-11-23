@@ -127,14 +127,14 @@ struct GameScoreSection: View {
     }
 
     private func load() async {
-        do { sheet = try await model.api.get("/events/\(eventId)/score") } catch is CancellationError {} catch { self.error = error.localizedDescription }
+        do { sheet = try await model.api.get("/events/\(eventId)/score") } catch is CancellationError {} catch { self.error = error.userMessage }
     }
 
     private func act(_ op: @escaping () async throws -> GameSheet) {
         busy = true
         error = nil
         Task {
-            do { sheet = try await op() } catch { self.error = error.localizedDescription }
+            do { sheet = try await op() } catch { self.error = error.userMessage }
             busy = false
         }
     }

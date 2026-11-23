@@ -171,3 +171,22 @@ test('today lists today’s events with go-live and streams', async () => {
 	assert.ok(t.events.length > 0);
 	assert.ok(t.events.every((e) => Date.parse(e.endsAt) >= Date.parse(from)));
 });
+
+test('past games: newest first, with the final score, result and nothing from the future', async () => {
+	const { setScore, pastGames } = await import('../src/lib/server/scores.ts');
+	const dana = await as('coach.dana');
+	const thunder = await teamId('Bayside Thunder U12G');
+	const day = (n: number) => new Date(Date.now() + n * 86400_000).toISOString();
+	const won = await createEvent(dana, thunder, { type: 'game', opponent: 'Past Eagles', startsAt: day(-3), endsAt: day(-3 + 1 / 24) } as any);
+	const unscored = await createEvent(dana, thunder, { type: 'game', opponent: 'Past Hawks', startsAt: day(-1), endsAt: day(-1 + 1 / 24) } as any);
+	const future = await createEvent(dana, thunder, { type: 'game', opponent: 'Future Owls', startsAt: day(5), endsAt: day(5 + 1 / 24) } as any);
+	const wonId = (won as { id: string }).id;
+	await setScore(dana, wonId, { us: 3, them: 1, status: 'final' });
+	const games = await pastGames(await as('ana'), thunder);
+	const ids = games.map((g) => g.eventId);
+	assert.ok(!ids.includes((future as { id: string }).id));
+	assert.ok(ids.indexOf((unscored as { id: string }).id) < ids.indexOf(wonId), 'newest first');
+	const w = games.find((g) => g.eventId === wonId)!;
+	assert.deepEqual([w.us, w.them, w.result], [3, 1, 'W']);
+	assert.equal(games.find((g) => g.eventId === (unscored as { id: string }).id)!.result, null);
+});

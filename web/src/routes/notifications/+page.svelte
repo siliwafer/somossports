@@ -20,7 +20,7 @@
 	<div class="page-head"><h1>{tr("Notifications")}</h1>{#if data.unread}<button class="small" onclick={readAll}>{tr("Mark all read")}</button>{/if}</div>
 	<div class="card">
 		{#each data.items as n (n.id)}
-			<a class="item row" class:unread={!n.read} href={n.eventId ? `/events/${n.eventId}` : '#'} onclick={() => api.post('/notifications/read', { ids: [n.id] })}>
+			<a class="item row" class:unread={!n.read} href={n.path ?? (n.eventId ? `/events/${n.eventId}` : '#')} onclick={() => api.post('/notifications/read', { ids: [n.id] })}>
 				<span class="ic"><Icon name={icon[n.kind] ?? 'bell'} size={18} /></span>
 				<span class="grow"><span class="bold">{n.title}</span><br /><span class="small muted">{n.body}</span></span>
 				<span class="tiny faint">{ago(n.createdAt)}</span>

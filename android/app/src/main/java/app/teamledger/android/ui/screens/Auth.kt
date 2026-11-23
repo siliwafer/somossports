@@ -79,7 +79,7 @@ fun LoginScreen(vm: AppViewModel) {
         try {
             if (signup) vm.signup(name, email, password, household, invite) else vm.login(email, password)
         } catch (e: Exception) {
-            error = e.message
+            error = e.userMessage()
         } finally {
             busy = false
         }

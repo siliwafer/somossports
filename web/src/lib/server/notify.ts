@@ -4,6 +4,7 @@ import { LOCALES } from '../i18n/core.ts';
 
 export type NotificationKind =
 	| 'event_created'
+	| 'form_reminder'
 	| 'event_changed'
 	| 'event_cancelled'
 	| 'weather'
@@ -49,6 +50,8 @@ interface Notice {
 	body: string | Msg;
 	eventId?: string;
 	channelId?: string;
+	/** The page this opens in the apps and on the web, e.g. /forms/frm_1?player=ply_2. */
+	path?: string;
 }
 
 /**
@@ -75,8 +78,8 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 		// Chat messages are not stored in the notification feed (the chat list shows unread counts).
 		if (notice.kind !== 'chat') {
 			await run(
-				`INSERT INTO notifications (id, user_id, kind, title, body, texts, event_id, channel_id, created_at)
-				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				`INSERT INTO notifications (id, user_id, kind, title, body, texts, event_id, channel_id, path, created_at)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				id('ntf'),
 				userId,
 				notice.kind,
@@ -85,6 +88,7 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 				texts,
 				notice.eventId ?? null,
 				notice.channelId ?? null,
+				notice.path ?? null,
 				ts
 			);
 		}
@@ -102,7 +106,8 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 					body,
 					kind: notice.kind,
 					eventId: notice.eventId,
-					channelId: notice.channelId
+					channelId: notice.channelId,
+					path: notice.path
 				}),
 				ts
 			);

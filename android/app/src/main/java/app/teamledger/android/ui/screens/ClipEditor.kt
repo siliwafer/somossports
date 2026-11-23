@@ -142,7 +142,7 @@ fun ClipEditor(
                             saving = true; error = null
                             scope.launch {
                                 try { onSave(kotlin.math.floor(start * 10) / 10, kotlin.math.ceil(end * 10) / 10, title.trim().ifEmpty { null }) }
-                                catch (e: Exception) { error = e.message; saving = false }
+                                catch (e: Exception) { error = e.userMessage(); saving = false }
                             }
                         },
                         enabled = !saving && len >= MIN_LEN,

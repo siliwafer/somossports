@@ -138,7 +138,7 @@ private struct PersonalToday: View {
             model.needs = today?.needs ?? []
             error = nil
         } catch is CancellationError {
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 
     /// Drive times from here (or the saved home address), and a "leave in 5 minutes" alert for each.
@@ -327,7 +327,7 @@ struct NeedsSheet: View {
                 try await model.api.send("PUT", "/events/\(e)/rsvps/\(p)", body: ["status": s.rawValue])
                 answered[n.id] = s
                 model.needs.removeAll { $0.id == n.id }
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 
@@ -338,7 +338,7 @@ struct NeedsSheet: View {
                 if let url = model.absolute(c.url) { openURL(url) }
                 try? await Task.sleep(for: .seconds(1))
                 await model.refreshNeeds()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
         }
     }
 

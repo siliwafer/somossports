@@ -91,8 +91,8 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
 
-    suspend fun load() { try { video = vm.api.get("/events/$eventId/video"); error = null } catch (e: Exception) { error = e.message } }
-    fun act(op: suspend () -> Unit) = scope.launch { busy = true; try { op(); load() } catch (e: Exception) { error = e.message } finally { busy = false } }
+    suspend fun load() { try { video = vm.api.get("/events/$eventId/video"); error = null } catch (e: Exception) { error = e.userMessage() } }
+    fun act(op: suspend () -> Unit) = scope.launch { busy = true; try { op(); load() } catch (e: Exception) { error = e.userMessage() } finally { busy = false } }
     LaunchedEffect(eventId) {
         load()
         while (true) {
@@ -245,7 +245,7 @@ private fun PostClipDialog(vm: AppViewModel, clip: Clip, onDone: () -> Unit) {
                 ErrorText(error)
             }
         },
-        confirmButton = { TextButton(onClick = { scope.launch { try { vm.api.call("POST", "/posts", body("clipId" to clip.id, "caption" to caption, "visibility" to visibility)); onDone() } catch (e: Exception) { error = e.message } } }) { Text(tr("Post")) } },
+        confirmButton = { TextButton(onClick = { scope.launch { try { vm.api.call("POST", "/posts", body("clipId" to clip.id, "caption" to caption, "visibility" to visibility)); onDone() } catch (e: Exception) { error = e.userMessage() } } }) { Text(tr("Post")) } },
         dismissButton = { TextButton(onClick = onDone) { Text(tr("Cancel")) } },
     )
 }
@@ -332,7 +332,7 @@ fun ProfileScreen(vm: AppViewModel, userId: String, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
-    suspend fun load() { try { profile = vm.api.get("/profiles/$userId") } catch (e: Exception) { error = e.message } }
+    suspend fun load() { try { profile = vm.api.get("/profiles/$userId") } catch (e: Exception) { error = e.userMessage() } }
     LaunchedEffect(userId) { load() }
     Column(Modifier.fillMaxSize()) {
         BackBar(profile?.name ?: tr("Profile"), onBack)
@@ -348,7 +348,7 @@ fun ProfileScreen(vm: AppViewModel, userId: String, onBack: () -> Unit) {
                         post.caption?.let { Text(it) }
                         ClipItem(post.clip, onPlay = { playing = post.clip.playbackUrl }, onSave = { vm.downloadClip(ctx, post.clip) }, onPost = null)
                         if (post.mine) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            TextButton(onClick = { scope.launch { runCatching { vm.api.call("PATCH", "/posts/${post.id}", body("visibility" to if (post.visibility == "public") "family" else "public")) }.onFailure { error = it.message }; load() } }) {
+                            TextButton(onClick = { scope.launch { runCatching { vm.api.call("PATCH", "/posts/${post.id}", body("visibility" to if (post.visibility == "public") "family" else "public")) }.onFailure { error = it.userMessage() }; load() } }) {
                                 Text(if (post.visibility == "public") tr("Make family only") else tr("Make public"))
                             }
                             TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/posts/${post.id}") }; load() } }) { Text(tr("Remove")) }

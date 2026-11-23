@@ -75,7 +75,7 @@ struct DiscoverView: View {
 
     private func withdraw(_ o: SubOffer) {
         Task {
-            do { try await model.api.send("DELETE", "/subs/offers/\(o.id)") } catch { self.error = error.localizedDescription }
+            do { try await model.api.send("DELETE", "/subs/offers/\(o.id)") } catch { self.error = error.userMessage }
             await loadSubs()
         }
     }
@@ -92,7 +92,7 @@ struct DiscoverView: View {
             result = try await model.api.get("/discover\(c.string ?? "")")
             error = nil
         } catch is CancellationError {
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -337,7 +337,7 @@ struct DiscoverTeamView: View {
         do {
             try await model.api.send("DELETE", "/teams/\(team.id)/join?playerId=\(p.id)")
             await refresh()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -408,7 +408,7 @@ private struct AskToJoinView: View {
             try await model.api.send("POST", "/teams/\(team.id)/join", body: body)
             await onDone()
             dismiss()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }
 
@@ -504,7 +504,7 @@ private struct OfferSubView: View {
                                 if model.user?.isGuardian == true { body["playerIds"] = .array(chosen.map { .string($0) }) }
                                 try await model.api.send("POST", "/subs/\(request.id)/offers", body: body)
                                 dismiss()
-                            } catch { self.error = error.localizedDescription }
+                            } catch { self.error = error.userMessage }
                         }
                     }
                     .disabled(model.user?.isGuardian == true && chosen.isEmpty)

@@ -92,7 +92,7 @@ struct LoginView: View {
         do {
             try await model.login(email: email.trimmingCharacters(in: .whitespaces), password: password)
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }
@@ -151,7 +151,7 @@ struct SignupView: View {
             try await model.signup(name: name, email: email, password: password, householdName: householdName, inviteCode: inviteCode)
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.userMessage
         }
     }
 }

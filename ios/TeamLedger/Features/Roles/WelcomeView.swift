@@ -86,7 +86,7 @@ struct WelcomeView: View {
                 let order = Self.choices.map(\.id).filter { picked.contains($0) }
                 saved = try await model.api.send("PUT", "/me/roles", body: ["roles": JSONValue.array(order.map { .string($0) })] as JSONBody)
                 model.roles = saved
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.userMessage }
             busy = false
         }
     }

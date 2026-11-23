@@ -131,22 +131,6 @@ func linkedText(_ body: String) -> AttributedString {
     return out
 }
 
-/// Where a link to a page of this app goes in the app: an event or a team. Nil opens it in the browser.
-enum InAppLink: Hashable {
-    case event(String), team(String)
-
-    init?(_ url: URL, server: URL) {
-        guard url.host() == server.host() else { return nil }
-        let parts = url.pathComponents.filter { $0 != "/" }
-        guard parts.count >= 2 else { return nil }
-        switch parts[0] {
-        case "events": self = .event(parts[1])
-        case "teams": self = .team(parts[1])
-        default: return nil
-        }
-    }
-}
-
 // MARK: - Viewing
 
 /// A photo full screen, with sharing (Save to Photos is in the share sheet).
@@ -191,7 +175,7 @@ struct AttachmentOpener: ViewModifier {
                 opening = nil
                 if a.kind == "photo" { photo = a; return }
                 Task {
-                    do { file = try await AttachmentStore.file(a, model: model) } catch { self.error = error.localizedDescription }
+                    do { file = try await AttachmentStore.file(a, model: model) } catch { self.error = error.userMessage }
                 }
             }
             .quickLookPreview($file)
@@ -287,7 +271,7 @@ struct ChannelInfoView: View {
     @State private var tab: Tab = .photos
     @State private var error: String?
     @State private var opening: Attachment?
-    @State private var route: InAppLink?
+    @State private var route: AppLink?
 
     enum Tab: Hashable { case photos, files, links }
 
@@ -386,12 +370,7 @@ struct ChannelInfoView: View {
         .navigationSubtitle(channel.teamName ?? tr("Private"))
         .navigationBarTitleDisplayMode(.inline)
         .opensAttachments($opening)
-        .navigationDestination(item: $route) { r in
-            switch r {
-            case .event(let id): EventDetailView(eventId: id).paper()
-            case .team(let id): TeamDetailView(teamId: id).paper()
-            }
-        }
+        .navigationDestination(item: $route) { $0.destination }
         .task { await load() }
         .refreshable { await load() }
     }
@@ -402,7 +381,7 @@ struct ChannelInfoView: View {
 
     private func open(_ l: ChannelInfo.Link) {
         guard let url = URL(string: l.url) else { return }
-        if let r = InAppLink(url, server: model.serverURL) { route = r } else { openURL(url) }
+        if let r = AppLink(url, server: model.serverURL) { if r.isTab { model.open(r) } else { route = r } } else { openURL(url) }
     }
 
     private func load() async {
@@ -411,6 +390,6 @@ struct ChannelInfoView: View {
             if info == nil { tab = !i.photos.isEmpty ? .photos : !i.files.isEmpty ? .files : !i.links.isEmpty ? .links : .photos }
             info = i
             error = nil
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = error.userMessage }
     }
 }

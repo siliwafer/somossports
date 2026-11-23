@@ -2,6 +2,8 @@
 
 package app.teamledger.android.ui.screens
 
+import androidx.compose.foundation.layout.size
+
 import app.teamledger.android.ui.trv
 
 import app.teamledger.android.ui.tr
@@ -125,7 +127,7 @@ fun CreateTeamDialog(vm: AppViewModel, onDone: () -> Unit) {
                         vm.api.call("POST", "/teams", body("name" to name, "sport" to sportValue, "season" to season, "ageGroup" to ages, "level" to level, "listed" to listed, "city" to city))
                         vm.refreshMe()
                         onDone()
-                    } catch (e: Exception) { error = e.message }
+                    } catch (e: Exception) { error = e.userMessage() }
                 }
             }) { Text(tr("Create")) }
         },
@@ -154,7 +156,7 @@ fun JoinScreen(vm: AppViewModel, code: String, onBack: () -> Unit) {
                         vm.api.send<AcceptResult>("POST", "/invites/accept", body("code" to code, "playerIds" to chosen.toList()))
                         vm.refreshMe()
                         onBack()
-                    } catch (e: Exception) { error = e.message }
+                    } catch (e: Exception) { error = e.userMessage() }
                 }
             }) { Text(tr("Join")) }
         }
@@ -178,7 +180,7 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
         requests = if (t.pendingRequests > 0) vm.api.get("/teams/$teamId/requests") else emptyList()
         divisions = if (t.access == "staff") runCatching { vm.api.get<List<TeamDivision>>("/teams/$teamId/divisions") }.getOrDefault(emptyList()) else emptyList()
     }
-    LaunchedEffect(teamId) { try { load() } catch (e: Exception) { error = e.message } }
+    LaunchedEffect(teamId) { try { load() } catch (e: Exception) { error = e.userMessage() } }
     Column(Modifier.fillMaxSize()) {
         BackBar(team?.name ?: tr("Team"), onBack)
         ErrorText(error)
@@ -195,7 +197,7 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                             r.message?.let { Text(it) }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("accept" to tr("Accept"), "decline" to tr("Decline")).forEach { (action, label) ->
-                                    val go = { scope.launch { try { vm.api.call("POST", "/teams/$teamId/requests/${r.id}", body("action" to action)); load() } catch (e: Exception) { error = e.message } } }
+                                    val go = { scope.launch { try { vm.api.call("POST", "/teams/$teamId/requests/${r.id}", body("action" to action)); load() } catch (e: Exception) { error = e.userMessage() } } }
                                     if (action == "accept") Button(onClick = { go() }) { Text(label) } else OutlinedButton(onClick = { go() }) { Text(label) }
                                 }
                             }
@@ -217,7 +219,7 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                             "accepted" -> Text(tr("In"), color = MaterialTheme.colorScheme.primary)
                             "pending" -> Text(tr("Waiting"), color = MaterialTheme.colorScheme.tertiary)
                             "declined" -> Text(tr("Declined"))
-                            else -> OutlinedButton(onClick = { scope.launch { try { vm.api.call("POST", "/divisions/${d.divisionId}/teams", body("teamId" to t.id)); load() } catch (e: Exception) { error = e.message } } }) { Text(tr("Enter")) }
+                            else -> OutlinedButton(onClick = { scope.launch { try { vm.api.call("POST", "/divisions/${d.divisionId}/teams", body("teamId" to t.id)); load() } catch (e: Exception) { error = e.userMessage() } } }) { Text(tr("Enter")) }
                         }
                     }
                 }
@@ -251,10 +253,12 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                 }
             }
             SectionLabel(tr("Upcoming"))
-            events.take(10).forEach { e ->
+            // Anything not over yet; finished games are under Past games.
+            events.filter { java.time.Instant.parse(it.endsAt).isAfter(java.time.Instant.now()) }.take(10).forEach { e ->
                 ListItem(modifier = Modifier.clickable { onEvent(e.id) },
                     headlineContent = { Text(e.displayTitle) }, supportingContent = { Text(dateTimeOf(e.startsAt)) })
             }
+            PastGames(vm, t.id, onEvent)
             SectionLabel(tr("Roster ({0})", t.roster.size))
             t.roster.forEach { r ->
                 ListItem(
@@ -303,10 +307,46 @@ private fun ListingDialog(vm: AppViewModel, team: Team, onDone: (Team?) -> Unit)
                     try {
                         val t = vm.api.send<Team>("PATCH", "/teams/${team.id}", body("listed" to listed, "recruiting" to recruiting, "level" to level, "gender" to gender, "city" to city, "about" to about))
                         onDone(t)
-                    } catch (e: Exception) { error = e.message }
+                    } catch (e: Exception) { error = e.userMessage() }
                 }
             }) { Text(tr("Save")) }
         },
         dismissButton = { TextButton(onClick = { onDone(null) }) { Text(tr("Cancel")) } },
     )
+}
+
+/** Team page: games already played, newest first, with the score and result. */
+@Composable
+private fun PastGames(vm: AppViewModel, teamId: String, onEvent: (String) -> Unit) {
+    var games by remember(teamId) { mutableStateOf<List<app.teamledger.android.data.PastGame>>(emptyList()) }
+    var all by remember { mutableStateOf(false) }
+    LaunchedEffect(teamId) { runCatching { vm.api.get<List<app.teamledger.android.data.PastGame>>("/teams/$teamId/past-games") }.onSuccess { games = it } }
+    val record = listOf("W", "L", "T").map { r -> games.count { it.result == r } }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { SectionLabel(tr("Past games")) }
+        if (record.sum() > 0) Text(if (record[2] > 0) tr("{0}–{1}–{2}", record[0], record[1], record[2]) else tr("{0}–{1}", record[0], record[1]),
+            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (games.isEmpty()) Text(tr("No games played yet."), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    (if (all) games else games.take(5)).forEach { g ->
+        ListItem(
+            modifier = Modifier.clickable { onEvent(g.eventId) },
+            leadingContent = {
+                val bg = when (g.result) { "W" -> app.teamledger.android.ui.Going; "L" -> app.teamledger.android.ui.Out; else -> MaterialTheme.colorScheme.surfaceVariant }
+                Box(Modifier.size(30.dp).background(bg, androidx.compose.foundation.shape.RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                    Text(g.result?.let { tr(it) } ?: "–", fontWeight = FontWeight.Bold, color = if (g.result == "W" || g.result == "L") androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            headlineContent = { Text(g.opponent?.let { tr("vs {0}", it) } ?: g.title ?: tr("Game"), fontWeight = FontWeight.SemiBold, maxLines = 1) },
+            supportingContent = { Text(listOfNotNull(app.teamledger.android.ui.dayOf(g.startsAt), g.locationName).joinToString(" · "), maxLines = 1) },
+            trailingContent = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (g.hasVideo) Text("▶ ", color = MaterialTheme.colorScheme.primary)
+                    if (g.us != null && g.them != null) Text("${g.us}–${g.them}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    else Text(tr("No score"), style = MaterialTheme.typography.labelSmall)
+                }
+            },
+        )
+    }
+    if (games.size > 5) TextButton(onClick = { all = !all }) { Text(if (all) tr("Show fewer") else tr("Show all {0}", games.size)) }
 }

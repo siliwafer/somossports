@@ -91,9 +91,9 @@ fun EventExtras(vm: AppViewModel, e: EventDetail, onVideo: () -> Unit) {
     val scope = rememberCoroutineScope()
     val upcoming = Instant.parse(e.endsAt).isAfter(Instant.now()) && e.status != "cancelled"
     suspend fun load() {
-        try { subs = vm.api.get("/events/${e.id}/subs"); refs = vm.api.get("/events/${e.id}/refs") } catch (x: Exception) { error = x.message }
+        try { subs = vm.api.get("/events/${e.id}/subs"); refs = vm.api.get("/events/${e.id}/refs") } catch (x: Exception) { error = x.userMessage() }
     }
-    fun act(op: suspend () -> Unit) = scope.launch { try { op(); error = null; load() } catch (x: Exception) { error = x.message } }
+    fun act(op: suspend () -> Unit) = scope.launch { try { op(); error = null; load() } catch (x: Exception) { error = x.userMessage() } }
     LaunchedEffect(e.id) { load() }
 
     Card(Modifier.fillMaxWidth().clickable(onClick = onVideo)) {
@@ -193,7 +193,7 @@ private fun AskSubsDialog(vm: AppViewModel, eventId: String, onDone: () -> Unit)
                 ErrorText(error)
             }
         },
-        confirmButton = { TextButton(onClick = { scope.launch { try { vm.api.call("POST", "/events/$eventId/subs", body("spots" to (spots.toIntOrNull() ?: 1), "position" to position, "note" to note)); onDone() } catch (x: Exception) { error = x.message } } }) { Text(tr("Post")) } },
+        confirmButton = { TextButton(onClick = { scope.launch { try { vm.api.call("POST", "/events/$eventId/subs", body("spots" to (spots.toIntOrNull() ?: 1), "position" to position, "note" to note)); onDone() } catch (x: Exception) { error = x.userMessage() } } }) { Text(tr("Post")) } },
         dismissButton = { TextButton(onClick = onDone) { Text(tr("Cancel")) } },
     )
 }
@@ -254,7 +254,7 @@ fun OpenSubs(vm: AppViewModel) {
                         try {
                             vm.api.call("POST", "/subs/${r.id}/offers", if (guardian) body("playerIds" to chosen.toList(), "message" to message) else body("message" to message))
                             offering = null; load()
-                        } catch (x: Exception) { error = x.message; offering = null }
+                        } catch (x: Exception) { error = x.userMessage(); offering = null }
                     }
                 }) { Text(tr("Offer")) }
             },
@@ -273,8 +273,8 @@ fun RefsScreen(vm: AppViewModel, onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
-    suspend fun load() { try { data = vm.api.get("/refs/me") } catch (x: Exception) { error = x.message } }
-    fun act(op: suspend () -> Unit) = scope.launch { try { op(); load() } catch (x: Exception) { error = x.message } }
+    suspend fun load() { try { data = vm.api.get("/refs/me") } catch (x: Exception) { error = x.userMessage() } }
+    fun act(op: suspend () -> Unit) = scope.launch { try { op(); load() } catch (x: Exception) { error = x.userMessage() } }
     LaunchedEffect(Unit) { load() }
     Column(Modifier.fillMaxSize()) {
         BackBar(tr("Refereeing"), onBack)
@@ -329,7 +329,7 @@ private fun RefProfileDialog(vm: AppViewModel, profile: RefProfile?, onDone: () 
     var available by remember { mutableStateOf(profile?.available ?: true) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    fun save(b: kotlinx.serialization.json.JsonObject) = scope.launch { try { vm.api.call("PUT", "/refs/me", b); onDone() } catch (x: Exception) { error = x.message } }
+    fun save(b: kotlinx.serialization.json.JsonObject) = scope.launch { try { vm.api.call("PUT", "/refs/me", b); onDone() } catch (x: Exception) { error = x.userMessage() } }
     AlertDialog(
         onDismissRequest = onDone,
         title = { Text(tr("Ref profile")) },
@@ -361,7 +361,7 @@ fun OrgsScreen(vm: AppViewModel, onOrg: (String) -> Unit, onBack: () -> Unit) {
     var city by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    suspend fun load() { try { orgs = vm.api.get("/orgs"); open = vm.api.get("/leagues") } catch (x: Exception) { error = x.message } }
+    suspend fun load() { try { orgs = vm.api.get("/orgs"); open = vm.api.get("/leagues") } catch (x: Exception) { error = x.userMessage() } }
     LaunchedEffect(Unit) { load() }
     Column(Modifier.fillMaxSize()) {
         BackBar(tr("Leagues"), onBack)
@@ -388,7 +388,7 @@ fun OrgsScreen(vm: AppViewModel, onOrg: (String) -> Unit, onBack: () -> Unit) {
         onDismissRequest = { creating = false },
         title = { Text(tr("New organization")) },
         text = { Column { OutlinedTextField(name, { name = it }, label = { Text(tr("Name")) }); OutlinedTextField(city, { city = it }, label = { Text(tr("Town or city")) }) } },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { scope.launch { try { val o: OrgDetail = vm.api.send("POST", "/orgs", body("name" to name, "city" to city, "kind" to "rec_center")); creating = false; onOrg(o.id) } catch (x: Exception) { error = x.message } } }) { Text(tr("Create")) } },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { scope.launch { try { val o: OrgDetail = vm.api.send("POST", "/orgs", body("name" to name, "city" to city, "kind" to "rec_center")); creating = false; onOrg(o.id) } catch (x: Exception) { error = x.userMessage() } } }) { Text(tr("Create")) } },
         dismissButton = { TextButton(onClick = { creating = false }) { Text(tr("Cancel")) } },
     )
 }
@@ -405,9 +405,9 @@ fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit) {
         try {
             val o: OrgDetail = vm.api.get("/orgs/$orgId"); org = o
             if (o.canManage || "ref_coordinator" in o.roles) refs = vm.api.get("/refs")
-        } catch (x: Exception) { error = x.message }
+        } catch (x: Exception) { error = x.userMessage() }
     }
-    fun act(op: suspend () -> Unit) = scope.launch { try { op(); error = null; load(); vm.refreshMe() } catch (x: Exception) { error = x.message } }
+    fun act(op: suspend () -> Unit) = scope.launch { try { op(); error = null; load(); vm.refreshMe() } catch (x: Exception) { error = x.userMessage() } }
     LaunchedEffect(orgId) { load() }
     Column(Modifier.fillMaxSize()) {
         BackBar(org?.name ?: tr("Organization"), onBack)

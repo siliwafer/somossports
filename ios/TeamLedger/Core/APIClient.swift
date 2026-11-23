@@ -119,3 +119,13 @@ nonisolated enum JSONValue: Encodable, Sendable {
 }
 
 typealias JSONBody = [String: JSONValue]
+
+extension Error {
+    /// What to show for this error, or nil when there's nothing to tell: the request was cancelled
+    /// because the screen reloaded or closed (URLSession says "cancelled", which isn't a problem).
+    var userMessage: String? {
+        if self is CancellationError { return nil }
+        if let u = self as? URLError, u.code == .cancelled { return nil }
+        return localizedDescription
+    }
+}

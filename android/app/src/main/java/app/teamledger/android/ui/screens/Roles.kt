@@ -91,7 +91,7 @@ fun WelcomeScreen(vm: AppViewModel, onDone: (MyRoles?) -> Unit) {
                     try {
                         val order = CHOICES.map { it.first }.filter { it in picked }
                         saved = vm.api.send("PUT", "/me/roles", body("roles" to order))
-                    } catch (e: Exception) { error = e.message }
+                    } catch (e: Exception) { error = e.userMessage() }
                 }
             }, enabled = picked.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text(tr("Continue")) }
         } else {
@@ -138,9 +138,9 @@ fun OrgTodayScreen(vm: AppViewModel, orgId: String, onOrg: (String) -> Unit, onC
     val scores = remember { mutableStateMapOf<String, Pair<String, String>>() }
     suspend fun load() {
         val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
-        try { t = vm.api.get("/orgs/$orgId/today?from=$start&to=${start.plusSeconds(86400)}"); error = null } catch (e: Exception) { error = e.message }
+        try { t = vm.api.get("/orgs/$orgId/today?from=$start&to=${start.plusSeconds(86400)}"); error = null } catch (e: Exception) { error = e.userMessage() }
     }
-    fun act(op: suspend () -> Unit) = scope.launch { try { op(); load() } catch (e: Exception) { error = e.message } }
+    fun act(op: suspend () -> Unit) = scope.launch { try { op(); load() } catch (e: Exception) { error = e.userMessage() } }
     LaunchedEffect(orgId) { while (true) { load(); delay(30_000) } }
     Column(Modifier.fillMaxSize()) {
         TopAppBar(title = { Text(t?.org?.name ?: tr("Organizer"), fontWeight = FontWeight.Bold, maxLines = 1) }, actions = { OrgModeMenu(vm) })
@@ -255,7 +255,7 @@ fun OrgScheduleScreen(vm: AppViewModel, orgId: String) {
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(orgId, weekStart) {
         val from = weekStart.atStartOfDay(ZoneId.systemDefault()).toInstant()
-        try { week = vm.api.get("/orgs/$orgId/schedule?from=$from&to=${from.plusSeconds(7 * 86400)}"); error = null } catch (e: Exception) { error = e.message }
+        try { week = vm.api.get("/orgs/$orgId/schedule?from=$from&to=${from.plusSeconds(7 * 86400)}"); error = null } catch (e: Exception) { error = e.userMessage() }
     }
     val days = (0 until 7).map { weekStart.plusDays(it.toLong()) }
     fun on(d: LocalDate) = week?.games.orEmpty().filter { g -> g.startsAt?.let { Instant.parse(it).atZone(ZoneId.systemDefault()).toLocalDate() == d } ?: false }
