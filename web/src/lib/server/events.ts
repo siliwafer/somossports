@@ -461,7 +461,7 @@ export async function createEvent(user: SessionUser, teamId: string, input: Even
  * Put an event on a team's schedule and tell the team. Used by coaches (via
  * createEvent) and by organizations scheduling league games (matchId set).
  */
-export async function insertEvent(teamId: string, input: EventInput, byUserId: string | null, opts: { matchId?: string } = {}) {
+export async function insertEvent(teamId: string, input: EventInput, byUserId: string | null, opts: { matchId?: string; quiet?: boolean } = {}) {
 	validate(input);
 	const eventId = id('evt');
 	const ts = now();
@@ -487,6 +487,8 @@ export async function insertEvent(teamId: string, input: EventInput, byUserId: s
 		opts.matchId ?? null
 	);
 	const e = (await eventRow(eventId))!;
+	// Bulk imports tell the team once at the end instead of once per event.
+	if (opts.quiet) return eventId;
 	await notify(
 		await teamAudience(teamId),
 		{ kind: 'event_created', title: tl("New on {0}'s schedule", [e.team_name]), body: joined([titleText(e), whenText(e)]), eventId },

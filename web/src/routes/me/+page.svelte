@@ -11,7 +11,10 @@
 
 	/** RSVPs, payments, forms and requests waiting on you (they're answered on Today). */
 	let needsCount = $state(0);
+	/** Runs a team, club or league, so can bring data over. */
+	let canImport = $state(false);
 	onMount(async () => {
+		api.get<{ scopes: unknown[] }>('/imports').then((r) => (canImport = r.scopes.length > 0)).catch(() => {});
 		const start = new Date();
 		start.setHours(0, 0, 0, 0);
 		const end = new Date(start.getTime() + 86400000);
@@ -175,6 +178,7 @@
 		<a class="kid row" href="/u/{user.id}"><Icon name="video" size={18} /><span class="grow">{tr("My highlights")}</span><span class="faint">›</span></a>
 		<a class="kid row" href="/refs"><Icon name="whistle" size={18} /><span class="grow">{tr("Refereeing")}</span><span class="faint">›</span></a>
 		<a class="kid row" href="/orgs"><Icon name="trophy" size={18} /><span class="grow">{tr("Leagues and organizations")}</span><span class="faint">›</span></a>
+		{#if canImport}<a class="kid row" href="/import"><Icon name="upload" size={18} /><span class="grow">{tr("Bring your data")}<br /><span class="small muted">{tr("Move rosters, schedules and forms over from another app or a spreadsheet")}</span></span><span class="faint">›</span></a>{/if}
 	</div>
 
 	<div class="card">

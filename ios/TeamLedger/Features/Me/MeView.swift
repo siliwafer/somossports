@@ -6,6 +6,8 @@ struct MeView: View {
     @State private var showRoles = false
     @State private var showNotifications = false
     @State private var showNeeds = false
+    /// Runs a team, club or league, so can bring data over from another app.
+    @State private var canImport = false
     @State private var verificationSent = false
     @State private var askingCode = false
     @State private var code = ""
@@ -136,6 +138,10 @@ struct MeView: View {
                             .listRowBackground(Theme.card)
                         NavigationLink { OrgsView() } label: { Label(tr("Leagues and organizations"), systemImage: "trophy") }
                             .listRowBackground(Theme.card)
+                        if canImport {
+                            NavigationLink { ImportsView() } label: { Label(tr("Bring your data"), systemImage: "square.and.arrow.up.on.square") }
+                                .listRowBackground(Theme.card)
+                        }
                     }
 
                     Section {
@@ -173,7 +179,10 @@ struct MeView: View {
             .refreshable { try? await model.refreshMe() }
             .sheet(isPresented: $showNotifications) { NotificationsView() }
             .sheet(isPresented: $showNeeds) { NeedsSheet() }
-            .task { await model.refreshNeeds() }
+            .task {
+                await model.refreshNeeds()
+                if let r: ImportsResponse = try? await model.api.get("/imports") { canImport = !r.scopes.isEmpty }
+            }
             .sheet(isPresented: $creating) { CreateTeamView() }
             .sheet(isPresented: $addingPlayer) { AddPlayerView() }
             .sheet(item: Binding(get: { joining.map(IdentifiedString.init) }, set: { joining = $0?.value })) { c in

@@ -75,6 +75,7 @@ fun MeScreen(
     onSubbing: () -> Unit = {},
     /** Opens the screen for something in Needs you: "event/ID", "form/ID?player=P", "refs", "reports". */
     onRoute: (String) -> Unit = {},
+    onImports: () -> Unit = {},
 ) {
     val u = vm.user ?: return
     var showNeeds by remember { mutableStateOf(false) }
@@ -175,6 +176,10 @@ fun MeScreen(
             ListItem(modifier = Modifier.clickable(onClick = onPayments), colors = rowColors, headlineContent = { Text(tr("Payments")) })
             ListItem(modifier = Modifier.clickable(onClick = onHighlights), colors = rowColors, headlineContent = { Text(tr("My highlights")) })
             ListItem(modifier = Modifier.clickable(onClick = onRefs), colors = rowColors, headlineContent = { Text(tr("Refereeing")) })
+            var canImport by remember { mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(Unit) { canImport = runCatching { vm.api.get<ImportsResponse>("/imports").scopes.isNotEmpty() }.getOrDefault(false) }
+            if (canImport) ListItem(modifier = Modifier.clickable(onClick = onImports), colors = rowColors, headlineContent = { Text(tr("Bring your data")) },
+                supportingContent = { Text(tr("Move rosters, schedules and forms over from another app or a spreadsheet")) })
             ListItem(modifier = Modifier.clickable(onClick = onOrgs), colors = rowColors, headlineContent = { Text(tr("Leagues and organizations")) })
             SectionLabel(tr("More"))
             ListItem(modifier = Modifier.clickable(onClick = onCalendar), colors = rowColors, headlineContent = { Text(tr("Calendar sync")) })

@@ -5,6 +5,7 @@ import { LOCALES } from '../i18n/core.ts';
 export type NotificationKind =
 	| 'event_created'
 	| 'form_reminder'
+	| 'import_update'
 	| 'event_changed'
 	| 'event_cancelled'
 	| 'weather'

@@ -3,7 +3,7 @@ import SwiftUI
 /// A page of the app, from a link (in chat, a notification, or a push): /events/ID, /teams/ID,
 /// /forms/ID?player=P, /payments, /chat/ID, /discover, /today, /me. Anything else opens in the browser.
 enum AppLink: Hashable, Identifiable {
-    case event(String), team(String), form(String, player: String?), payments, chat(String), discover, today, me
+    case event(String), team(String), form(String, player: String?), payments, chat(String), discover, today, me, importProject(String)
 
     var id: Self { self }
 
@@ -23,6 +23,7 @@ enum AppLink: Hashable, Identifiable {
         case ("teams", 2): self = .team(parts[1])
         case ("forms", 2): self = .form(parts[1], player: query("player"))
         case ("chat", 2): self = .chat(parts[1])
+        case ("import", 2): self = .importProject(parts[1])
         case ("payments", _): self = .payments
         case ("discover", _): self = .discover
         case ("today", _), (nil, _): self = .today
@@ -39,6 +40,7 @@ enum AppLink: Hashable, Identifiable {
         case .form(let id, let player): FormFillView(formId: id, playerId: player).paper()
         case .payments: PaymentsView().paper()
         case .discover: DiscoverView()
+        case .importProject(let id): ImportDetailView(importId: id)
         case .chat, .today, .me: EmptyView()
         }
     }

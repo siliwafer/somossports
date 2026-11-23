@@ -860,5 +860,65 @@ CREATE INDEX message_attachments_channel ON message_attachments(channel_id, crea
 -- The page a notice opens, e.g. /forms/frm_123?player=ply_456 for a form reminder.
 ALTER TABLE notifications ADD COLUMN path TEXT
 `
+	},
+	{
+		version: 13,
+		name: 'data_imports',
+		sql: /* sql */ `
+-- Bringing a team's, club's or organization's existing data in: uploaded files,
+-- what we read out of them (a roster, a schedule, a form) for the customer to
+-- review and apply, and anything left for TeamLedger staff to process by hand.
+CREATE TABLE imports (
+  id          TEXT PRIMARY KEY,
+  scope_kind  TEXT NOT NULL CHECK (scope_kind IN ('team','club','org')),
+  scope_id    TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  note        TEXT,
+  status      TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','submitted','in_progress','done')),
+  created_by  TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE INDEX imports_scope ON imports(scope_kind, scope_id);
+CREATE INDEX imports_status ON imports(status, updated_at);
+CREATE TABLE import_files (
+  id               TEXT PRIMARY KEY,
+  import_id        TEXT NOT NULL REFERENCES imports(id) ON DELETE CASCADE,
+  name             TEXT NOT NULL,
+  type             TEXT NOT NULL,
+  size             INTEGER NOT NULL,
+  data             TEXT NOT NULL,                 -- base64; empty for data typed in
+  kind             TEXT NOT NULL DEFAULT 'other',
+  kind_source      TEXT NOT NULL DEFAULT 'rule',  -- rule | ai | person | staff
+  status           TEXT NOT NULL DEFAULT 'received',
+  proposal         TEXT,                          -- JSON: rows to review and apply
+  note             TEXT,
+  applied_summary  TEXT,
+  created_at       TEXT NOT NULL,
+  updated_at       TEXT NOT NULL
+);
+CREATE INDEX import_files_import ON import_files(import_id, created_at);
+CREATE TABLE import_messages (
+  id          TEXT PRIMARY KEY,
+  import_id   TEXT NOT NULL REFERENCES imports(id) ON DELETE CASCADE,
+  user_id     TEXT REFERENCES users(id) ON DELETE SET NULL,
+  staff       INTEGER NOT NULL DEFAULT 0,
+  body        TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX import_messages_import ON import_messages(import_id, created_at);
+-- Claude API spend on imports, to keep it under the monthly cap.
+CREATE TABLE ai_usage (
+  id             TEXT PRIMARY KEY,
+  import_id      TEXT REFERENCES imports(id) ON DELETE SET NULL,
+  file_id        TEXT,
+  model          TEXT NOT NULL,
+  input_tokens   INTEGER NOT NULL,
+  output_tokens  INTEGER NOT NULL,
+  cost_usd       DOUBLE PRECISION NOT NULL,
+  created_at     TEXT NOT NULL
+);
+CREATE INDEX ai_usage_created ON ai_usage(created_at);
+`
 	}
 ];

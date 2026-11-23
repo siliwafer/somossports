@@ -1078,3 +1078,113 @@ export interface PastGame {
 	/** A game video or highlights to watch. */
 	hasVideo: boolean;
 }
+
+// ---------- Bringing data in (imports) ----------
+
+export type ImportKind = 'roster' | 'schedule' | 'form' | 'contacts' | 'payments' | 'other';
+export type ImportFileStatus = 'received' | 'reading' | 'ready' | 'queued' | 'applied' | 'failed';
+export type ImportStatus = 'open' | 'submitted' | 'in_progress' | 'done';
+
+/** A player read out of a roster. Birthdates are YYYY-MM-DD. */
+export interface RosterRow {
+	firstName: string;
+	lastName: string;
+	birthdate: string | null;
+	jersey: string | null;
+	position: string | null;
+	guardianName: string | null;
+	guardianEmail: string | null;
+	guardianPhone: string | null;
+}
+
+/** An event read out of a schedule, in the team's local time: date YYYY-MM-DD, times HH:MM. */
+export interface ScheduleRow {
+	type: EventType;
+	title: string | null;
+	opponent: string | null;
+	homeAway: 'home' | 'away' | 'neutral' | null;
+	date: string;
+	start: string;
+	end: string | null;
+	locationName: string | null;
+	address: string | null;
+	notes: string | null;
+}
+
+/** A form rebuilt from a paper or PDF original. */
+export interface FormDraft {
+	title: string;
+	body: string | null;
+	fields: { label: string; type: 'text' | 'longtext' | 'yesno' | 'date'; required: boolean }[];
+}
+
+/** What we read out of a file, for the customer to check, edit and apply. */
+export type ImportProposal =
+	| { kind: 'roster'; rows: RosterRow[]; warnings?: string[] }
+	| { kind: 'schedule'; events: ScheduleRow[]; warnings?: string[] }
+	| { kind: 'form'; form: FormDraft; warnings?: string[] };
+
+export interface ImportFile {
+	id: string;
+	name: string;
+	type: string;
+	size: number;
+	/** Signed download link; null for data typed in. */
+	url: string | null;
+	kind: ImportKind;
+	/** Who decided the kind: our parser, Claude, the person who uploaded it, or TeamLedger staff. */
+	kindSource: 'rule' | 'ai' | 'person' | 'staff';
+	status: ImportFileStatus;
+	proposal: ImportProposal | null;
+	note: string | null;
+	appliedSummary: string | null;
+	createdAt: string;
+}
+
+export interface ImportMessage {
+	id: string;
+	author: string | null;
+	staff: boolean;
+	body: string;
+	createdAt: string;
+}
+
+/** Something a person can bring data into: a team they coach, a club or an organization they run. */
+export interface ImportScope {
+	kind: 'team' | 'club' | 'org';
+	id: string;
+	name: string;
+	/** Where a roster, schedule or form can go. */
+	teams: { id: string; name: string }[];
+	leagues: { id: string; name: string }[];
+}
+
+export interface ImportProject {
+	id: string;
+	scope: { kind: ImportScope['kind']; id: string; name: string };
+	title: string;
+	note: string | null;
+	status: ImportStatus;
+	createdBy: string;
+	createdAt: string;
+	updatedAt: string;
+	files: ImportFile[];
+	messages: ImportMessage[];
+	/** Where things can be applied. */
+	targets: { teams: { id: string; name: string }[]; leagues: { id: string; name: string }[] };
+	/** Whether Claude reads simple files automatically right now. */
+	autoRead: boolean;
+}
+
+export interface ImportSummary {
+	id: string;
+	scope: { kind: ImportScope['kind']; id: string; name: string };
+	title: string;
+	status: ImportStatus;
+	files: number;
+	ready: number;
+	waiting: number;
+	createdBy: string;
+	createdByEmail?: string;
+	updatedAt: string;
+}

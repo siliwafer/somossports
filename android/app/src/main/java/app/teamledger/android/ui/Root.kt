@@ -155,6 +155,8 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
             composable("orgs") { ScheduleBack(nav) { back -> OrgsScreen(vm, onOrg = { id -> nav.navigate("org/$id") }, onBack = back) } }
             composable("org/{id}") { ScheduleBack(nav) { back -> OrgDetailScreen(vm, it.arguments!!.getString("id")!!, back) } }
             composable("profile/{id}") { ScheduleBack(nav) { back -> ProfileScreen(vm, it.arguments!!.getString("id")!!, back) } }
+            composable("imports") { ScheduleBack(nav) { back -> app.teamledger.android.ui.screens.ImportsScreen(vm, back, onOpen = { id -> nav.navigate("import/$id") }) } }
+            composable("import/{id}") { ScheduleBack(nav) { back -> app.teamledger.android.ui.screens.ImportDetailScreen(vm, it.arguments!!.getString("id")!!, back) } }
             composable("subbing") { ScheduleBack(nav) { back -> SubbingScreen(vm, back) } }
             composable("payments") { ScheduleBack(nav) { back -> PaymentsScreen(vm, back) } }
             composable("reports") { ScheduleBack(nav) { back -> ReportsScreen(vm, back) } }
@@ -200,6 +202,7 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
                     onRoles = { nav.navigate("welcome") },
                     onSubbing = { nav.navigate("subbing") },
                     onRoute = { r -> nav.navigate(r) },
+                    onImports = { nav.navigate("imports") },
                 )
             }
             composable("team/{id}") { ScheduleBack(nav) { back -> TeamDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEvent = { id -> nav.navigate("event/$id") }, onForm = { id -> nav.navigate("form/$id?player=") }, onTrip = { trip -> nav.navigate("trip-edit/${it.arguments!!.getString("id")!!}?trip=${trip.orEmpty()}&event=") }) } }
