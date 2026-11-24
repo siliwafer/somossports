@@ -17,6 +17,21 @@ out of it, and apply it. Anything we can't read waits for TeamLedger staff.
 3. **Everything else waits.** When the customer taps *Send to the TeamLedger team*, every file
    not yet applied is queued and the addresses in `OPS_EMAILS` get an email.
 
+## Linking imported families to accounts
+
+Imports are for coaches (not team managers), club owners, directors and registrars, and organization admins.
+
+When a roster is added, every player goes on the team straight away, each family's kids in a household of their own. Each family gets a link, `/link/CODE`:
+
+- **No account yet:** the email invites them to sign up from the link. Signing up joins the kids' household, so the family is linked.
+- **Signed up in the app without the link:** once they confirm their email, families waiting for that address link themselves. A kid with the same name and birthday as one of theirs becomes one kid, not two.
+- **Already has an account:** they get a notification and a "Needs you" item. They confirm which imported kid is which of their own, or that a kid is new to the family. The two copies are merged: roster spot, jersey, RSVPs and forms.
+- **Typed the code** into Join with an invite code: it links too, matching the obvious kids.
+
+Coaches see each family's state on the team's **Imported families** page (`/teams/ID/families`), and "Needs you" lists families not invited yet. From that page they can add or fix an email, send or resend (at most every 10 minutes, 5 times in all), or share the link themselves.
+
+The person the email went to can answer "these aren't my kids", which tells the coach to check the address.
+
 ## Settings (Railway variables)
 
 | Variable | Default | |

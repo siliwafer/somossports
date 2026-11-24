@@ -164,7 +164,7 @@ fun JoinScreen(vm: AppViewModel, code: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEvent: (String) -> Unit, onForm: (String) -> Unit = {}, onTrip: (String?) -> Unit = {}) {
+fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEvent: (String) -> Unit, onForm: (String) -> Unit = {}, onTrip: (String?) -> Unit = {}, onFamilies: (String) -> Unit = {}) {
     var team by remember { mutableStateOf<Team?>(null) }
     var events by remember { mutableStateOf<List<TeamEvent>>(emptyList()) }
     var requests by remember { mutableStateOf<List<JoinRequest>>(emptyList()) }
@@ -252,6 +252,14 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                     }
                 }
             }
+            t.families?.let { fam ->
+                ListItem(
+                    modifier = Modifier.clickable { onFamilies(t.id) },
+                    headlineContent = { Text(tr("Imported families"), fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text(tr("{0} of {1} linked to an account", fam.linked, fam.total)) },
+                    trailingContent = { Text("›") },
+                )
+            }
             SectionLabel(tr("Upcoming"))
             // Anything not over yet; finished games are under Past games.
             events.filter { java.time.Instant.parse(it.endsAt).isAfter(java.time.Instant.now()) }.take(10).forEach { e ->
@@ -264,7 +272,7 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                 ListItem(
                     leadingContent = { Text(r.jersey?.let { "#$it" } ?: "  ", fontWeight = FontWeight.Bold) },
                     headlineContent = { Text("${r.firstName} ${r.lastName}") },
-                    supportingContent = { Text(r.guardians.joinToString { it.name }) },
+                    supportingContent = { Text(if (r.guardians.isEmpty() && t.families != null) tr("Family not linked yet") else r.guardians.joinToString { it.name }) },
                 )
             }
             SectionLabel(tr("Staff"))

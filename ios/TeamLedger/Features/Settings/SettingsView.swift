@@ -142,6 +142,7 @@ struct NotificationsView: View {
         case "ride": "car"
         case "rsvp_reminder": "alarm"
         case "form_reminder": "signature"
+        case "family_link": "link"
         default: "calendar.badge.plus"
         }
     }

@@ -35,6 +35,8 @@ nonisolated struct ImportFileItem: Codable, Sendable, Hashable, Identifiable {
     let status: String
     let note: String?
     let appliedSummary: String?
+    /// After a roster is added: the team whose families to link next.
+    let familiesTeamId: String?
 }
 
 nonisolated struct ImportMessageItem: Codable, Sendable, Hashable, Identifiable {
@@ -198,6 +200,11 @@ struct ImportDetailView: View {
                                 }
                                 if let s = f.appliedSummary { Text(s).font(.barlow(.caption)).foregroundStyle(.secondary) }
                                 else if let n = f.note { Text(n).font(.barlow(.caption)).foregroundStyle(.secondary) }
+                                if let team = f.familiesTeamId {
+                                    NavigationLink { FamiliesView(teamId: team).paper() } label: {
+                                        Text(tr("Link families to their accounts")).font(.barlow(.caption, .bold)).foregroundStyle(Theme.cone)
+                                    }
+                                }
                             }
                             .swipeActions { if f.status != "applied" { Button(tr("Remove"), role: .destructive) { remove(f) } } }
                         }

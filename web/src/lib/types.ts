@@ -97,6 +97,8 @@ export interface Team extends TeamSummary, Listing {
 	staff: { userId: string; name: string; role: 'coach' | 'manager' }[];
 	familyInviteCode: string | null;
 	staffInviteCode: string | null;
+	/** Families brought in by an import (coaches only): how many have linked their account. */
+	families: { total: number; linked: number } | null;
 }
 
 export interface EventPlayer {
@@ -621,7 +623,7 @@ export interface SetupStep {
 
 /** Something on Today waiting for this person. */
 export interface NeedsAnswer {
-	kind: 'rsvp' | 'payment' | 'form' | 'sub_offer' | 'join_request' | 'ref_request' | 'registration' | 'free_agent' | 'report';
+	kind: 'rsvp' | 'payment' | 'form' | 'sub_offer' | 'join_request' | 'ref_request' | 'registration' | 'free_agent' | 'report' | 'family_link' | 'families';
 	id: string;
 	title: string;
 	detail: string;
@@ -1138,6 +1140,8 @@ export interface ImportFile {
 	proposal: ImportProposal | null;
 	note: string | null;
 	appliedSummary: string | null;
+	/** After a roster is added: the team whose families to link next. */
+	familiesTeamId: string | null;
 	createdAt: string;
 }
 
@@ -1187,4 +1191,42 @@ export interface ImportSummary {
 	createdBy: string;
 	createdByEmail?: string;
 	updatedAt: string;
+}
+
+// ---------- Linking imported families ----------
+
+export type LinkStatus = 'unsent' | 'invited' | 'linked' | 'declined';
+
+/** An imported family as the coach sees it on the team's Families page. */
+export interface FamilyLink {
+	id: string;
+	teamId: string;
+	code: string;
+	/** Share this however you like: it signs the family up, or links an existing account. */
+	url: string;
+	guardianName: string | null;
+	guardianEmail: string | null;
+	players: { firstName: string; lastName: string }[];
+	status: LinkStatus;
+	sentAt: string | null;
+	linkedName: string | null;
+	linkedAt: string | null;
+}
+
+/** What a parent sees when they open a family link. */
+export interface FamilyLinkPreview {
+	code: string;
+	teamId: string;
+	teamName: string;
+	sport: string;
+	from: string;
+	status: LinkStatus;
+	linkedToYou: boolean;
+	/** The imported kids (first names only when signed out). */
+	players: { id: string; firstName: string; lastName: string; birthdate: string }[];
+	/** Your own kids, to say which imported kid is which. */
+	yours: { id: string; firstName: string; lastName: string; birthdate: string; color: string }[];
+	/** Imported kid id → your kid's id when they look like the same child. */
+	suggested: Record<string, string | null>;
+	canLink: boolean;
 }

@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 63;
+	objectVersion = 77;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -63,6 +63,7 @@
 		E9C76A508A18C8EDA0D97A3D /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79F0C796C6AFF2A0503C43AD /* SettingsView.swift */; };
 		EABB9BBF564EBA2F96E434FB /* Sports.swift in Sources */ = {isa = PBXBuildFile; fileRef = 835B2ADFCE369622C11A6450 /* Sports.swift */; };
 		EED20769D72C5FE91FABF3E6 /* Models2.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE2183FCDB4511754AE129EF /* Models2.swift */; };
+		FDB0DE826B3A5C45D54E4566 /* FamilyLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF646BA901DE6ED1FEC37DE /* FamilyLinks.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -93,7 +94,7 @@
 		785AF5612DA1A8A3B07D4C13 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		79F0C796C6AFF2A0503C43AD /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		7B8D9A534E20781815916C5D /* GameScoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameScoreView.swift; sourceTree = "<group>"; };
-		7F8A037358BA2C1FB0D7683B /* TeamLedger.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TeamLedger.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7F8A037358BA2C1FB0D7683B /* TeamLedger.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TeamLedger.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		835B2ADFCE369622C11A6450 /* Sports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sports.swift; sourceTree = "<group>"; };
 		83E68DA18E0E4DAD295BEAAE /* GameVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameVideoView.swift; sourceTree = "<group>"; };
 		87DE3F6A00A5E74A6E6CCE67 /* EventFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventFormView.swift; sourceTree = "<group>"; };
@@ -119,6 +120,7 @@
 		E85C0C0B3E98FB623FB5D7F8 /* BarlowSemiCondensed-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowSemiCondensed-SemiBold.ttf"; sourceTree = "<group>"; };
 		EA559788AEA2E08E80A1B523 /* TeamLedgerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamLedgerApp.swift; sourceTree = "<group>"; };
 		EEB475EBA9CC50EB3335FB28 /* Barlow-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Barlow-Medium.ttf"; sourceTree = "<group>"; };
+		EFF646BA901DE6ED1FEC37DE /* FamilyLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyLinks.swift; sourceTree = "<group>"; };
 		F36F61029F7FF0E5BC932459 /* OrgModeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrgModeViews.swift; sourceTree = "<group>"; };
 		F6C6DF4BD99F27D50E48CC1A /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		F8FB63525E387B02A0182151 /* zh.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = zh.json; sourceTree = "<group>"; };
@@ -184,6 +186,7 @@
 		2DA009B5BE1589BFB69B0C22 /* Teams */ = {
 			isa = PBXGroup;
 			children = (
+				EFF646BA901DE6ED1FEC37DE /* FamilyLinks.swift */,
 				FEB127B83D8C94A4C3207CA1 /* PastGames.swift */,
 				E1BCD42F3D13EF4632DF568C /* TeamExtras.swift */,
 				C42AFCA93EBC23AF4A81F2E7 /* TeamsView.swift */,
@@ -424,6 +427,11 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					5A5CC9A1C71E5B64AABD1504 = {
+						DevelopmentTeam = "";
+					};
+				};
 			};
 			buildConfigurationList = 8A10988A6C1DB404238A3CC7 /* Build configuration list for PBXProject "TeamLedger" */;
 			compatibilityVersion = "Xcode 14.0";
@@ -437,6 +445,7 @@
 			);
 			mainGroup = C15B8A9F4C272A82F6C035F0;
 			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -484,6 +493,7 @@
 				E76DEEB5E04C68F1709B24CC /* EventDetailView.swift in Sources */,
 				D4B1DB9EB2A4DD97F3514AA0 /* EventExtras.swift in Sources */,
 				32BD79DE20754E5C0FA4A62D /* EventFormView.swift in Sources */,
+				FDB0DE826B3A5C45D54E4566 /* FamilyLinks.swift in Sources */,
 				B74CC47C234D4CB4B734DD0A /* FamilyView.swift in Sources */,
 				3145B7569BDAD9337114CF86 /* GameScoreView.swift in Sources */,
 				18FDB88821303E476699B681 /* GameVideoView.swift in Sources */,
@@ -610,7 +620,6 @@
 				CODE_SIGN_ENTITLEMENTS = TeamLedger/Resources/TeamLedger.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 383VYQFVTT;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TeamLedger/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = TeamLedger;
@@ -643,7 +652,6 @@
 				CODE_SIGN_ENTITLEMENTS = TeamLedger/Resources/TeamLedger.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = 383VYQFVTT;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TeamLedger/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = TeamLedger;

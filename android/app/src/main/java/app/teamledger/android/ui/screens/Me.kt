@@ -87,6 +87,8 @@ fun MeScreen(
             "ref_request" -> onRoute("refs")
             "sub_offer" -> n.eventId?.let { onRoute("event/$it") }
             "report" -> onRoute("reports")
+            "family_link" -> onRoute("link/" + n.id.removePrefix("link:"))
+            "families" -> onRoute("families/" + n.id.removePrefix("families:"))
         }
     }
     var askingCode by remember { mutableStateOf(false) }

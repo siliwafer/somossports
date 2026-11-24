@@ -132,6 +132,8 @@ nonisolated struct Team: Codable, Sendable, Hashable, Identifiable {
     let staff: [StaffEntry]
     let familyInviteCode: String?
     let staffInviteCode: String?
+    /// Families an import brought in (coaches only): how many have linked an account.
+    let families: TeamFamilies?
     // Public listing. Optional so an older server still decodes.
     let listed: Bool?
     let recruiting: Bool?

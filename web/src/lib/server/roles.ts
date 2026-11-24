@@ -13,12 +13,13 @@ import { tl, t } from './locale.ts';
 import { all, get, run, now, id, inList, tx } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
-import { ageOn, canManageSchedule, canRsvpFor, isGuardian, myPlayerIds, visibleTeamIds } from './policy.ts';
+import { ageOn, canManageRoster, canManageSchedule, canRsvpFor, isGuardian, myPlayerIds, visibleTeamIds } from './policy.ts';
 import { listEvents } from './events.ts';
 import { orgRoles, requireOrg } from './orgs.ts';
 import { myPayments, orgUnpaid } from './payments.ts';
 import { formTodos, playerEligible } from './forms.ts';
 import { listReports } from './chat.ts';
+import { pendingLinksFor } from './links.ts';
 import { notify } from './notify.ts';
 import { createHousehold, KID_COLORS } from './households.ts';
 import type { AvailableSub, FreeAgent, MyRoles, NeedsAnswer, OrgGame, OrgSchedule, OrgToday, Role, SetupStep, SubAvailability } from '../types.ts';
@@ -179,12 +180,26 @@ export async function needsAnswer(user: SessionUser): Promise<{ needs: NeedsAnsw
 		user.id
 	))
 		needs.push({ kind: 'free_agent', id: `fa:${r.division_id}`, title: t(Number(r.n) === 1 ? '1 player needs a team' : '{0} players need a team', [r.n]), detail: r.name, playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: `/orgs/${r.org_id}` });
+	// Families a coach imported with your (confirmed) email, waiting for you to say they're yours.
+	for (const l of await pendingLinksFor(user))
+		needs.push({ kind: 'family_link', id: `link:${l.code}`, title: t(l.count === 1 ? 'Is {0} yours?' : 'Are {0} yours?', [l.kids]), detail: t('Added to {0}. Link them to your family.', [l.teamName]), playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: `/link/${l.code}` });
+	// Coaches: imported families nobody has invited yet.
+	const coached: string[] = [];
+	for (const tid of teams) if (await canManageRoster(user, tid)) coached.push(tid);
+	if (coached.length)
+		for (const r of await all<{ team_id: string; name: string; n: number }>(
+			`SELECT l.team_id, t.name, COUNT(*)::int n FROM family_links l JOIN teams t ON t.id = l.team_id WHERE l.status = 'unsent' AND l.team_id IN (${inList(coached)}) GROUP BY l.team_id, t.name`,
+			...coached
+		))
+			needs.push({ kind: 'families', id: `families:${r.team_id}`, title: t(Number(r.n) === 1 ? '1 family to invite' : '{0} families to invite', [r.n]), detail: r.name, playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: `/teams/${r.team_id}/families` });
 	const reports = await listReports(user);
 	if (reports.length)
 		needs.push({ kind: 'report', id: 'reports', title: t(reports.length === 1 ? '1 reported message' : '{0} reported messages', [reports.length]), detail: t("Review what was reported in chat"), playerId: null, playerName: null, color: null, eventId: null, startsAt: null, amountCents: null, href: '/chat/reports' });
 
-	const rank: Record<NeedsAnswer['kind'], number> = { report: 0, ref_request: 1, rsvp: 2, payment: 3, form: 4, sub_offer: 5, join_request: 6, registration: 7, free_agent: 8 };
-	needs.sort((a, b) => (a.startsAt ?? '9').localeCompare(b.startsAt ?? '9') || rank[a.kind] - rank[b.kind]);
+	const rank: Record<NeedsAnswer['kind'], number> = { report: 0, ref_request: 1, rsvp: 2, payment: 3, form: 4, sub_offer: 5, join_request: 6, registration: 7, free_agent: 8, family_link: 1, families: 6 };
+	// Kids waiting to be linked come first: until then the parent sees nothing of the team.
+	const first = (n: NeedsAnswer) => (n.kind === 'family_link' ? 0 : 1);
+	needs.sort((a, b) => first(a) - first(b) || (a.startsAt ?? '9').localeCompare(b.startsAt ?? '9') || rank[a.kind] - rank[b.kind]);
 	return { needs: needs.slice(0, 40), kids };
 }
 

@@ -77,7 +77,7 @@
 		locating = false;
 	}
 	const NEED_ICON: Record<NeedsAnswer['kind'], IconName> = {
-		rsvp: 'schedule', payment: 'money', form: 'note', sub_offer: 'hand', join_request: 'teams', ref_request: 'whistle', registration: 'trophy', free_agent: 'trophy', report: 'shield'
+		rsvp: 'schedule', payment: 'money', form: 'note', sub_offer: 'hand', join_request: 'teams', ref_request: 'whistle', registration: 'trophy', free_agent: 'trophy', report: 'shield', family_link: 'link', families: 'link'
 	};
 	const now = () => Date.now();
 	const happening = (e: { startsAt: string; endsAt: string }) => now() >= Date.parse(e.startsAt) && now() <= Date.parse(e.endsAt);

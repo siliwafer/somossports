@@ -63,6 +63,7 @@ import java.time.format.DateTimeFormatter
 fun TodayScreen(
     vm: AppViewModel, onEvent: (String) -> Unit, onVideo: (String) -> Unit, onRefs: () -> Unit, onSubs: () -> Unit, onMe: () -> Unit,
     onForm: (String, String?) -> Unit, onPayments: () -> Unit, onOrg: (String) -> Unit, onChat: (String) -> Unit,
+    onRoute: (String) -> Unit = {},
 ) {
     if (vm.orgMode.isNotEmpty()) { OrgTodayScreen(vm, vm.orgMode, onOrg, onChat); return }
     val scope = rememberCoroutineScope()
@@ -102,6 +103,8 @@ fun TodayScreen(
             "ref_request" -> onRefs()
             "sub_offer" -> n.eventId?.let(onEvent)
             "report" -> onChat("reports")
+            "family_link" -> onRoute("link/" + n.id.removePrefix("link:"))
+            "families" -> onRoute("families/" + n.id.removePrefix("families:"))
             else -> onMe()
         }
     }

@@ -157,7 +157,8 @@ fun routeForPath(path: String): String? {
     val parts = u.pathSegments
     return when (parts.firstOrNull()) {
         "events" -> parts.getOrNull(1)?.let { "event/$it" }
-        "teams" -> parts.getOrNull(1)?.let { "team/$it" }
+        "teams" -> parts.getOrNull(1)?.let { if (parts.getOrNull(2) == "families") "families/$it" else "team/$it" }
+        "link" -> parts.getOrNull(1)?.let { "link/$it" }
         "forms" -> parts.getOrNull(1)?.let { "form/$it?player=${u.getQueryParameter("player").orEmpty()}" }
         "chat" -> parts.getOrNull(1)?.let { "chat/$it" }
         "import" -> parts.getOrNull(1)?.let { "import/$it" }

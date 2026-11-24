@@ -920,5 +920,37 @@ CREATE TABLE ai_usage (
 );
 CREATE INDEX ai_usage_created ON ai_usage(created_at);
 `
+	},
+	{
+		version: 14,
+		name: 'family_links',
+		sql: /* sql */ `
+-- Families brought in by a roster import, until a parent's account is linked to them.
+-- The imported kids wait in their own household; the code is a household invite, so
+-- signing up with it joins that household, and a parent who already has an account
+-- confirms which of their kids is which.
+CREATE TABLE family_links (
+  id              TEXT PRIMARY KEY,
+  team_id         TEXT NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+  household_id    TEXT REFERENCES households(id) ON DELETE SET NULL,
+  code            TEXT NOT NULL UNIQUE,
+  guardian_name   TEXT,
+  guardian_email  TEXT,
+  players         TEXT NOT NULL,                 -- JSON [{id, firstName, lastName}]
+  status          TEXT NOT NULL DEFAULT 'unsent' CHECK (status IN ('unsent','invited','linked','declined')),
+  import_file_id  TEXT,
+  created_by      TEXT REFERENCES users(id) ON DELETE SET NULL,
+  sent_at         TEXT,
+  send_count      INTEGER NOT NULL DEFAULT 0,
+  linked_user_id  TEXT REFERENCES users(id) ON DELETE SET NULL,
+  linked_at       TEXT,
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL
+);
+CREATE INDEX family_links_team ON family_links(team_id, status);
+CREATE INDEX family_links_email ON family_links(lower(guardian_email));
+-- The team a roster was applied to, to send the coach on to its families.
+ALTER TABLE import_files ADD COLUMN applied_team_id TEXT;
+`
 	}
 ];

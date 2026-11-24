@@ -211,6 +211,7 @@
 								{#if f.status !== 'applied'}<button class="icon ghost" aria-label={tr("Remove")} onclick={() => remove(f)}><Icon name="x" size={16} /></button>{/if}
 							</div>
 							{#if f.status === 'applied' && f.appliedSummary}<p class="small ok-text">{f.appliedSummary}</p>{/if}
+							{#if f.familiesTeamId}<a class="btn small" href="/teams/{f.familiesTeamId}/families">{tr("Link families to their accounts")} ›</a>{/if}
 							{#if open === f.id && f.status === 'ready' && f.proposal}
 								{#key f.id + f.proposal.kind}<ImportReview file={f} {project} onchange={(p) => { set(p); open = null; }} />{/key}
 							{/if}

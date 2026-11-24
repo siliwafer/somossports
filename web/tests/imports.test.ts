@@ -96,7 +96,7 @@ test('a roster spreadsheet is read at once, then applied: families, kids, roster
 	const zack = await get<{ household_id: string }>("SELECT household_id FROM players WHERE first_name = 'Zack'");
 	assert.equal(zoe!.household_id, zack!.household_id, 'siblings share a household');
 	const mail = outbox.slice(before).find((m) => m.to === 'pat.imported@example.com')!;
-	assert.match(mail.text, /\/signup\?invite=[A-Z0-9-]+/);
+	assert.match(mail.text, /\/link\/[A-Z0-9-]+/);
 	await assert.rejects(applyFile(dana, f.id, {}, ORIGIN), /already applied/);
 	assert.ok((await listImports(dana)).some((x) => x.id === imp.id));
 });

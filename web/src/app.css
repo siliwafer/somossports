@@ -226,6 +226,7 @@ label.field > :is(input, select, textarea) { font-family: var(--font); text-tran
 .segmented button.on { background: var(--primary); color: var(--primary-ink); }
 
 .error-box { background: var(--danger-soft); color: var(--danger); padding: 10px 12px; border-radius: var(--radius-sm); border-left: 3px solid var(--danger); font-size: 0.9rem; }
+.ok-box { background: var(--ok-soft); color: var(--ok); padding: 10px 12px; border-radius: var(--radius-sm); border-left: 3px solid var(--ok); font-size: 0.9rem; }
 .empty { text-align: center; padding: 40px 16px; color: var(--muted); }
 code.inline { background: var(--surface-2); padding: 2px 6px; border-radius: 4px; font-size: 0.85em; }
 

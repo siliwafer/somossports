@@ -22,6 +22,7 @@ import { badRequest, forbidden, notFound } from './errors.ts';
 import { sendEmail, verifyEmail as verifyEmailTemplate, resetPassword as resetTemplate, passwordChanged } from './email.ts';
 import { createHousehold } from './households.ts';
 import { acceptInvite, findInvite } from './teams.ts';
+import { linkedBySignup, linkOnVerify } from './links.ts';
 
 export async function signup(
 	input: { name: string; email: string; password: string; householdName?: string; inviteCode?: string; acceptTerms?: boolean },
@@ -54,6 +55,8 @@ export async function signup(
 	const user = (await loadUser(userId))!;
 	// Staff invites can be redeemed at signup; family invites need players first.
 	if (invite?.kind === 'team_staff') await acceptInvite(user, input.inviteCode!);
+	// A family a coach imported: signing up with its link joined the kids' household.
+	if (invite?.kind === 'household') await linkedBySignup(user, invite.code);
 	await sendVerification(user, origin).catch((err) => console.error('[signup] verification email failed', err));
 	return user;
 }
@@ -76,6 +79,8 @@ export async function confirmEmail(token: string) {
 	if (!user || normalizeEmail(user.email) !== normalizeEmail(t.data.email)) throw notFound('This link is no longer valid');
 	await consumeToken(t.tokenHash);
 	await run('UPDATE users SET email_verified_at = ? WHERE id = ? AND email_verified_at IS NULL', now(), user.id);
+	// Families a coach imported for this address link themselves now we know it's theirs.
+	await linkOnVerify((await loadUser(user.id))!).catch((err) => console.error('[verify] linking families failed', err));
 	return { email: user.email };
 }
 

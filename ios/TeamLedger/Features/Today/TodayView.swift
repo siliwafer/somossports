@@ -298,6 +298,10 @@ struct NeedsSheet: View {
                 NavigationLink(tr("Answer"), value: RefRoute()).font(.barlow(.subheadline, .bold))
             case "sub_offer":
                 if let e = n.eventId { NavigationLink(tr("Review offers"), value: EventRoute(id: e)).font(.barlow(.subheadline, .bold)) }
+            case "family_link":
+                NavigationLink(tr("Link to my family")) { FamilyLinkView(code: String(n.id.dropFirst("link:".count))).paper() }.font(.barlow(.subheadline, .bold))
+            case "families":
+                NavigationLink(tr("Invite families")) { FamiliesView(teamId: String(n.id.dropFirst("families:".count))).paper() }.font(.barlow(.subheadline, .bold))
             case "report":
                 Button(tr("Review in Chat")) { model.selectedTab = .chat }.font(.barlow(.subheadline, .bold))
             default:
@@ -316,6 +320,7 @@ struct NeedsSheet: View {
         case "join_request": "person.badge.plus"
         case "ref_request": "flag.checkered"
         case "report": "shield"
+        case "family_link", "families": "link"
         default: "trophy"
         }
     }

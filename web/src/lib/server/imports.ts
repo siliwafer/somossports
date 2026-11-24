@@ -10,7 +10,7 @@
  * result for the customer to apply, or apply it for them.
  */
 import { z } from 'zod';
-import { all, get, run, now, id, inList, inviteCode, tx } from './db.ts';
+import { all, get, run, now, id, inList, tx } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { loadUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -23,6 +23,7 @@ import { sendEmail } from './email.ts';
 import { insertEvent } from './events.ts';
 import { createForm } from './forms.ts';
 import { createHousehold, KID_COLORS } from './households.ts';
+import { createFamilyLink, sendImportedLinks } from './links.ts';
 import { kindFromName, readWithoutAi, textOf, zonedToUtc } from './importparse.ts';
 import { aiEnabled, aiInput, readWithAi } from './importai.ts';
 import type {
@@ -51,11 +52,14 @@ export function isOps(user: SessionUser | null | undefined) {
 	return list.includes(user.email.toLowerCase());
 }
 
-/** Teams, clubs and organizations this person runs, and where things can go in each. */
+/**
+ * Where this person can bring data in: teams they coach, clubs they run, and organizations
+ * (with their leagues) they're an admin of. Team managers and families can't, for now.
+ */
 export async function importScopes(user: SessionUser): Promise<ImportScope[]> {
 	const out: ImportScope[] = [];
 	const teams = await all<{ id: string; name: string }>(
-		`SELECT t.id, t.name FROM team_staff s JOIN teams t ON t.id = s.team_id WHERE s.user_id = ? AND t.archived = 0 ORDER BY t.name`,
+		`SELECT t.id, t.name FROM team_staff s JOIN teams t ON t.id = s.team_id WHERE s.user_id = ? AND s.role = 'coach' AND t.archived = 0 ORDER BY t.name`,
 		user.id
 	);
 	for (const tm of teams) out.push({ kind: 'team', id: tm.id, name: tm.name, teams: [tm], leagues: [] });
@@ -79,7 +83,7 @@ export async function importScopes(user: SessionUser): Promise<ImportScope[]> {
 }
 
 async function canRunScope(user: SessionUser, kind: string, scopeId: string) {
-	if (kind === 'team') return !!(await get('SELECT 1 FROM team_staff WHERE user_id = ? AND team_id = ?', user.id, scopeId));
+	if (kind === 'team') return !!(await get("SELECT 1 FROM team_staff WHERE user_id = ? AND team_id = ? AND role = 'coach'", user.id, scopeId));
 	if (kind === 'club') return (await clubRoles(user.id, scopeId)).some((r) => ['owner', 'director', 'registrar'].includes(r));
 	if (kind === 'org') return (await orgRoles(user.id, scopeId)).includes('admin');
 	return false;
@@ -136,9 +140,10 @@ interface FileRow {
 	proposal: string | null;
 	note: string | null;
 	applied_summary: string | null;
+	applied_team_id: string | null;
 	created_at: string;
 }
-const FILE_COLS = 'id, import_id, name, type, size, kind, kind_source, status, proposal, note, applied_summary, created_at';
+const FILE_COLS = 'id, import_id, name, type, size, kind, kind_source, status, proposal, note, applied_summary, applied_team_id, created_at';
 
 const fileUrl = (f: { id: string; size: number }) => (Number(f.size) > 0 ? `/api/v1/imports/files/${f.id}?t=${mediaToken(`imp:${f.id}`, 24 * 3600)}` : null);
 
@@ -155,6 +160,7 @@ const toFile = (f: FileRow): ImportFile => ({
 	// Our own notes (why a file wasn't read) are catalog keys; Claude's summaries pass through.
 	note: f.note ? t(f.note) : null,
 	appliedSummary: f.applied_summary,
+	familiesTeamId: f.proposal && f.applied_team_id && f.status === 'applied' && JSON.parse(f.proposal).kind === 'roster' ? f.applied_team_id : null,
 	createdAt: f.created_at
 });
 
@@ -461,12 +467,14 @@ export async function applyFile(user: SessionUser, fileId: unknown, input: { tea
 	const actor = isOps(user) && user.id !== r.created_by ? ((await loadUser(r.created_by)) ?? user) : user;
 	const where = await targets(r);
 	let summary: string;
+	let appliedTeam: string | null = null;
 	if (proposal.kind === 'roster' || proposal.kind === 'schedule') {
 		const teamId = typeof input.teamId === 'string' ? input.teamId : where.teams.length === 1 ? where.teams[0].id : null;
 		if (!teamId || !where.teams.some((x) => x.id === teamId)) throw badRequest('Choose which team this goes on');
+		appliedTeam = teamId;
 		summary =
 			proposal.kind === 'roster'
-				? await applyRoster(actor, teamId, proposal.rows, { invite: input.invite !== false, origin })
+				? await applyRoster(actor, teamId, proposal.rows, { invite: input.invite !== false, origin, fileId: f.id })
 				: await applySchedule(actor, teamId, proposal.events);
 	} else {
 		const teamId = typeof input.teamId === 'string' && where.teams.some((x) => x.id === input.teamId) ? input.teamId : undefined;
@@ -486,7 +494,7 @@ export async function applyFile(user: SessionUser, fileId: unknown, input: { tea
 		});
 		summary = t('Created the form “{0}”', [proposal.form.title]);
 	}
-	await run("UPDATE import_files SET status = 'applied', proposal = ?, applied_summary = ?, updated_at = ? WHERE id = ?", JSON.stringify(proposal), summary, now(), f.id);
+	await run("UPDATE import_files SET status = 'applied', proposal = ?, applied_summary = ?, applied_team_id = ?, updated_at = ? WHERE id = ?", JSON.stringify(proposal), summary, appliedTeam, now(), f.id);
 	await touch(r.id);
 	return getImport(user, r.id);
 }
@@ -494,11 +502,12 @@ export async function applyFile(user: SessionUser, fileId: unknown, input: { tea
 const validBirthdate = (s: string | null) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s)) && Date.parse(s) < Date.now() && Number(s.slice(0, 4)) > 1900;
 
 /**
- * Players onto a team. Each family gets its own household with the kids in it, and the
- * guardian an email to set up their login (a household invite). Families who already use
- * TeamLedger get the team's family code instead, so they add their own kids.
+ * Players onto a team. Each family's kids go in a household of their own, right away, so
+ * the coach has the whole roster from the start; a family link (links.ts) then ties that
+ * household to the parent's account: signing up with the emailed link joins it, and a
+ * parent who already has an account confirms which kids are theirs.
  */
-async function applyRoster(user: SessionUser, teamId: string, rows: RosterRow[], opts: { invite: boolean; origin: string }) {
+async function applyRoster(user: SessionUser, teamId: string, rows: RosterRow[], opts: { invite: boolean; origin: string; fileId: string }) {
 	if (!(await canManageRoster(user, teamId))) throw forbidden('Only coaches can add players to this team');
 	const team = (await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', teamId))!;
 	const missing = rows.filter((x) => x.firstName && !validBirthdate(x.birthdate));
@@ -514,27 +523,14 @@ async function applyRoster(user: SessionUser, teamId: string, rows: RosterRow[],
 		families.set(key, [...(families.get(key) ?? []), x]);
 	}
 	let added = 0;
-	let invited = 0;
-	let existing = 0;
-	const familyCode = (await get<{ code: string }>("SELECT code FROM invites WHERE team_id = ? AND kind = 'team_family' ORDER BY created_at DESC LIMIT 1", teamId))?.code;
+	let noEmail = 0;
+	const linkIds: string[] = [];
 	for (const kids of families.values()) {
-		const email = kids[0].guardianEmail?.toLowerCase() ?? null;
-		const user0 = email ? await get<{ id: string }>('SELECT id FROM users WHERE lower(email) = ?', email) : null;
-		if (user0) {
-			// They already have a household: they add their own kids with the team code.
-			existing++;
-			if (opts.invite && familyCode) {
-				await sendEmail({
-					to: email!,
-					subject: t('{0} is on TeamLedger', [team.name]),
-					text: t('{0} added {1} to {2}. Open TeamLedger, tap Join with an invite code on the Me tab and enter {3}, then pick your player.', [user.name, kids.map((k) => k.firstName).join(' & '), team.name, familyCode]),
-					html: ''
-				});
-			}
-			continue;
-		}
+		const email = kids.find((k) => k.guardianEmail)?.guardianEmail?.toLowerCase() ?? null;
+		const guardianName = kids.find((k) => k.guardianName)?.guardianName ?? null;
 		await tx(async () => {
 			const hid = await createHousehold(`${kids[0].lastName || kids[0].firstName} family`);
+			const players: { id: string; firstName: string; lastName: string }[] = [];
 			for (const [i, k] of kids.entries()) {
 				const pid = id('ply');
 				await run(
@@ -548,32 +544,18 @@ async function applyRoster(user: SessionUser, teamId: string, rows: RosterRow[],
 					now()
 				);
 				await run('INSERT INTO roster (team_id, player_id, jersey, position, joined_at) VALUES (?, ?, ?, ?, ?)', teamId, pid, k.jersey, k.position, now());
+				players.push({ id: pid, firstName: k.firstName, lastName: k.lastName || '' });
 				added++;
 			}
-			if (email && opts.invite) {
-				const code = inviteCode();
-				await run(
-					"INSERT INTO invites (code, kind, household_id, created_by, expires_at, created_at) VALUES (?, 'household', ?, ?, ?, ?)",
-					code,
-					hid,
-					user.id,
-					new Date(Date.now() + 30 * 86400_000).toISOString(),
-					now()
-				);
-				const link = `${opts.origin}/signup?invite=${code}`;
-				await sendEmail({
-					to: email,
-					subject: t('{0} added {1} to {2} on TeamLedger', [user.name, kids.map((k) => k.firstName).join(' & '), team.name]),
-					text: t('Set up your family’s login to see the schedule, RSVP and chat with the team: {0}\n\nThe link works for 30 days. Each parent or guardian can have their own login.', [link]),
-					html: ''
-				});
-				invited++;
-			}
+			linkIds.push(await createFamilyLink(user, { teamId, householdId: hid, guardianName, guardianEmail: email, players, importFileId: opts.fileId }));
+			if (!email) noEmail++;
 		});
 	}
+	const invited = opts.invite ? await sendImportedLinks(user, linkIds, opts.origin) : 0;
 	const parts = [t('Added {0} players to {1}', [added, team.name])];
-	if (invited) parts.push(t('emailed {0} families to set up their login', [invited]));
-	if (existing) parts.push(t('{0} families already use TeamLedger and were sent the team code', [existing]));
+	if (invited) parts.push(t(invited === 1 ? 'emailed 1 family to link their account' : 'emailed {0} families to link their accounts', [invited]));
+	else if (linkIds.length && !opts.invite) parts.push(t('invite the families from the team’s Families page when you’re ready'));
+	if (noEmail) parts.push(t(noEmail === 1 ? '1 family has no email yet: add one or share their link from Families' : '{0} families have no email yet: add one or share their link from Families', [noEmail]));
 	const skipped = rows.length - rows.filter((x) => x.firstName && !already(x)).length;
 	if (skipped) parts.push(t('{0} were already on the roster', [skipped]));
 	return parts.join('; ') + '.';

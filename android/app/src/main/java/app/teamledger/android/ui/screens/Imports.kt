@@ -60,6 +60,8 @@ import kotlinx.serialization.json.JsonPrimitive
 @Serializable data class ImportFileItem(
     val id: String, val name: String, val size: Long, val kind: String, val status: String,
     val note: String? = null, val appliedSummary: String? = null,
+    /** After a roster is added: the team whose families to link next. */
+    val familiesTeamId: String? = null,
 )
 @Serializable data class ImportMessageItem(val id: String, val author: String? = null, val staff: Boolean, val body: String, val createdAt: String)
 @Serializable data class ImportProjectItem(
@@ -129,7 +131,7 @@ fun ImportsScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (String) -> Unit
 
 /** Upload photos and files, leave notes, and send it to the TeamLedger team. Review happens on the web. */
 @Composable
-fun ImportDetailScreen(vm: AppViewModel, importId: String, onBack: () -> Unit) {
+fun ImportDetailScreen(vm: AppViewModel, importId: String, onBack: () -> Unit, onFamilies: (String) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     var project by remember { mutableStateOf<ImportProjectItem?>(null) }
@@ -179,6 +181,7 @@ fun ImportDetailScreen(vm: AppViewModel, importId: String, onBack: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(f.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             (f.appliedSummary ?: f.note)?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                            f.familiesTeamId?.let { t -> TextButton(onClick = { onFamilies(t) }) { Text(tr("Link families to their accounts")) } }
                         }
                         Text(when (f.status) { "reading" -> tr("Reading…"); "ready" -> tr("Ready to review"); "applied" -> tr("Added"); "queued" -> tr("With TeamLedger"); else -> tr("Waiting") },
                             style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,

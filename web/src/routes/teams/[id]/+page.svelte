@@ -180,6 +180,13 @@
 				{/if}
 			</div>
 			<p class="small muted">{tr("Each guardian joins with their own login and picks which of their kids play on this team.")}</p>
+			{#if t.families}
+				<a class="row card pad families" href="/teams/{t.id}/families">
+					<Icon name="link" size={18} />
+					<span class="grow"><span class="bold">{tr("Imported families")}</span><br /><span class="small muted">{tr("{0} of {1} linked to an account", [t.families.linked, t.families.total])}</span></span>
+					<span class="faint">›</span>
+				</a>
+			{/if}
 		</section>
 	{/if}
 
@@ -196,7 +203,7 @@
 						{/if}
 						<div class="grow">
 							<div class="bold">{r.firstName} {r.lastName}{#if r.position}<span class="small muted"> · {r.position}</span>{/if}</div>
-							<div class="small muted">{r.guardians.map((g) => g.name).join(', ')}</div>
+							<div class="small muted">{#if r.guardians.length}{r.guardians.map((g) => g.name).join(', ')}{:else if t.families}<a href="/teams/{t.id}/families">{tr("Family not linked yet")}</a>{/if}</div>
 						</div>
 						{#if t.canManage || t.myPlayerIds.includes(r.playerId)}
 							<button class="small ghost danger" onclick={() => removePlayer(r.playerId, r.firstName)} aria-label={tr("Remove {0}", [r.firstName])}>{tr("Remove")}</button>

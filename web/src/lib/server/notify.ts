@@ -6,6 +6,7 @@ export type NotificationKind =
 	| 'event_created'
 	| 'form_reminder'
 	| 'import_update'
+	| 'family_link'
 	| 'event_changed'
 	| 'event_cancelled'
 	| 'weather'

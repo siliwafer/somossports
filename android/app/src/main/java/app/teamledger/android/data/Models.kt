@@ -89,6 +89,8 @@ import kotlinx.serialization.Serializable
     val staff: List<StaffEntry>,
     val familyInviteCode: String? = null,
     val staffInviteCode: String? = null,
+    /** Families an import brought in (coaches only): how many have linked an account. */
+    val families: app.teamledger.android.ui.screens.TeamFamilies? = null,
     val myPlayerIds: List<String> = emptyList(),
     val listed: Boolean = false,
     val recruiting: Boolean = true,

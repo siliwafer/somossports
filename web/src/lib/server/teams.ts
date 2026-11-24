@@ -1,3 +1,4 @@
+import { acceptLink } from './links.ts';
 import { all, get, run, now, id, tx, inviteCode, inList } from './db.ts';
 import { findUserByEmail, type SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -136,8 +137,15 @@ export async function getTeam(user: SessionUser, teamId: string): Promise<Team> 
 			)
 		).map((s) => ({ userId: s.user_id, name: s.name, role: s.role })),
 		familyInviteCode: manage ? await currentInvite(teamId, 'team_family') : null,
-		staffInviteCode: manage ? await currentInvite(teamId, 'team_staff') : null
+		staffInviteCode: manage ? await currentInvite(teamId, 'team_staff') : null,
+		families: manage ? await familyCounts(teamId) : null
 	};
+}
+
+/** Imported families on the team, and how many have linked an account. */
+async function familyCounts(teamId: string) {
+	const r = (await get<{ total: number; linked: number }>("SELECT COUNT(*)::int total, COUNT(*) FILTER (WHERE status = 'linked')::int linked FROM family_links WHERE team_id = ?", teamId))!;
+	return r.total ? { total: Number(r.total), linked: Number(r.linked) } : null;
 }
 
 async function createInvite(user: SessionUser, teamId: string, kind: 'team_family' | 'team_staff', role: string | null = null) {
@@ -314,6 +322,10 @@ export async function acceptInvite(user: SessionUser, code: string, playerIds: s
 		return { teamId: inv.team_id };
 	}
 	// household
+	if (await get('SELECT 1 FROM family_links WHERE code = ?', inv.code)) {
+		const linked = await acceptLink(user, inv.code);
+		return { householdId: linked.householdId, teamId: linked.teamId };
+	}
 	if (user.playerId) throw forbidden('Players cannot join another household');
 	if (user.householdId === inv.household_id) return { householdId: inv.household_id };
 	if (user.householdId) {

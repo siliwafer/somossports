@@ -385,6 +385,15 @@ struct TeamDetailView: View {
                             }
                             .listRowBackground(Theme.card)
                         }
+                        if let fam = t.families {
+                            NavigationLink { FamiliesView(teamId: t.id).paper() } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(tr("Imported families")).font(.barlow(.body, .semibold))
+                                    Text(tr("{0} of {1} linked to an account", fam.linked, fam.total)).font(.barlow(.caption)).foregroundStyle(.secondary)
+                                }
+                            }
+                            .listRowBackground(Theme.card)
+                        }
                     } header: {
                         SectionHeading(tr("Invite families"))
                     } footer: {
