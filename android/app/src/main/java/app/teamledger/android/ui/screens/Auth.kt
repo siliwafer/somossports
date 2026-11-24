@@ -93,7 +93,7 @@ fun LoginScreen(vm: AppViewModel) {
         PitchHeader()
         Spacer(Modifier.height(4.dp))
         Text(
-            if (signup) tr("Each parent and guardian gets their own login. Add your kids next.") else tr("Every kid, every team, every game, all in one place."),
+            if (signup) tr("One login for everything you do in sports. Next you’ll pick what that is: parent, player, coach, ref or league organizer.") else tr("Every kid, every team, every game, all in one place."),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (signup) OutlinedTextField(name, { name = it }, label = { Text(tr("Your name")) }, modifier = Modifier.fillMaxWidth())
@@ -103,8 +103,8 @@ fun LoginScreen(vm: AppViewModel) {
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
         if (signup) {
-            OutlinedTextField(household, { household = it }, label = { Text(tr("Household name, e.g. Rivera family")) }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(invite, { invite = it.uppercase() }, label = { Text(tr("Invite code (optional)")) }, modifier = Modifier.fillMaxWidth())
+            Text(tr("Got a code from a team, club or family member? Enter it to join them."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ErrorText(error)
         Button(onClick = { submit() }, enabled = !busy && email.isNotBlank() && password.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
@@ -122,7 +122,7 @@ fun LoginScreen(vm: AppViewModel) {
         } else {
             TextButton(onClick = { uriHandler.openUri(vm.webUrl("forgot")) }) { Text(tr("Forgot password?")) }
         }
-        TextButton(onClick = { signup = !signup }) { Text(if (signup) tr("I already have an account") else tr("Create a family account")) }
+        TextButton(onClick = { signup = !signup }) { Text(if (signup) tr("I already have an account") else tr("Create an account")) }
         if (!signup && BuildConfig.DEBUG) {
             Text(tr("Try a demo account"), style = MaterialTheme.typography.labelMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -60,7 +60,7 @@ struct LoginView: View {
                     }
                     .disabled(busy || email.isEmpty || password.isEmpty)
                     Button(tr("Forgot password?")) { openURL(model.webURL("forgot")) }
-                    Button(tr("Create a family account")) { showSignup = true }
+                    Button(tr("Create an account")) { showSignup = true }
                 }
                 #if DEBUG
                 Section(tr("Try a demo account")) {
@@ -104,7 +104,6 @@ struct SignupView: View {
     @State private var name = ""
     @State private var email = ""
     @State private var password = ""
-    @State private var householdName = ""
     @State private var inviteCode = ""
     @State private var error: String?
     @State private var busy = false
@@ -112,7 +111,7 @@ struct SignupView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(footer: Text(tr("Each parent and guardian gets their own login. Add your kids next."))) {
+                Section(footer: Text(tr("One login for everything you do in sports. Next you’ll pick what that is: parent, player, coach, ref or league organizer."))) {
                     TextField(tr("Your name"), text: $name).textContentType(.name)
                     TextField(tr("Email"), text: $email)
                         .textContentType(.username)
@@ -120,8 +119,7 @@ struct SignupView: View {
                         .textInputAutocapitalization(.never)
                     SecureField(tr("Password (8+ characters)"), text: $password).textContentType(.newPassword)
                 }
-                Section(footer: Text(tr("Joining a co-parent's household or a team as a coach? Enter the code they sent you."))) {
-                    TextField(tr("Household name, e.g. Rivera family"), text: $householdName)
+                Section(footer: Text(tr("Got a code from a team, club or family member? Enter it to join them."))) {
                     TextField(tr("Invite code (optional)"), text: $inviteCode)
                         .textInputAutocapitalization(.characters)
                 }
@@ -148,7 +146,7 @@ struct SignupView: View {
         busy = true
         defer { busy = false }
         do {
-            try await model.signup(name: name, email: email, password: password, householdName: householdName, inviteCode: inviteCode)
+            try await model.signup(name: name, email: email, password: password, householdName: "", inviteCode: inviteCode)
             dismiss()
         } catch {
             self.error = error.userMessage

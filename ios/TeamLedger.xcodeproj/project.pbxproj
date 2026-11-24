@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 77;
+	objectVersion = 63;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -93,7 +93,7 @@
 		785AF5612DA1A8A3B07D4C13 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		79F0C796C6AFF2A0503C43AD /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		7B8D9A534E20781815916C5D /* GameScoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameScoreView.swift; sourceTree = "<group>"; };
-		7F8A037358BA2C1FB0D7683B /* TeamLedger.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = TeamLedger.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7F8A037358BA2C1FB0D7683B /* TeamLedger.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TeamLedger.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		835B2ADFCE369622C11A6450 /* Sports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sports.swift; sourceTree = "<group>"; };
 		83E68DA18E0E4DAD295BEAAE /* GameVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameVideoView.swift; sourceTree = "<group>"; };
 		87DE3F6A00A5E74A6E6CCE67 /* EventFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventFormView.swift; sourceTree = "<group>"; };
@@ -424,11 +424,6 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1430;
-				TargetAttributes = {
-					5A5CC9A1C71E5B64AABD1504 = {
-						DevelopmentTeam = "";
-					};
-				};
 			};
 			buildConfigurationList = 8A10988A6C1DB404238A3CC7 /* Build configuration list for PBXProject "TeamLedger" */;
 			compatibilityVersion = "Xcode 14.0";
@@ -442,7 +437,6 @@
 			);
 			mainGroup = C15B8A9F4C272A82F6C035F0;
 			minimizedProjectReferenceProxies = 1;
-			preferredProjectObjectVersion = 77;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
@@ -616,6 +610,7 @@
 				CODE_SIGN_ENTITLEMENTS = TeamLedger/Resources/TeamLedger.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 383VYQFVTT;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TeamLedger/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = TeamLedger;
@@ -648,6 +643,7 @@
 				CODE_SIGN_ENTITLEMENTS = TeamLedger/Resources/TeamLedger.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 383VYQFVTT;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = TeamLedger/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = TeamLedger;

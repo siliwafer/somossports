@@ -24,7 +24,7 @@
 		</svg>
 		<a class="brand" href="/"><Logo size={34} /></a>
 		<p class="slogan">{tr("Every kid.")}<br />{tr("Every game.")}<br /><em>{tr("One calendar.")}</em></p>
-		<p class="sub">{tr("Schedules, RSVPs, rides and team chat for the whole household.")}</p>
+		<p class="sub">{tr("Schedules, rosters, scores and team chat for families, players, coaches, refs and leagues.")}</p>
 	</aside>
 	<main class="side">
 		<div class="box">

@@ -33,14 +33,14 @@
 
 <svelte:head><title>{tr("Sign in · TeamLedger")}</title></svelte:head>
 
-<AuthFrame title={tr("Welcome back")} subtitle="Every kid, every team, every game, all in one place.">
+<AuthFrame title={tr("Welcome back")} subtitle={tr("Every kid, every team, every game, all in one place.")}>
 	<form class="stack" onsubmit={submit}>
 		{#if error}<div class="error-box">{error}</div>{/if}
 		<label class="field">{tr("Email")} <input type="email" bind:value={email} autocomplete="email" required /></label>
 		<label class="field">{tr("Password")} <input type="password" bind:value={password} autocomplete="current-password" required /></label>
 		<a class="small" href="/forgot" style="align-self:flex-end; margin-top:-6px">{tr("Forgot password?")}</a>
 		<button class="primary" disabled={busy}>{busy ? tr("Signing in…") : tr("Sign in")}</button>
-		<p class="small muted">{tr("New here?")} <a href="/signup{page.url.search}">{tr("Create a family account")}</a></p>
+		<p class="small muted">{tr("New here?")} <a href="/signup{page.url.search}">{tr("Create an account")}</a></p>
 	</form>
 	{#if dev}
 	<div class="demo">
