@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		03CB54EAA2BAA74BCD2F66E2 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11480F88C681F11AE2750361 /* Theme.swift */; };
 		095EC257F375209EFC27E0CA /* Barlow-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C58AEC7BD2B908347B9CE43C /* Barlow-Italic.ttf */; };
+		10B09F0C88B033EF23B56806 /* ScheduleSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E88C781ED3BA8CB1D5648D /* ScheduleSearchView.swift */; };
 		11AC5EA5647E36C6CB7BB030 /* OrgModeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F36F61029F7FF0E5BC932459 /* OrgModeViews.swift */; };
 		1273F44CBDAD4B1DADF25927 /* SubbingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 051DE14442C662C89DD767EE /* SubbingView.swift */; };
 		1366D36C6C60F26CB146F993 /* Midnight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4329ED3A7ADAC8F7CF748CA4 /* Midnight.swift */; };
@@ -137,6 +138,7 @@
 		D041323A287B7578F16073FF /* MeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeView.swift; sourceTree = "<group>"; };
 		D874BC3AD54DD2B3E0191858 /* Models3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models3.swift; sourceTree = "<group>"; };
 		E1BCD42F3D13EF4632DF568C /* TeamExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamExtras.swift; sourceTree = "<group>"; };
+		E4E88C781ED3BA8CB1D5648D /* ScheduleSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleSearchView.swift; sourceTree = "<group>"; };
 		E85C0C0B3E98FB623FB5D7F8 /* BarlowSemiCondensed-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowSemiCondensed-SemiBold.ttf"; sourceTree = "<group>"; };
 		EA559788AEA2E08E80A1B523 /* TeamLedgerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamLedgerApp.swift; sourceTree = "<group>"; };
 		EEB475EBA9CC50EB3335FB28 /* Barlow-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Barlow-Medium.ttf"; sourceTree = "<group>"; };
@@ -422,6 +424,7 @@
 				2B5B13E4E41F23AD2DFE9E05 /* EventDetailView.swift */,
 				0163FC7E1E9734BFDBFF7570 /* EventExtras.swift */,
 				87DE3F6A00A5E74A6E6CCE67 /* EventFormView.swift */,
+				E4E88C781ED3BA8CB1D5648D /* ScheduleSearchView.swift */,
 				B50103D36C5D40225C420D85 /* ScheduleView.swift */,
 			);
 			path = Schedule;
@@ -559,6 +562,7 @@
 				413651A4A676DFB4C3C20C9B /* RefsView.swift in Sources */,
 				D918F610F18E55B6D005B9B5 /* RootView.swift in Sources */,
 				35627A6AA1CAABE008F9CCD2 /* ScanViews.swift in Sources */,
+				10B09F0C88B033EF23B56806 /* ScheduleSearchView.swift in Sources */,
 				974B6F1C46B0D353A0CA84ED /* ScheduleView.swift in Sources */,
 				E9C76A508A18C8EDA0D97A3D /* SettingsView.swift in Sources */,
 				EABB9BBF564EBA2F96E434FB /* Sports.swift in Sources */,

@@ -40,7 +40,7 @@ async function counts(eventId: string, mode: ScanMode = 'entry') {
 }
 
 /** Events you can scan for: your organizations' ticketed events from yesterday on. */
-export async function scannableEvents(user: SessionUser): Promise<ScanEvent[]> {
+export async function scannableEvents(user: SessionUser, range?: { from: string; to: string }): Promise<ScanEvent[]> {
 	const orgs = (await all<{ org_id: string; role: string }>('SELECT org_id, role FROM org_roles WHERE user_id = ?', user.id))
 		.filter((r) => ['admin', 'ticketing', 'scanner'].includes(r.role))
 		.map((r) => r.org_id);
@@ -48,10 +48,11 @@ export async function scannableEvents(user: SessionUser): Promise<ScanEvent[]> {
 	const rows = await all<{ id: string; org_name: string; title: string; starts_at: string; venue_name: string; status: ScanEvent['status'] }>(
 		`SELECT e.id, o.name org_name, e.title, e.starts_at, v.name venue_name, e.status
 		 FROM ticket_events e JOIN organizations o ON o.id = e.org_id JOIN venues v ON v.id = e.venue_id
-		 WHERE e.org_id IN (${orgs.map(() => '?').join(',')}) AND e.status IN ('on_sale','closed') AND e.starts_at > ?
+		 WHERE e.org_id IN (${orgs.map(() => '?').join(',')}) AND e.status IN ('on_sale','closed') AND e.starts_at >= ?${range ? ' AND e.starts_at < ?' : ''}
 		 ORDER BY e.starts_at LIMIT 50`,
 		...orgs,
-		new Date(Date.now() - 86400_000).toISOString()
+		range?.from ?? new Date(Date.now() - 86400_000).toISOString(),
+		...(range ? [range.to] : [])
 	);
 	return Promise.all(
 		rows.map(async (r) => {

@@ -638,6 +638,8 @@ export interface Today {
 	date: string;
 	events: TodayEvent[];
 	refGames: RefGame[];
+	/** Ticketed events today that you can scan tickets for. */
+	scanEvents: ScanEvent[];
 	liveNow: { streamId: string; eventId: string; title: string; teamName: string; teamColor: string; startedBy: string | null; startedAt: string }[];
 	openSubRequests: number;
 	pending: { joinRequests: number; subOffers: number; refRequests: number; divisionRequests: number };
@@ -1514,4 +1516,10 @@ export interface ScanLogEntry {
 	gate: string | null;
 	by: string | null;
 	at: string;
+}
+
+/** Schedule search results: upcoming soonest first, then past latest first. */
+export interface EventSearch {
+	upcoming: TeamEvent[];
+	past: TeamEvent[];
 }

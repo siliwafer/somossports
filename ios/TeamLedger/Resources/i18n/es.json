@@ -1285,7 +1285,7 @@
 	"Nothing due. You’re all paid up.": "Nada pendiente. Estás al día.",
 	"Nothing is waiting. Files we can’t read show up here to send to us.": "No hay nada pendiente. Los archivos que no podamos leer aparecerán aquí para enviárnoslos.",
 	"Nothing on the schedule yet": "Aún no hay nada en el calendario",
-	"Nothing on today. Enjoy the day off.": "Hoy no hay nada. Disfruta del día libre.",
+	"No events today. Rest and reset": "No hay eventos hoy. Descansa y recarga energías",
 	"Nothing owed to this team.": "No se debe nada a este equipo.",
 	"Nothing picked yet.": "Aún no has elegido nada.",
 	"Nothing scheduled yet": "Aún no hay nada programado",
@@ -2816,5 +2816,17 @@
 	"📷 Photo": "📷 Foto",
 	"📷 {0} photos": "📷 {0} fotos",
 	"🔒 Private details: contact, school, GPA, photo": "🔒 Datos privados: contacto, escuela, promedio, foto",
-	"🔒 Private. Only you, your family, and the coaches of teams you pick below can see this.": "🔒 Privado. Solo tú, tu familia y los entrenadores de los equipos que elijas abajo pueden verlo."
+	"🔒 Private. Only you, your family, and the coaches of teams you pick below can see this.": "🔒 Privado. Solo tú, tu familia y los entrenadores de los equipos que elijas abajo pueden verlo.",
+	"Search the schedule": "Buscar en el calendario",
+	"Past": "Pasados",
+	"Search the schedule · TeamLedger": "Buscar en el calendario · TeamLedger",
+	"Search": "Buscar",
+	"Team, opponent, place or kid": "Equipo, rival, lugar o niño",
+	"Search a year back and a year ahead: games, practices, opponents, fields and kids.": "Busca un año atrás y un año adelante: partidos, entrenamientos, rivales, canchas y niños.",
+	"No events match “{0}”.": "Ningún evento coincide con “{0}”.",
+	"Type something to search for": "Escribe algo para buscar",
+	"Search for up to 100 characters": "Busca con hasta 100 caracteres",
+	"Scanning tickets": "Escaneo de entradas",
+	"{0} of {1} cars": "{0} de {1} autos",
+	"Scan": "Escanear"
 }

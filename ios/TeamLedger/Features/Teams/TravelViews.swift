@@ -765,12 +765,29 @@ private struct RoomForm: View {
 // MARK: - Event: trip and scouts
 
 /// On an event: its trip (or "Plan a trip" for staff), and the scouts coming. Goes inside a List.
+/// The trip and scouts for an event page.
+@Observable final class EventTravelData {
+    var trip: Trip?
+    var scouts: [Scout] = []
+    var canEditScouts = false
+
+    func load(_ api: APIClient, eventId: String) async {
+        trip = (try? await api.get("/events/\(eventId)/trip", as: TripEnvelope.self))?.trip
+        if let s: ScoutList = try? await api.get("/events/\(eventId)/scouts") {
+            scouts = s.scouts
+            canEditScouts = s.canEdit
+        }
+    }
+}
+
 struct EventTravelSections: View {
     @Environment(AppModel.self) private var model
     let event: EventDetail
-    @State private var trip: Trip?
-    @State private var scouts: [Scout] = []
-    @State private var canEditScouts = false
+    /// Loaded by the event page (so no invisible row is needed to start it).
+    let data: EventTravelData
+    private var trip: Trip? { data.trip }
+    private var scouts: [Scout] { data.scouts }
+    private var canEditScouts: Bool { data.canEditScouts }
     @State private var editing: TripEditTarget?
     @State private var teamEvents: [TeamEvent] = []
     @State private var addingScout = false
@@ -814,24 +831,14 @@ struct EventTravelSections: View {
                 } header: { SectionHeading(tr("Scouts coming") + (scouts.isEmpty ? "" : " · \(scouts.count)")) }
                 .listRowBackground(Theme.card)
             }
-            // Always here, so the .task has a view to run on before anything else shows.
-            Color.clear.frame(height: 0).listRowBackground(Color.clear)
-                .task(id: event.id) { await load() }
         }
         .sheet(item: $editing) { target in
-            TripEditorView(teamId: event.teamId, trip: target.trip, events: teamEvents, eventId: event.id) { saved in trip = saved }
+            TripEditorView(teamId: event.teamId, trip: target.trip, events: teamEvents, eventId: event.id) { saved in data.trip = saved }
         }
-        .sheet(isPresented: $addingScout) { AddScoutView(eventId: event.id) { scouts = $0 } }
+        .sheet(isPresented: $addingScout) { AddScoutView(eventId: event.id) { data.scouts = $0 } }
         .sheet(isPresented: $emailing) { RosterEmailView(eventId: event.id) }
     }
 
-    private func load() async {
-        trip = (try? await model.api.get("/events/\(event.id)/trip", as: TripEnvelope.self))?.trip
-        if let s: ScoutList = try? await model.api.get("/events/\(event.id)/scouts") {
-            scouts = s.scouts
-            canEditScouts = s.canEdit
-        }
-    }
 
     private func edit() async {
         teamEvents = (try? await model.api.get("/events?scope=team&scopeId=\(event.teamId)")) ?? []
@@ -840,7 +847,7 @@ struct EventTravelSections: View {
 
     private func removeScout(_ s: Scout) async {
         try? await model.api.send("DELETE", "/scouts/\(s.id)")
-        scouts.removeAll { $0.id == s.id }
+        data.scouts.removeAll { $0.id == s.id }
     }
 }
 

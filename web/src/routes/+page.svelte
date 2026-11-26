@@ -79,6 +79,7 @@
 			<h1>{tr("Schedule")}</h1>
 		</div>
 		<div class="row">
+			<a class="icon-btn" href="/search" aria-label={tr("Search the schedule")} title={tr("Search the schedule")}><Icon name="search" size={20} /></a>
 			<div class="segmented">
 				<button class:on={view === 'agenda'} onclick={() => (view = 'agenda')}>{tr("Agenda")}</button>
 				<button class:on={view === 'month'} onclick={() => (view = 'month')}>{tr("Month")}</button>

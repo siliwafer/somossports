@@ -782,3 +782,36 @@ export async function cancelRide(user: SessionUser, rideId: string) {
 	await notify(families, { kind: 'ride', title: tl("{0} can no longer drive", [user.name]), body: tl("{0} · find another ride", [titleText(e)]), eventId: e.id }, { except: user.id });
 	return eventDetail(user, ride.event_id);
 }
+
+/** Lowercase and without accents, so "fútbol" matches "futbol". */
+const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const TYPE_LABEL: Record<EventType, string> = { game: 'Game', practice: 'Practice', tournament: 'Tournament', expo: 'Expo', event: 'Event' };
+
+/**
+ * Search the family and coaching schedule, a year back and a year ahead, by
+ * title, opponent, team, place, notes, kind of event or kid. Every word has to
+ * match. Upcoming events come first (soonest first), then past ones (latest first).
+ */
+export async function searchEvents(user: SessionUser, query: unknown): Promise<{ upcoming: TeamEvent[]; past: TeamEvent[] }> {
+	if (typeof query !== 'string') throw badRequest('Type something to search for');
+	const words = fold(query.trim()).split(/\s+/).filter(Boolean).slice(0, 8);
+	if (!words.length || query.trim().length > 100) throw badRequest('Search for up to 100 characters');
+	const events = await listEvents(user, {
+		from: new Date(Date.now() - 365 * 86400_000).toISOString(),
+		to: new Date(Date.now() + 365 * 86400_000).toISOString(),
+		includeCancelled: true
+	});
+	const hits = events.filter((e) => {
+		const text = fold(
+			[e.displayTitle, e.title, e.opponent, e.teamName, e.locationName, e.address, e.notes, e.sport, TYPE_LABEL[e.type], t(TYPE_LABEL[e.type]), ...e.players.map((p) => p.firstName)]
+				.filter(Boolean)
+				.join(' \n ')
+		);
+		return words.every((w) => text.includes(w));
+	});
+	const nowIso = new Date().toISOString();
+	return {
+		upcoming: hits.filter((e) => e.endsAt >= nowIso).slice(0, 50),
+		past: hits.filter((e) => e.endsAt < nowIso).reverse().slice(0, 50)
+	};
+}

@@ -202,6 +202,23 @@
 		</section>
 	{/if}
 
+	{#if t.scanEvents?.length}
+		<section class="stack">
+			<div class="section-title">{tr("Scanning tickets")}</div>
+			{#each t.scanEvents as s (s.id)}
+				<a class="card row item" href="/ticket-events/{s.id}/scan">
+					<span class="tile"><Icon name="ticket" size={20} /></span>
+					<span class="grow">
+						<span class="tag">{s.orgName}</span><br />
+						<span class="bold">{s.title}</span><br />
+						<span class="small muted">{time(s.startsAt)} · {s.venueName} · {tr("{0} of {1} in", [s.checkedIn, s.sold])}{s.parkingSold ? ` · ${tr("{0} of {1} cars", [s.parkingIn, s.parkingSold])}` : ''}</span>
+					</span>
+					<span class="btn btn-primary small">{tr("Scan")}</span>
+				</a>
+			{/each}
+		</section>
+	{/if}
+
 	{#if t.liveNow.length}
 		<section class="stack">
 			<div class="section-title"><span class="dot-live"></span> {tr("Live now")}</div>
@@ -319,8 +336,8 @@
 		{/if}
 	{/each}
 
-	{#if !events.length}
-		<div class="card empty">{tr("Nothing on today. Enjoy the day off.")}</div>
+	{#if !events.length && !t.scanEvents?.length}
+		<div class="card empty">{tr("No events today. Rest and reset")}</div>
 	{/if}
 
 	{#if t.refGames.length}

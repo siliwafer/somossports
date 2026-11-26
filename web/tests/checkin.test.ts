@@ -142,3 +142,24 @@ test('refused scans say why', async () => {
 	await updateTicketEvent(admin, cup.id, { status: 'cancelled' });
 	assert.equal((await scanTicket(scanner, cup.id, { code: cupTicket.qr })).result, 'event_cancelled');
 });
+
+test('ticket events you can scan today show on your Today, beside your own games', async () => {
+	const { today } = await import('../src/lib/server/today.ts');
+	const org = await orgId();
+	const venue = await createVenue(admin, org, { name: 'Tonight Field' });
+	const v = await createSection(admin, venue.id, { name: 'Lawn', kind: 'ga', capacity: 50, points: square });
+	const startsAt = new Date(Date.now() + 2 * 3600_000).toISOString();
+	const e = await createTicketEvent(admin, org, { venueId: venue.id, title: 'Tonight Under the Lights', startsAt });
+	await setPricing(admin, e.id, { tiers: [{ key: 'ga', name: 'GA', priceCents: 500 }], sections: { [v.sections[0].id]: 'ga' } });
+	await updateTicketEvent(admin, e.id, { status: 'on_sale' });
+	await buy(e.code, 0, 3);
+
+	const day = { from: new Date(Date.now() - 3600_000).toISOString(), to: new Date(Date.now() + 20 * 3600_000).toISOString() };
+	const mine = await today(scanner, day);
+	const tonight = mine.scanEvents.find((s) => s.id === e.id);
+	assert.ok(tonight, 'the scanner sees tonight’s event');
+	assert.equal(tonight!.sold, 3);
+	assert.equal(tonight!.checkedIn, 0);
+	assert.ok(!mine.scanEvents.some((s) => s.id === eventId), 'not the showcase, which is days away');
+	assert.deepEqual((await today(await as('coach.dana'), day)).scanEvents, [], 'not for people who can’t scan');
+});

@@ -122,6 +122,7 @@ private struct PersonalToday: View {
         let later = events.filter { $0.id != next?.id && $0.event.endsAt > .now }
         let earlier = events.filter { $0.id != next?.id && $0.event.endsAt <= .now }
 
+        if let scans = t.scanEvents, !scans.isEmpty { scanning(scans) }
         if let next { hero(next) }
         if !later.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
@@ -135,8 +136,8 @@ private struct PersonalToday: View {
                 ForEach(earlier) { row($0, past: true) }
             }
         }
-        if events.isEmpty {
-            Text(tr("Nothing on today. Enjoy the day off."))
+        if events.isEmpty && (t.scanEvents ?? []).isEmpty {
+            Text(tr("No events today. Rest and reset"))
                 .font(.barlow(.callout)).foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity).padding(.vertical, 36)
                 .card()
@@ -238,6 +239,35 @@ private struct PersonalToday: View {
                 }
             }
             .accessibilityLabel(a.map { tr("RSVP: {0}", $0.label) } ?? tr("RSVP"))
+        }
+    }
+
+    /// Ticketed events today you can scan for: staff can be players too, so they show here.
+    private func scanning(_ scans: [ScanEvent]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionLabel(tr("Scanning tickets"))
+            CardStack {
+                ForEach(scans) { s in
+                    NavigationLink { ScanTicketsView(eventId: s.id, title: s.title).paper() } label: {
+                        HStack(spacing: 14) {
+                            IconTile(symbol: "qrcode.viewfinder")
+                            VStack(alignment: .leading, spacing: 3) {
+                                SlantTag(s.orgName)
+                                Text(s.title).font(.barlow(.body, .semibold)).foregroundStyle(Theme.rule)
+                                Text([s.startsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)), s.venueName, tr("{0} of {1} in", s.checkedIn, s.sold),
+                                      (s.parkingSold ?? 0) > 0 ? tr("{0} of {1} cars", s.parkingIn ?? 0, s.parkingSold ?? 0) : nil].compactMap { $0 }.joined(separator: " · "))
+                                    .font(.barlow(.subheadline)).foregroundStyle(Theme.muted)
+                            }
+                            Spacer(minLength: 0)
+                            Text(tr("Scan")).font(.barlow(.subheadline, .bold)).foregroundStyle(.white)
+                                .padding(.horizontal, 12).padding(.vertical, 7)
+                                .background(Theme.pitch, in: Capsule())
+                        }
+                        .padding(14)
+                    }
+                    .buttonStyle(RowButtonStyle())
+                }
+            }
         }
     }
 

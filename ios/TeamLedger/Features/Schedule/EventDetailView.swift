@@ -7,6 +7,7 @@ struct EventDetailView: View {
     let eventId: String
 
     @State private var event: EventDetail?
+    @State private var travel = EventTravelData()
     @State private var error: String?
     @State private var attendance = false
     @State private var showEdit = false
@@ -27,6 +28,7 @@ struct EventDetailView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
+        .task(id: event?.id) { if let id = event?.id { await travel.load(model.api, eventId: id) } }
         .refreshable { await load() }
     }
 
@@ -84,7 +86,7 @@ struct EventDetailView: View {
             }
 
             if e.type == .game || e.type == .tournament { GameScoreSection(eventId: e.id) }
-            EventTravelSections(event: e)
+            EventTravelSections(event: e, data: travel)
             EventExtrasSections(event: e)
 
             if !e.players.isEmpty && !e.isCancelled && e.startsAt > .now {

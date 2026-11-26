@@ -11,6 +11,7 @@ import { myRefGames } from './refs.ts';
 import { mediaMode } from './media.ts';
 import { scoresFor } from './scores.ts';
 import { needsAnswer } from './roles.ts';
+import { scannableEvents } from './checkin.ts';
 import type { Today, TodayEvent } from '../types.ts';
 
 const HOUR = 3600_000;
@@ -58,6 +59,8 @@ export async function today(user: SessionUser, range: { from?: string | null; to
 		kids,
 		events: out,
 		refGames: await myRefGames(user, { from, to }),
+		// Ticketed events today that you can scan in (staff can be players too).
+		scanEvents: await scannableEvents(user, { from, to }),
 		liveNow: liveNow.map((s) => ({
 			streamId: s.stream_id,
 			eventId: s.event_id,

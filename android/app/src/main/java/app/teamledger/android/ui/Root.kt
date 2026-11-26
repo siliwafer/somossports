@@ -42,6 +42,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.teamledger.android.push.Push
 import app.teamledger.android.ui.screens.CalendarSyncScreen
+import app.teamledger.android.ui.screens.ScheduleSearchScreen
 import app.teamledger.android.ui.screens.ChatInfoScreen
 import app.teamledger.android.ui.screens.SubbingScreen
 import app.teamledger.android.ui.screens.PlayerProfileScreen
@@ -161,7 +162,8 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
             composable("reports") { ScheduleBack(nav) { back -> ReportsScreen(vm, back) } }
             composable("welcome") { ScheduleBack(nav) { back -> WelcomeScreen(vm) { r -> if (r != null) vm.roles = r; back() } } }
             composable("form/{id}?player={player}") { ScheduleBack(nav) { back -> FormFillScreen(vm, it.arguments!!.getString("id")!!, it.arguments?.getString("player")?.ifEmpty { null }, back) } }
-            composable("schedule") { if (vm.orgMode.isNotEmpty()) OrgScheduleScreen(vm, vm.orgMode) else ScheduleScreen(vm, onOpen = { nav.navigate("event/$it") }, onNew = { nav.navigate("event-new") }, onNotifications = { nav.navigate("notifications") }) }
+            composable("schedule") { if (vm.orgMode.isNotEmpty()) OrgScheduleScreen(vm, vm.orgMode) else ScheduleScreen(vm, onOpen = { nav.navigate("event/$it") }, onNew = { nav.navigate("event-new") }, onNotifications = { nav.navigate("notifications") }, onSearch = { nav.navigate("schedule-search") }) }
+            composable("schedule-search") { ScheduleBack(nav) { back -> ScheduleSearchScreen(vm, back, onOpen = { nav.navigate("event/$it") }) } }
             composable("event/{id}") {
                 val eid = it.arguments!!.getString("id")!!
                 ScheduleBack(nav) { back -> EventDetailScreen(vm, eid, back, onEdit = { id -> nav.navigate("event-edit/$id") }, onVideo = { id -> nav.navigate("video/$id") },

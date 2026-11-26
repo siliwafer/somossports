@@ -314,7 +314,7 @@ import kotlinx.serialization.Serializable
     val liveStreams: Int, val recordings: Int, val canGoLive: Boolean, val asSub: Boolean,
     val score: LiveScore? = null,
 )
-@Serializable data class TodayResponse(val events: List<TodayEvent>, val refGames: List<RefGame>, val liveNow: List<LiveNow>, val openSubRequests: Int, val pending: TodayPending, val needs: List<NeedsAnswer> = emptyList(), val kids: List<KidRef> = emptyList())
+@Serializable data class TodayResponse(val events: List<TodayEvent>, val refGames: List<RefGame>, val liveNow: List<LiveNow>, val openSubRequests: Int, val pending: TodayPending, val needs: List<NeedsAnswer> = emptyList(), val kids: List<KidRef> = emptyList(), val scanEvents: List<ScanEvent> = emptyList())
 
 // ---------- Refs ----------
 

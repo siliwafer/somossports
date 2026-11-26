@@ -184,6 +184,29 @@ fun TodayScreen(
             val what = if (e.type == "game") Sport.of(e.sport).game else tr(e.type.replaceFirstChar { it.uppercase() })
             return (listOfNotNull(ps.joinToString(" & ") { it.firstName }.ifEmpty { null }, what).joinToString(" · ")) to hex(ps.firstOrNull()?.color ?: e.teamColor)
         }
+        // Ticketed events today you can scan for: staff can be players too, so they show here.
+        if (t.scanEvents.isNotEmpty()) {
+            item { SectionCaps(tr("Scanning tickets"), modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 10.dp)) }
+            item {
+                CardStack(Modifier.padding(horizontal = 16.dp)) {
+                    t.scanEvents.forEachIndexed { i, s ->
+                        if (i > 0) CardDivider()
+                        Row(Modifier.fillMaxWidth().clickable { onRoute("scan/${s.id}?title=${android.net.Uri.encode(s.title)}") }.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            IconTile("ticket")
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                SlantTag(s.orgName)
+                                Text(s.title, fontWeight = FontWeight.SemiBold, color = Tl.text)
+                                Text(listOfNotNull(timeOf(s.startsAt), s.venueName, tr("{0} of {1} in", s.checkedIn, s.sold),
+                                    if (s.parkingSold > 0) tr("{0} of {1} cars", s.parkingIn, s.parkingSold) else null).joinToString(" · "),
+                                    style = MaterialTheme.typography.bodyMedium, color = Tl.muted)
+                            }
+                            BlockButton(tr("Scan"), kind = BlockKind.Primary, onClick = { onRoute("scan/${s.id}?title=${android.net.Uri.encode(s.title)}") })
+                        }
+                    }
+                }
+            }
+        }
         next?.let { e ->
             item(key = "next") {
                 val (tag, color) = tagOf(e)
@@ -235,8 +258,8 @@ fun TodayScreen(
                 }
             }
         }
-        if (events.isEmpty()) item {
-            Text(tr("Nothing on today. Enjoy the day off."), color = Tl.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        if (events.isEmpty() && t.scanEvents.isEmpty()) item {
+            Text(tr("No events today. Rest and reset"), color = Tl.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 16.dp).padding(top = 22.dp).fillMaxWidth().card().padding(vertical = 36.dp))
         }
         if (t.refGames.isNotEmpty()) {

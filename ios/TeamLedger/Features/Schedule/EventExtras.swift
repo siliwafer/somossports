@@ -26,6 +26,10 @@ struct EventExtrasSections: View {
                 } icon: { Image(systemName: "video.fill").foregroundStyle(Theme.pitch) }
             }
             .listRowBackground(Theme.card)
+            // The video row is always here, so it starts the loading and holds the sheets.
+            .task { await load() }
+            .sheet(isPresented: $asking, onDismiss: { Task { await load() } }) { AskSubsView(eventId: event.id) }
+            .sheet(isPresented: $pickingRef, onDismiss: { Task { await load() } }) { PickRefView(event: event) }
         }
 
         if !subs.isEmpty || (event.canManage && upcoming && event.asSub != true) {
@@ -107,10 +111,7 @@ struct EventExtrasSections: View {
         }
         if let error { ErrorBanner(message: error).listRowBackground(Color.clear) }
 
-        Color.clear.frame(height: 0).listRowBackground(Color.clear)
-            .task { await load() }
-            .sheet(isPresented: $asking, onDismiss: { Task { await load() } }) { AskSubsView(eventId: event.id) }
-            .sheet(isPresented: $pickingRef, onDismiss: { Task { await load() } }) { PickRefView(event: event) }
+
     }
 
     private func load() async {

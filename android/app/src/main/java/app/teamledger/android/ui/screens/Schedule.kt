@@ -89,7 +89,7 @@ private sealed interface Filter {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit, onNotifications: () -> Unit) {
+fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit, onNotifications: () -> Unit, onSearch: () -> Unit = {}) {
     var events by remember { mutableStateOf<List<TeamEvent>>(emptyList()) }
     var mine by remember { mutableStateOf<Set<String>>(emptySet()) }
     var filter by remember { mutableStateOf<Filter>(Filter.All) }
@@ -129,6 +129,7 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
 
     Column(Modifier.fillMaxSize()) {
         app.teamledger.android.ui.components.PageHeader(tr("Schedule"), vm.household?.name?.let { familyName(if (it.endsWith(" family")) it else "$it family") }, Modifier.padding(bottom = 10.dp)) {
+            app.teamledger.android.ui.components.HeaderButton("search", tr("Search the schedule"), onClick = onSearch)
             app.teamledger.android.ui.components.HeaderButton("bell", tr("Notifications"), badge = vm.unreadNotifications, onClick = onNotifications)
             if (staffTeams.isNotEmpty()) app.teamledger.android.ui.components.HeaderButton("plus", tr("New event"), filled = true, onClick = onNew)
         }
@@ -213,7 +214,7 @@ private fun Armband(text: String, selected: Boolean, dot: Color? = null, onClick
 
 /** Programme-style day divider: "SATURDAY  NOV 21 ———", with today in cone orange. */
 @Composable
-private fun DayHeader(iso: String) {
+internal fun DayHeader(iso: String) {
     val date = instant(iso).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     val today = java.time.LocalDate.now()
     val rel = when (date) { today -> tr("Today"); today.plusDays(1) -> tr("Tomorrow"); else -> null }

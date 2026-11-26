@@ -480,6 +480,8 @@ nonisolated struct TodayResponse: Decodable, Sendable {
     struct Pending: Codable, Sendable, Hashable { let joinRequests: Int; let subOffers: Int; let refRequests: Int; let divisionRequests: Int }
     let events: [TodayEvent]
     let refGames: [RefGame]
+    /// Ticketed events today that you can scan tickets for.
+    var scanEvents: [ScanEvent]? = nil
     let liveNow: [LiveNow]
     let openSubRequests: Int
     let pending: Pending

@@ -74,6 +74,7 @@ private struct PersonalSchedule: View {
                 } header: {
                     VStack(alignment: .leading, spacing: 8) {
                         PageHeader(tr("Schedule"), kicker: model.household.map { familyName($0.name.hasSuffix(" family") ? $0.name : "\($0.name) family") }) {
+                            HeaderButton(symbol: "magnifyingglass", label: tr("Search the schedule")) { path.append(ScheduleSearchRoute()) }
                             HeaderButton(symbol: "bell", label: tr("Notifications"), badge: model.unreadNotifications) { showNotifications = true }
                             if !staffTeams.isEmpty {
                                 HeaderButton(symbol: "plus", label: tr("New event"), filled: true) { showNewEvent = true }
@@ -117,6 +118,7 @@ private struct PersonalSchedule: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
+            .navigationDestination(for: ScheduleSearchRoute.self) { _ in ScheduleSearchView() }
             .onChange(of: model.pendingEventId, initial: true) { _, id in
                 guard let id else { return }
                 model.pendingEventId = nil

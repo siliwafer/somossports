@@ -1285,7 +1285,7 @@
 	"Nothing due. You’re all paid up.": "没有待付款项，已全部付清。",
 	"Nothing is waiting. Files we can’t read show up here to send to us.": "没有待处理的文件。我们无法读取的文件会显示在这里，方便发给我们。",
 	"Nothing on the schedule yet": "日程上还没有安排",
-	"Nothing on today. Enjoy the day off.": "今天没有安排，好好休息。",
+	"No events today. Rest and reset": "今天没有活动。休息一下，养精蓄锐",
 	"Nothing owed to this team.": "没有欠这支球队的款项。",
 	"Nothing picked yet.": "还没有选择。",
 	"Nothing scheduled yet": "还没有安排",
@@ -2816,5 +2816,17 @@
 	"📷 Photo": "📷 照片",
 	"📷 {0} photos": "📷 {0} 张照片",
 	"🔒 Private details: contact, school, GPA, photo": "🔒 私人信息：联系方式、学校、GPA、照片",
-	"🔒 Private. Only you, your family, and the coaches of teams you pick below can see this.": "🔒 私密信息。只有你、你的家人以及你在下方选择的球队教练可以看到。"
+	"🔒 Private. Only you, your family, and the coaches of teams you pick below can see this.": "🔒 私密信息。只有你、你的家人以及你在下方选择的球队教练可以看到。",
+	"Search the schedule": "搜索日程",
+	"Past": "过去",
+	"Search the schedule · TeamLedger": "搜索日程 · TeamLedger",
+	"Search": "搜索",
+	"Team, opponent, place or kid": "球队、对手、地点或孩子",
+	"Search a year back and a year ahead: games, practices, opponents, fields and kids.": "可搜索过去一年和未来一年：比赛、训练、对手、场地和孩子。",
+	"No events match “{0}”.": "没有与“{0}”匹配的活动。",
+	"Type something to search for": "请输入要搜索的内容",
+	"Search for up to 100 characters": "搜索内容最多 100 个字符",
+	"Scanning tickets": "检票",
+	"{0} of {1} cars": "{0}/{1} 辆车",
+	"Scan": "扫描"
 }
