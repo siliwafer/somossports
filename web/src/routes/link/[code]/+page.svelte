@@ -103,7 +103,7 @@
 				<label class="field card pad" style="padding:10px 14px">
 					<span class="bold">{k.firstName} {k.lastName}{#if k.birthdate}<span class="faint small"> · {tr("age {0}", [age(k.birthdate)])}</span>{/if}</span>
 					<select bind:value={matches[k.id]}>
-						<option value="">{tr("New to my family")}</option>
+						<option value="">{tr("Add as a new player")}</option>
 						{#each preview.yours as m (m.id)}<option value={m.id} disabled={taken(k.id, m.id)}>{tr("This is {0}", [`${m.firstName} ${m.lastName}`.trim()])}</option>{/each}
 					</select>
 				</label>

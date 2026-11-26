@@ -80,7 +80,7 @@ export const LEVELS = [
 	{ id: 'rec', label: 'Rec', hint: 'Community league: everyone plays, no tryouts' },
 	{ id: 'club', label: 'Club', hint: 'Competitive or travel, usually with tryouts' },
 	{ id: 'school', label: 'School', hint: 'A school or after-school team' },
-	{ id: 'adult', label: 'Adult', hint: 'Grown-ups league' }
+	{ id: 'adult', label: 'Adult', hint: 'Adult league' }
 ] as const;
 export type Level = (typeof LEVELS)[number]['id'];
 

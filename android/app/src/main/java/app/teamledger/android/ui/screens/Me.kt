@@ -2,6 +2,14 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.components.*
+import app.teamledger.android.ui.Tl
+import app.teamledger.android.ui.heavy
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+
 import app.teamledger.android.ui.trv
 import app.teamledger.android.ui.familyName
 import app.teamledger.android.ui.trn
@@ -70,6 +78,8 @@ fun MeScreen(
     onOrgs: () -> Unit = {},
     onHighlights: () -> Unit = {},
     onPayments: () -> Unit = {},
+    onTickets: () -> Unit = {},
+    onScan: () -> Unit = {},
     onPlayerProfile: (String) -> Unit = {},
     onRoles: () -> Unit = {},
     onSubbing: () -> Unit = {},
@@ -99,94 +109,122 @@ fun MeScreen(
     val kids = vm.household?.players.orEmpty()
     val rowColors = ListItemDefaults.colors(containerColor = Color.Transparent)
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(tr("Me"), fontWeight = FontWeight.Bold) })
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(54.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                    Text(u.name.split(" ").take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString(""), color = MaterialTheme.colorScheme.onPrimary, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                }
-                Column {
-                    Text(u.name, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                    Text(u.email, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    vm.household?.let { Text(familyName(it.name).uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.primary) }
-                }
-            }
-            ListItem(modifier = Modifier.clickable(onClick = onNotifications), colors = rowColors, headlineContent = { Text(tr("Notifications")) },
-                trailingContent = { if (vm.unreadNotifications > 0) Text("${vm.unreadNotifications} new", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold) })
-            ListItem(modifier = Modifier.clickable { showNeeds = true }, colors = rowColors, headlineContent = { Text(tr("Needs you")) },
-                trailingContent = {
-                    if (vm.needs.isNotEmpty()) Text("${vm.needs.size}", color = MaterialTheme.colorScheme.onSecondary, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.background(MaterialTheme.colorScheme.secondary, androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 1.dp))
-                    else Text(tr("All caught up"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                })
+    var canImport by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { canImport = runCatching { vm.api.get<ImportsResponse>("/imports").scopes.isNotEmpty() }.getOrDefault(false) }
 
-            SectionLabel(tr("Your teams · {0}", vm.teams.size))
-            vm.teams.forEach { t ->
-                Card(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clickable { onTeam(t.id) },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                ) {
-                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.width(6.dp).height(56.dp).background(hex(t.color)))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(t.name, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                            Text(listOfNotNull(Sport.of(t.sport).let { "${it.emoji} ${it.label}" }, t.ageGroup, t.season).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            val mine = kids.filter { it.id in t.myPlayerIds }
-                            if (mine.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                mine.forEach { k -> Row(verticalAlignment = Alignment.CenterVertically) { Dot(hex(k.color), 8.dp); Text(" ${k.firstName}", style = MaterialTheme.typography.labelMedium) } }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        PageHeader(tr("Me"), vm.household?.let { familyName(it.name) })
+        Column(Modifier.padding(horizontal = 16.dp).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
+            CardStack {
+                Row(Modifier.fillMaxWidth().kitStripes(Tl.stripe).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(Modifier.size(56.dp).background(Tl.accent, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                        Text(u.name.split(" ").take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString(""), color = Color.White, style = heavy(27))
+                    }
+                    Column {
+                        Text(u.name, style = MaterialTheme.typography.titleLarge.copy(fontFamily = app.teamledger.android.ui.Body, fontStyle = androidx.compose.ui.text.font.FontStyle.Normal, fontWeight = FontWeight.SemiBold, fontSize = 21.sp), color = Tl.text)
+                        Text(u.email, style = MaterialTheme.typography.bodyMedium, color = Tl.muted, maxLines = 1)
+                    }
+                }
+                CardDivider()
+                MenuRow("bell", tr("Notifications"), badge = vm.unreadNotifications, onClick = onNotifications)
+                CardDivider()
+                MenuRow("alertcircle", tr("Needs you"), detail = if (vm.needs.isEmpty()) tr("All caught up") else null, badge = vm.needs.size, tint = Tl.accentText) { showNeeds = true }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionCaps(tr("Your teams"), vm.teams.size)
+                if (vm.teams.isEmpty()) Text(if (u.isKidLogin) tr("Not on a team yet. Your parent or guardian adds you to teams.") else tr("Not on a team yet. Enter the code your coach sent, or find a team near you."),
+                    color = Tl.muted, modifier = Modifier.fillMaxWidth().card().padding(16.dp))
+                else CardStack {
+                    vm.teams.forEachIndexed { i, t ->
+                        if (i > 0) CardDivider()
+                        val mine = kids.filter { it.id in t.myPlayerIds }
+                        val color = hex(mine.firstOrNull()?.color ?: t.color)
+                        Row(Modifier.fillMaxWidth().clickable { onTeam(t.id) }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Box(Modifier.size(48.dp).background(color.copy(alpha = 0.14f), RoundedCornerShape(12.dp)).border(1.5.dp, color.copy(alpha = 0.45f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                                Text((t.ageGroup?.replace(" ", "")?.take(4)?.ifEmpty { null } ?: Sport.of(t.sport).label.take(2)).uppercase(), style = heavy(20), color = color, maxLines = 1)
                             }
-                            if (t.pendingRequests > 0) Text(trn(t.pendingRequests, "1 request to join", "{0} requests to join"),
-                                color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(t.name.uppercase(), style = heavy(22), color = Tl.text)
+                                Text("${Sport.of(t.sport).label} · ${t.season}", style = MaterialTheme.typography.bodyMedium, color = Tl.muted)
+                                Row(Modifier.padding(start = 3.dp, top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    mine.forEach { k -> SlantTag(k.firstName, hex(k.color)) }
+                                    SlantTag(when (t.access) { "staff" -> tr("You coach"); "club" -> tr("Club staff"); "player" -> tr("You play"); else -> tr("Family") }, plain = true)
+                                }
+                                if (t.pendingRequests > 0) Text(trn(t.pendingRequests, "1 request to join", "{0} requests to join"),
+                                    color = Tl.accentText, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                            }
+                            Chevron()
                         }
-                        Text(when (t.access) { "staff" -> tr("You coach"); "club" -> tr("Club staff"); "player" -> tr("You play"); else -> tr("Family") },
-                            color = if (t.access == "staff") MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (!u.isKidLogin) {
+                    Row(Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).drawBehind {
+                        drawRoundRect(Color(0xFF8B93A5).copy(alpha = 0.5f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
+                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()))
+                    }.clickable { askingCode = true }.padding(16.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        LineIcon("plus", null, size = 18.dp, tint = Tl.accentText, stroke = 2.2f)
+                        Text(tr("Join with an invite code").uppercase(), style = kicker(18), color = Tl.accentText, modifier = Modifier.padding(start = 8.dp))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        BlockButton(tr("Find a team"), Modifier.weight(1f), BlockKind.Secondary, icon = "search", onClick = onDiscover)
+                        if (u.tier == "adult") BlockButton(tr("Start a team"), Modifier.weight(1f), BlockKind.Secondary, icon = "plus") { creating = true }
                     }
                 }
             }
-            if (vm.teams.isEmpty()) Text(tr("Not on a team yet. Enter the code your coach sent, or find a team near you."), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Action(tr("Join with an invite code")) { askingCode = true }
-            Action(tr("Find a team near you"), onDiscover)
-            if (u.tier == "adult") Action(tr("Start a team")) { creating = true }
 
             vm.household?.let { h ->
-                SectionLabel(h.name)
-                h.players.forEach { p ->
-                    ListItem(
-                        modifier = Modifier.clickable(onClick = onFamily), colors = rowColors,
-                        leadingContent = { Box(Modifier.size(34.dp).background(hex(p.color), CircleShape), contentAlignment = Alignment.Center) { Text(p.firstName.take(1), color = Color.White, fontWeight = FontWeight.Bold) } },
-                        headlineContent = { Text("${p.firstName} ${p.lastName}", fontWeight = FontWeight.SemiBold) },
-                        supportingContent = { Text(p.teams.joinToString { it.name }.ifEmpty { tr("Not on a team yet") }) },
-                        trailingContent = { Text(tr("Age {0}", p.age)) },
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionCaps(familyName(h.name))
+                    CardStack {
+                        h.players.forEach { p ->
+                            Row(Modifier.fillMaxWidth().clickable(onClick = onFamily).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Box(Modifier.size(38.dp).background(hex(p.color).copy(alpha = 0.16f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) { Text(p.firstName.take(1), color = hex(p.color), style = heavy(20)) }
+                                Column(Modifier.weight(1f)) {
+                                    Text("${p.firstName} ${p.lastName}", fontWeight = FontWeight.SemiBold, color = Tl.text)
+                                    Text(p.teams.joinToString { it.name }.ifEmpty { tr("Not on a team yet") }, style = MaterialTheme.typography.bodySmall, color = Tl.muted, maxLines = 1)
+                                }
+                                Text(tr("Age {0}", p.age), style = MaterialTheme.typography.bodySmall, color = Tl.muted)
+                            }
+                            CardDivider()
+                        }
+                        MenuRow("family", tr("Kids, logins and guardians"), detail = "${h.guardians.size}", onClick = onFamily)
+                    }
                 }
-                ListItem(modifier = Modifier.clickable(onClick = onFamily), colors = rowColors, headlineContent = { Text(tr("Kids, logins and guardians")) },
-                    trailingContent = { Text("${h.guardians.size} guardians") })
             }
-            if (vm.clubs.isNotEmpty()) {
-                SectionLabel(tr("Clubs"))
-                vm.clubs.forEach { c -> ListItem(colors = rowColors, headlineContent = { Text(c.name, fontWeight = FontWeight.SemiBold) }, supportingContent = { Text(c.roles.joinToString { trv(it) }) }) }
+            if (vm.clubs.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionCaps(tr("Clubs"))
+                CardStack {
+                    vm.clubs.forEachIndexed { i, c ->
+                        if (i > 0) CardDivider()
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            IconTile("club", size = 40.dp)
+                            Column { Text(c.name, fontWeight = FontWeight.SemiBold, color = Tl.text); Text(c.roles.joinToString { trv(it) }, style = MaterialTheme.typography.bodySmall, color = Tl.muted) }
+                        }
+                    }
+                }
             }
-            SectionLabel(tr("Games and leagues"))
-            if (vm.user?.tier == "adult" || vm.roles?.roles?.contains("player") == true)
-                ListItem(modifier = Modifier.clickable(onClick = onSubbing), colors = rowColors, headlineContent = { Text(tr("Subbing")) })
-            (vm.user?.playerId ?: vm.roles?.selfPlayerId)?.let { pid ->
-                ListItem(modifier = Modifier.clickable { onPlayerProfile(pid) }, colors = rowColors, headlineContent = { Text(tr("My player profile")) })
+            CardStack {
+                val rows = buildList<Triple<String, String, () -> Unit>> {
+                    if (!u.isKidLogin && (u.tier == "adult" || vm.roles?.roles?.contains("player") == true)) add(Triple("sync", tr("Subbing"), onSubbing))
+                    (vm.user?.playerId ?: vm.roles?.selfPlayerId)?.let { pid -> add(Triple("me", tr("My player profile")) { onPlayerProfile(pid) }) }
+                    if (!u.isKidLogin) add(Triple("money", tr("Payments"), onPayments))
+                    if (!u.isKidLogin) add(Triple("ticket", tr("Tickets"), onTickets))
+                    if (vm.roles?.orgs?.isNotEmpty() == true) add(Triple("check", tr("Scan tickets"), onScan))
+                    add(Triple("video", tr("My highlights"), onHighlights))
+                    add(Triple("whistle", tr("Refereeing"), onRefs))
+                    if (!u.isKidLogin) add(Triple("trophy", tr("Leagues and organizations"), onOrgs))
+                    if (canImport) add(Triple("upload", tr("Bring your data"), onImports))
+                }
+                rows.forEachIndexed { i, (icon, title, go) -> if (i > 0) CardDivider(); MenuRow(icon, title, onClick = go) }
             }
-            ListItem(modifier = Modifier.clickable(onClick = onPayments), colors = rowColors, headlineContent = { Text(tr("Payments")) })
-            ListItem(modifier = Modifier.clickable(onClick = onHighlights), colors = rowColors, headlineContent = { Text(tr("My highlights")) })
-            ListItem(modifier = Modifier.clickable(onClick = onRefs), colors = rowColors, headlineContent = { Text(tr("Refereeing")) })
-            var canImport by remember { mutableStateOf(false) }
-            androidx.compose.runtime.LaunchedEffect(Unit) { canImport = runCatching { vm.api.get<ImportsResponse>("/imports").scopes.isNotEmpty() }.getOrDefault(false) }
-            if (canImport) ListItem(modifier = Modifier.clickable(onClick = onImports), colors = rowColors, headlineContent = { Text(tr("Bring your data")) },
-                supportingContent = { Text(tr("Move rosters, schedules and forms over from another app or a spreadsheet")) })
-            ListItem(modifier = Modifier.clickable(onClick = onOrgs), colors = rowColors, headlineContent = { Text(tr("Leagues and organizations")) })
-            SectionLabel(tr("More"))
-            ListItem(modifier = Modifier.clickable(onClick = onCalendar), colors = rowColors, headlineContent = { Text(tr("Calendar sync")) })
-            ListItem(modifier = Modifier.clickable(onClick = onRoles), colors = rowColors, headlineContent = { Text(tr("What you do here")) }, supportingContent = { Text(vm.roles?.roles?.joinToString { trv(it) }.orEmpty()) })
-            ListItem(modifier = Modifier.clickable(onClick = onSettings), colors = rowColors, headlineContent = { Text(tr("Settings")) })
+            CardStack {
+                MenuRow("sync", tr("Calendar sync"), onClick = onCalendar)
+                CardDivider()
+                MenuRow("me", tr("What you do here"), detail = vm.roles?.roles?.joinToString { trv(it) }, onClick = onRoles)
+                CardDivider()
+                MenuRow("settings", tr("Settings"), onClick = onSettings)
+            }
             ErrorText(error)
         }
     }
@@ -203,10 +241,4 @@ fun MeScreen(
         dismissButton = { TextButton(onClick = { askingCode = false }) { Text(tr("Cancel")) } },
     )
     if (creating) CreateTeamDialog(vm) { creating = false; scope.launch { runCatching { vm.refreshMe() }.onFailure { error = it.userMessage() } } }
-}
-
-@Composable
-private fun Action(text: String, onClick: () -> Unit) {
-    Text(text, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp))
 }

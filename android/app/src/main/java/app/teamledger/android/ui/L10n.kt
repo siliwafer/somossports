@@ -37,7 +37,7 @@ object L10n {
     val acceptLanguage: String get() = if (language == "zh") "zh-Hans" else language
 
     /** Dates in the app's language. */
-    val locale: Locale get() = when (language) { "es" -> Locale("es"); "zh" -> Locale.SIMPLIFIED_CHINESE; else -> Locale.US }
+    val locale: Locale get() = when (language) { "es" -> Locale("es", "MX"); "zh" -> Locale.SIMPLIFIED_CHINESE; else -> Locale.US }
 
     fun init(context: Context) {
         appContext = context.applicationContext

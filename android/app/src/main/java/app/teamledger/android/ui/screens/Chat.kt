@@ -2,6 +2,15 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.components.*
+import app.teamledger.android.ui.Tl
+import app.teamledger.android.ui.heavy
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+
 import app.teamledger.android.ui.tr
 
 import androidx.compose.material3.DropdownMenu
@@ -138,7 +147,7 @@ fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit, onReports: () -> 
             delay(10_000)
         }
     }
-    // Team rooms by team; an organization's coaches' channel is its own group.
+    // Team channels by team; an organization's coaches' channel is its own group.
     val groups = channels.filter { it.kind != "direct" }.groupBy { it.teamId ?: "org:${it.teamName}" }.map { (id, list) ->
         TeamGroup(id, list.first().teamName.orEmpty(), vm.teams.firstOrNull { it.id == id }?.color ?: "#1D5B3C", list.sortedBy { it.order })
     }.sortedWith(compareByDescending<TeamGroup> { it.unread > 0 }.thenByDescending { it.latest })
@@ -146,48 +155,43 @@ fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit, onReports: () -> 
     val teamUnread = groups.sumOf { it.unread }
     val directUnread = direct.sumOf { it.unread }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text(tr("Chat")) }, actions = {
-            TextButton(onClick = onReports) { Text(tr("Reports")) }
-            IconButton(onClick = { composing = true }) { Icon(Icons.Filled.Add, tr("New private message")) }
-        })
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            SegmentedButton(!privateTab, { privateTab = false }, SegmentedButtonDefaults.itemShape(0, 2)) {
-                Text(if (teamUnread > 0) tr("Team rooms · {0} new", teamUnread) else tr("Team rooms"), style = MaterialTheme.typography.labelMedium)
-            }
-            SegmentedButton(privateTab, { privateTab = true }, SegmentedButtonDefaults.itemShape(1, 2)) {
-                Text(if (directUnread > 0) tr("Private · {0} new", directUnread) else tr("Private"), style = MaterialTheme.typography.labelMedium)
+    val kicker = (if (groups.size == 1) tr("1 team") else tr("{0} teams", groups.size)) + if (teamUnread + directUnread > 0) " · " + tr("{0} new", teamUnread + directUnread) else ""
+    fun kidsOn(teamId: String) = vm.teams.firstOrNull { it.id == teamId }?.let { t -> vm.household?.players.orEmpty().filter { it.id in t.myPlayerIds } }.orEmpty()
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item {
+            PageHeader(tr("Chat"), kicker) {
+                HeaderButton("shieldcheck", tr("Reports"), onClick = onReports)
+                HeaderButton("pen", tr("New private message"), filled = true) { composing = true }
             }
         }
-        ErrorText(error)
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-            if (!privateTab) {
-                groups.forEach { g ->
-                    item(key = "h-${g.id}") { TeamHeader(g.name, g.color, g.unread) }
-                    item(key = "c-${g.id}") {
-                        RoomCard { g.channels.forEachIndexed { i, c -> if (i > 0) RowDivider(); ChannelItem(c) { onOpen(c.id) } } }
-                    }
+        item {
+            Segments(listOf(Triple(tr("Teams"), teamUnread, !privateTab), Triple(tr("Private"), directUnread, privateTab)), { privateTab = it == 1 },
+                Modifier.padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 4.dp))
+        }
+        item { ErrorText(error) }
+        if (!privateTab) {
+            groups.forEach { g ->
+                item(key = "h-${g.id}") { TeamHeader(g.name, kidsOn(g.id), g.unread) }
+                item(key = "c-${g.id}") {
+                    CardStack(Modifier.padding(horizontal = 16.dp)) { g.channels.forEachIndexed { i, c -> if (i > 0) CardDivider(); ChannelItem(c) { onOpen(c.id) } } }
                 }
-                if (loaded && groups.isEmpty()) item {
-                    Text(tr("No team rooms yet. Join a team on the Me tab and its chat rooms appear here."),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 32.dp))
-                }
-            } else {
-                item(key = "dm") {
-                    Column(Modifier.padding(top = 16.dp)) {
-                        RoomCard {
-                            direct.forEachIndexed { i, c -> if (i > 0) RowDivider(); ChannelItem(c) { onOpen(c.id) } }
-                            if (direct.isNotEmpty()) RowDivider()
-                            Row(Modifier.fillMaxWidth().clickable { composing = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.Create, null, tint = MaterialTheme.colorScheme.primary)
-                                Text(tr("New private message"), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(start = 12.dp))
-                            }
-                        }
-                        Text(tr("Messages between you and people on your teams. When a player under 18 is in a conversation, their parents or guardians are always included."),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp))
+            }
+            if (loaded && groups.isEmpty()) item {
+                Text(tr("No team rooms yet. Join a team on the Me tab and its chat rooms appear here."),
+                    color = Tl.muted, modifier = Modifier.padding(horizontal = 16.dp, vertical = 32.dp))
+            }
+        } else {
+            item(key = "dm") {
+                Column(Modifier.padding(horizontal = 16.dp).padding(top = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (direct.isNotEmpty()) CardStack { direct.forEachIndexed { i, c -> if (i > 0) CardDivider(); ChannelItem(c) { onOpen(c.id) } } }
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).dashedBorder(Tl.muted.copy(alpha = 0.5f)).clickable { composing = true }.padding(16.dp),
+                        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        LineIcon("plus", null, size = 18.dp, tint = Tl.accentText, stroke = 2.2f)
+                        Text(tr("New private message").uppercase(), style = kicker(17), color = Tl.accentText, modifier = Modifier.padding(start = 8.dp))
                     }
+                    Text(tr("Messages between you and people on your teams. When a player under 18 is in a conversation, their parents or guardians are always included."),
+                        style = MaterialTheme.typography.bodySmall, color = Tl.muted, modifier = Modifier.padding(horizontal = 4.dp))
                 }
             }
         }
@@ -195,33 +199,42 @@ fun ChatListScreen(vm: AppViewModel, onOpen: (String) -> Unit, onReports: () -> 
     if (composing) NewMessageDialog(vm, onDismiss = { composing = false }) { composing = false; privateTab = true; onOpen(it.id) }
 }
 
+/** A team's name in italic caps over its rooms, with your kids on it and how many unread messages it has. */
 @Composable
-private fun TeamHeader(name: String, color: String, unread: Int) {
-    Row(Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 5.dp, height = 22.dp).background(hex(color), RoundedCornerShape(2.dp)))
-        Text(name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(start = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (unread > 0) Text(tr("{0} new", unread).uppercase(), style = kicker(14), color = MaterialTheme.colorScheme.secondary)
+private fun TeamHeader(name: String, kids: List<app.teamledger.android.data.Player>, unread: Int) {
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 10.dp).semantics(mergeDescendants = true) { heading() },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(name.uppercase(), style = heavy(23), color = Tl.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            kids.forEach { SlantTag(it.firstName, hex(it.color)) }
+        }
+        if (unread > 0) Text(tr("{0} new", unread).uppercase(), style = kicker(15), color = Tl.accentText)
     }
 }
 
-@Composable
-private fun RoomCard(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp))
-        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))) { content() }
+/** A dashed rounded outline, for "add" buttons. */
+private fun Modifier.dashedBorder(color: Color) = drawBehind {
+    drawRoundRect(color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()))),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx()))
 }
 
 @Composable
-private fun RowDivider() = HorizontalDivider(Modifier.padding(start = 64.dp), color = MaterialTheme.colorScheme.outlineVariant)
+private fun KindIcon(kind: String, size: Int = 44) {
+    Box(Modifier.size(size.dp).background(Tl.raised, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        LineIcon(when (kind) { "announcements" -> "megaphone"; "parents" -> "parents"; "team" -> "teams"; "org" -> "trophy"; else -> "chat" }, null,
+            size = 21.dp, tint = if (kind == "announcements") Tl.accentText else Tl.text.copy(alpha = 0.8f))
+    }
+}
 
-@Composable
-private fun KindIcon(kind: String, size: Int = 38) {
-    val tint = kindTint(kind)
-    Box(Modifier.size(size.dp).background(tint.copy(alpha = 0.15f), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-        when (kind) {
-            "team" -> Text("#", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = tint)
-            else -> Icon(when (kind) { "announcements" -> Icons.Filled.Notifications; "parents" -> Icons.Filled.Home; else -> Icons.Filled.Email }, null,
-                tint = tint, modifier = Modifier.size(20.dp))
-        }
+/** Compact age for lists: "now", "5m", "3h", "2d", then the date. */
+fun shortAge(iso: String): String {
+    val mins = java.time.temporal.ChronoUnit.MINUTES.between(app.teamledger.android.ui.instant(iso), java.time.Instant.now())
+    return when {
+        mins < 1 -> tr("now")
+        mins < 60 -> tr("{0}m", mins)
+        mins < 1440 -> tr("{0}h", mins / 60)
+        mins < 10080 -> tr("{0}d", mins / 1440)
+        else -> java.time.format.DateTimeFormatter.ofPattern("MMM d", app.teamledger.android.ui.L10n.locale).withZone(java.time.ZoneId.systemDefault()).format(app.teamledger.android.ui.instant(iso))
     }
 }
 
@@ -229,22 +242,21 @@ private fun KindIcon(kind: String, size: Int = 38) {
 private fun ChannelItem(c: Channel, onClick: () -> Unit) {
     val hot = c.unread > 0
     val preview = c.lastMessage?.let { m -> (m.senderName?.substringBefore(' ')?.let { "$it: " } ?: "") + m.body } ?: tr("No messages yet")
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(14.dp), verticalAlignment = Alignment.Top) {
         KindIcon(c.kind)
-        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(c.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                c.lastMessage?.let { Text(ago(it.createdAt), style = MaterialTheme.typography.labelSmall,
-                    color = if (hot) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant) }
+                Text(c.name, style = MaterialTheme.typography.titleMedium, color = Tl.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                c.lastMessage?.let { Text(shortAge(it.createdAt), style = MaterialTheme.typography.bodyMedium, fontWeight = if (hot) FontWeight.Bold else FontWeight.Normal,
+                    color = if (hot) Tl.accentText else Tl.muted) }
             }
-            if (c.kind != "direct") Text(c.audience, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else if (c.hasGuardianCopy) Text(tr("Guardian included"), style = MaterialTheme.typography.labelMedium, color = app.teamledger.android.ui.Maybe)
-            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(preview, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            if (c.kind != "direct") Text(c.audience, style = MaterialTheme.typography.bodyMedium, color = Tl.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            else if (c.hasGuardianCopy) Text(tr("Guardian included"), style = MaterialTheme.typography.bodyMedium, color = Tl.maybe)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(preview, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium, fontWeight = if (hot) FontWeight.SemiBold else FontWeight.Normal,
-                    color = when { hot -> MaterialTheme.colorScheme.onSurface; c.lastMessage == null -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f); else -> MaterialTheme.colorScheme.onSurfaceVariant })
-                if (hot) Text("${c.unread}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondary,
-                    modifier = Modifier.padding(start = 8.dp).background(MaterialTheme.colorScheme.secondary, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 1.dp))
+                    color = when { hot -> Tl.text; c.lastMessage == null -> Tl.muted.copy(alpha = 0.7f); else -> Tl.muted })
+                if (hot) CountBadge(c.unread, Modifier.padding(start = 8.dp))
             }
         }
     }

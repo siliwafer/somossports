@@ -2,6 +2,9 @@
 
 package app.teamledger.android.ui.screens
 
+import app.teamledger.android.ui.components.kitStripes
+import androidx.compose.foundation.background
+
 import app.teamledger.android.ui.tr
 
 import androidx.compose.foundation.Image
@@ -93,7 +96,7 @@ fun LoginScreen(vm: AppViewModel) {
         PitchHeader()
         Spacer(Modifier.height(4.dp))
         Text(
-            if (signup) tr("One login for everything you do in sports. Next you’ll pick what that is: parent, player, coach, ref or league organizer.") else tr("Every kid, every team, every game, all in one place."),
+            if (signup) tr("One login for everything you do in sports. Next, tell us your role: parent, player, coach, ref or league organizer.") else tr("Every kid, every team, every game, all in one place."),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (signup) OutlinedTextField(name, { name = it }, label = { Text(tr("Your name")) }, modifier = Modifier.fillMaxWidth())
@@ -154,26 +157,23 @@ fun LoginScreen(vm: AppViewModel) {
 /** Mown-pitch panel with the pennant and the slogan, as on the web sign-in page. */
 @Composable
 private fun PitchHeader() {
-    val paper = Color(0xFFEFEADC)
+    val paper = Color.White
+    val blue = Color(0xFF8296FF)
+    val stripe = Color(0xFF191F32)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-            .drawBehind {
-                val stripe = size.height / 6
-                drawRect(Color(0xFF1D5B3C))
-                for (i in 1 until 6 step 2) drawRect(Color(0xFF1A5336), topLeft = Offset(0f, i * stripe), size = Size(size.width, stripe))
-                drawCircle(Color.White.copy(alpha = 0.16f), radius = size.height * 0.42f, center = Offset(size.width * 0.82f, size.height * 0.55f), style = Stroke(2.dp.toPx()))
-                drawLine(Color.White.copy(alpha = 0.16f), Offset(size.width * 0.82f, 0f), Offset(size.width * 0.82f, size.height), 2.dp.toPx())
-            }
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF0A0D15))
+            .kitStripes(stripe)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.size(44.dp).padding(end = 4.dp))
-            Text(buildAnnotatedString { append("TEAM"); withStyle(SpanStyle(color = Cone)) { append("LEDGER") } }, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = paper)
+            Text(buildAnnotatedString { append("TEAM"); withStyle(SpanStyle(color = blue)) { append("LEDGER") } }, style = app.teamledger.android.ui.heavy(26), color = paper)
         }
         Text(
-            buildAnnotatedString { append(tr("EVERY KID.\nEVERY GAME.") + "\n"); withStyle(SpanStyle(color = Cone)) { append(tr("ONE CALENDAR.")) } },
-            fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 38.sp, lineHeight = 40.sp, color = paper,
+            buildAnnotatedString { append(tr("EVERY KID.\nEVERY GAME.") + "\n"); withStyle(SpanStyle(color = blue)) { append(tr("ONE CALENDAR.")) } },
+            style = app.teamledger.android.ui.heavy(42), lineHeight = 40.sp, color = paper,
         )
     }
 }

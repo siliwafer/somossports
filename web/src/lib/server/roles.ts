@@ -13,10 +13,10 @@ import { tl, t } from './locale.ts';
 import { all, get, run, now, id, inList, tx } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
-import { ageOn, canManageRoster, canManageSchedule, canRsvpFor, isGuardian, myPlayerIds, visibleTeamIds } from './policy.ts';
+import { ageOn, canManageRoster, canManageSchedule, canRsvpFor, isGuardian, myPlayerIds, userTier, visibleTeamIds } from './policy.ts';
 import { listEvents } from './events.ts';
 import { orgRoles, requireOrg } from './orgs.ts';
-import { myPayments, orgUnpaid } from './payments.ts';
+import { myPayments, orgUnpaid, syncTeamPlayerFees } from './payments.ts';
 import { formTodos, playerEligible } from './forms.ts';
 import { listReports } from './chat.ts';
 import { pendingLinksFor } from './links.ts';
@@ -58,7 +58,8 @@ async function setupSteps(user: SessionUser, roles: Role[], s: { kids: number; s
 		steps.push({ id: 'add_kids', role: 'parent', title: t("Add your kids"), detail: t("So you can RSVP and see everyone’s games in one calendar."), href: '/family', done: s.kids > 0 });
 		steps.push({ id: 'join_team', role: 'parent', title: t("Join your kid’s team"), detail: t("Use the coach’s invite code, or find a team near you."), href: '/me', done: onTeam > 0 });
 	}
-	if (roles.includes('player')) {
+	// A kid's own login is a player already; subbing and league sign-ups are their parents' call.
+	if (roles.includes('player') && !(user.playerId && userTier(user) !== 'adult')) {
 		steps.push({ id: 'add_self', role: 'player', title: t("Add yourself as a player"), detail: t("So teams can put you on their roster."), href: '/me#subbing', done: !!s.self });
 		const avail = await get('SELECT 1 FROM sub_availability WHERE user_id = ?', user.id);
 		steps.push({ id: 'sub_availability', role: 'player', title: t("Say when you can sub"), detail: t("Teams that are short will see you’re available."), href: '/me#subbing', done: !!avail });
@@ -74,7 +75,7 @@ async function setupSteps(user: SessionUser, roles: Role[], s: { kids: number; s
 	if (roles.includes('organizer')) {
 		steps.push({ id: 'create_org', role: 'organizer', title: t("Create your organization"), detail: t("Your rec center, league or school."), href: '/orgs', done: s.orgs.length > 0 });
 		const leagues = s.orgs.length ? await n(`SELECT COUNT(*) n FROM leagues WHERE org_id IN (${inList(s.orgs.map((o) => o.id))})`, ...s.orgs.map((o) => o.id)) : 0;
-		steps.push({ id: 'add_league', role: 'organizer', title: t("Add a league"), detail: t("Divisions by age and who plays; teams sign up."), href: '/orgs', done: leagues > 0 });
+		steps.push({ id: 'add_league', role: 'organizer', title: t("Add a league"), detail: t("Divisions by age and gender; teams sign up."), href: '/orgs', done: leagues > 0 });
 		const published = s.orgs.length ? await n(`SELECT COUNT(*) n FROM organizations WHERE public = 1 AND id IN (${inList(s.orgs.map((o) => o.id))})`, ...s.orgs.map((o) => o.id)) : 0;
 		steps.push({ id: 'publish', role: 'organizer', title: t("Publish your league page"), detail: t("Schedules, brackets and standings for your website."), href: '/orgs', done: published > 0 });
 	}
@@ -214,7 +215,7 @@ export async function getSubAvailability(user: SessionUser): Promise<SubAvailabi
 
 export async function setSubAvailability(user: SessionUser, input: { available?: unknown; playerId?: unknown; sports?: unknown; positions?: unknown; city?: unknown; maxMiles?: unknown }) {
 	const playerId = typeof input.playerId === 'string' && input.playerId ? input.playerId : await selfPlayerId(user);
-	if (!playerId || !(await canRsvpFor(user, playerId))) throw badRequest('Choose who would play');
+	if (!playerId || !(await canRsvpFor(user, playerId))) throw badRequest('Choose who will play');
 	const sports = Array.isArray(input.sports) ? input.sports.filter((s): s is string => typeof s === 'string' && /^[a-z][a-z -]{1,30}$/.test(s)).slice(0, 10) : [];
 	if (input.available !== false && !sports.length) throw badRequest('Pick at least one sport');
 	const miles = Number(input.maxMiles);
@@ -347,6 +348,7 @@ export async function placeFreeAgent(user: SessionUser, faId: string, teamId: un
 		await run('INSERT INTO roster (team_id, player_id, joined_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', teamId, f.player_id, now());
 		await run("UPDATE free_agents SET status = 'placed', team_id = ? WHERE id = ?", teamId, faId);
 	});
+	await syncTeamPlayerFees(teamId).catch((err) => console.error('[payments]', err));
 	const team = (await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', teamId))!;
 	const family = (await all<{ id: string }>(
 		'SELECT u.id FROM players p JOIN users u ON (u.household_id = p.household_id AND u.player_id IS NULL) OR u.player_id = p.id WHERE p.id = ?',

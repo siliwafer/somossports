@@ -4,6 +4,7 @@
  *  - San Mateo Parks & Rec (rec.admin@) runs Winter Youth Basketball (a seeded
  *    14U boys bracket, scheduled, with refs) and Spring Soccer (taking
  *    registrations; Thunder is waiting to be accepted).
+ *  - Central Park Stadium, a venue with a seating chart (scripts/venues.ts).
  *  - Two refs (ref.marcus@, ref.olivia@) with games, one waiting for a yes.
  *  - Open sub requests in the next few days, with offers.
  *  - A Thunder game and a Hawks game happening right now, so Today has
@@ -24,6 +25,7 @@ import { setScore, addStat } from '../src/lib/server/scores.ts';
 import { addSelfAsPlayer, setSubAvailability, saveRoles } from '../src/lib/server/roles.ts';
 import { updateProfile } from '../src/lib/server/profiles.ts';
 import { createTrip, addScout } from '../src/lib/server/trips.ts';
+import { seedVenue } from './venues.ts';
 
 export async function seedLeagues(opts: {
 	password: string;
@@ -39,6 +41,7 @@ export async function seedLeagues(opts: {
 	const admin = await signupDemo({ name: 'Pat Morgan', email: 'rec.admin@demo.teamledger.app', password });
 	const org = await createOrg(admin, { name: 'San Mateo Parks & Rec', kind: 'rec_center', city: 'San Mateo', about: 'City youth and adult leagues at Central Park and the Recreation Center.' });
 	await addOrgRole(admin, org.id, 'director@demo.teamledger.app', 'scheduler');
+	await seedVenue(admin, org.id);
 
 	// --- Refs ---
 	const marcus = await signupDemo({ name: 'Marcus Bell', email: 'ref.marcus@demo.teamledger.app', password });

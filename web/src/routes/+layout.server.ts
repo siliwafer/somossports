@@ -5,7 +5,7 @@ import { myRoles } from '#lib/server/roles.ts';
 import type { LayoutServerLoad } from './$types';
 
 /** Pages anyone can open without signing in. */
-const PUBLIC = ['/login', '/signup', '/join', '/forgot', '/reset', '/verify', '/consent', '/privacy', '/terms', '/dev', '/l', '/r', '/link'];
+const PUBLIC = ['/login', '/signup', '/join', '/forgot', '/reset', '/verify', '/consent', '/privacy', '/terms', '/dev', '/l', '/r', '/link', '/t'];
 
 export const load: LayoutServerLoad = async ({ locals, url }) => {
 	const isPublic = PUBLIC.some((p) => url.pathname === p || url.pathname.startsWith(p + '/'));

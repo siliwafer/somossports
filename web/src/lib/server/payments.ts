@@ -29,7 +29,7 @@ import { badRequest, forbidden, notFound } from './errors.ts';
 import { canManageSchedule, isGuardian, requireTeamAccess, teamStaffRole } from './policy.ts';
 import { orgRoles } from './orgs.ts';
 import { notify } from './notify.ts';
-import type { Charge, ChargeKind, MyPayments, PaymentLine } from '../types.ts';
+import type { Charge, ChargeKind, MyPayments, OrgPlayerFee, PaymentLine } from '../types.ts';
 
 const env = (k: string) => process.env[k]?.trim() || '';
 
@@ -249,7 +249,7 @@ const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().sli
  * first families cover any odd cents).
  */
 export async function createTeamCharge(user: SessionUser, teamId: string, input: { kind?: unknown; title?: unknown; note?: unknown; amountCents?: unknown; dueAt?: unknown; playerIds?: string[] }) {
-	if (!(await canManageSchedule(user, teamId))) throw forbidden('Only coaches and managers can ask for money');
+	if (!(await canManageSchedule(user, teamId))) throw forbidden('Only coaches and managers can request payments');
 	const kind = input.kind === 'expense' ? 'expense' : 'dues';
 	const title = clean(input.title, 100);
 	if (!title) throw badRequest('Give it a name, like “Spring dues”');
@@ -372,7 +372,7 @@ export async function deleteCharge(user: SessionUser, chargeId: string) {
 
 // ---------- Checkout ----------
 
-async function stripe<T>(method: string, path: string, form?: Record<string, string>): Promise<T> {
+export async function stripe<T>(method: string, path: string, form?: Record<string, string>): Promise<T> {
 	const res = await fetch(`https://api.stripe.com/v1${path}`, {
 		method,
 		headers: { authorization: `Bearer ${env('STRIPE_SECRET_KEY')}`, 'content-type': 'application/x-www-form-urlencoded' },
@@ -446,8 +446,14 @@ export async function stripeWebhook(raw: string, signature: string | null) {
 	const given = Buffer.from(parts.v1 ?? '', 'hex');
 	if (given.length !== 32 || !timingSafeEqual(given, Buffer.from(expected, 'hex')) || Math.abs(Date.now() / 1000 - Number(parts.t)) > 600) throw forbidden('Bad signature');
 	const event = JSON.parse(raw) as { type: string; data: { object: { id: string; client_reference_id?: string; payment_status?: string } } };
-	if (event.type === 'checkout.session.completed' && event.data.object.payment_status === 'paid' && event.data.object.client_reference_id)
-		await markPaid(event.data.object.client_reference_id, 'card', event.data.object.id, null);
+	const o = event.data.object;
+	if (event.type === 'checkout.session.completed' && o.payment_status === 'paid' && o.client_reference_id) {
+		// Ticket orders (tko_…) are paid the same way; tickets.ts issues them.
+		if (o.client_reference_id.startsWith('tko_')) await (await import('./tickets.ts')).markOrderPaid(o.client_reference_id, 'card', o.id);
+		else await markPaid(o.client_reference_id, 'card', o.id, null);
+	} else if ((event.type === 'checkout.session.expired') && o.client_reference_id?.startsWith('tko_')) {
+		await (await import('./tickets.ts')).releaseOrder(o.client_reference_id);
+	}
 }
 
 /** Daily: remind families about what's due in the next 3 days or overdue (at most every 3 days per line). */
@@ -479,11 +485,146 @@ export async function setDivisionFee(user: SessionUser, divisionId: string, feeC
 	await run('UPDATE divisions SET fee_cents = ? WHERE id = ?', fee, divisionId);
 }
 
-/** Outstanding league fees for an organization. */
+/** Outstanding league (team) fees for an organization. */
 export async function orgUnpaid(orgId: string) {
 	const r = await get<{ n: number; c: number }>(
-		"SELECT COUNT(*)::int n, COALESCE(SUM(p.amount_cents), 0)::int c FROM payments p JOIN charges c ON c.id = p.charge_id WHERE c.org_id = ? AND p.status = 'due'",
+		"SELECT COUNT(*)::int n, COALESCE(SUM(p.amount_cents), 0)::int c FROM payments p JOIN charges c ON c.id = p.charge_id WHERE c.org_id = ? AND c.division_id IS NOT NULL AND p.status = 'due'",
 		orgId
 	);
 	return { count: Number(r?.n ?? 0), cents: Number(r?.c ?? 0) };
+}
+
+// ---------- Organization player registration ----------
+//
+// An organization can ask every player in its leagues for a registration fee
+// (its insurance, membership, whatever it covers). Paid once, it covers the
+// player on any team in the organization's leagues until a date the
+// organization sets. Joining a second team there doesn't charge again; when
+// the date passes, players still playing owe it again for the next period.
+
+const ORG_REG = "c.kind = 'registration' AND c.division_id IS NULL";
+
+/** Players on teams in this organization's leagues whose season isn't over (no games yet, or games still to come). */
+async function orgPlayers(orgId: string) {
+	return all<{ player_id: string; household_id: string; first_name: string }>(
+		`SELECT DISTINCT p.id player_id, p.household_id, p.first_name FROM roster r
+		 JOIN players p ON p.id = r.player_id
+		 JOIN division_teams dt ON dt.team_id = r.team_id AND dt.status = 'accepted'
+		 JOIN divisions d ON d.id = dt.division_id JOIN leagues l ON l.id = d.league_id
+		 WHERE l.org_id = ?
+		   -- Imported players waiting for their family to sign up have nobody to pay yet.
+		   AND EXISTS (SELECT 1 FROM users u WHERE u.household_id = p.household_id AND u.player_id IS NULL)
+		   AND (NOT EXISTS (SELECT 1 FROM matches m WHERE m.division_id = d.id)
+		   OR EXISTS (SELECT 1 FROM matches m WHERE m.division_id = d.id AND m.ends_at > ?))`,
+		orgId,
+		new Date().toISOString()
+	);
+}
+
+/** The charge that this period's lines go on, made on first use. */
+async function orgRegistrationCharge(o: { id: string; name: string; player_fee_cents: number; player_fee_until: string }) {
+	const c = await get<{ id: string; amount_cents: number }>(`SELECT c.id, c.amount_cents FROM charges c WHERE c.org_id = ? AND ${ORG_REG} AND c.covers_until = ?`, o.id, o.player_fee_until);
+	if (c) {
+		// A new price applies to players asked from now on; lines already made keep theirs.
+		if (Number(c.amount_cents) !== Number(o.player_fee_cents)) await run('UPDATE charges SET amount_cents = ? WHERE id = ?', o.player_fee_cents, c.id);
+		return c.id;
+	}
+	const chargeId = id('chg');
+	await run(
+		"INSERT INTO charges (id, kind, org_id, title, amount_cents, covers_until, created_at) VALUES (?, 'registration', ?, ?, ?, ?, ?)",
+		chargeId,
+		o.id,
+		`${o.name} player registration`,
+		o.player_fee_cents,
+		o.player_fee_until,
+		now()
+	);
+	return chargeId;
+}
+
+/**
+ * Ask each player in the organization's leagues who isn't covered right now
+ * (no registration of theirs, paid, waived or still due, runs past today).
+ */
+export async function syncOrgPlayerFees(orgId: string) {
+	const o = await get<{ id: string; name: string; player_fee_cents: number | null; player_fee_until: string | null }>(
+		'SELECT id, name, player_fee_cents, player_fee_until FROM organizations WHERE id = ?',
+		orgId
+	);
+	if (!o?.player_fee_cents || !o.player_fee_until || Date.parse(o.player_fee_until) <= Date.now()) return;
+	const players = await orgPlayers(orgId);
+	if (!players.length) return;
+	const covered = new Set(
+		(await all<{ player_id: string }>(
+			`SELECT DISTINCT p.player_id FROM payments p JOIN charges c ON c.id = p.charge_id WHERE c.org_id = ? AND ${ORG_REG} AND c.covers_until > ? AND p.player_id IS NOT NULL`,
+			orgId,
+			new Date().toISOString()
+		)).map((r) => r.player_id)
+	);
+	const owe = players.filter((p) => !covered.has(p.player_id));
+	if (!owe.length) return;
+	const chargeId = await orgRegistrationCharge({ ...o, player_fee_cents: Number(o.player_fee_cents), player_fee_until: o.player_fee_until });
+	const fp = await feePercentFor({ org_id: orgId });
+	const until = o.player_fee_until;
+	for (const p of owe) {
+		// Two syncs at once (a roster change while the fee is saved) mustn't ask twice.
+		if (await get('SELECT 1 FROM payments WHERE charge_id = ? AND player_id = ?', chargeId, p.player_id)) continue;
+		const charged = await insertLine(chargeId, fp, { householdId: p.household_id, playerId: p.player_id, amountCents: Number(o.player_fee_cents) });
+		const guardians = (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND player_id IS NULL', p.household_id)).map((r) => r.id);
+		await notify(guardians, {
+			kind: 'payment',
+			title: tl('{0}: player registration', [o.name]),
+			body: tl('{0} for {1}. It covers any team in {2} through {3}. Pay it from Me → Payments.', [money(charged), p.first_name, o.name, dayIn(until)])
+		});
+	}
+}
+
+/** A player joined a team: the organizations whose leagues it plays in may want their registration. */
+export async function syncTeamPlayerFees(teamId: string) {
+	const orgs = await all<{ org_id: string }>(
+		`SELECT DISTINCT l.org_id FROM division_teams dt JOIN divisions d ON d.id = dt.division_id JOIN leagues l ON l.id = d.league_id
+		 JOIN organizations o ON o.id = l.org_id WHERE dt.team_id = ? AND dt.status = 'accepted' AND o.player_fee_cents IS NOT NULL`,
+		teamId
+	);
+	for (const o of orgs) await syncOrgPlayerFees(o.org_id);
+}
+
+/** Hourly: new players, and registrations that have lapsed. */
+export async function syncAllOrgPlayerFees() {
+	const orgs = await all<{ id: string }>('SELECT id FROM organizations WHERE player_fee_cents IS NOT NULL AND player_fee_until > ?', new Date().toISOString());
+	for (const o of orgs) await syncOrgPlayerFees(o.id);
+}
+
+/** The organization's player fee and, for its admins, who has paid this period. */
+export async function orgPlayerFee(user: SessionUser, orgId: string): Promise<OrgPlayerFee> {
+	const o = await get<{ player_fee_cents: number | null; player_fee_until: string | null }>('SELECT player_fee_cents, player_fee_until FROM organizations WHERE id = ?', orgId);
+	if (!o) throw notFound('Organization not found');
+	const admin = (await orgRoles(user.id, orgId)).includes('admin');
+	const current = admin && o.player_fee_until
+		? await get<{ id: string }>(`SELECT c.id FROM charges c WHERE c.org_id = ? AND ${ORG_REG} AND c.covers_until = ?`, orgId, o.player_fee_until)
+		: undefined;
+	return {
+		feeCents: o.player_fee_cents == null ? null : Number(o.player_fee_cents),
+		until: o.player_fee_until,
+		charge: current ? await chargeDto(user, current.id) : null
+	};
+}
+
+/** Admins set (or clear, with feeCents null) the per-player fee and the date it's good through. */
+export async function setOrgPlayerFee(user: SessionUser, orgId: string, input: { feeCents?: unknown; until?: unknown }) {
+	if (!(await orgRoles(user.id, orgId)).includes('admin')) throw forbidden('Only organization admins set fees');
+	if (input.feeCents === null || input.feeCents === 0 || input.feeCents === '') {
+		await run('UPDATE organizations SET player_fee_cents = NULL WHERE id = ?', orgId);
+		return orgPlayerFee(user, orgId);
+	}
+	const fee = cents(input.feeCents);
+	if (!fee) throw badRequest('Fee must be at least $0.50');
+	const until = typeof input.until === 'string' && !Number.isNaN(Date.parse(input.until)) ? new Date(input.until) : null;
+	if (!until) throw badRequest('Choose the date the registration is good through');
+	// Good through the whole of that day.
+	until.setUTCHours(23, 59, 59, 0);
+	if (until.getTime() <= Date.now()) throw badRequest('The good-through date has to be in the future');
+	await run('UPDATE organizations SET player_fee_cents = ?, player_fee_until = ? WHERE id = ?', fee, until.toISOString(), orgId);
+	await syncOrgPlayerFees(orgId);
+	return orgPlayerFee(user, orgId);
 }

@@ -689,7 +689,7 @@ export async function opsSetResult(user: SessionUser, fileId: unknown, input: { 
 	await notify([r.created_by], {
 		kind: 'import_update',
 		title: tl('Ready to review: {0}', [f.name]),
-		body: tl(p.kind === 'roster' ? 'We read it into a roster. Check it and apply it when it looks right.' : p.kind === 'schedule' ? 'We read it into a schedule. Check it and apply it when it looks right.' : 'We rebuilt it as a form. Check it and apply it when it looks right.'),
+		body: tl(p.kind === 'roster' ? 'We turned it into a roster. Check it, then apply it when it looks right.' : p.kind === 'schedule' ? 'We turned it into a schedule. Check it, then apply it when it looks right.' : 'We turned it into a form. Check it, then apply it when it looks right.'),
 		path: `/import/${r.id}`
 	});
 	return opsGetImport(user, r.id);

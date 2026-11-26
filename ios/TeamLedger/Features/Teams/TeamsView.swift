@@ -1,17 +1,14 @@
 import SwiftUI
 
-/// Section titles in the programme style, kept in normal case.
+/// Section titles in lists: tracked caps with the count in blue ("YOUR TEAMS 3").
 struct SectionHeading: View {
     let title: String
     var count: Int?
     init(_ title: String, count: Int? = nil) { self.title = title; self.count = count }
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).font(Theme.display(20, relativeTo: .title3)).foregroundStyle(Theme.rule)
-            if let count, count > 0 { Text("\(count)").font(.barlow(.subheadline, .semibold)).foregroundStyle(.secondary) }
-        }
-        .textCase(nil)
-        .padding(.leading, -4)
+        SectionLabel(title, count: count)
+            .textCase(nil)
+            .padding(.leading, -4)
     }
 }
 
@@ -27,49 +24,46 @@ private func teamRoleLabel(_ access: String) -> String {
 extension Team { var roleLabel: String { teamRoleLabel(access) } }
 extension TeamSummary { var roleLabel: String { teamRoleLabel(access) } }
 
-/// A team in the list: its kit colour, name, what it is, your role and which of your kids play on it.
+/// A team in the list: an age tile in your kid's colour, the name in italic caps, the sport and season,
+/// and which of your kids are on it with your role.
 struct TeamRow: View {
     let team: TeamSummary
     let players: [Player]
     private var kids: [Player] { players.filter { team.myPlayerIds.contains($0.id) } }
+    private var color: Color { Color(hex: kids.first?.color ?? team.color) }
+    /// "U12" from the age group, else the sport's first letters.
+    private var tileText: String {
+        let age = (team.ageGroup ?? "").replacingOccurrences(of: " ", with: "")
+        return (age.isEmpty ? String(Sport.of(team.sport).label.prefix(2)) : String(age.prefix(4))).uppercased()
+    }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            RoundedRectangle(cornerRadius: 2).fill(Color(hex: team.color)).frame(width: 6).frame(maxHeight: .infinity)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(team.name).font(Theme.display(21, relativeTo: .title3)).lineLimit(2)
-                    Spacer(minLength: 8)
-                    Text(team.roleLabel).font(.barlow(.caption, .bold))
-                        .foregroundStyle(team.access == "staff" ? Theme.cone : Theme.pitch)
+        HStack(spacing: 16) {
+            Text(tileText)
+                .font(Theme.heavy(20, relativeTo: .title3)).tracking(-0.4)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .foregroundStyle(color)
+                .frame(width: 48, height: 48)
+                .background(color.opacity(0.14), in: .rect(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(color.opacity(0.45), lineWidth: 1.5))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(team.name.uppercased()).font(Theme.heavy(22, relativeTo: .title3)).foregroundStyle(Theme.rule).lineLimit(2)
+                Text([Sport.of(team.sport).label, team.season].joined(separator: " · "))
+                    .font(.barlow(.subheadline)).foregroundStyle(Theme.muted)
+                HStack(spacing: 8) {
+                    ForEach(kids) { k in SlantTag(k.firstName, color: Color(hex: k.color)) }
+                    SlantTag(team.roleLabel, plain: true)
                 }
-                Text([Sport.of(team.sport).label, team.ageGroup, team.season].compactMap { $0 }.joined(separator: " · "))
-                    .font(.barlow(.subheadline)).foregroundStyle(.secondary)
-                if let club = team.clubName {
-                    Text(club).font(.barlow(.caption)).foregroundStyle(.tertiary)
-                }
+                .padding(.leading, 3).padding(.top, 3)
                 if let n = team.pendingRequests, n > 0 {
-                    HStack(spacing: 4) {
-                        Image(systemName: "hand.raised.fill").font(.caption)
-                        Text(trn(n, "1 request to join", "{0} requests to join")).font(.barlow(.caption, .bold))
-                    }
-                    .foregroundStyle(Theme.cone)
-                }
-                if !kids.isEmpty {
-                    HStack(spacing: 10) {
-                        ForEach(kids) { k in
-                            HStack(spacing: 5) {
-                                KidDot(hex: k.color)
-                                Text(k.firstName).font(.barlow(.caption, .semibold))
-                            }
-                        }
-                    }
-                    .padding(.top, 2)
+                    Label(trn(n, "1 request to join", "{0} requests to join"), systemImage: "hand.raised.fill")
+                        .font(.barlow(.caption, .bold)).foregroundStyle(Theme.accentText).padding(.top, 2)
                 }
             }
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 6)
-        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 4)
     }
 }
 

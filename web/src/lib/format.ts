@@ -30,6 +30,16 @@ export function ago(iso: string) {
 	return shortDate(iso);
 }
 
+/** Compact age for lists: "now", "5m", "3h", "2d", then the date. */
+export function since(iso: string) {
+	const s = (Date.now() - Date.parse(iso)) / 1000;
+	if (s < 60) return tr('now');
+	if (s < 3600) return tr('{0}m', [Math.floor(s / 60)]);
+	if (s < 86400) return tr('{0}h', [Math.floor(s / 3600)]);
+	if (s < 7 * 86400) return tr('{0}d', [Math.floor(s / 86400)]);
+	return new Date(iso).toLocaleDateString(loc(), { month: 'short', day: 'numeric' });
+}
+
 /** Value for <input type="datetime-local"> in the viewer's timezone. */
 export function toLocalInput(iso: string | null) {
 	if (!iso) return '';
@@ -75,4 +85,17 @@ export function timeParts(iso: string) {
 	const period = parts.find((p) => p.type === 'dayPeriod')?.value ?? '';
 	const clock = parts.filter((p) => p.type !== 'dayPeriod').map((p) => p.value).join('').trim();
 	return { clock, period };
+}
+
+/** Plain-text event details for a message: what, when, where, and the map link. */
+export function eventShareText(e: { displayTitle: string; status: string; cancelReason: string | null; startsAt: string; endsAt: string; arriveAt: string | null; locationName: string | null; address: string | null; mapsUrl: string | null; notes: string | null }) {
+	const lines = [e.displayTitle.replace(/^CANCELLED: /, '')];
+	if (e.status === 'cancelled') lines.push(e.cancelReason ? tr("Cancelled: {0}", [e.cancelReason]) : tr("Cancelled"));
+	lines.push(`${dateTime(e.startsAt)} – ${time(e.endsAt)}`);
+	if (e.arriveAt) lines.push(tr("Arrive by {0}", [time(e.arriveAt)]));
+	const where = [e.locationName, e.address].filter(Boolean).join(', ');
+	if (where) lines.push(where);
+	if (e.mapsUrl) lines.push(e.mapsUrl);
+	if (e.notes) lines.push(e.notes);
+	return lines.join('\n');
 }

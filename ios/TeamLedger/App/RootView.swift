@@ -22,6 +22,7 @@ struct MainTabs: View {
 
     var body: some View {
         @Bindable var model = model
+        // The system tab bar, so iOS draws it in Liquid Glass; the screens carry the Midnight Sport look.
         TabView(selection: $model.selectedTab) {
             Tab(tr("Today"), systemImage: "sun.max", value: AppTab.today) {
                 TodayView()
@@ -30,12 +31,12 @@ struct MainTabs: View {
                 ScheduleView()
             }
             if model.user?.canMessage == true {
-                Tab(tr("Chat"), systemImage: "bubble.left.and.bubble.right", value: AppTab.chat) {
+                Tab(tr("Chat"), systemImage: "bubble.left", value: AppTab.chat) {
                     ChatListView()
                 }
                 .badge(model.unreadChat)
             }
-            Tab(tr("Me"), systemImage: "person.crop.circle", value: AppTab.me) {
+            Tab(tr("Me"), systemImage: "person", value: AppTab.me) {
                 MeView()
             }
             .badge(model.unreadNotifications)
@@ -45,7 +46,7 @@ struct MainTabs: View {
         .fullScreenCover(isPresented: Binding(get: { model.roles?.onboarded == false }, set: { _ in })) { WelcomeView().tint(Theme.pitch) }
         // A page opened from a link, notification or push.
         .sheet(item: $model.presentedLink) { PresentedLinkSheet(link: $0) }
-        // Paper behind every list and form in the app.
+        // The page colour behind every list and form in the app.
         .scrollContentBackground(.hidden)
         .background(Theme.paper.ignoresSafeArea())
     }
@@ -56,7 +57,7 @@ struct KidDot: View {
     let hex: String
     var size: CGFloat = 10
     var body: some View {
-        Circle().fill(Color(hex: hex)).frame(width: size, height: size)
+        Parallelogram(slant: size * 0.2).fill(Color(hex: hex)).frame(width: size, height: size * 0.75)
     }
 }
 
@@ -69,7 +70,7 @@ struct ErrorBanner: View {
                 .foregroundStyle(Theme.out)
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.out.opacity(0.12), in: .rect(cornerRadius: 10))
+                .background(Theme.out.opacity(0.12), in: .rect(cornerRadius: 12))
         }
     }
 }

@@ -36,7 +36,7 @@
 
 <svelte:head><title>{tr("Create account · TeamLedger")}</title></svelte:head>
 
-<AuthFrame title={tr("Create your account")} subtitle={tr("One login for everything you do in sports. Next you’ll pick what that is: parent, player, coach, ref or league organizer.")}>
+<AuthFrame title={tr("Create your account")} subtitle={tr("One login for everything you do in sports. Next, tell us your role: parent, player, coach, ref or league organizer.")}>
 	<form class="stack" onsubmit={submit}>
 		{#if preview}
 			<div class="badge brand" style="padding:8px 12px; font-size:.85rem">

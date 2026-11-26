@@ -1,84 +1,101 @@
 /*
- * TeamLedger: a match-day programme, not a dashboard.
- * Warm paper and ink, a condensed sports face for anything you'd read from the touchline
- * (headings, times, dates, labels), pitch green as the club colour and cone orange for
- * whatever needs you now (today, unread, RSVPs).
+ * TeamLedger, "Midnight Sport": a scoreboard at night (or a clean white sheet by day).
+ * Navy-black or white, electric blue for whatever needs you, each kid in their own colour.
+ * Barlow Condensed italic for anything shouted from the touchline (titles, times, team names),
+ * Barlow Condensed caps for labels and buttons, Barlow for reading.
  */
-/* Barlow and Barlow Semi Condensed (SIL Open Font License, static/fonts/OFL.txt). */
+/* Barlow, Barlow Condensed and Barlow Semi Condensed (SIL Open Font License, static/fonts/OFL.txt). */
 @font-face { font-family: 'Barlow'; src: url('/fonts/Barlow-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Barlow'; src: url('/fonts/Barlow-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
 @font-face { font-family: 'Barlow'; src: url('/fonts/Barlow-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Barlow'; src: url('/fonts/Barlow-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Barlow'; src: url('/fonts/Barlow-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Barlow Semi Condensed'; src: url('/fonts/BarlowSemiCondensed-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Barlow Semi Condensed'; src: url('/fonts/BarlowSemiCondensed-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Barlow Semi Condensed'; src: url('/fonts/BarlowSemiCondensed-ExtraBold.ttf') format('truetype'); font-weight: 800; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; src: url('/fonts/BarlowCondensed-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; src: url('/fonts/BarlowCondensed-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; src: url('/fonts/BarlowCondensed-BoldItalic.ttf') format('truetype'); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Barlow Condensed'; src: url('/fonts/BarlowCondensed-ExtraBoldItalic.ttf') format('truetype'); font-weight: 800; font-style: italic; font-display: swap; }
 :root {
-	--bg: #f2eee4;
-	--surface: #fffdf7;
-	--surface-2: #e9e4d6;
-	--border: #d9d2bf;
-	--rule: #1b201d;
-	--text: #1b201d;
-	--muted: #5a5e55;
-	--faint: #8a8b80;
+	--bg: #ffffff;
+	--surface: #f3f5f9; /* cards */
+	--surface-2: #e7eaf2; /* raised inside a card: icon tiles, secondary buttons */
+	--border: #e3e7ee;
+	--rule: #cfd5df; /* stronger dividers */
+	--text: #0a0d15;
+	--muted: #5b6375;
+	--faint: #8c93a3;
+	--label: #4b5466; /* section labels */
 
-	--brand: #1d5b3c; /* pitch */
-	--brand-ink: #fffdf7;
-	--brand-soft: #d9e6d5;
-	--accent: #f0521c; /* cone */
-	--accent-ink: #1b201d;
-	--accent-soft: #fde1d2;
-	--ink-panel: #17201b; /* the scoreboard: sidebar, auth panel */
-	--ink-panel-text: #efeadc;
+	--brand: #2745ef; /* electric blue */
+	--brand-ink: #ffffff;
+	--brand-text: #2745ef; /* blue as text: kickers, counts, links */
+	--brand-soft: #e8edff;
+	--accent: #2745ef;
+	--accent-ink: #ffffff;
+	--accent-soft: #e8edff;
+	--stripe: #e3eaf8; /* the diagonal kit stripes on feature cards */
+	--ink-panel: #0a0d15; /* the scoreboard: tab bar, sidebar, time tiles */
+	--ink-panel-text: #ffffff;
+	--tile: #0a0d15; /* time tiles */
+	--tile-text: #ffffff;
+	--tab: #0a0d15;
+	--tab-on: #e8edf5;
+	--tab-text: #8b93a5;
 
-	--primary: #1b201d;
-	--primary-ink: #fffdf7;
+	--primary: #0a0d15; /* the selected chip or segment: inverted */
+	--primary-ink: #ffffff;
 
-	--danger: #b42318;
-	--danger-soft: #fbe2dc;
-	--warn: #a3530a;
-	--warn-soft: #fbead0;
-	--ok: #1d6b3c;
-	--ok-soft: #d8ecd9;
+	--danger: #dc2626;
+	--danger-soft: #fde4e4;
+	--warn: #b45309;
+	--warn-soft: #fdf0d9;
+	--ok: #15803d;
+	--ok-soft: #dcf3e3;
 
-	--radius: 6px;
-	--radius-sm: 4px;
-	--shadow: 0 1px 0 var(--border);
+	--radius: 16px;
+	--radius-sm: 10px;
+	--shadow: none;
 	--font: 'Barlow', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-	--display: 'Barlow Semi Condensed', 'Barlow', ui-sans-serif, system-ui, sans-serif;
+	--display: 'Barlow Condensed', 'Barlow', ui-sans-serif, system-ui, sans-serif;
 	color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
 	:root {
-		--bg: #0f1311;
-		--surface: #171c19;
-		--surface-2: #1f2621;
-		--border: #2c352f;
-		--rule: #efeadc;
-		--text: #efeadc;
-		--muted: #a6a99d;
-		--faint: #767a70;
+		--bg: #0a0d15;
+		--surface: #141923;
+		--surface-2: #1e2532;
+		--border: #1d2330;
+		--rule: #2b3242;
+		--text: #ffffff;
+		--muted: #8b93a5;
+		--faint: #5f677a;
+		--label: #8b93a5;
 
-		--brand: #7fc79c;
-		--brand-ink: #0f1311;
-		--brand-soft: #1b3326;
-		--accent: #ff7440;
-		--accent-ink: #0f1311;
-		--accent-soft: #3a1d10;
-		--ink-panel: #0a0d0b;
-		--ink-panel-text: #efeadc;
+		--brand: #3e5afd;
+		--brand-ink: #ffffff;
+		--brand-text: #8296ff;
+		--brand-soft: #1a2140;
+		--accent: #3e5afd;
+		--accent-ink: #ffffff;
+		--accent-soft: #1a2140;
+		--stripe: #191f32;
+		--ink-panel: #0a0d15;
+		--ink-panel-text: #ffffff;
+		--tile: #0a0d15;
+		--tile-text: #ffffff;
+		--tab: #131821;
+		--tab-on: #1e2532;
+		--tab-text: #8b93a5;
 
-		--primary: #efeadc;
-		--primary-ink: #0f1311;
+		--primary: #f4f6fa;
+		--primary-ink: #0a0d15;
 
-		--danger: #ff8a7a;
-		--danger-soft: #3b1714;
-		--warn: #f5b35c;
-		--warn-soft: #36260d;
-		--ok: #7fc79c;
-		--ok-soft: #15301f;
+		--danger: #f87171;
+		--danger-soft: #3a1518;
+		--warn: #fbbf24;
+		--warn-soft: #33260b;
+		--ok: #4ade80;
+		--ok-soft: #12301f;
 		color-scheme: dark;
 	}
 }
@@ -90,26 +107,27 @@ body {
 	color: var(--text);
 	font-family: var(--font);
 	font-size: 16px;
-	line-height: 1.5;
+	line-height: 1.45;
 	-webkit-font-smoothing: antialiased;
 }
-a { color: var(--brand); text-decoration: none; text-underline-offset: 3px; }
+a { color: var(--brand-text); text-decoration: none; text-underline-offset: 3px; }
 a:hover { text-decoration: underline; }
 p { margin: 0; }
 
-/* Headings: semi-condensed and heavy, in normal case so names stay easy to read.
-   Small labels (kickers, buttons, chips) keep the uppercase programme style. */
+/* Headings shout: condensed, heavy, italic, in caps. */
 h1, h2, h3, .display {
 	font-family: var(--display);
 	font-weight: 700;
-	line-height: 1.1;
+	font-style: italic;
+	text-transform: uppercase;
+	line-height: 1;
 	margin: 0;
-	letter-spacing: -0.005em;
+	letter-spacing: 0;
 }
-h1 { font-size: clamp(1.9rem, 4.2vw, 2.5rem); font-weight: 800; letter-spacing: -0.01em; }
-h2 { font-size: 1.35rem; }
-h3 { font-size: 1.1rem; }
-.display-num { font-family: var(--display); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+h1 { font-size: clamp(2.4rem, 6vw, 3rem); font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: 1.45rem; }
+h3 { font-size: 1.2rem; }
+.display-num { font-family: var(--display); font-weight: 800; font-style: italic; font-variant-numeric: tabular-nums; line-height: 1; }
 
 .card {
 	background: var(--surface);
@@ -124,120 +142,177 @@ h3 { font-size: 1.1rem; }
 .grow { flex: 1; min-width: 0; }
 .muted { color: var(--muted); }
 .faint { color: var(--faint); }
-.small { font-size: 0.86rem; }
-.tiny { font-size: 0.75rem; }
-.bold { font-weight: 650; }
+.small { font-size: 0.88rem; }
+.tiny { font-size: 0.76rem; }
+.bold { font-weight: 600; }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.section-title {
+/* "LATER TODAY", "YOUR TEAMS 3": tracked caps, the count in blue. */
+.section-title, .label {
 	font-family: var(--display);
-	font-size: 1rem;
+	font-size: 0.95rem;
 	font-weight: 700;
+	font-style: normal;
 	text-transform: uppercase;
-	letter-spacing: 0.08em;
-	color: var(--muted);
+	letter-spacing: 0.14em;
+	color: var(--label);
 	display: flex;
 	align-items: center;
 	gap: 10px;
 }
+.section-title .n, .label .n { color: var(--brand-text); }
 
-/* Buttons: squared off, condensed caps, ink solid for the main action. */
+/* Buttons: condensed caps on a rounded block. Blue for the main action. */
 button, .btn {
 	font: inherit;
 	font-family: var(--display);
 	font-weight: 700;
-	font-size: 1rem;
+	font-size: 1.05rem;
 	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	letter-spacing: 0.06em;
 	line-height: 1;
 	border-radius: var(--radius-sm);
-	border: 1.5px solid var(--rule);
-	background: transparent;
+	border: 1.5px solid transparent;
+	background: var(--surface-2);
 	color: var(--text);
-	padding: 9px 14px;
+	padding: 11px 16px;
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 6px;
+	gap: 8px;
 	text-decoration: none;
 	white-space: nowrap;
-	transition: background 0.12s, color 0.12s, transform 0.08s;
+	transition: background 0.12s, color 0.12s, border-color 0.12s, transform 0.08s, filter 0.12s;
 }
-button:hover, .btn:hover { background: var(--surface-2); text-decoration: none; }
+button:hover, .btn:hover { filter: brightness(0.97); text-decoration: none; }
 button:active, .btn:active { transform: translateY(1px); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-primary, button.primary { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
-.btn-primary:hover, button.primary:hover { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
-button.danger, .btn.danger { color: var(--danger); border-color: currentColor; }
+.btn-primary, button.primary { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+.btn-primary:hover, button.primary:hover { filter: brightness(1.08); }
+/* Blue outline: a quieter call to action in a row ("RSVP" on Later today). */
+.btn-outline, button.outline { background: transparent; color: var(--brand-text); border-color: var(--brand); }
+button.danger, .btn.danger { color: var(--danger); background: transparent; border-color: currentColor; }
 button.danger:hover { background: var(--danger-soft); }
 button.ghost, .btn-ghost { background: transparent; border-color: transparent; }
 button.ghost:hover, .btn-ghost:hover { background: var(--surface-2); }
-button.small, .btn.small { padding: 6px 10px; font-size: 0.88rem; }
+button.small, .btn.small { padding: 8px 12px; font-size: 0.95rem; }
+
+/* Square icon buttons in a page header (inbox, reports, compose). */
+.icon-btn {
+	position: relative; width: 44px; height: 44px; padding: 0; border-radius: 12px;
+	display: inline-grid; place-items: center;
+	background: var(--surface); border: 1px solid var(--border); color: var(--text);
+}
+.icon-btn.primary { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.icon-btn .count-dot { position: absolute; top: -7px; right: -7px; }
+
+/* Round blue counts: unread, needs you. */
+.count-dot {
+	min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
+	display: inline-grid; place-items: center;
+	background: var(--brand); color: #fff;
+	font-family: var(--display); font-weight: 700; font-size: 0.85rem; line-height: 1; letter-spacing: 0;
+	font-variant-numeric: tabular-nums;
+}
 
 input, select, textarea {
 	font: inherit;
 	color: var(--text);
 	background: var(--surface);
 	border: 1px solid var(--border);
-	border-bottom: 1.5px solid var(--rule);
-	border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-	padding: 10px 11px;
+	border-radius: var(--radius-sm);
+	padding: 11px 12px;
 	width: 100%;
 }
 input::placeholder, textarea::placeholder { color: var(--faint); }
-input:focus, select:focus, textarea:focus { outline: none; border-bottom-color: var(--accent); box-shadow: 0 2px 0 var(--accent); }
-button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-input[type='checkbox'] { width: auto; accent-color: var(--brand); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+input[type='checkbox'], input[type='radio'] { width: auto; accent-color: var(--brand); }
 label.field {
 	display: flex; flex-direction: column; gap: 6px;
-	font-family: var(--display); font-size: 0.95rem; font-weight: 700;
-	text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+	font-family: var(--display); font-size: 0.92rem; font-weight: 700;
+	text-transform: uppercase; letter-spacing: 0.1em; color: var(--label);
 }
 label.field > :is(input, select, textarea) { font-family: var(--font); text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--text); }
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
 
-/* Chips: little armbands. */
+/* Chips: rounded blocks in condensed caps; the chosen one is inverted. */
 .chip {
-	display: inline-flex; align-items: center; gap: 7px;
-	padding: 6px 12px; border-radius: 999px;
-	font-family: var(--display); font-size: 0.95rem; font-weight: 700;
-	text-transform: uppercase; letter-spacing: 0.05em; line-height: 1;
-	background: var(--surface); color: var(--text);
-	border: 1.5px solid var(--border);
-}
-.chip.sel { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
-.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
-.badge {
-	font-family: var(--display); font-size: 0.82rem; font-weight: 700;
+	display: inline-flex; align-items: center; gap: 8px;
+	padding: 9px 14px; border-radius: var(--radius-sm);
+	font-family: var(--display); font-size: 1.05rem; font-weight: 700;
 	text-transform: uppercase; letter-spacing: 0.06em; line-height: 1;
-	padding: 3px 7px; border-radius: 3px;
+	background: var(--surface); color: var(--text);
+	border: 1px solid var(--border);
+}
+.chip:hover { filter: none; border-color: var(--faint); }
+.chip.sel, .chip.on { background: var(--primary); color: var(--primary-ink); border-color: var(--primary); }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+/* A kid's colour as a slanted swatch, like a kit stripe. */
+.swatch { width: 9px; height: 7px; border-radius: 1.5px; display: inline-block; flex: none; transform: skewX(-14deg); background: var(--k, var(--brand)); }
+.badge {
+	font-family: var(--display); font-size: 0.85rem; font-weight: 700;
+	text-transform: uppercase; letter-spacing: 0.08em; line-height: 1;
+	padding: 4px 8px; border-radius: 4px;
 	display: inline-flex; align-items: center; gap: 4px;
+	background: var(--surface-2); color: var(--muted);
 }
 .badge.warn { background: var(--warn-soft); color: var(--warn); }
 .badge.danger { background: var(--danger-soft); color: var(--danger); }
 .badge.ok { background: var(--ok-soft); color: var(--ok); }
-.badge.brand { background: var(--brand-soft); color: var(--brand); }
-.badge.accent { background: var(--accent); color: var(--accent-ink); }
+.badge.brand { background: var(--brand-soft); color: var(--brand-text); }
+.badge.accent { background: var(--brand); color: var(--brand-ink); }
+/* Slanted tags: "NEXT UP", "SOFIA · PRACTICE", a kid on a team. Set --k for a kid's colour. */
+.tag {
+	position: relative; isolation: isolate;
+	display: inline-flex; align-items: center; padding: 3px 9px 2px;
+	font-family: var(--display); font-size: 0.85rem; font-weight: 700; font-style: normal;
+	text-transform: uppercase; letter-spacing: 0.1em; line-height: 1.15; white-space: nowrap;
+	color: var(--k, var(--brand-text));
+}
+.tag::before {
+	content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 2px; transform: skewX(-14deg);
+	background: color-mix(in srgb, var(--k, var(--brand)) 18%, transparent);
+}
+.tag.solid { color: #fff; }
+.tag.solid::before { background: var(--brand); }
+.tag.plain { color: var(--muted); padding-left: 2px; }
+.tag.plain::before { display: none; }
 
-.segmented { display: inline-flex; border: 1.5px solid var(--rule); border-radius: var(--radius-sm); overflow: hidden; }
-.segmented button { border: none; border-radius: 0; padding: 7px 12px; font-size: 0.9rem; }
-.segmented button + button { border-left: 1.5px solid var(--rule); }
+/* Two-way switch: TEAM ROOMS / PRIVATE. */
+.segmented { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.segmented button { flex: 1; border: none; background: transparent; color: var(--muted); border-radius: 10px; padding: 11px 12px; font-size: 1.05rem; letter-spacing: 0.08em; }
 .segmented button.on { background: var(--primary); color: var(--primary-ink); }
 
-.error-box { background: var(--danger-soft); color: var(--danger); padding: 10px 12px; border-radius: var(--radius-sm); border-left: 3px solid var(--danger); font-size: 0.9rem; }
-.ok-box { background: var(--ok-soft); color: var(--ok); padding: 10px 12px; border-radius: var(--radius-sm); border-left: 3px solid var(--ok); font-size: 0.9rem; }
+.error-box { background: var(--danger-soft); color: var(--danger); padding: 10px 12px; border-radius: var(--radius-sm); font-size: 0.9rem; }
+.ok-box { background: var(--ok-soft); color: var(--ok); padding: 10px 12px; border-radius: var(--radius-sm); font-size: 0.9rem; }
 .empty { text-align: center; padding: 40px 16px; color: var(--muted); }
 code.inline { background: var(--surface-2); padding: 2px 6px; border-radius: 4px; font-size: 0.85em; }
 
-/* Page header: the big programme title with a heavy rule under it. */
-.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 3px solid var(--rule); }
-.kicker { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; font-size: 0.95rem; color: var(--accent); }
+/* Page header: a blue kicker over a big italic title, buttons to the right. */
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.page-head h1 { margin-top: 4px; }
+.page-head .actions { display: flex; gap: 10px; padding-bottom: 2px; }
+.kicker { font-family: var(--display); font-weight: 700; font-style: normal; text-transform: uppercase; letter-spacing: 0.12em; font-size: 1rem; color: var(--brand-text); }
 
-.back { align-self: flex-start; font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .95rem; color: var(--muted); }
+.back { align-self: flex-start; font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: .95rem; color: var(--muted); }
 .back:hover { color: var(--text); text-decoration: none; }
 
+/* Diagonal kit stripes fading in from the right of a feature card. */
+.stripes { position: relative; overflow: hidden; isolation: isolate; }
+.stripes::after {
+	content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; right: 0; width: 46%;
+	background: repeating-linear-gradient(115deg, transparent 0 18px, var(--stripe) 18px 34px);
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 45%);
+	mask-image: linear-gradient(to right, transparent, #000 45%);
+}
+
+/* Rows inside a card, split by hairlines, with a chevron. */
+.rows > * + * { border-top: 1px solid var(--border); }
+.chev { color: var(--faint); flex: none; }
+
 /* Team-colour banner across the top of a team or event: a band, like a kit stripe. */
-.hero { position: relative; overflow: hidden; border-top: none; padding-top: 26px; }
-.hero::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--c); }
-.hero::after { content: ''; position: absolute; left: 0; right: 0; top: 8px; height: 3px; background: color-mix(in srgb, var(--c) 35%, transparent); }
+.hero { position: relative; overflow: hidden; padding-top: 24px; }
+.hero::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--c); }
+.hero::after { display: none; }

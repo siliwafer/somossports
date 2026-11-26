@@ -40,7 +40,7 @@ struct SubbingView: View {
                     ErrorBanner(message: error)
                 } footer: {
                     VStack(alignment: .leading, spacing: 4) {
-                        if who.count == 1, let p = who.first, p.id != model.roles?.selfPlayerId { Text(tr("{0} would play.", p.firstName)).font(.barlow(.footnote, .semibold)) }
+                        if who.count == 1, let p = who.first, p.id != model.roles?.selfPlayerId { Text(tr("{0} will play.", p.firstName)).font(.barlow(.footnote, .semibold)) }
                         Text(tr("Coaches near you who are short a player can find you and ask. You choose whether to go.")).font(.barlow(.footnote))
                     }
                 }

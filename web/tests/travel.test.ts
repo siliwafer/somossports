@@ -241,7 +241,7 @@ test('languages: request text in the asker’s language, notifications in each r
 	assert.equal(pickLocale('fr-FR'), 'en');
 	assert.equal(translate('es', 'Opened {0} times', [3]), 'Abierto 3 veces');
 	const e = { type: 'game' as const, title: null, opponent: 'Eagles', home_away: 'away' as const, sport: 'soccer', team_name: 'Thunder', status: 'scheduled' as const };
-	assert.equal(withLocale('es', () => displayTitle(e, ['Mia'])), 'Mia – Fútbol vs. Eagles (Visitante)');
+	assert.equal(withLocale('es', () => displayTitle(e, ['Mia'])), 'Mia – Futbol vs. Eagles (Visitante)');
 	assert.equal(displayTitle(e, ['Mia']), 'Mia – Soccer vs. Eagles (Away)');
 	const ana = await as('ana');
 	const wei = await as('wei');
@@ -250,4 +250,44 @@ test('languages: request text in the asker’s language, notifications in each r
 	assert.ok(await get("SELECT 1 FROM notifications WHERE user_id = ? AND title = '有球探到场'", ana.id));
 	assert.ok(await get("SELECT 1 FROM notifications WHERE user_id = ? AND title = 'Scouts are coming'", wei.id));
 	await setLocale(ana.id, null);
+});
+
+test('players and parents set their own jersey number on each team', async () => {
+	const leo = await as('leo');
+	const ana = await as('ana');
+	const leoId = leo.playerId!;
+	const before = await getProfile(leo, leoId);
+	assert.ok(before.teams.length > 0);
+	const team = before.teams[0];
+	let p = await updateProfile(leo, leoId, { jerseys: { [team.id]: ' 23 ' } });
+	assert.equal(p.teams.find((t) => t.id === team.id)!.jersey, '23');
+	assert.equal((await get<{ jersey: string }>('SELECT jersey FROM roster WHERE team_id = ? AND player_id = ?', team.id, leoId))!.jersey, '23');
+	// A parent can change it too, and clear it.
+	p = await updateProfile(ana, leoId, { jerseys: { [team.id]: null } });
+	assert.equal(p.teams.find((t) => t.id === team.id)!.jersey, null);
+	await assert.rejects(updateProfile(leo, leoId, { jerseys: { [team.id]: '12345678901' } }), /at most 10/);
+	// A team they're not on is left alone.
+	await updateProfile(leo, leoId, { jerseys: { [await teamId('Bayside Sparks U9G')]: '9' } });
+	assert.ok(!(await get("SELECT 1 FROM roster WHERE team_id = ? AND player_id = ?", await teamId('Bayside Sparks U9G'), leoId)));
+	// Someone outside the family can't.
+	await assert.rejects(updateProfile(await as('wei'), leoId, { jerseys: { [team.id]: '1' } }), ApiError);
+});
+
+test('players add an Instagram handle, shared with a scout only when they pick it', async () => {
+	const { createShareLink, openShareLink } = await import('../src/lib/server/recruiting.ts');
+	const leo = await as('leo');
+	const leoId = leo.playerId!;
+	for (const [input, want] of [['@leo.rivera_14', 'leo.rivera_14'], ['https://www.instagram.com/leo.rivera_14/?hl=en', 'leo.rivera_14'], ['leo.rivera_14', 'leo.rivera_14']] as const)
+		assert.equal((await updateProfile(leo, leoId, { instagram: input })).instagram, want);
+	await assert.rejects(updateProfile(leo, leoId, { instagram: 'not a handle!' }), /Instagram username/);
+	// Saving other details leaves it alone; an empty value clears it.
+	assert.equal((await updateProfile(leo, leoId, { school: 'Hillsdale High' })).instagram, 'leo.rivera_14');
+
+	const token = (l: { url: string }) => l.url.split('/r/')[1];
+	const without = await createShareLink(leo, leoId, { recipientName: 'Coach Kim', include: ['school'], sendEmail: false }, 'http://x');
+	assert.equal((await openShareLink(token(without), { count: false }))!.instagram, null);
+	const withIg = await createShareLink(leo, leoId, { recipientName: 'Coach Kim', include: ['school', 'instagram'], sendEmail: false }, 'http://x');
+	assert.equal((await openShareLink(token(withIg), { count: false }))!.instagram, 'leo.rivera_14');
+
+	assert.equal((await updateProfile(leo, leoId, { instagram: '' })).instagram, null);
 });

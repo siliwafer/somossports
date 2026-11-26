@@ -5,7 +5,7 @@
  */
 import { all, get, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
-import { canManageSchedule, isGuardian, teamAccess, visibleTeamIds } from './policy.ts';
+import { canManageSchedule, isGuardian, teamAccess, userTier, visibleTeamIds } from './policy.ts';
 import { listEvents } from './events.ts';
 import { myRefGames } from './refs.ts';
 import { mediaMode } from './media.ts';
@@ -67,7 +67,8 @@ export async function today(user: SessionUser, range: { from?: string | null; to
 			startedBy: s.started_by,
 			startedAt: s.started_at
 		})),
-		openSubRequests: await n(
+		// Subbing is for adults and their parents, not a kid's own login.
+		openSubRequests: user.playerId && userTier(user) !== 'adult' ? 0 : await n(
 			"SELECT COUNT(*) n FROM sub_requests r JOIN events e ON e.id = r.event_id WHERE r.status = 'open' AND e.status = 'scheduled' AND e.starts_at BETWEEN ? AND ?",
 			new Date().toISOString(),
 			new Date(Date.now() + 7 * 86400_000).toISOString()

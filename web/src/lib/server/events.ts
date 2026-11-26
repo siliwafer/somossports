@@ -281,6 +281,11 @@ async function markTravel(user: SessionUser, rows: EventRow[], dtos: TeamEvent[]
 	if (missing.length) geocodeLater(missing);
 }
 
+/** Families can reply until the event starts. */
+export function rsvpOpen(e: { status: string; starts_at: string }) {
+	return e.status === 'scheduled' && Date.parse(e.starts_at) > Date.now();
+}
+
 function toDto(
 	user: SessionUser,
 	e: EventRow,
@@ -314,7 +319,8 @@ function toDto(
 			firstName: p.first_name,
 			color: p.color,
 			rsvp: rsvps.get(`${e.id}:${p.id}`) ?? null,
-			canRsvp: canRsvpForPlayerIn(user, p.id, p.household_id)
+			// Replies close once it starts (or is cancelled): asking "are you going?" mid-game or afterwards makes no sense.
+			canRsvp: rsvpOpen(e) && canRsvpForPlayerIn(user, p.id, p.household_id)
 		})),
 		conflicts: [],
 		drivers,
@@ -621,6 +627,7 @@ export async function setRsvp(user: SessionUser, eventId: string, playerId: stri
 	if (!['yes', 'no', 'maybe'].includes(status)) throw badRequest('status must be yes, no or maybe');
 	if (note != null && (typeof note !== 'string' || note.length > 500)) throw badRequest('note must be up to 500 characters');
 	if (!(await canRsvpFor(user, playerId))) throw forbidden('You can only RSVP for your own household');
+	if (!rsvpOpen(e)) throw badRequest(e.status === 'cancelled' ? 'This event was cancelled' : 'This event has already started');
 	const onRoster = await get('SELECT 1 FROM roster WHERE team_id = ? AND player_id = ?', e.team_id, playerId);
 	if (!onRoster) throw badRequest('That player is not on this team');
 	await run(

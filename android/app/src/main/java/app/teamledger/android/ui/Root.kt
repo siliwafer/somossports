@@ -6,6 +6,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import app.teamledger.android.ui.components.MidnightTabBar
+import app.teamledger.android.ui.components.TabBarItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Email
@@ -69,7 +72,6 @@ import app.teamledger.android.ui.screens.ReportsScreen
 import app.teamledger.android.ui.screens.FormFillScreen
 import app.teamledger.android.ui.screens.OrgScheduleScreen
 
-private data class TabItem(val route: String, val label: String, val icon: ImageVector)
 
 @Composable
 fun TeamLedgerRoot(initialInvite: String?) {
@@ -111,35 +113,24 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
         nav.navigate(route) { launchSingleTop = true }
     }
     val tabs = buildList {
-        add(TabItem("today", tr("Today"), Icons.Filled.Star))
-        add(TabItem("schedule", tr("Schedule"), Icons.Filled.DateRange))
-        if (vm.user?.canMessage == true) add(TabItem("chat", tr("Chat"), Icons.Filled.Email))
+        add(TabBarItem("today", tr("Today"), "today"))
+        add(TabBarItem("schedule", tr("Schedule"), "schedule"))
+        if (vm.user?.canMessage == true) add(TabBarItem("chat", tr("Chat"), "chat", vm.unreadChat))
         // Teams, family, calendar sync and settings live under Me.
-        add(TabItem("me", tr("Me"), Icons.Filled.Person))
+        add(TabBarItem("me", tr("Me"), "me", vm.unreadNotifications))
     }
 
     Scaffold(
+        containerColor = Tl.bg,
         bottomBar = {
             if (tabs.any { it.route == current }) {
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = current == tab.route,
-                            onClick = {
-                                nav.navigate(tab.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = {
-                                val badge = when (tab.route) { "chat" -> vm.unreadChat; "me" -> vm.unreadNotifications; else -> 0 }
-                                BadgedBox(badge = { if (badge > 0) Badge { Text("$badge") } }) { Icon(tab.icon, null) }
-                            },
-                            label = { Text(tab.label) },
-                        )
+                MidnightTabBar(tabs, current, onSelect = { route ->
+                    nav.navigate(route) {
+                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
                     }
-                }
+                }, modifier = Modifier.navigationBarsPadding())
             }
         },
     ) { padding ->
@@ -153,7 +144,13 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
             composable("video/{id}") { ScheduleBack(nav) { back -> GameVideoScreen(vm, it.arguments!!.getString("id")!!, back) } }
             composable("refs") { ScheduleBack(nav) { back -> RefsScreen(vm, back) } }
             composable("orgs") { ScheduleBack(nav) { back -> OrgsScreen(vm, onOrg = { id -> nav.navigate("org/$id") }, onBack = back) } }
-            composable("org/{id}") { ScheduleBack(nav) { back -> OrgDetailScreen(vm, it.arguments!!.getString("id")!!, back) } }
+            composable("org/{id}") { ScheduleBack(nav) { back -> OrgDetailScreen(vm, it.arguments!!.getString("id")!!, back, onVenue = { v -> nav.navigate("venue/$v") }, onTicketEvent = { t -> nav.navigate("ticket-event/$t") }) } }
+            composable("tickets") { ScheduleBack(nav) { back -> app.teamledger.android.ui.screens.TicketsScreen(vm, back, onBuy = { c -> nav.navigate("buy/$c") }) } }
+            composable("buy/{code}") { ScheduleBack(nav) { back -> app.teamledger.android.ui.screens.BuyTicketsScreen(vm, it.arguments!!.getString("code")!!, back) } }
+            composable("ticket-event/{id}") { ScheduleBack(nav) { back -> app.teamledger.android.ui.screens.TicketEventStaffScreen(vm, it.arguments!!.getString("id")!!, back, onScan = { e, t -> nav.navigate("scan/$e?title=${android.net.Uri.encode(t)}") }) } }
+            composable("scan-events") { ScheduleBack(nav) { back -> app.teamledger.android.ui.screens.ScanEventsScreen(vm, back) { e -> nav.navigate("scan/${e.id}?title=${android.net.Uri.encode(e.title)}") } } }
+            composable("scan/{id}?title={title}") { ScheduleBack(nav) { back -> app.teamledger.android.ui.screens.ScanTicketsScreen(vm, it.arguments!!.getString("id")!!, it.arguments?.getString("title") ?: "", back) } }
+            composable("venue/{id}") { ScheduleBack(nav) { back -> app.teamledger.android.ui.screens.VenueDetailScreen(vm, it.arguments!!.getString("id")!!, back) } }
             composable("profile/{id}") { ScheduleBack(nav) { back -> ProfileScreen(vm, it.arguments!!.getString("id")!!, back) } }
             composable("imports") { ScheduleBack(nav) { back -> app.teamledger.android.ui.screens.ImportsScreen(vm, back, onOpen = { id -> nav.navigate("import/$id") }) } }
             composable("import/{id}") { ScheduleBack(nav) { back -> app.teamledger.android.ui.screens.ImportDetailScreen(vm, it.arguments!!.getString("id")!!, back, onFamilies = { t -> nav.navigate("families/$t") }) } }
@@ -200,6 +197,8 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
                     onHighlights = { vm.user?.id?.let { id -> nav.navigate("profile/$id") } },
                     onNotifications = { nav.navigate("notifications") },
                     onPayments = { nav.navigate("payments") },
+                    onTickets = { nav.navigate("tickets") },
+                    onScan = { nav.navigate("scan-events") },
                     onPlayerProfile = { id -> nav.navigate("player-profile/$id") },
                     onRoles = { nav.navigate("welcome") },
                     onSubbing = { nav.navigate("subbing") },

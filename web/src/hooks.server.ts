@@ -3,7 +3,7 @@ import { SESSION_COOKIE, userForToken, purgeExpired } from '#lib/server/auth.ts'
 import { startPushWorker } from '#lib/server/push.ts';
 import { dbKind } from '#lib/server/db.ts';
 import { processStreams } from '#lib/server/streams.ts';
-import { sendPaymentReminders } from '#lib/server/payments.ts';
+import { sendPaymentReminders, syncAllOrgPlayerFees } from '#lib/server/payments.ts';
 import { withLocale, noteDeviceLocale } from '#lib/server/locale.ts';
 import { pickLocale, isLocale } from '#lib/i18n/core.ts';
 
@@ -16,6 +16,8 @@ export const init: ServerInit = async () => {
 	setInterval(() => void processStreams().catch((err) => console.error('[video]', err)), 10_000).unref();
 	// Payment reminders: each due line at most every 3 days.
 	setInterval(() => void sendPaymentReminders().catch((err) => console.error('[payments]', err)), 3600_000).unref();
+	// Organization player registration: new players, and registrations that have lapsed.
+	setInterval(() => void syncAllOrgPlayerFees().catch((err) => console.error('[payments]', err)), 3600_000).unref();
 };
 
 const SECURITY_HEADERS: Record<string, string> = {

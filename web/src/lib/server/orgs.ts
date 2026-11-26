@@ -13,15 +13,17 @@ import { teamStaffRole } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
 import { insertEvent } from './events.ts';
 import { sportId } from '../sports.ts';
-import { chargeRegistration, grossUp, feePercentFor } from './payments.ts';
+import { chargeRegistration, grossUp, feePercentFor, orgPlayerFee, syncTeamPlayerFees } from './payments.ts';
 import { eligibility } from './forms.ts';
 import { standings } from './scores.ts';
+import { canScan, canTicket, venueSummaries } from './venues.ts';
 import type { Division, DivisionFormat, DivisionGender, DivisionTeam, League, Match, OrgDetail, OrgRole, OrgSummary } from '../types.ts';
 
 const clean = (s: unknown, max = 100) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
 const KINDS = ['rec_center', 'league', 'school', 'club'] as const;
 const GENDERS: DivisionGender[] = ['coed', 'girls', 'boys', 'women', 'men', 'open'];
 const FORMATS: DivisionFormat[] = ['single_elim', 'round_robin'];
+const STAFF_ROLES: OrgRole[] = ['admin', 'scheduler', 'ref_coordinator', 'ticketing', 'scanner'];
 
 export async function orgRoles(userId: string, orgId: string): Promise<OrgRole[]> {
 	return (await all<{ role: OrgRole }>('SELECT role FROM org_roles WHERE org_id = ? AND user_id = ?', orgId, userId)).map((r) => r.role);
@@ -124,13 +126,17 @@ export async function orgDetail(user: SessionUser, orgId: string): Promise<OrgDe
 		staff: (await all<{ user_id: string; name: string; role: OrgRole }>(
 			'SELECT r.user_id, u.name, r.role FROM org_roles r JOIN users u ON u.id = r.user_id WHERE r.org_id = ? ORDER BY r.role, u.name',
 			orgId
-		)).map((s) => ({ userId: s.user_id, name: s.name, role: s.role }))
+		)).map((s) => ({ userId: s.user_id, name: s.name, role: s.role })),
+		canTicket: canTicket(roles),
+		canScan: canScan(roles),
+		venues: roles.length ? await venueSummaries(orgId) : [],
+		playerFee: await orgPlayerFee(user, orgId)
 	};
 }
 
 export async function addOrgRole(user: SessionUser, orgId: string, email: unknown, role: unknown) {
 	await requireOrg(user, orgId, ['admin']);
-	if (!['admin', 'scheduler', 'ref_coordinator'].includes(role as string)) throw badRequest('role must be admin, scheduler or ref_coordinator');
+	if (!STAFF_ROLES.includes(role as OrgRole)) throw badRequest('role must be admin, scheduler, ref_coordinator, ticketing or scanner');
 	const target = typeof email === 'string' ? await findUserByEmail(email) : undefined;
 	if (!target) throw notFound('No account with that email. Ask them to sign up first.');
 	if (target.player_id) throw badRequest('Players cannot run organizations');
@@ -343,9 +349,12 @@ export async function decideRegistration(user: SessionUser, divisionId: string, 
 	await requireOrg(user, d.org_id);
 	const res = await run('UPDATE division_teams SET status = ? WHERE division_id = ? AND team_id = ?', action === 'accept' ? 'accepted' : 'declined', divisionId, teamId);
 	if (!res.changes) throw notFound('That team has not registered');
-	if (action === 'accept') await chargeRegistration(divisionId, teamId);
+	if (action === 'accept') {
+		await chargeRegistration(divisionId, teamId);
+		await syncTeamPlayerFees(teamId);
+	}
 	const staff = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', teamId)).map((s) => s.user_id);
-	await notify(staff, { kind: 'league', title: d.league_name, body: action === 'accept' ? tl("You're in {0}. The schedule comes when the division is set.", [d.name]) : tl("{0} couldn't take your team.", [d.name]) });
+	await notify(staff, { kind: 'league', title: d.league_name, body: action === 'accept' ? tl("You're in {0}. The schedule follows once the division is set.", [d.name]) : tl("{0} couldn't take your team.", [d.name]) });
 	return division(user, divisionId);
 }
 

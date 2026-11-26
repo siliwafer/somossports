@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -122,7 +123,9 @@ fun PlayerProfileScreen(vm: AppViewModel, playerId: String, onBack: () -> Unit) 
     var school by remember { mutableStateOf("") }
     var grad by remember { mutableStateOf("") }
     var gpa by remember { mutableStateOf("") }
+    var instagram by remember { mutableStateOf("") }
     val shared = remember { mutableStateListOf<String>() }
+    val jerseys = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
     var error by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -131,7 +134,9 @@ fun PlayerProfileScreen(vm: AppViewModel, playerId: String, onBack: () -> Unit) 
     fun fill(x: PlayerProfile) {
         p = x; email = x.email.orEmpty(); phone = x.phone.orEmpty(); school = x.school.orEmpty()
         grad = x.gradDate?.take(7).orEmpty(); gpa = x.gpa?.let { "%.2f".format(it) }.orEmpty()
+        instagram = x.instagram?.let { "@$it" }.orEmpty()
         shared.clear(); shared.addAll(x.teams.filter { it.shared }.map { it.id })
+        jerseys.clear(); x.teams.forEach { jerseys[it.id] = it.jersey.orEmpty() }
     }
     LaunchedEffect(playerId) { try { fill(vm.api.get("/players/$playerId/profile")) } catch (e: Exception) { error = e.userMessage() } }
 
@@ -171,6 +176,8 @@ fun PlayerProfileScreen(vm: AppViewModel, playerId: String, onBack: () -> Unit) 
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
             OutlinedTextField(phone, { phone = it }, label = { Text(tr("Phone")) }, enabled = x.canEdit, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+            OutlinedTextField(instagram, { instagram = it }, label = { Text(tr("Instagram (optional)")) }, placeholder = { Text("@username") }, enabled = x.canEdit, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
             OutlinedTextField(school, { school = it }, label = { Text(tr("School")) }, enabled = x.canEdit, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(grad, { grad = it }, label = { Text(tr("Graduation (YYYY-MM)")) }, enabled = x.canEdit, singleLine = true, modifier = Modifier.weight(1f))
@@ -178,6 +185,17 @@ fun PlayerProfileScreen(vm: AppViewModel, playerId: String, onBack: () -> Unit) 
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             }
             if (x.teams.isNotEmpty()) {
+                SectionLabel(tr("Jersey numbers"))
+                x.teams.forEach { t ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        app.teamledger.android.ui.components.Dot(hex(t.color))
+                        Text(t.name, Modifier.weight(1f))
+                        OutlinedTextField(jerseys[t.id].orEmpty(), { jerseys[t.id] = it.take(10) }, placeholder = { Text("#") }, enabled = x.canEdit, singleLine = true,
+                            modifier = Modifier.width(90.dp), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    }
+                }
+                Text(tr("Shown on each team’s roster. The coach can change it too."),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SectionLabel(tr("Share with"))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     x.teams.forEach { t ->
@@ -194,8 +212,9 @@ fun PlayerProfileScreen(vm: AppViewModel, playerId: String, onBack: () -> Unit) 
                     try {
                         error = null
                         fill(vm.api.send("PATCH", "/players/$playerId/profile", body(
-                            "email" to email, "phone" to phone, "school" to school, "gradDate" to grad, "gpa" to gpa.replace(',', '.'),
+                            "email" to email, "phone" to phone, "instagram" to instagram, "school" to school, "gradDate" to grad, "gpa" to gpa.replace(',', '.'),
                             "sharedTeamIds" to shared.toList(),
+                            "jerseys" to jerseys.mapValues { it.value.trim() },
                         )))
                         saved = true
                     } catch (e: Exception) { error = e.userMessage() }
@@ -431,7 +450,7 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
                 trip.chargeId != null -> Text(tr("Families have been asked to pay. See who's paid under Dues and costs."), style = MaterialTheme.typography.bodySmall, color = muted)
                 asking -> {
                     OutlinedTextField(amount, { amount = it }, label = { Text(tr("Amount ($)")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(split, { split = it }); Text(tr("That's the total: split it across the {0} travelers' families", trip.travelers.size), style = MaterialTheme.typography.bodySmall) }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(split, { split = it }); Text(tr("That's the total. It's split between the families of the {0} travelers.", trip.travelers.size), style = MaterialTheme.typography.bodySmall) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(enabled = amount.isNotBlank(), onClick = {
                             val cents = ((amount.replace(',', '.').toDoubleOrNull() ?: 0.0) * 100).toLong()
@@ -440,7 +459,7 @@ fun TripCard(initial: Trip, mine: List<String>, vm: AppViewModel? = null, onEdit
                         TextButton(onClick = { asking = false }) { Text(tr("Cancel")) }
                     }
                 }
-                else -> OutlinedButton(onClick = { asking = true }) { Text(tr("Ask for trip costs")) }
+                else -> OutlinedButton(onClick = { asking = true }) { Text(tr("Request trip costs")) }
             }
         }
     }
@@ -609,7 +628,7 @@ fun TripEditorScreen(vm: AppViewModel, teamId: String, tripId: String?, eventId:
             OutlinedButton(onClick = { chaperones.add(ChaperoneDraft("", "", "")) }) { Text(tr("+ Add a chaperone")) }
 
             OutlinedTextField(notes, { notes = it }, label = { Text(tr("Notes for families")) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-            Text(tr("Saving tells the team."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tr("Saving notifies the team."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (tripId != null) TextButton(onClick = { confirmDelete = true }) { Text(tr("Delete trip"), color = MaterialTheme.colorScheme.error) }
         }
     }
@@ -754,7 +773,7 @@ fun ShareLinksSection(vm: AppViewModel, playerId: String, firstName: String) {
                     OutlinedTextField(email, { email = it }, label = { Text(tr("Email (we'll send the link)")) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                     Text(tr("Include"), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("photo" to tr("Photo"), "school" to tr("School"), "grad" to tr("Graduation"), "gpa" to "GPA", "stats" to tr("Stats"), "clips" to tr("Highlights"), "email" to tr("Email"), "phone" to tr("Phone")).forEach { (k, label) ->
+                        listOf("photo" to tr("Photo"), "school" to tr("School"), "grad" to tr("Graduation"), "gpa" to "GPA", "stats" to tr("Stats"), "clips" to tr("Highlights"), "email" to tr("Email"), "phone" to tr("Phone"), "instagram" to "Instagram").forEach { (k, label) ->
                             FilterChip(selected = k in include, onClick = { if (k in include) include.remove(k) else include.add(k) }, label = { Text(label) })
                         }
                     }

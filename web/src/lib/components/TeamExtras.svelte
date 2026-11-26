@@ -85,7 +85,7 @@
 <section class="stack">
 	<div class="row between wrap">
 		<h2><Icon name="money" size={20} /> {tr("Dues and costs")}</h2>
-		{#if staff}<button class="small" onclick={() => (asking = !asking)}><Icon name="plus" size={16} /> {tr("Ask for money")}</button>{/if}
+		{#if staff}<button class="small" onclick={() => (asking = !asking)}><Icon name="plus" size={16} /> {tr("Request payment")}</button>{/if}
 	</div>
 	{#if asking}
 		<form class="card pad stack" onsubmit={createCharge}>

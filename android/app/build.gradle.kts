@@ -25,7 +25,7 @@ android {
         // The Android emulator reaches the dev machine's localhost at 10.0.2.2.
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"http://10.0.2.2:5173\"")
         // Real phones use the hosted development server on Railway.
-        buildConfigField("String", "DEVICE_SERVER_URL", "\"https://web-development-2a655950.up.railway.app\"")
+        buildConfigField("String", "DEVICE_SERVER_URL", "\"https://teamsledger.siliwafer.dev\"")
     }
 
     buildTypes {
@@ -65,5 +65,12 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    // QR codes for tickets, drawn on the phone so they show offline.
+    implementation(libs.zxing.core)
+    // Scanning tickets at the gate.
+    implementation(libs.androidx.camera.camera2)
+    implementation(libs.androidx.camera.lifecycle)
+    implementation(libs.androidx.camera.view)
+    implementation(libs.mlkit.barcode)
     debugImplementation(libs.compose.ui.tooling)
 }

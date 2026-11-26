@@ -7,9 +7,11 @@
 	import { untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
-	import { dateTime, time, eventTypeLabel } from '#lib/format.ts';
+	import { dateTime, time, eventTypeLabel, eventShareText } from '#lib/format.ts';
 	import type { EventDetail } from '#lib/types.ts';
 	import RsvpButtons from '#lib/components/RsvpButtons.svelte';
+	import { shareOrCopy, canShareNatively } from '#lib/client/share.ts';
+	import { onMount } from 'svelte';
 
 	let { data } = $props();
 	// Local copy so actions can update it from API responses; reset when navigation reloads data.
@@ -59,6 +61,16 @@
 	const leave = (rideId: string, playerId: string) => act(() => api.del<EventDetail>(`/rides/${rideId}/passengers/${playerId}`));
 	const dropRide = (rideId: string) => confirm(tr("Cancel your ride? Families riding with you will be notified.")) && act(() => api.del<EventDetail>(`/rides/${rideId}`));
 
+	let copied = $state(false);
+	let native = $state(false);
+	onMount(() => (native = canShareNatively()));
+	async function share() {
+		const r = await shareOrCopy({ text: eventShareText(ev) });
+		if (r !== 'copied') return;
+		copied = true;
+		setTimeout(() => (copied = false), 1800);
+	}
+
 	const dirLabel = { to: tr("There"), from: tr("Home"), both: tr("There & back") };
 	const statusLabel = { yes: 'Going', no: "Can't go", maybe: 'Maybe' } as const;
 </script>
@@ -66,7 +78,10 @@
 <svelte:head><title>{tr("{0} · TeamLedger", [ev.displayTitle])}</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:760px">
-	<a href="/" class="back">{tr("← Schedule")}</a>
+	<div class="row between">
+		<a href="/" class="back">{tr("← Schedule")}</a>
+		<button class="small" onclick={share} title={native ? tr("Share details") : tr("Copy details")}><Icon name="share" size={15} /> {copied ? tr("Copied") : native ? tr("Share") : tr("Copy details")}</button>
+	</div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 
 	<div class="card pad stack hero" style="--c:{ev.players[0]?.color ?? ev.teamColor}">
@@ -97,7 +112,7 @@
 				<a class="btn small" href="/events/{ev.id}/edit">{tr("Edit")}</a>
 				{#if ev.status === 'scheduled'}
 					<button class="small" onclick={() => cancel(false)}>{tr("Cancel event")}</button>
-					<button class="small" onclick={() => cancel(true)}><Icon name="storm" size={16} /> {tr("Weather cancel")}</button>
+					<button class="small" onclick={() => cancel(true)}><Icon name="storm" size={16} /> {tr("Cancel for weather")}</button>
 				{:else}
 					<button class="small" onclick={restore}>{tr("Restore event")}</button>
 				{/if}
@@ -110,7 +125,7 @@
 	<EventTravel {ev} />
 	<EventExtras {ev} />
 
-	{#if ev.players.length && ev.status === 'scheduled'}
+	{#if ev.players.length && ev.status === 'scheduled' && Date.parse(ev.startsAt) > Date.now()}
 		<section class="card pad stack">
 			<h2>{tr("Your RSVP")}</h2>
 			{#each ev.players as p (p.id)}

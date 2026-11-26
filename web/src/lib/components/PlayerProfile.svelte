@@ -8,16 +8,18 @@
 	let { playerId, color = 'var(--accent)' }: { playerId: string; color?: string } = $props();
 
 	let p = $state<PlayerProfile | null>(null);
-	let form = $state({ email: '', phone: '', school: '', gradDate: '', gpa: '' });
+	let form = $state({ email: '', phone: '', school: '', gradDate: '', gpa: '', instagram: '' });
 	let shared = $state<string[]>([]);
+	let jerseys = $state<Record<string, string>>({});
 	let error = $state('');
 	let saved = $state(false);
 	let busy = $state(false);
 
 	function fill(x: PlayerProfile) {
 		p = x;
-		form = { email: x.email ?? '', phone: x.phone ?? '', school: x.school ?? '', gradDate: x.gradDate?.slice(0, 7) ?? '', gpa: x.gpa?.toFixed(2) ?? '' };
+		form = { email: x.email ?? '', phone: x.phone ?? '', school: x.school ?? '', gradDate: x.gradDate?.slice(0, 7) ?? '', gpa: x.gpa?.toFixed(2) ?? '', instagram: x.instagram ? `@${x.instagram}` : '' };
 		shared = x.teams.filter((t) => t.shared).map((t) => t.id);
+		jerseys = Object.fromEntries(x.teams.map((t) => [t.id, t.jersey ?? '']));
 	}
 
 	$effect(() => {
@@ -29,7 +31,7 @@
 		error = '';
 		busy = true;
 		try {
-			fill(await api.patch<PlayerProfile>(`/players/${playerId}/profile`, { ...form, gpa: form.gpa || null, sharedTeamIds: shared }));
+			fill(await api.patch<PlayerProfile>(`/players/${playerId}/profile`, { ...form, gpa: form.gpa || null, sharedTeamIds: shared, jerseys }));
 			saved = true;
 			setTimeout(() => (saved = false), 2000);
 		} catch (err) {
@@ -80,7 +82,20 @@
 			<label class="field">{tr("School")} <input bind:value={form.school} disabled={!p.canEdit} /></label>
 			<label class="field">{tr("Graduation")} <input type="month" bind:value={form.gradDate} disabled={!p.canEdit} /></label>
 			<label class="field">{tr("GPA")} <input inputmode="decimal" bind:value={form.gpa} disabled={!p.canEdit} placeholder="3.50" /></label>
+			<label class="field">{tr("Instagram (optional)")} <input bind:value={form.instagram} disabled={!p.canEdit} placeholder="@username" autocapitalize="off" autocomplete="off" spellcheck="false" /></label>
 		</div>
+		{#if p.teams.length}
+			<div class="stack" style="gap:6px">
+				<span class="section-title">{tr("Jersey numbers")}</span>
+				<div class="jerseys">
+					{#each p.teams as t (t.id)}
+						<label class="row jersey"><span class="dot" style="background:{t.color}"></span><span class="grow">{t.name}</span>
+							<input class="num" bind:value={jerseys[t.id]} maxlength="10" inputmode="numeric" placeholder="#" disabled={!p.canEdit} aria-label={tr("Jersey number on {0}", [t.name])} /></label>
+					{/each}
+				</div>
+				<p class="tiny faint">{tr("Shown on each team’s roster. The coach can change it too.")}</p>
+			</div>
+		{/if}
 		{#if p.teams.length}
 			<div class="stack" style="gap:6px">
 				<span class="section-title">{tr("Share with")}</span>
@@ -103,6 +118,9 @@
 {/if}
 
 <style>
+	.jerseys { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 14px; }
+	.jersey { gap: 8px; }
+	.jersey .num { width: 64px; text-align: center; }
 	.profile { gap: 12px; }
 	.lock { gap: 6px; }
 	.top { gap: 14px; align-items: center; }

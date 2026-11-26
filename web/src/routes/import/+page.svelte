@@ -71,8 +71,8 @@
 			</div>
 			<div class="steps small muted">
 				<span><b>1</b> {tr("Upload files or paste from a spreadsheet")}</span>
-				<span><b>2</b> {tr("Check what we read")}</span>
-				<span><b>3</b> {tr("Apply it, or send the rest to us")}</span>
+				<span><b>2</b> {tr("Check what we found")}</span>
+				<span><b>3</b> {tr("Apply it, or send us the rest")}</span>
 			</div>
 			<button class="primary" style="align-self:flex-start"><Icon name="upload" size={16} /> {tr("Start")}</button>
 		</form>

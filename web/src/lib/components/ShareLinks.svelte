@@ -12,7 +12,7 @@
 	let open = $state(false);
 	let error = $state('');
 	let copied = $state('');
-	const FIELDS = [['photo', 'Photo'], ['school', 'School'], ['grad', 'Graduation'], ['gpa', 'GPA'], ['stats', 'Season stats'], ['clips', 'Highlights'], ['email', 'Email'], ['phone', 'Phone']] as const;
+	const FIELDS = [['photo', 'Photo'], ['school', 'School'], ['grad', 'Graduation'], ['gpa', 'GPA'], ['stats', 'Season stats'], ['clips', 'Highlights'], ['email', 'Email'], ['phone', 'Phone'], ['instagram', 'Instagram']] as const;
 	let f = $state({ scoutId: '', recipientName: '', recipientOrg: '', recipientEmail: '', note: '', include: ['photo', 'school', 'grad', 'gpa', 'stats', 'clips'] as string[], clipIds: [] as string[], sendEmail: true });
 
 	async function load() {

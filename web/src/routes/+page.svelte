@@ -75,8 +75,8 @@
 <div class="stack" style="gap:20px">
 	<div class="page-head">
 		<div class="stack" style="gap:8px">
-			<span class="kicker">{tr("Schedule")}</span>
-			<h1>{data.household ? familyName(data.household.name) : tr("Upcoming")}</h1>
+			<span class="kicker">{data.household ? familyName(data.household.name) : tr("Upcoming")}</span>
+			<h1>{tr("Schedule")}</h1>
 		</div>
 		<div class="row">
 			<div class="segmented">
@@ -89,7 +89,7 @@
 
 	<div class="tally">
 		<div><span class="display-num">{filtered.length}</span><span>{tr("Upcoming")}</span></div>
-		<div class:hot={needsReply > 0}><span class="display-num">{needsReply}</span><span>{tr("Need a reply")}</span></div>
+		<div class:hot={needsReply > 0}><span class="display-num">{needsReply}</span><span>{tr("Needs a reply")}</span></div>
 		<div class:hot={conflicts >= 1}><span class="display-num">{Math.ceil(conflicts)}</span><span>{(Math.ceil(conflicts) === 1 ? tr("Overlap") : tr("Overlaps"))}</span></div>
 	</div>
 
@@ -108,7 +108,7 @@
 		<button class="chip" class:sel={isOn({ kind: 'mine' })} onclick={() => (filter = { kind: 'mine' })}><Icon name="car" size={16} /> {tr("My days")}</button>
 	</div>
 	<div class="row wrap filters" aria-label={tr("Where")}>
-		{#each [['any', 'Anywhere'], ['home', 'Home'], ['away', 'Away'], ['travel', 'Travel']] as [k, label] (k)}
+		{#each [['any', 'All'], ['home', 'Home'], ['away', 'Away'], ['travel', 'Travel']] as [k, label] (k)}
 			<button class="chip" class:sel={where === k} onclick={() => (where = k as typeof where)}>{tr(label)}</button>
 		{/each}
 		{#if where === 'travel' && !hasHome}<a class="small" href="/settings">{tr("Add your home address")}</a><span class="small faint">{tr("to spot games over 3 hours away")}</span>{/if}
@@ -168,9 +168,9 @@
 
 {/if}
 <style>
-	.tally { display: grid; grid-template-columns: repeat(3, 1fr); border: 1.5px solid var(--rule); border-radius: var(--radius-sm); background: var(--surface); }
+	.tally { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 	.tally > div { display: flex; align-items: baseline; gap: 10px; padding: 11px 16px; }
-	.tally > div + div { border-left: 1.5px solid var(--rule); }
+	.tally > div + div { border-left: 1px solid var(--border); }
 	.tally .display-num { font-size: 2.3rem; }
 	.tally span:last-child { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-size: .95rem; }
 	.tally .hot .display-num { color: var(--accent); }

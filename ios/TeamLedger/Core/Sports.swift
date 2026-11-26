@@ -82,7 +82,7 @@ enum TeamLevel: String, CaseIterable, Codable, Sendable {
         case .rec: tr("Community league: everyone plays, no tryouts")
         case .club: tr("Competitive or travel, usually with tryouts")
         case .school: tr("A school or after-school team")
-        case .adult: tr("Grown-ups league")
+        case .adult: tr("Adult league")
         }
     }
 }

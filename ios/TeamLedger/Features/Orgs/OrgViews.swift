@@ -135,6 +135,15 @@ struct OrgDetailView: View {
                     .listRowBackground(Theme.card)
                 }
 
+                if let fee = o.playerFee, o.isAdmin == true || fee.isActive {
+                    OrgPlayerFeeSection(orgId: o.id, fee: fee, admin: o.isAdmin == true) { await load() }
+                }
+
+                if !(o.venues ?? []).isEmpty || o.canTicket == true {
+                    OrgVenuesSection(org: o) { await load() }
+                }
+                OrgTicketSalesSection(org: o)
+
                 ForEach(o.leagues) { l in
                     Section {
                         HStack {
@@ -355,7 +364,7 @@ private struct ScheduleDivisionForm: View {
     @State private var venue = ""
     @State private var address = ""
     var body: some View {
-        FormShell(title: division.format == "single_elim" ? tr("Make the bracket") : tr("Make the schedule"), action: tr("Make it"), save: {
+        FormShell(title: division.format == "single_elim" ? tr("Make the bracket") : tr("Make the schedule"), action: tr("Create"), save: {
             try await model.api.send("POST", "/divisions/\(division.id)/schedule", body: [
                 "firstGameAt": .date(first), "gameMinutes": .int(minutes), "daysBetweenRounds": .int(days), "locationName": .opt(venue), "address": .opt(address)
             ] as JSONBody)
@@ -521,6 +530,128 @@ private struct FreeAgentsSheet: View {
     private func place(_ f: FreeAgent, _ teamId: String) {
         Task {
             do { agents = try await model.api.send("POST", "/free-agents/\(f.id)", body: ["teamId": teamId]) } catch { self.error = error.userMessage }
+        }
+    }
+}
+
+/// An organization's per-player registration fee: admins set it and see who has paid; everyone else sees the price.
+private struct OrgPlayerFeeSection: View {
+    @Environment(AppModel.self) private var model
+    let orgId: String
+    let fee: OrgPlayerFee
+    let admin: Bool
+    let reload: () async -> Void
+    @State private var editing = false
+    @State private var showAll = false
+    @State private var error: String?
+
+    private var lines: [PaymentLine] { (fee.charge?.lines ?? []).sorted { ($0.status == "due" ? 0 : 1) < ($1.status == "due" ? 0 : 1) } }
+    private var shown: [PaymentLine] { showAll ? lines : Array(lines.filter { $0.status == "due" }.prefix(8)) }
+
+    var body: some View {
+        Section {
+            if fee.isActive, let cents = fee.feeCents, let until = fee.until {
+                LabeledContent(tr("Per player"), value: money(cents))
+                LabeledContent(tr("Good through"), value: until.formatted(.dateTime.locale(L10n.locale).month().day().year()))
+            }
+            if admin {
+                Button(fee.isActive ? tr("Change") : tr("Set a fee"), systemImage: "dollarsign.circle") { editing = true }
+            }
+            if admin, let c = fee.charge {
+                LabeledContent(tr("Registered"), value: tr("{0} of {1}", c.totals.paidLines, c.totals.lines))
+                LabeledContent(tr("Collected"), value: money(c.totals.paidCents))
+                ForEach(shown) { l in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(l.playerName ?? "").font(.barlow(.body, .semibold))
+                            Text(l.payer).font(.barlow(.caption)).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Menu {
+                            if l.status == "due" {
+                                Button(tr("Paid in cash")) { mark(l, "paid") }
+                                Button(tr("Waive")) { mark(l, "waived") }
+                            } else {
+                                Button(tr("Undo")) { mark(l, "due") }
+                            }
+                        } label: {
+                            Kicker(l.status == "paid" ? tr("Paid") : l.status == "waived" ? tr("Waived") : tr("Due"),
+                                   color: l.status == "due" ? Theme.cone : Theme.going, size: 11)
+                        }
+                    }
+                }
+                if lines.count > shown.count || showAll {
+                    Button(showAll ? tr("Show only who owes") : tr("Show all {0} players", lines.count)) { showAll.toggle() }
+                        .font(.barlow(.subheadline))
+                }
+            }
+            ErrorBanner(message: error)
+        } header: { SectionHeading(tr("Player registration")) } footer: {
+            Text(fee.isActive
+                 ? tr("One payment covers a player on every team in your leagues. When it lapses, anyone still playing is asked again.")
+                 : tr("Ask each player for one registration fee that covers them on any team in your leagues until a date you choose."))
+                .font(.barlow(.footnote))
+        }
+        .listRowBackground(Theme.card)
+        .sheet(isPresented: $editing) {
+            OrgPlayerFeeForm(orgId: orgId, fee: fee) { await reload() }
+        }
+    }
+
+    private func mark(_ l: PaymentLine, _ status: String) {
+        Task {
+            do {
+                let _: Charge = try await model.api.send("PATCH", "/payments/\(l.id)", body: ["status": .string(status)] as JSONBody)
+                error = nil
+                await reload()
+            } catch { self.error = error.userMessage }
+        }
+    }
+}
+
+private struct OrgPlayerFeeForm: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let orgId: String
+    let fee: OrgPlayerFee
+    let saved: () async -> Void
+    @State private var amount = ""
+    @State private var until = Calendar.current.date(byAdding: .month, value: 6, to: .now) ?? .now
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField(tr("Fee per player ($), blank for none"), text: $amount).keyboardType(.decimalPad)
+                    DatePicker(tr("Good through"), selection: $until, in: Date.now..., displayedComponents: .date)
+                } footer: {
+                    Text(tr("Players already registered stay covered until their date. When it passes, anyone still playing is asked again."))
+                }
+                ErrorBanner(message: error)
+            }
+            .navigationTitle(tr("Player registration"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Save")) { save() } }
+            }
+            .onAppear {
+                amount = fee.feeCents.map { String(format: $0 % 100 == 0 ? "%.0f" : "%.2f", Double($0) / 100) } ?? ""
+                if let u = fee.until, u > .now { until = u }
+            }
+        }
+    }
+
+    private func save() {
+        Task {
+            do {
+                let day = until.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+                let body: JSONBody = Double(amount.replacingOccurrences(of: "$", with: "")).map { ["feeCents": .int(Int(($0 * 100).rounded())), "until": .string(day)] } ?? ["feeCents": .null]
+                let _: OrgPlayerFee = try await model.api.send("PUT", "/orgs/\(orgId)/player-fee", body: body)
+                await saved()
+                dismiss()
+            } catch { self.error = error.userMessage }
         }
     }
 }

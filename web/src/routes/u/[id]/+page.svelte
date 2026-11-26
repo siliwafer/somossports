@@ -44,7 +44,7 @@
 			<div class="row wrap">
 				{#if post.clip.downloadUrl}<a class="btn small" href={post.clip.downloadUrl} download><Icon name="download" size={14} /> {tr("Download")}</a>{/if}
 				{#if post.mine}
-					<button class="small" onclick={() => run(() => api.patch(`/posts/${post.id}`, { visibility: post.visibility === 'public' ? 'family' : 'public' }))}>{(post.visibility === 'public' ? tr("Make family only") : tr("Make public"))}</button>
+					<button class="small" onclick={() => run(() => api.patch(`/posts/${post.id}`, { visibility: post.visibility === 'public' ? 'family' : 'public' }))}>{(post.visibility === 'public' ? tr("Share with family only") : tr("Make public"))}</button>
 					<button class="small ghost danger" onclick={() => confirm(tr("Remove this post?")) && run(() => api.del(`/posts/${post.id}`))}>{tr("Remove")}</button>
 				{/if}
 			</div>

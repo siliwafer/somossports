@@ -52,16 +52,23 @@
 		if (last) api.post(`/channels/${ch.id}/read`, { seq: last.seq }).then(() => invalidate('app:channels')).catch(() => {});
 	}
 
+	// Marking messages read refreshes the chat list (the layout), which hands this page a new
+	// `data` object. Deriving these keeps that from resetting the conversation to what was
+	// loaded when it opened (newer messages vanished until a reload): they only change when the
+	// page itself loads a different conversation.
+	const initialMessages = $derived(data.messages);
+	const channelId = $derived(data.channel.id);
+
 	$effect(() => {
 		// Re-run only when the conversation (page data) changes.
-		const initial = data.messages;
-		const channelId = data.channel.id;
+		const initial = initialMessages;
+		const id = channelId;
 		untrack(() => {
 			messages = initial;
 			toBottom();
 			markRead();
 		});
-		const source = new EventSource(`/api/v1/channels/${channelId}/stream`);
+		const source = new EventSource(`/api/v1/channels/${id}/stream`);
 		source.addEventListener('message', (e) => {
 			const m: Message = JSON.parse((e as MessageEvent).data);
 			if (messages.some((x) => x.id === m.id)) {

@@ -10,70 +10,100 @@ struct LoginView: View {
     @State private var showSignup = false
     @State private var showServer = false
 
+    private enum Field { case email, password }
+    @FocusState private var focus: Field?
+
+    private var canSubmit: Bool { !busy && !email.isEmpty && !password.isEmpty }
+
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    VStack(alignment: .leading, spacing: 14) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    hero
+
+                    VStack(spacing: 12) {
+                        AuthField(systemImage: "envelope") {
+                            TextField(tr("Email"), text: $email)
+                                .textContentType(.username)
+                                .keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .focused($focus, equals: .email)
+                                .submitLabel(.next)
+                                .onSubmit { focus = .password }
+                        }
+                        AuthField(systemImage: "lock") {
+                            SecureField(tr("Password"), text: $password)
+                                .textContentType(.password)
+                                .focused($focus, equals: .password)
+                                .submitLabel(.go)
+                                .onSubmit { if canSubmit { Task { await signIn() } } }
+                        }
+                        if let error { ErrorBanner(message: error) }
+                    }
+
+                    VStack(spacing: 14) {
+                        Button {
+                            focus = nil
+                            Task { await signIn() }
+                        } label: {
+                            ZStack {
+                                Text(tr("Sign in")).opacity(busy ? 0 : 1)
+                                if busy { ProgressView().tint(.white) }
+                            }
+                            .font(.barlow(.headline, .bold))
+                            .frame(maxWidth: .infinity, minHeight: 52)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                        .tint(Theme.accent)
+                        .disabled(!canSubmit)
+
+                        Button(tr("Forgot password?")) { openURL(model.webURL("forgot")) }
+                            .font(.barlow(.subheadline, .semibold))
+                            .foregroundStyle(Theme.accentText)
+                    }
+
+                    VStack(spacing: 10) {
                         HStack(spacing: 10) {
-                            Pennant(size: 32)
-                            Text("\(Text(tr("TEAM")).foregroundStyle(Color(light: 0xEFEADC, dark: 0xEFEADC)))\(Text(tr("LEDGER")).foregroundStyle(Color(light: 0xF0521C, dark: 0xFF7440)))")
-                                .font(Theme.display(24))
+                            Rectangle().fill(Theme.line).frame(height: 1)
+                            Text(tr("New here?")).font(.barlow(.footnote)).foregroundStyle(Theme.muted).fixedSize()
+                            Rectangle().fill(Theme.line).frame(height: 1)
                         }
-                        Text("\(Text(tr("EVERY KID.\nEVERY GAME.")))\n\(Text(tr("ONE CALENDAR.")).foregroundStyle(Color(light: 0xF0521C, dark: 0xFF7440)))")
-                            .font(Theme.display(38, relativeTo: .largeTitle))
-                            .lineSpacing(-2)
-                            .foregroundStyle(Color(light: 0xEFEADC, dark: 0xEFEADC))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
-                    .background {
-                        ZStack {
-                            Color(light: 0x1D5B3C, dark: 0x1D5B3C)
-                            // Mown stripes and a chalk centre circle.
-                            VStack(spacing: 0) { ForEach(0..<6) { i in Rectangle().fill(i.isMultiple(of: 2) ? Color.clear : Color.black.opacity(0.07)) } }
-                            Circle().stroke(Color.white.opacity(0.16), lineWidth: 2).frame(width: 150).offset(x: 120, y: 30)
-                            Rectangle().fill(Color.white.opacity(0.16)).frame(width: 2).offset(x: 120)
+                        Button { showSignup = true } label: {
+                            Text(tr("Create an account"))
+                                .font(.barlow(.headline, .semibold))
+                                .frame(maxWidth: .infinity, minHeight: 50)
                         }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .tint(Theme.accentText)
                     }
-                    .clipShape(.rect(cornerRadius: 8))
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
-                Section {
-                    TextField(tr("Email"), text: $email)
-                        .textContentType(.username)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    SecureField(tr("Password"), text: $password)
-                        .textContentType(.password)
-                }
-                if let error {
-                    Section { ErrorBanner(message: error) }
-                }
-                Section {
-                    Button {
-                        Task { await signIn() }
-                    } label: {
-                        HStack { Spacer(); if busy { ProgressView() } else { Text(tr("Sign in")).bold() }; Spacer() }
-                    }
-                    .disabled(busy || email.isEmpty || password.isEmpty)
-                    Button(tr("Forgot password?")) { openURL(model.webURL("forgot")) }
-                    Button(tr("Create an account")) { showSignup = true }
-                }
-                #if DEBUG
-                Section(tr("Try a demo account")) {
-                    ForEach([(tr("Ana (parent)"), "ana"), (tr("Leo (14, player)"), "leo"), (tr("Coach Dana"), "coach.dana")], id: \.1) { label, who in
-                        Button(label) {
-                            email = "\(who)@demo.teamledger.app"
-                            password = "teamledger-demo"
+
+                    #if DEBUG
+                    VStack(alignment: .leading, spacing: 8) {
+                        Kicker(tr("Try a demo account"))
+                        HStack(spacing: 8) {
+                            ForEach([(tr("Ana (parent)"), "ana"), (tr("Leo (14, player)"), "leo"), (tr("Coach Dana"), "coach.dana")], id: \.1) { label, who in
+                                Button(label) {
+                                    email = "\(who)@demo.teamledger.app"
+                                    password = "teamledger-demo"
+                                }
+                                .font(.barlow(.caption, .semibold))
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .tint(.secondary)
+                            }
                         }
                     }
+                    #endif
                 }
-                #endif
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+                .frame(maxWidth: 480)
+                .frame(maxWidth: .infinity)
             }
-            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .background(Theme.paper)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -83,6 +113,30 @@ struct LoginView: View {
             .sheet(isPresented: $showSignup) { SignupView() }
             .sheet(isPresented: $showServer) { ServerSettingsView() }
         }
+    }
+
+    private var hero: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Pennant(size: 32)
+                Text("\(Text(tr("TEAM")).foregroundStyle(Color.white))\(Text(tr("LEDGER")).foregroundStyle(Color(light: 0x8296FF, dark: 0x8296FF)))")
+                    .font(Theme.heavy(26))
+            }
+            Text("\(Text(tr("EVERY KID.\nEVERY GAME.")))\n\(Text(tr("ONE CALENDAR.")).foregroundStyle(Color(light: 0x8296FF, dark: 0x8296FF)))")
+                .font(Theme.heavy(42))
+                .lineSpacing(-4)
+                .foregroundStyle(Color.white)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background {
+            ZStack {
+                Color(light: 0x0A0D15, dark: 0x141923)
+                // Kit stripes fading in from the right.
+                KitStripes().environment(\.colorScheme, .dark)
+            }
+        }
+        .clipShape(.rect(cornerRadius: 16))
     }
 
     private func signIn() async {
@@ -111,7 +165,7 @@ struct SignupView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section(footer: Text(tr("One login for everything you do in sports. Next you’ll pick what that is: parent, player, coach, ref or league organizer."))) {
+                Section(footer: Text(tr("One login for everything you do in sports. Next, tell us your role: parent, player, coach, ref or league organizer."))) {
                     TextField(tr("Your name"), text: $name).textContentType(.name)
                     TextField(tr("Email"), text: $email)
                         .textContentType(.username)
@@ -180,5 +234,25 @@ struct ServerSettingsView: View {
                 }
             }
         }
+    }
+}
+
+/// A sign-in text field: icon, rounded card, outline when focused.
+private struct AuthField<Content: View>: View {
+    let systemImage: String
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(Theme.muted)
+                .frame(width: 20)
+            content.font(.barlow(.body))
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 52)
+        .background(Theme.card, in: .rect(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Theme.line, lineWidth: 1))
     }
 }

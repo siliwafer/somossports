@@ -149,7 +149,7 @@
 	<label class="field">{tr("Notes for families")} <textarea rows="3" bind:value={f.notes} placeholder={tr("Pack two uniforms. Curfew 10pm.")}></textarea></label>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	<div class="row wrap">
-		<button class="primary" disabled={busy}>{trip ? tr("Save and tell the team") : tr("Post trip")}</button>
+		<button class="primary" disabled={busy}>{trip ? tr("Save and notify the team") : tr("Post trip")}</button>
 		<button type="button" class="ghost" onclick={oncancel}>{tr("Cancel")}</button>
 		{#if trip}<button type="button" class="ghost danger" onclick={remove}>{tr("Delete trip")}</button>{/if}
 	</div>

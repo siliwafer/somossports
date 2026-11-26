@@ -8,6 +8,8 @@ nonisolated struct ProfileTeam: Codable, Sendable, Hashable, Identifiable {
     let sport: String
     let color: String
     let shared: Bool
+    /// Their number on that team.
+    var jersey: String? = nil
 }
 
 /// A player's private details: only the player, their family, and staff of teams they shared with see these.
@@ -20,6 +22,8 @@ nonisolated struct PlayerProfile: Codable, Sendable, Hashable {
     let school: String?
     let gradDate: String?
     let gpa: Double?
+    /// Instagram username, without the @.
+    var instagram: String? = nil
     let photoUrl: String?
     let canEdit: Bool
     let teams: [ProfileTeam]

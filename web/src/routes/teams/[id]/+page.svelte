@@ -8,6 +8,7 @@
 	import { page } from '$app/state';
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
+	import { shareOrCopy } from '#lib/client/share.ts';
 	import { ago, cap, shortDate, time, eventTypeLabel } from '#lib/format.ts';
 	import { GENDERS, LEVELS, sport } from '#lib/sports.ts';
 	import type { Team } from '#lib/types.ts';
@@ -28,8 +29,8 @@
 	}
 
 	async function copy(code: string) {
-		const link = `${page.url.origin}/join/${code}`;
-		await navigator.clipboard.writeText(link);
+		const url = `${page.url.origin}/join/${code}`;
+		if ((await shareOrCopy({ title: tr("Join {0} on TeamLedger", [t.name]), url })) !== 'copied') return;
 		copied = code;
 		setTimeout(() => (copied = ''), 1500);
 	}
@@ -169,13 +170,13 @@
 				<div class="code">
 					<span class="section-title">{tr("Families")}</span>
 					<span class="big">{t.familyInviteCode}</span>
-					<div class="row"><button class="small" onclick={() => copy(t.familyInviteCode!)}>{copied === t.familyInviteCode ? tr("Copied!") : tr("Copy link")}</button><button class="small ghost" onclick={() => rotate('family')}>{tr("New code")}</button></div>
+					<div class="row"><button class="small" onclick={() => copy(t.familyInviteCode!)}>{copied === t.familyInviteCode ? tr("Copied!") : tr("Share link")}</button><button class="small ghost" onclick={() => rotate('family')}>{tr("New code")}</button></div>
 				</div>
 				{#if t.staffInviteCode}
 					<div class="code">
 						<span class="section-title">{tr("Assistant coaches")}</span>
 						<span class="big">{t.staffInviteCode}</span>
-						<div class="row"><button class="small" onclick={() => copy(t.staffInviteCode!)}>{copied === t.staffInviteCode ? tr("Copied!") : tr("Copy link")}</button><button class="small ghost" onclick={() => rotate('staff')}>{tr("New code")}</button></div>
+						<div class="row"><button class="small" onclick={() => copy(t.staffInviteCode!)}>{copied === t.staffInviteCode ? tr("Copied!") : tr("Share link")}</button><button class="small ghost" onclick={() => rotate('staff')}>{tr("New code")}</button></div>
 					</div>
 				{/if}
 			</div>

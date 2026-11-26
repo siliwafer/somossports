@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -93,6 +94,14 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
 
     Column(Modifier.fillMaxSize()) {
         BackBar(event?.teamName ?: tr("Event"), onBack) {
+            event?.let { ev ->
+                IconButton(onClick = {
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                        .putExtra(Intent.EXTRA_SUBJECT, ev.displayTitle)
+                        .putExtra(Intent.EXTRA_TEXT, eventShareText(ev))
+                    ctx.startActivity(Intent.createChooser(send, tr("Share details")))
+                }) { Icon(Icons.Filled.Share, tr("Share details")) }
+            }
             if (event?.canManage == true) IconButton(onClick = { onEdit(eventId) }) { Icon(Icons.Filled.Edit, tr("Edit")) }
         }
         val e = event ?: run { ErrorText(error); return@Column }
@@ -127,7 +136,7 @@ fun EventDetailScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onE
             EventTravel(vm, e) { tripId -> onTrip(e.teamId, tripId) }
             EventExtras(vm, e) { onVideo(e.id) }
 
-            if (e.players.isNotEmpty() && !e.isCancelled) {
+            if (e.players.isNotEmpty() && !e.isCancelled && !e.hasStarted) {
                 SectionLabel(tr("Your RSVP"))
                 e.players.forEach { p ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -347,3 +356,14 @@ fun EventFormScreen(vm: AppViewModel, eventId: String?, onBack: () -> Unit) {
         }
     }
 }
+
+/** Plain-text details for a message: what, when, where, and the map link. */
+private fun eventShareText(e: EventDetail): String = buildList {
+    add(e.displayTitle.removePrefix(tr("CANCELLED") + ": "))
+    if (e.isCancelled) add(e.cancelReason?.let { tr("Cancelled: {0}", it) } ?: tr("Cancelled"))
+    add("${dateTimeOf(e.startsAt)} – ${timeOf(e.endsAt)}")
+    e.arriveAt?.let { add(tr("Arrive by {0}", timeOf(it))) }
+    listOfNotNull(e.locationName, e.address).joinToString(", ").takeIf { it.isNotEmpty() }?.let { add(it) }
+    e.mapsUrl?.let { add(it) }
+    e.notes?.let { add(it) }
+}.joinToString("\n")

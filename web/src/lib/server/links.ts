@@ -24,6 +24,7 @@ import { notify } from './notify.ts';
 import { t, tl } from './locale.ts';
 import { sendEmail } from './email.ts';
 import type { FamilyLink, FamilyLinkPreview, LinkStatus } from '../types.ts';
+import { syncTeamPlayerFees } from './payments.ts';
 
 interface LinkRow {
 	id: string;
@@ -353,6 +354,8 @@ export async function acceptLink(user: SessionUser, code: unknown, input: { matc
 		const team = await teamName(r.team_id);
 		await notify([r.created_by], { kind: 'family_link', title: tl('{0} linked their family', [user.name]), body: tl('{0} is set up on {1}', [names(imported), team]), path: `/teams/${r.team_id}/families` });
 	}
+	// Now there's a family to pay any organization registration.
+	await syncTeamPlayerFees(r.team_id).catch((err) => console.error('[payments]', err));
 	return { householdId, teamId: r.team_id };
 }
 

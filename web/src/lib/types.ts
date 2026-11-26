@@ -316,7 +316,7 @@ export interface JoinRequest {
 
 // ---------- Organizations, leagues and brackets ----------
 
-export type OrgRole = 'admin' | 'scheduler' | 'ref_coordinator';
+export type OrgRole = 'admin' | 'scheduler' | 'ref_coordinator' | 'ticketing' | 'scanner';
 export type DivisionGender = 'coed' | 'girls' | 'boys' | 'women' | 'men' | 'open';
 export type DivisionFormat = 'single_elim' | 'round_robin';
 
@@ -411,6 +411,59 @@ export interface OrgDetail extends OrgSummary {
 	slug: string | null;
 	public: boolean;
 	staff: { userId: string; name: string; role: OrgRole }[];
+	/** Admins and ticketing staff run venues and ticket sales. */
+	canTicket: boolean;
+	/** Admins, ticketing staff and scanners check tickets in. */
+	canScan: boolean;
+	/** The organization's venues, for its staff (empty for everyone else). */
+	venues: VenueSummary[];
+	playerFee: OrgPlayerFee;
+}
+
+// ---------- Venues and seating charts ----------
+
+/** A point on a seating chart: fractions (0..1) of the image's width and height. */
+export type ChartPoint = [number, number];
+
+export interface VenueSummary {
+	id: string;
+	orgId: string;
+	name: string;
+	address: string | null;
+	/** Reserved seats plus general-admission capacity. */
+	capacity: number;
+	sectionCount: number;
+	hasChart: boolean;
+}
+
+export interface VenueSeat {
+	id: string;
+	row: string;
+	seat: string;
+	x: number;
+	y: number;
+	accessible: boolean;
+}
+
+export interface VenueSection {
+	id: string;
+	name: string;
+	kind: 'reserved' | 'ga';
+	color: string;
+	points: ChartPoint[];
+	/** General admission: how many people fit. Reserved: the seat count. */
+	capacity: number;
+	seats: VenueSeat[];
+}
+
+export interface VenueDetail extends VenueSummary {
+	orgName: string;
+	/** The top-down chart image; null until one is uploaded. */
+	imageUrl: string | null;
+	imageWidth: number | null;
+	imageHeight: number | null;
+	sections: VenueSection[];
+	canManage: boolean;
 }
 
 // ---------- Referees ----------
@@ -755,6 +808,14 @@ export interface Charge {
 	canManage: boolean;
 }
 
+/** An organization's per-player registration: one payment covers any of its teams until `until`. */
+export interface OrgPlayerFee {
+	feeCents: number | null;
+	until: string | null;
+	/** This period's charge, with every player's line (admins only). */
+	charge: Charge | null;
+}
+
 export interface MyPayments {
 	/** 'stripe' takes cards; 'test' marks payments paid without charging (development only); null means not set up. */
 	provider: 'stripe' | 'test' | null;
@@ -939,10 +1000,12 @@ export interface PlayerProfile {
 	/** YYYY-MM or YYYY-MM-DD */
 	gradDate: string | null;
 	gpa: number | null;
+	/** Instagram username, without the @. */
+	instagram: string | null;
 	photoUrl: string | null;
 	canEdit: boolean;
 	/** The player's teams and whether each can see these details (family side only). */
-	teams: { id: string; name: string; sport: string; color: string; shared: boolean }[];
+	teams: { id: string; name: string; sport: string; color: string; shared: boolean; /** Their number on that team. */ jersey: string | null }[];
 }
 
 /** A roster row with private details for staff; empty unless the player shared with this team. */
@@ -1048,6 +1111,7 @@ export interface RecruitProfile {
 	gpa: number | null;
 	email: string | null;
 	phone: string | null;
+	instagram: string | null;
 	teams: { name: string; sport: string; season: string; jersey: string | null; position: string | null; games: number | null; totals: { label: string; value: number }[] }[];
 	clips: { id: string; title: string; label: string; date: string; playbackUrl: string | null }[];
 	expiresAt: string;
@@ -1229,4 +1293,225 @@ export interface FamilyLinkPreview {
 	/** Imported kid id → your kid's id when they look like the same child. */
 	suggested: Record<string, string | null>;
 	canLink: boolean;
+}
+
+// ---------- Ticket sales ----------
+
+export type TicketEventStatus = 'draft' | 'on_sale' | 'closed' | 'cancelled';
+
+/**
+ * A price tier. priceCents is what the person looking sees: the organization's
+ * price for its staff, the total per ticket for buyers. Staff never see fees.
+ */
+export type TicketKind = 'seating' | 'admission' | 'parking';
+
+export interface TicketTier {
+	id: string;
+	name: string;
+	priceCents: number;
+	color: string;
+	/** seating: priced by section on the chart. admission: general admission by count. parking: a pass per vehicle (one type per lot). */
+	kind: TicketKind;
+	/** How many of an admission or parking type can sell (a lot's spaces); null for no limit of its own. */
+	capacity: number | null;
+	description: string | null;
+	/** On the sale page: how many are left of an admission or parking type (null when unlimited, or for seating). */
+	available?: number | null;
+}
+
+export interface TicketEventSummary {
+	id: string;
+	orgId: string;
+	orgName: string;
+	venueId: string;
+	venueName: string;
+	title: string;
+	startsAt: string;
+	doorsAt: string | null;
+	status: TicketEventStatus;
+	/** The public sale page is /t/{code}. */
+	code: string;
+	matchId: string | null;
+	/** Admission tickets sold (seats and general admission), and how many are on sale in all (null when unlimited). */
+	sold: number;
+	capacity: number | null;
+	parkingSold: number;
+	parkingCapacity: number;
+	/** Whether the venue has a seating chart with sections. */
+	hasChart: boolean;
+}
+
+export interface TicketOrderSummary {
+	id: string;
+	buyerName: string;
+	buyerEmail: string;
+	status: 'pending' | 'paid' | 'expired' | 'cancelled' | 'refunded';
+	count: number;
+	/** The organization's take (its prices), never the buyer's total. */
+	priceCents: number;
+	createdAt: string;
+	paidAt: string | null;
+}
+
+export interface TicketEventDetail extends TicketEventSummary {
+	description: string | null;
+	maxPerOrder: number;
+	/** An optional cap on all general admission. */
+	admissionCapacity: number | null;
+	venue: VenueDetail;
+	tiers: TicketTier[];
+	/** sectionId → tierId; sections left out aren't on sale. */
+	sectionTiers: Record<string, string>;
+	/** seatId → tierId (a different price) or null (not on sale). */
+	seatTiers: Record<string, string | null>;
+	sales: { tierId: string | null; name: string; sold: number; priceCents: number }[];
+	/** What the organization has taken in (its prices). */
+	grossCents: number;
+	orders: TicketOrderSummary[];
+	canManage: boolean;
+	/** Admins, ticketing staff and scanners can check tickets in. */
+	canScan: boolean;
+	checkedIn: number;
+	/** Whether this server can take card payments (or test ones in development). */
+	paymentsReady: boolean;
+}
+
+export interface PublicTicketSeat extends VenueSeat {
+	tierId: string | null;
+	taken: boolean;
+}
+
+export interface PublicTicketSection {
+	id: string;
+	name: string;
+	kind: 'reserved' | 'ga';
+	color: string;
+	points: ChartPoint[];
+	tierId: string | null;
+	/** Tickets left: open seats, or general-admission spots. */
+	available: number;
+	seats: PublicTicketSeat[];
+}
+
+/** The public sale page: what anyone sees at /t/{code}. Prices are buyer totals. */
+export interface PublicTicketEvent {
+	code: string;
+	title: string;
+	description: string | null;
+	orgName: string;
+	venueName: string;
+	venueAddress: string | null;
+	startsAt: string;
+	doorsAt: string | null;
+	status: TicketEventStatus;
+	maxPerOrder: number;
+	onSale: boolean;
+	imageUrl: string | null;
+	imageWidth: number | null;
+	imageHeight: number | null;
+	tiers: TicketTier[];
+	sections: PublicTicketSection[];
+	/** General admission left across all admission types when the event has a cap; null when not capped. */
+	admissionLeft: number | null;
+}
+
+/** A buyer's order. Amounts are what the buyer pays. */
+export interface TicketOrder {
+	id: string;
+	code: string;
+	status: TicketOrderSummary['status'];
+	eventTitle: string;
+	orgName: string;
+	venueName: string;
+	venueAddress: string | null;
+	startsAt: string;
+	buyerName: string;
+	buyerEmail: string;
+	totalCents: number;
+	holdUntil: string;
+	items: {
+		id: string;
+		kind: 'admission' | 'parking';
+		label: string;
+		/** The section, or for chartless tickets and parking the ticket type (e.g. "Adult", "Lot A"). */
+		sectionName: string;
+		row: string | null;
+		seat: string | null;
+		tierName: string;
+		priceCents: number;
+		/** What the ticket's QR code holds, once paid; only ever sent to the buyer. */
+		qr: string | null;
+		/** Apple Wallet pass (when the server has Apple Wallet set up). */
+		appleWalletUrl: string | null;
+		/** "Save to Google Wallet" (when the server has Google Wallet set up). */
+		googleWalletUrl: string | null;
+		checkedInAt: string | null;
+	}[];
+	/** All the tickets as a PDF, once paid. */
+	pdfUrl: string | null;
+}
+
+/** Returned when an order is placed: where to send the buyer to pay, and the key to view the order. */
+export interface PlacedOrder {
+	orderId: string;
+	token: string;
+	/** Stripe Checkout, or straight to the order page when nothing is owed or payments are in test mode. */
+	url: string;
+	status: TicketOrderSummary['status'];
+}
+
+// ---------- Scanning ----------
+
+/** An event staff can check tickets in for. */
+export interface ScanEvent {
+	id: string;
+	orgName: string;
+	title: string;
+	startsAt: string;
+	venueName: string;
+	status: TicketEventStatus;
+	sold: number;
+	checkedIn: number;
+	parkingSold: number;
+	parkingIn: number;
+}
+
+/** What the gate is scanning: people coming in, or cars into parking. */
+export type ScanMode = 'entry' | 'parking';
+
+export type ScanOutcome = 'admitted' | 'already_used' | 'wrong_event' | 'wrong_kind' | 'void' | 'event_cancelled' | 'not_found';
+
+/** What the gate shows after a scan. message says why, in the scanner's language. */
+export interface ScanResult {
+	result: ScanOutcome;
+	ok: boolean;
+	message: string;
+	ticket: {
+		id: string;
+		short: string;
+		label: string;
+		tierName: string;
+		holder: string;
+		accessible: boolean;
+		kind: 'admission' | 'parking';
+	} | null;
+	/** The mode scanned; sold and checkedIn count that kind (people, or cars). */
+	mode: ScanMode;
+	/** For a ticket already used: when, by whom and at which gate. */
+	checkedInAt: string | null;
+	checkedInBy: string | null;
+	gate: string | null;
+	sold: number;
+	checkedIn: number;
+}
+
+export interface ScanLogEntry {
+	id: string;
+	kind: 'admission' | 'parking' | null;
+	result: ScanOutcome | 'undone';
+	label: string | null;
+	holder: string | null;
+	gate: string | null;
+	by: string | null;
+	at: string;
 }

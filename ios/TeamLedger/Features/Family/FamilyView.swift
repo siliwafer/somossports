@@ -49,9 +49,9 @@ struct PlayerRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(String(player.firstName.prefix(1)))
-                .font(.barlow(.headline)).foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(Color(hex: player.color), in: .circle)
+                .font(Theme.heavy(20, relativeTo: .headline)).foregroundStyle(Color(hex: player.color))
+                .frame(width: 38, height: 38)
+                .background(Color(hex: player.color).opacity(0.16), in: .rect(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(player.firstName) \(player.lastName)").font(.barlow(.headline))
                 Text(player.teams.map(\.name).joined(separator: " · ").isEmpty ? tr("Not on a team yet") : player.teams.map(\.name).joined(separator: " · "))

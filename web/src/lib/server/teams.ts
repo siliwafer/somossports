@@ -17,6 +17,7 @@ import {
 import { postSystemMessage } from './chat.ts';
 import type { Listing, Team, TeamSummary } from '../types.ts';
 import { GENDERS, LEVELS, sportId } from '../sports.ts';
+import { syncTeamPlayerFees } from './payments.ts';
 
 interface TeamRow {
 	id: string;
@@ -318,7 +319,10 @@ export async function acceptInvite(user: SessionUser, code: string, playerIds: s
 				if (res.changes) names.push((await get<{ first_name: string }>('SELECT first_name FROM players WHERE id = ?', pid))!.first_name);
 			}
 		});
-		if (names.length) await postSystemMessage(inv.team_id!, `${names.join(' & ')} joined the team`);
+		if (names.length) {
+			await postSystemMessage(inv.team_id!, `${names.join(' & ')} joined the team`);
+			await syncTeamPlayerFees(inv.team_id!).catch((err) => console.error('[payments]', err));
+		}
 		return { teamId: inv.team_id };
 	}
 	// household

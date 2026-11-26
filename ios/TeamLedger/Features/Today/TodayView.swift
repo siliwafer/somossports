@@ -9,10 +9,14 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if !model.orgMode.isEmpty { OrgTodayView(orgId: model.orgMode) } else { PersonalToday() }
+                if !model.orgMode.isEmpty {
+                    OrgTodayView(orgId: model.orgMode)
+                        .toolbar { ToolbarItem(placement: .topBarTrailing) { OrgModeMenu() } }
+                } else {
+                    PersonalToday()
+                }
             }
             .paper()
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { OrgModeMenu() } }
             .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
             .navigationDestination(for: VideoRoute.self) { GameVideoView(eventId: $0.eventId).paper() }
             .navigationDestination(for: RefRoute.self) { _ in RefsView() }
@@ -32,101 +36,304 @@ private struct PersonalToday: View {
     @State private var location = OneShotLocation()
     @AppStorage("hideSetup") private var hideSetup = false
     @State private var showNeeds = false
+    /// Answers given from the cards, until the next refresh brings them back from the server.
+    @State private var rsvps: [String: RsvpStatus] = [:]
 
     /// RSVPs, payments, forms and requests waiting on you, for the kid picked above.
     private var needs: [NeedsAnswer] { model.needs.filter { kid.isEmpty || $0.playerId == nil || $0.playerId == kid } }
 
+    private var dateKicker: String {
+        let d = Date.now
+        return "\(d.formatted(.dateTime.locale(L10n.locale).weekday(.abbreviated))) · \(d.formatted(.dateTime.locale(L10n.locale).month(.abbreviated).day()))"
+    }
+
     var body: some View {
-        List {
-            if let t = today {
-                if t.kids.count > 1 {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            KidChip(name: tr("Everyone"), color: nil, on: kid.isEmpty) { kid = "" }
-                            ForEach(t.kids) { k in KidChip(name: k.firstName, color: k.color, on: kid == k.id) { kid = kid == k.id ? "" : k.id } }
-                        }
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                PageHeader(tr("Today"), kicker: dateKicker) {
+                    OrgModeMenu(inHeader: true)
+                    HeaderButton(symbol: "tray", label: tr("Needs you"), badge: needs.count) { showNeeds = true }
                 }
-
-                if let setup = model.roles?.setup, setup.contains(where: { !$0.done }), !hideSetup {
-                    Section {
-                        ForEach(setup) { SetupRow(step: $0) }
-                        Button(tr("Hide this")) { hideSetup = true }.font(.barlow(.caption, .bold))
-                    } header: { SectionHeading(tr("Getting started")) }
-                    .listRowBackground(Theme.card)
+                if let t = today {
+                    content(t)
+                } else if error == nil {
+                    ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                 }
-
-                if !t.liveNow.isEmpty {
-                    Section {
-                        ForEach(t.liveNow) { s in
-                            NavigationLink(value: VideoRoute(eventId: s.eventId)) {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "dot.radiowaves.left.and.right").foregroundStyle(.red).symbolEffect(.pulse)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(s.title).font(.barlow(.body, .semibold))
-                                        Text(tr("{0} is streaming · since {1}", s.startedBy ?? tr("Someone"), s.startedAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))))
-                                            .font(.barlow(.caption)).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .listRowBackground(Theme.card)
-                        }
-                    } header: { SectionHeading(tr("Live now"), count: t.liveNow.count) }
-                }
-
-                let events = t.events.filter { kid.isEmpty || $0.event.players.contains { $0.id == kid } }
-                Section {
-                    ForEach(events) { te in
-                        NavigationLink(value: EventRoute(id: te.id)) { TodayRow(item: te, drive: drives[te.id] ?? nil) }
-                            .listRowBackground(Theme.card)
-                    }
-                    if events.isEmpty {
-                        Text(tr("Nothing on today. Enjoy the day off.")).font(.barlow(.callout)).foregroundStyle(.secondary).listRowBackground(Theme.card)
-                    } else if events.contains(where: { $0.event.startsAt > .now && !$0.event.isCancelled }) {
-                        Button(locating ? tr("Checking the drive…") : tr("When to leave"), systemImage: "car") { driveTimes(events) }
-                            .font(.barlow(.subheadline, .bold)).disabled(locating).listRowBackground(Theme.card)
-                    }
-                } header: { SectionHeading(tr("On today"), count: events.count) }
-
-                if !t.refGames.isEmpty {
-                    Section {
-                        ForEach(t.refGames) { g in
-                            NavigationLink(value: RefRoute()) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Kicker([Sport.of(g.sport).label, trv(g.role), g.status == "requested" ? tr("needs your answer") : nil].compactMap { $0 }.joined(separator: " · "), color: Theme.cone, size: 12)
-                                    Text(g.title).font(.barlow(.body, .semibold))
-                                    Text("\(g.startsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))) · \(g.locationName ?? "")").font(.barlow(.caption)).foregroundStyle(.secondary)
-                                }
-                            }
-                            .listRowBackground(Theme.card)
-                        }
-                    } header: { SectionHeading(tr("You're reffing")) }
-                }
-
-                if t.openSubRequests > 0 {
-                    NavigationLink { DiscoverView() } label: {
-                        Label(trn(t.openSubRequests, "1 team is looking for subs this week", "{0} teams are looking for subs this week"), systemImage: "hand.raised")
-                            .font(.barlow(.body, .medium))
-                    }
-                    .listRowBackground(Theme.card)
-                }
-            } else if error == nil {
-                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                ErrorBanner(message: error)
             }
-            ErrorBanner(message: error).listRowBackground(Color.clear)
+            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
         }
-        .listSectionSpacing(18)
-        .navigationTitle(Date.now.formatted(.dateTime.locale(L10n.locale).weekday(.wide).month(.wide).day()))
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                if !needs.isEmpty { NeedsButton(count: needs.count) { showNeeds = true } }
-            }
-        }
+        .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $showNeeds, onDismiss: { Task { await load() } }) { NeedsSheet(kid: kid) }
         .refreshable { await load() }
         .task { await load(); while !Task.isCancelled { try? await Task.sleep(for: .seconds(30)); await load() } }
+    }
+
+    @ViewBuilder private func content(_ t: TodayResponse) -> some View {
+        if t.kids.count > 1 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    KidChip(name: tr("Everyone"), color: nil, on: kid.isEmpty) { kid = "" }
+                    ForEach(t.kids) { k in KidChip(name: k.firstName, color: k.color, on: kid == k.id) { kid = kid == k.id ? "" : k.id } }
+                }
+                .padding(.horizontal, 16)
+            }
+            .padding(.horizontal, -16)
+            .padding(.top, -6)
+        }
+
+        if let setup = model.roles?.setup, setup.contains(where: { !$0.done }), !hideSetup {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    SectionLabel(tr("Getting started"))
+                    Spacer()
+                    Button(tr("Hide this")) { hideSetup = true }.font(Theme.display(15)).tracking(1).textCase(.uppercase).foregroundStyle(Theme.accentText)
+                }
+                CardStack { ForEach(setup) { SetupRow(step: $0).padding(.horizontal, 16).padding(.vertical, 12) } }
+            }
+        }
+
+        if !t.liveNow.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionLabel(tr("Live now"), count: t.liveNow.count)
+                CardStack {
+                    ForEach(t.liveNow) { s in
+                        NavigationLink(value: VideoRoute(eventId: s.eventId)) {
+                            HStack(spacing: 14) {
+                                IconTile(symbol: "dot.radiowaves.left.and.right", tint: .red).symbolEffect(.pulse)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(s.title).font(.barlow(.body, .semibold)).foregroundStyle(Theme.rule)
+                                    Text(tr("{0} is streaming · since {1}", s.startedBy ?? tr("Someone"), s.startedAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))))
+                                        .font(.barlow(.subheadline)).foregroundStyle(Theme.muted)
+                                }
+                                Spacer(minLength: 0)
+                                Chevron()
+                            }
+                            .padding(14)
+                        }
+                        .buttonStyle(RowButtonStyle())
+                    }
+                }
+            }
+        }
+
+        let events = t.events.filter { kid.isEmpty || $0.event.players.contains { $0.id == kid } }
+        let next = events.first { !$0.event.isCancelled && $0.event.endsAt > .now }
+        let later = events.filter { $0.id != next?.id && $0.event.endsAt > .now }
+        let earlier = events.filter { $0.id != next?.id && $0.event.endsAt <= .now }
+
+        if let next { hero(next) }
+        if !later.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionLabel(tr("Later today"))
+                ForEach(later) { row($0, past: false) }
+            }
+        }
+        if !earlier.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionLabel(tr("Earlier today"))
+                ForEach(earlier) { row($0, past: true) }
+            }
+        }
+        if events.isEmpty {
+            Text(tr("Nothing on today. Enjoy the day off."))
+                .font(.barlow(.callout)).foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity).padding(.vertical, 36)
+                .card()
+        }
+
+        if !t.refGames.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionLabel(tr("You're reffing"))
+                CardStack {
+                    ForEach(t.refGames) { g in
+                        NavigationLink(value: RefRoute()) {
+                            HStack(spacing: 14) {
+                                IconTile(symbol: "flag.checkered")
+                                VStack(alignment: .leading, spacing: 3) {
+                                    SlantTag([Sport.of(g.sport).label, trv(g.role), g.status == "requested" ? tr("needs your answer") : nil].compactMap { $0 }.joined(separator: " · "))
+                                    Text(g.title).font(.barlow(.body, .semibold)).foregroundStyle(Theme.rule)
+                                    Text("\(g.startsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale))) · \(g.locationName ?? "")").font(.barlow(.subheadline)).foregroundStyle(Theme.muted)
+                                }
+                                Spacer(minLength: 0)
+                                Chevron()
+                            }
+                            .padding(14)
+                        }
+                        .buttonStyle(RowButtonStyle())
+                    }
+                }
+            }
+        }
+
+        if t.openSubRequests > 0 {
+            NavigationLink { DiscoverView() } label: {
+                HStack(spacing: 14) {
+                    IconTile(symbol: "hand.raised")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(trn(t.openSubRequests, "1 team needs subs", "{0} teams need subs")).font(.barlow(.body, .semibold)).foregroundStyle(Theme.rule)
+                        Text(tr("This week · tap to volunteer")).font(.barlow(.subheadline)).foregroundStyle(Theme.muted)
+                    }
+                    Spacer(minLength: 0)
+                    Chevron()
+                }
+                .padding(14)
+            }
+            .buttonStyle(RowButtonStyle())
+            .card()
+        }
+    }
+
+    // MARK: Next up and the rest of the day
+
+    /// "SOFIA · PRACTICE": whose it is and what it is, in that kid's colour.
+    private func tag(_ te: TodayEvent) -> (text: String, color: Color) {
+        let ps = te.event.players.filter { kid.isEmpty || $0.id == kid }
+        let who = ps.map(\.firstName).joined(separator: " & ")
+        let text = [who.isEmpty ? nil : who, te.event.type.label(for: te.event.sport)].compactMap { $0 }.joined(separator: " · ")
+        return (text, Color(hex: ps.first?.color ?? te.event.teamColor))
+    }
+
+    private func rsvpable(_ te: TodayEvent) -> [EventPlayer] { te.event.players.filter { $0.canRsvp && (kid.isEmpty || $0.id == kid) } }
+
+    private func answer(_ te: TodayEvent) -> RsvpStatus? {
+        let ps = rsvpable(te)
+        guard ps.count == 1 else { return nil }
+        return rsvps["\(te.id):\(ps[0].id)"] ?? ps[0].rsvp
+    }
+
+    private func setRsvp(_ te: TodayEvent, _ status: RsvpStatus) {
+        guard let p = rsvpable(te).first else { return }
+        Task {
+            do {
+                try await model.api.send("PUT", "/events/\(te.id)/rsvps/\(p.id)", body: ["status": status.rawValue])
+                rsvps["\(te.id):\(p.id)"] = status
+                model.needs.removeAll { $0.eventId == te.id && $0.playerId == p.id && $0.kind == "rsvp" }
+            } catch { self.error = error.userMessage }
+        }
+    }
+
+    /// RSVP: a menu for one kid, the event page for several, the answer once given (tap to change).
+    @ViewBuilder private func rsvpButton(_ te: TodayEvent, kind: BlockButtonStyle.Kind) -> some View {
+        let ps = rsvpable(te)
+        if ps.count > 1 {
+            NavigationLink(value: EventRoute(id: te.id)) { Text(tr("RSVP")) }
+                .buttonStyle(BlockButtonStyle(kind: kind, fill: kind != .outline))
+        } else if !ps.isEmpty {
+            let a = answer(te)
+            Menu {
+                Button(tr("Going"), systemImage: "checkmark") { setRsvp(te, .yes) }
+                Button(tr("Maybe"), systemImage: "questionmark") { setRsvp(te, .maybe) }
+                Button(tr("Can't go"), systemImage: "xmark") { setRsvp(te, .no) }
+            } label: {
+                if let a {
+                    BlockLabel(kind: kind == .outline ? .outline : .secondary, fill: kind != .outline, color: a.color) {
+                        HStack(spacing: 6) {
+                            Image(systemName: a == .yes ? "checkmark" : a == .no ? "xmark" : "questionmark").font(.system(size: 13, weight: .bold))
+                            Text(a.label)
+                        }
+                    }
+                } else {
+                    BlockLabel(kind: kind, fill: kind != .outline) { Text(tr("RSVP")) }
+                }
+            }
+            .accessibilityLabel(a.map { tr("RSVP: {0}", $0.label) } ?? tr("RSVP"))
+        }
+    }
+
+    private func hero(_ te: TodayEvent) -> some View {
+        let e = te.event
+        let tg = tag(te)
+        let happening = (e.startsAt...e.endsAt).contains(.now)
+        let canLeave = e.startsAt > .now && (e.address != nil || e.locationName != nil)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                SlantTag(happening ? tr("On now") : tr("Next up"), solid: true)
+                SlantTag(tg.text, color: tg.color)
+                if te.asSub { SlantTag(tr("Subbing"), plain: true) }
+            }
+            .padding(.leading, 4)
+            NavigationLink(value: EventRoute(id: te.id)) {
+                HStack(spacing: 14) {
+                    TimeTile(date: e.startsAt)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(e.displayTitle).font(.barlow(.headline, .semibold)).foregroundStyle(Theme.rule).multilineTextAlignment(.leading)
+                        Text(e.locationName ?? tr("Location TBD")).font(.barlow(.subheadline)).foregroundStyle(Theme.muted)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if !rsvpable(te).isEmpty || canLeave {
+                HStack(spacing: 10) {
+                    rsvpButton(te, kind: .primary)
+                    if canLeave {
+                        Button { driveTimes([te]) } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "location.north").rotationEffect(.degrees(45)).foregroundStyle(Theme.accentText)
+                                Text(locating ? tr("Checking the drive…") : tr("When to leave"))
+                            }
+                        }
+                        .buttonStyle(BlockButtonStyle(kind: .secondary))
+                        .disabled(locating)
+                    }
+                }
+            }
+            extras(te)
+        }
+        .padding(16)
+        .background { ZStack { Theme.card; KitStripes() } }
+        .clipShape(.rect(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.line))
+    }
+
+    private func row(_ te: TodayEvent, past: Bool) -> some View {
+        let e = te.event
+        let tg = tag(te)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 14) {
+                NavigationLink(value: EventRoute(id: te.id)) {
+                    HStack(spacing: 14) {
+                        TimeTile(date: e.startsAt, width: 72, height: 78, size: 29)
+                        VStack(alignment: .leading, spacing: 4) {
+                            SlantTag(tg.text, color: tg.color).padding(.leading, 3)
+                            Text(e.displayTitle).font(.barlow(.headline, .semibold)).foregroundStyle(e.isCancelled ? Theme.muted : Theme.rule)
+                                .strikethrough(e.isCancelled).multilineTextAlignment(.leading)
+                            Text(e.isCancelled ? tr("Cancelled") : (e.locationName ?? tr("Location TBD"))).font(.barlow(.subheadline)).foregroundStyle(Theme.muted)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if !past && !e.isCancelled { rsvpButton(te, kind: .outline).fixedSize() }
+            }
+            extras(te)
+        }
+        .padding(12)
+        .card()
+        .opacity(past ? 0.7 : 1)
+    }
+
+    /// Score, drive time and video, under an event when there are any.
+    @ViewBuilder private func extras(_ te: TodayEvent) -> some View {
+        if let s = te.score {
+            Text("\(s.isLive ? tr("● Live") : tr("Final")) · \(s.us)–\(s.them)\(s.isLive ? s.period.map { " · \(tr($0))" } ?? "" : "")".uppercased())
+                .font(Theme.display(16)).tracking(1.2).foregroundStyle(s.isLive ? .red : Theme.rule)
+        }
+        if let d = drives[te.id] ?? nil {
+            Label(d.summary, systemImage: "car")
+                .font(.barlow(.subheadline, .semibold)).foregroundStyle(d.minutes <= longDriveMinutes && d.leaveAt.timeIntervalSinceNow < 900 ? Theme.maybe : Theme.accentText)
+        }
+        if te.liveStreams > 0 || te.canGoLive || te.recordings > 0 {
+            HStack(spacing: 14) {
+                if te.liveStreams > 0 { Label(tr("Live ({0})", te.liveStreams), systemImage: "dot.radiowaves.left.and.right").foregroundStyle(.red) }
+                if te.canGoLive { Label(tr("You can go live"), systemImage: "video").foregroundStyle(Theme.accentText) }
+                if te.recordings > 0 { Label(tr("Video ({0})", te.recordings), systemImage: "film").foregroundStyle(Theme.accentText) }
+            }
+            .font(.barlow(.caption, .bold))
+        }
     }
 
     private func load() async {
@@ -135,6 +342,7 @@ private struct PersonalToday: View {
         let f = ISO8601.withFraction
         do {
             today = try await model.api.get("/today?from=\(f.string(from: start))&to=\(f.string(from: end))")
+            rsvps = [:]
             model.needs = today?.needs ?? []
             error = nil
         } catch is CancellationError {
@@ -162,6 +370,7 @@ nonisolated struct RefRoute: Hashable, Sendable {}
 nonisolated struct FormRoute: Hashable, Sendable { let formId: String; let playerId: String? }
 nonisolated struct PaymentsRoute: Hashable, Sendable {}
 
+/// A kid filter chip: condensed caps on a rounded block, inverted when chosen.
 struct KidChip: View {
     let name: String
     let color: String?
@@ -169,58 +378,19 @@ struct KidChip: View {
     let tap: () -> Void
     var body: some View {
         Button(action: tap) {
-            HStack(spacing: 6) {
-                if let color { KidDot(hex: color, size: 9) }
-                Text(name).font(.barlow(.subheadline, .semibold))
+            HStack(spacing: 8) {
+                if let color { Swatch(color: Color(hex: color)) }
+                Text(name.uppercased()).font(Theme.display(17)).tracking(1)
             }
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(on ? Theme.pitch : Theme.card, in: .capsule)
-            .foregroundStyle(on ? Theme.onFill : .primary)
+            .padding(.horizontal, 14).padding(.vertical, 9)
+            .foregroundStyle(on ? Theme.onInverse : Theme.rule)
+            .background(on ? Theme.inverse : Theme.card, in: .rect(cornerRadius: 10))
+            .overlay { if !on { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.line) } }
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
-
-private struct TodayRow: View {
-    let item: TodayEvent
-    let drive: DriveTime?
-    private var e: TeamEvent { item.event }
-    private var happening: Bool { (e.startsAt...e.endsAt).contains(.now) }
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            RoundedRectangle(cornerRadius: 2).fill(e.accent).frame(width: 5).frame(maxHeight: .infinity)
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Kicker(e.type.label(for: e.sport), color: Theme.cone, size: 12)
-                    if happening { Kicker(tr("Happening now"), color: Theme.going, size: 12) }
-                    if item.asSub { Kicker(tr("Subbing"), color: Theme.maybe, size: 12) }
-                    Spacer()
-                    Text("\(e.startsAt.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)))").font(.barlow(.subheadline, .bold))
-                }
-                Text(e.displayTitle).font(Theme.display(19, relativeTo: .headline)).strikethrough(e.isCancelled)
-                Text(e.locationName ?? tr("Location TBD")).font(.barlow(.caption)).foregroundStyle(.secondary)
-                if let s = item.score {
-                    Text("\(s.isLive ? tr("● Live") : tr("Final")) · \(s.us)–\(s.them)\(s.isLive ? s.period.map { " · \(tr($0))" } ?? "" : "")")
-                        .font(.barlow(.subheadline, .bold)).foregroundStyle(s.isLive ? .red : .primary)
-                }
-                if let d = drive {
-                    Label(d.summary, systemImage: "car")
-                        .font(.barlow(.caption, .bold)).foregroundStyle(d.minutes <= longDriveMinutes && d.leaveAt.timeIntervalSinceNow < 900 ? Theme.cone : Theme.pitch)
-                }
-                HStack(spacing: 10) {
-                    if item.liveStreams > 0 { Label(tr("Live ({0})", item.liveStreams), systemImage: "dot.radiowaves.left.and.right").foregroundStyle(.red) }
-                    if item.canGoLive { Label(tr("You can go live"), systemImage: "video").foregroundStyle(Theme.pitch) }
-                    if item.recordings > 0 { Label(tr("Video ({0})", item.recordings), systemImage: "film").foregroundStyle(Theme.pitch) }
-                }
-                .font(.barlow(.caption, .bold))
-            }
-        }
-        .padding(.vertical, 4)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
 
 /// RSVPs, payments, forms and requests waiting on you, answered right here. Opened from the "!" on
 /// Today and from Needs you on Me.
@@ -347,31 +517,4 @@ struct NeedsSheet: View {
         }
     }
 
-}
-
-/// "!" in the toolbar for what needs you, with a pulsing dot while anything is waiting.
-private struct NeedsButton: View {
-    let count: Int
-    let action: () -> Void
-    @State private var pulse = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "exclamationmark")
-                .font(.system(size: 17, weight: .heavy))
-                .frame(width: 30, height: 30)
-                .overlay(alignment: .topTrailing) {
-                    if count > 0 {
-                        Circle().fill(Theme.cone)
-                            .frame(width: 10, height: 10)
-                            .opacity(pulse ? 0.25 : 1)
-                            .offset(x: 4, y: -2)
-                            .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
-                            .onAppear { pulse = true }
-                    }
-                }
-        }
-        .accessibilityLabel(tr("Needs you"))
-        .accessibilityValue(count > 0 ? "\(count)" : "")
-    }
 }

@@ -32,7 +32,7 @@
 		</div>
 		{#if event.notes && !compact}<div class="small note"><Icon name="note" size={15} /> {event.notes}</div>{/if}
 		{#if event.drivers.length && !compact}<div class="small muted"><Icon name="car" size={15} /> {tr("{0} driving", [event.drivers.join(', ')])}</div>{/if}
-		{#if !compact && event.status === 'scheduled' && event.players.length}
+		{#if !compact && event.status === 'scheduled' && event.players.length && Date.parse(event.startsAt) > Date.now()}
 			<div class="rsvps">
 				{#each event.players as p (p.id)}
 					<RsvpButtons eventId={event.id} player={p} />

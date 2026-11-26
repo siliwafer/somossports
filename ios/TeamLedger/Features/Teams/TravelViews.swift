@@ -16,7 +16,9 @@ struct PlayerProfileView: View {
     @State private var grad = Date.now
     @State private var hasGrad = false
     @State private var gpa = ""
+    @State private var instagram = ""
     @State private var shared: Set<String> = []
+    @State private var jerseys: [String: String] = [:]
     @State private var photoItem: PhotosPickerItem?
     @State private var error: String?
     @State private var saved = false
@@ -44,6 +46,7 @@ struct PlayerProfileView: View {
                 Section(tr("Contact")) {
                     LabeledContent(tr("Email")) { TextField(tr("name@example.com"), text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never).textContentType(.emailAddress).multilineTextAlignment(.trailing) }
                     LabeledContent(tr("Phone")) { TextField(tr("Phone"), text: $phone).keyboardType(.phonePad).textContentType(.telephoneNumber).multilineTextAlignment(.trailing) }
+                    LabeledContent(tr("Instagram (optional)")) { TextField("@username", text: $instagram).textInputAutocapitalization(.never).autocorrectionDisabled().multilineTextAlignment(.trailing) }
                 }
                 .disabled(!p.canEdit)
                 Section(tr("School")) {
@@ -56,6 +59,19 @@ struct PlayerProfileView: View {
                 }
                 .disabled(!p.canEdit)
                 if !p.teams.isEmpty {
+                    Section {
+                        ForEach(p.teams) { t in
+                            LabeledContent {
+                                TextField("#", text: Binding(get: { jerseys[t.id] ?? "" }, set: { jerseys[t.id] = String($0.prefix(10)) }))
+                                    .keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing).frame(maxWidth: 80)
+                            } label: {
+                                HStack { KidDot(hex: t.color); Text(t.name) }
+                            }
+                        }
+                    } header: { Text(tr("Jersey numbers")) } footer: {
+                        Text(tr("Shown on each team’s roster. The coach can change it too."))
+                    }
+                    .disabled(!p.canEdit)
                     Section {
                         ForEach(p.teams) { t in
                             Toggle(isOn: Binding(get: { shared.contains(t.id) }, set: { on in if on { shared.insert(t.id) } else { shared.remove(t.id) } })) {
@@ -89,7 +105,9 @@ struct PlayerProfileView: View {
         phone = x.phone ?? ""
         school = x.school ?? ""
         gpa = x.gpa.map { String(format: "%.2f", $0) } ?? ""
+        instagram = x.instagram.map { "@\($0)" } ?? ""
         shared = Set(x.teams.filter(\.shared).map(\.id))
+        jerseys = Dictionary(uniqueKeysWithValues: x.teams.map { ($0.id, $0.jersey ?? "") })
         if let g = x.gradDate, let d = Self.day.date(from: g.count == 7 ? "\(g)-01" : g) { grad = d; hasGrad = true } else { hasGrad = false }
     }
 
@@ -109,10 +127,11 @@ struct PlayerProfileView: View {
         defer { busy = false }
         error = nil
         let body: JSONBody = [
-            "email": .opt(email), "phone": .opt(phone), "school": .opt(school),
+            "email": .opt(email), "phone": .opt(phone), "school": .opt(school), "instagram": .opt(instagram),
             "gradDate": hasGrad ? .string(Self.day.string(from: grad)) : .null,
             "gpa": gpa.isEmpty ? .null : .string(gpa.replacingOccurrences(of: ",", with: ".")),
-            "sharedTeamIds": .array(shared.map { .string($0) })
+            "sharedTeamIds": .array(shared.map { .string($0) }),
+            "jerseys": .object(jerseys.mapValues { $0.trimmingCharacters(in: .whitespaces).isEmpty ? .null : .string($0.trimmingCharacters(in: .whitespaces)) })
         ]
         do {
             fill(try await model.api.send("PATCH", "/players/\(playerId)/profile", body: body))
@@ -477,7 +496,7 @@ struct TripCardView: View {
                         Text(tr("Families have been asked to pay. See who's paid under Dues and costs.")).font(.barlow(.caption)).foregroundStyle(.secondary)
                     } else if asking {
                         TextField(tr("Amount in dollars, e.g. 350"), text: $amount).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
-                        Toggle(tr("That's the total: split it across the {0} travelers' families", trip.travelers.count), isOn: $split).font(.barlow(.caption))
+                        Toggle(tr("That's the total. It's split between the families of the {0} travelers.", trip.travelers.count), isOn: $split).font(.barlow(.caption))
                         HStack {
                             Button(tr("Ask families")) {
                                 let cents = Int(((Double(amount.replacingOccurrences(of: ",", with: ".")) ?? 0) * 100).rounded())
@@ -488,7 +507,7 @@ struct TripCardView: View {
                             Button(tr("Cancel")) { asking = false }
                         }
                     } else {
-                        Button(tr("Ask for trip costs"), systemImage: "dollarsign.circle") { asking = true }.font(.barlow(.subheadline, .semibold))
+                        Button(tr("Request trip costs"), systemImage: "dollarsign.circle") { asking = true }.font(.barlow(.subheadline, .semibold))
                     }
                 }
             }
@@ -923,7 +942,7 @@ private struct NewShareLinkView: View {
     @State private var clipIds: Set<String> = []
     @State private var sendEmail = true
     @State private var error: String?
-    private let fields = [("photo", tr("Photo")), ("school", tr("School")), ("grad", tr("Graduation")), ("gpa", "GPA"), ("stats", tr("Season stats")), ("clips", tr("Highlights")), ("email", tr("Email")), ("phone", tr("Phone"))]
+    private let fields = [("photo", tr("Photo")), ("school", tr("School")), ("grad", tr("Graduation")), ("gpa", "GPA"), ("stats", tr("Season stats")), ("clips", tr("Highlights")), ("email", tr("Email")), ("phone", tr("Phone")), ("instagram", "Instagram")]
 
     var body: some View {
         NavigationStack {

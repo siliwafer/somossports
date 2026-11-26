@@ -394,7 +394,7 @@ fun OrgsScreen(vm: AppViewModel, onOrg: (String) -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit) {
+fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit, onVenue: (String) -> Unit = {}, onTicketEvent: (String) -> Unit = {}) {
     var org by remember { mutableStateOf<OrgDetail?>(null) }
     var refs by remember { mutableStateOf<List<RefProfile>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -426,6 +426,9 @@ fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit) {
                     TextButton(onClick = { act { vm.api.call("PUT", "/orgs/${o.id}/public", body("public" to false)) } }) { Text(tr("Unpublish")) }
                 } else Button(onClick = { act { vm.api.call("PUT", "/orgs/${o.id}/public", body("public" to true)) } }) { Text(tr("Publish")) }
             }
+            o.playerFee?.let { f -> if (o.isAdmin || f.isActive) OrgPlayerFeeSection(vm, o.id, f, o.isAdmin) { scope.launch { load() } } }
+            if (o.venues.isNotEmpty() || o.canTicket) OrgVenues(vm, o, onVenue) { scope.launch { load() } }
+            OrgTicketSales(vm, o, onTicketEvent)
             o.leagues.forEach { l ->
                 SectionLabel("${Sport.of(l.sport).emoji} ${l.name} · ${l.season}")
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -558,7 +561,7 @@ private fun DivisionDialog(onDismiss: () -> Unit, onSave: (kotlinx.serialization
                     FilterChip(format == "single_elim", { format = "single_elim" }, label = { Text(tr("Bracket")) })
                     FilterChip(format == "round_robin", { format = "round_robin" }, label = { Text(tr("Round robin")) })
                 }
-                OutlinedTextField(max, { max = it.filter(Char::isDigit) }, label = { Text(tr("Most teams")) })
+                OutlinedTextField(max, { max = it.filter(Char::isDigit) }, label = { Text(tr("Max teams")) })
             }
         },
         confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(body("name" to name, "ageGroup" to ages, "gender" to gender, "format" to format, "maxTeams" to (max.toIntOrNull() ?: 8))) }) { Text(tr("Add")) } },
@@ -626,6 +629,80 @@ private fun DivisionTools(vm: AppViewModel, l: League, d: Division, act: (suspen
                     act {
                         runCatching { vm.api.call("PUT", "/divisions/${d.id}/fee", body("feeCents" to fee.toDoubleOrNull()?.let { (it * 100).toInt() })) }
                         vm.api.call("PUT", "/divisions/${d.id}/eligibility", body("bornAfter" to after.ifBlank { null }, "bornBefore" to before.ifBlank { null }))
+                    }
+                }) { Text(tr("Save")) }
+            },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text(tr("Cancel")) } },
+        )
+    }
+}
+
+/** An organization's per-player registration fee: admins set it and see who has paid; everyone else sees the price. */
+@Composable
+private fun OrgPlayerFeeSection(vm: AppViewModel, orgId: String, fee: app.teamledger.android.data.OrgPlayerFee, admin: Boolean, reload: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var editing by remember { mutableStateOf(false) }
+    var showAll by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val dateFmt = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", app.teamledger.android.ui.L10n.locale).withZone(ZoneId.systemDefault())
+    fun act(op: suspend () -> Unit) = scope.launch { try { op(); error = null; reload() } catch (x: Exception) { error = x.userMessage() } }
+
+    SectionLabel(tr("Player registration"))
+    if (fee.isActive) Text(tr("{0} a player, good through {1}. One payment covers a player on every team in your leagues.",
+        app.teamledger.android.data.money(fee.feeCents!!), dateFmt.format(Instant.parse(fee.until!!))), style = MaterialTheme.typography.bodySmall)
+    else Text(tr("Ask each player for one registration fee that covers them on any team in your leagues until a date you choose."), style = MaterialTheme.typography.bodySmall)
+    if (admin) OutlinedButton(onClick = { editing = true }) { Text(if (fee.isActive) tr("Change") else tr("Set a fee")) }
+    ErrorText(error)
+    val c = fee.charge
+    if (admin && c != null) {
+        val lines = c.lines.sortedBy { if (it.status == "due") 0 else 1 }
+        val shown = if (showAll) lines else lines.filter { it.status == "due" }.take(8)
+        Text(tr("{0} of {1} registered", c.totals.paidLines, c.totals.lines) + " · " + tr("{0} collected", app.teamledger.android.data.money(c.totals.paidCents)),
+            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Card { Column(Modifier.padding(horizontal = 12.dp)) {
+            shown.forEachIndexed { i, l ->
+                if (i > 0) androidx.compose.material3.HorizontalDivider()
+                Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(l.playerName.orEmpty(), fontWeight = FontWeight.SemiBold)
+                        Text(l.payer, style = MaterialTheme.typography.bodySmall)
+                    }
+                    val mark = { s: String -> act { vm.api.call("PATCH", "/payments/${l.id}", body("status" to s)) } }
+                    if (l.status == "due") {
+                        TextButton(onClick = { mark("paid") }) { Text(tr("Paid in cash")) }
+                        TextButton(onClick = { mark("waived") }) { Text(tr("Waive")) }
+                    } else {
+                        Text((if (l.status == "paid") tr("Paid") else tr("Waived")).uppercase(), style = kicker(11), color = MaterialTheme.colorScheme.primary)
+                        TextButton(onClick = { mark("due") }) { Text(tr("Undo")) }
+                    }
+                }
+            }
+        } }
+        if (lines.size > shown.size || showAll) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) tr("Show only who owes") else tr("Show all {0} players", lines.size)) }
+    }
+
+    if (editing) {
+        var amount by remember { mutableStateOf(fee.feeCents?.let { (it / 100.0).toString().removeSuffix(".0") } ?: "") }
+        var until by remember {
+            mutableStateOf(fee.until?.takeIf { fee.isActive }?.let { Instant.parse(it).atZone(ZoneId.systemDefault()).toLocalDate().toString() }
+                ?: java.time.LocalDate.now().plusMonths(6).toString())
+        }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text(tr("Player registration")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(amount, { amount = it }, label = { Text(tr("Fee per player ($), blank for none")) }, singleLine = true)
+                    OutlinedTextField(until, { until = it }, label = { Text(tr("Good through (YYYY-MM-DD)")) }, singleLine = true)
+                    Text(tr("Players already registered stay covered until their date. When it passes, anyone still playing is asked again."), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cents = amount.removePrefix("$").toDoubleOrNull()?.let { Math.round(it * 100).toInt() }
+                    act {
+                        vm.api.call("PUT", "/orgs/$orgId/player-fee", if (cents == null) body("feeCents" to null) else body("feeCents" to cents, "until" to until.trim()))
+                        editing = false
                     }
                 }) { Text(tr("Save")) }
             },

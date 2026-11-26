@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
+	import { shareOrCopy } from '#lib/client/share.ts';
 	import type { Form, FormStatus, FormTodo } from '#lib/types.ts';
 
 	let form = $state<Form | null>(null);
@@ -55,13 +56,7 @@
 		}
 	}
 	async function copyLink() {
-		try {
-			if (navigator.share) await navigator.share({ title: form!.title, url: link });
-			else await navigator.clipboard.writeText(link);
-			copied = true;
-		} catch {
-			/* closed the share sheet */
-		}
+		copied = (await shareOrCopy({ title: form!.title, url: link })) === 'copied';
 	}
 
 	async function remove() {

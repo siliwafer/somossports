@@ -31,7 +31,7 @@ nonisolated enum L10n {
     static var acceptLanguage: String { language == "zh" ? "zh-Hans" : language }
 
     /// Dates and numbers in the app's language.
-    static var locale: Locale { Locale(identifier: language == "zh" ? "zh-Hans" : language) }
+    static var locale: Locale { Locale(identifier: language == "zh" ? "zh-Hans" : language == "es" ? "es-MX" : language) }
 
     static func lookup(_ key: String) -> String {
         lock.lock(); defer { lock.unlock() }

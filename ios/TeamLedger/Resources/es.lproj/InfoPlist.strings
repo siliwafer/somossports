@@ -3,4 +3,4 @@
 "NSCameraUsageDescription" = "Transmite en vivo el partido de tu hijo al equipo y grábalo para las familias que no puedan ir.";
 "NSMicrophoneUsageDescription" = "Incluye el sonido del partido en tu transmisión.";
 "NSPhotoLibraryAddUsageDescription" = "Guarda en Fotos los clips de partidos que descargues.";
-"NSLocationWhenInUseUsageDescription" = "Calcula el trayecto a tu próximo partido para avisarte de cuándo salir.";
+"NSLocationWhenInUseUsageDescription" = "Calcula la ruta a tu próximo partido para avisarte cuándo salir.";

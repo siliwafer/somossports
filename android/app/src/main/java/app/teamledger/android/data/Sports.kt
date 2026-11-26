@@ -62,6 +62,6 @@ val LEVEL_HINTS get() = mapOf(
     "rec" to tr("Community league: everyone plays, no tryouts"),
     "club" to tr("Competitive or travel, usually with tryouts"),
     "school" to tr("A school or after-school team"),
-    "adult" to tr("Grown-ups league"),
+    "adult" to tr("Adult league"),
 )
 val GENDERS get() = listOf("coed" to tr("Coed"), "girls" to tr("Girls"), "boys" to tr("Boys"))

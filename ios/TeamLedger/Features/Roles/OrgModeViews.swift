@@ -3,6 +3,8 @@ import SwiftUI
 /// Switch between your own view and organizer mode for one of your organizations.
 struct OrgModeMenu: View {
     @Environment(AppModel.self) private var model
+    /// Drawn as a square page-header button rather than a toolbar item.
+    var inHeader = false
     var body: some View {
         if let orgs = model.roles?.orgs, !orgs.isEmpty {
             Menu {
@@ -11,7 +13,11 @@ struct OrgModeMenu: View {
                     ForEach(orgs) { o in Label(o.name, systemImage: "trophy").tag(o.id) }
                 }
             } label: {
-                Image(systemName: model.orgMode.isEmpty ? "person.crop.circle" : "trophy.fill")
+                if inHeader {
+                    HeaderButtonLabel(symbol: model.orgMode.isEmpty ? "person.crop.circle" : "trophy.fill")
+                } else {
+                    Image(systemName: model.orgMode.isEmpty ? "person.crop.circle" : "trophy.fill")
+                }
             }
             .accessibilityLabel(tr("Viewing as"))
         }

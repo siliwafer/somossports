@@ -98,7 +98,7 @@
 				<span class="grow"><span class="bold">{tr("Available to sub")}</span><br /><span class="small" class:warn={needsSport} class:muted={!needsSport}>{statusText}</span></span>
 				<input type="checkbox" role="switch" bind:checked={avail.available} style="width:auto" />
 			</label>
-			{#if who.length === 1 && who[0].id !== roles.selfPlayerId}<p class="small bold">{tr("{0} would play.", [who[0].firstName])}</p>{/if}
+			{#if who.length === 1 && who[0].id !== roles.selfPlayerId}<p class="small bold">{tr("{0} will play.", [who[0].firstName])}</p>{/if}
 			<p class="small muted">{tr("Coaches near you who are short a player can find you and ask. You choose whether to go.")}</p>
 			{#if avail.available}
 				{#if who.length > 1}

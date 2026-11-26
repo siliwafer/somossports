@@ -41,20 +41,26 @@
 		position: relative; overflow: hidden;
 		display: flex; flex-direction: column; justify-content: space-between; gap: 24px;
 		padding: 36px 40px;
-		color: #efeadc;
-		/* Mown stripes */
-		background: repeating-linear-gradient(180deg, #1d5b3c 0 64px, #1a5336 64px 128px);
+		color: #ffffff;
+		/* Midnight, with kit stripes fading in from the right */
+		background: #0a0d15;
+		isolation: isolate;
 	}
-	.lines { position: absolute; inset: 0; width: 100%; height: 100%; color: rgb(255 255 255 / .16); pointer-events: none; }
+	.lines { display: none; }
+	.pitch::after {
+		content: ''; position: absolute; z-index: -1; inset: 0 0 0 30%;
+		background: repeating-linear-gradient(115deg, transparent 0 28px, #191f32 28px 54px);
+		-webkit-mask-image: linear-gradient(to right, transparent, #000 50%); mask-image: linear-gradient(to right, transparent, #000 50%);
+	}
 	.brand { position: relative; color: inherit; }
 	.brand:hover { text-decoration: none; }
 	.slogan {
 		position: relative;
-		font-family: var(--display); font-weight: 700; text-transform: uppercase;
+		font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase;
 		font-size: clamp(3rem, 6vw, 5rem); line-height: .9; letter-spacing: -.005em;
 	}
-	.slogan em { font-style: normal; color: #f0521c; }
-	.sub { position: relative; max-width: 30ch; color: rgb(239 234 220 / .75); }
+	.slogan em { font-style: italic; color: #8296ff; }
+	.sub { position: relative; max-width: 30ch; color: #8b93a5; }
 	.side { display: grid; place-items: center; padding: 40px 24px; }
 	.box { width: 100%; max-width: 400px; }
 

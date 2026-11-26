@@ -87,7 +87,7 @@ struct EventDetailView: View {
             EventTravelSections(event: e)
             EventExtrasSections(event: e)
 
-            if !e.players.isEmpty && !e.isCancelled {
+            if !e.players.isEmpty && !e.isCancelled && e.startsAt > .now {
                 Section(tr("Your RSVP")) {
                     ForEach(e.players) { p in
                         HStack {
@@ -162,6 +162,11 @@ struct EventDetailView: View {
             ErrorBanner(message: error).listRowBackground(Color.clear)
         }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: e.shareText, subject: Text(e.displayTitle)) {
+                    Label(tr("Share details"), systemImage: "square.and.arrow.up")
+                }
+            }
             if e.canManage {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu(tr("Manage"), systemImage: "ellipsis.circle") {
@@ -337,5 +342,21 @@ struct OfferRideView: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+extension EventDetail {
+    /// Plain-text details for a message: what, when, where, and the map link.
+    var shareText: String {
+        let time = Date.FormatStyle(date: .omitted, time: .shortened).locale(L10n.locale)
+        var lines = [displayTitle.replacingOccurrences(of: tr("CANCELLED") + ": ", with: "")]
+        if isCancelled { lines.append(cancelReason.map { tr("Cancelled: {0}", $0) } ?? tr("Cancelled")) }
+        lines.append("\(startsAt.formatted(.dateTime.locale(L10n.locale).weekday().month().day().hour().minute())) – \(endsAt.formatted(time))")
+        if let arriveAt { lines.append(tr("Arrive by {0}", arriveAt.formatted(time))) }
+        let place = [locationName, address].compactMap { $0 }.joined(separator: ", ")
+        if !place.isEmpty { lines.append(place) }
+        if let mapsUrl { lines.append(mapsUrl) }
+        if let notes { lines.append(notes) }
+        return lines.joined(separator: "\n")
     }
 }

@@ -16,6 +16,7 @@
 		plus: 'M12 5v14M5 12h14',
 		minus: 'M5 12h14',
 		money: 'M12 3v18M16.5 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7',
+		ticket: 'M3 8a2 2 0 0 0 0 4v0a2 2 0 0 1 0 4v1a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-1a2 2 0 0 1 0-4a2 2 0 0 1 0-4V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1zM14 6v2M14 11v2M14 16v2',
 		lock: 'M6 11h12v10H6zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11',
 		play: 'M7 4l13 8-13 8z',
 		pause: 'M7 4h3v16H7zM14 4h3v16h-3z',
@@ -31,6 +32,7 @@
 		bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
 		phone: 'M7 2h10v20H7zM11 18h2',
 		arrow: 'M5 12h14M13 6l6 6-6 6',
+		share: 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7',
 		back: 'M19 12H5M11 6l-6 6 6 6',
 		whistle: 'M3 10a5 5 0 0 0 9.6 2H21V8h-9.6A5 5 0 0 0 3 10zM8 10h.01M15 5v3',
 		search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5',
@@ -47,7 +49,14 @@
 		scissors: 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 7.9L20 18M8.1 16.1L20 6',
 		trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4v4h-4z',
 		me: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7',
-		hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8c0 4-2.5 7-6.5 7S5 18.5 4 16l-1.6-3.2a1.4 1.4 0 0 1 2.4-1.4L8 15'
+		hand: 'M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11V4.5a1.5 1.5 0 0 1 3 0V12M14 11.5V6a1.5 1.5 0 0 1 3 0v8c0 4-2.5 7-6.5 7S5 18.5 4 16l-1.6-3.2a1.4 1.4 0 0 1 2.4-1.4L8 15',
+		inbox: 'M3 13h5l1.5 2.5h5L16 13h5M5.5 5.5L3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5l-2.5-7.5a2 2 0 0 0-1.9-1.5H7.4a2 2 0 0 0-1.9 1.5z',
+		navigate: 'M3 11l18-8-8 18-2-8z',
+		chevron: 'M9 6l6 6-6 6',
+		shieldcheck: 'M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6zM8.5 12l2.5 2.5 4.5-4.5',
+		pen: 'M13 20h8M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
+		parents: 'M8.5 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3.3 2.5-6 5.5-6s5.5 2.7 5.5 6M17 12a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6zM15.5 20c0-2.6.4-4.6 2-4.6s3.5 1 3.5 4.6',
+		alertcircle: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5v5.5M12 16.5h.01'
 	} as const;
 	export type IconName = keyof typeof paths;
 	export { paths as iconPaths };
@@ -55,7 +64,7 @@
 
 <script lang="ts">
 	import { tr } from '#lib/i18n/index.svelte.ts';
-	let { name, size = 18, label }: { name: IconName; size?: number; label?: string } = $props();
+	let { name, size = 18, label, stroke = 1.8 }: { name: IconName; size?: number; label?: string; stroke?: number } = $props();
 </script>
 
 <svg
@@ -65,7 +74,7 @@
 	viewBox="0 0 24 24"
 	fill="none"
 	stroke="currentColor"
-	stroke-width="1.8"
+	stroke-width={stroke}
 	stroke-linecap="round"
 	stroke-linejoin="round"
 	role={label ? 'img' : undefined}

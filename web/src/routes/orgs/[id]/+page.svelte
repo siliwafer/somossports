@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { tr } from '#lib/i18n/index.svelte.ts';
-	import { invalidateAll } from '$app/navigation';
+	import { invalidateAll, goto } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
 	import DivisionTools from '#lib/components/DivisionTools.svelte';
+	import OrgPlayerFee from '#lib/components/OrgPlayerFee.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
+	import { shareOrCopy } from '#lib/client/share.ts';
 	import { dateTime, fromLocalInput } from '#lib/format.ts';
 	import { SPORTS, sport } from '#lib/sports.ts';
 	import type { Division, Match } from '#lib/types.ts';
@@ -19,6 +21,15 @@
 	let refFor = $state<string | null>(null);
 	let staffEmail = $state('');
 	let staffRole = $state('scheduler');
+	let newVenue = $state<{ name: string; address: string } | null>(null);
+	let newSale = $state<{ venueId: string; matchId: string; title: string; startsAt: string } | null>(null);
+	let games = $state<{ id: string; title: string; detail: string; startsAt: string }[]>([]);
+	async function openSale() {
+		newSale = { venueId: o.venues[0]?.id ?? '', matchId: '', title: '', startsAt: '' };
+		games = await api.get<typeof games>(`/orgs/${o.id}/ticketable-matches`).catch(() => []);
+	}
+	const SALE: Record<string, string> = { draft: 'Draft', on_sale: 'On sale', closed: 'Sales closed', cancelled: 'Cancelled' };
+	const ROLE: Record<string, string> = { admin: 'Admin', scheduler: 'Scheduler', ref_coordinator: 'Ref coordinator', ticketing: 'Ticketing', scanner: 'Ticket scanner' };
 
 	async function run(fn: () => Promise<unknown>) {
 		error = '';
@@ -49,13 +60,15 @@
 			<span class="grow"><span class="bold">{tr("Public league page")}</span><br /><span class="small muted">{o.public && o.slug ? tr("Schedules, brackets and standings anyone can see. Team names only: no players or addresses.") : tr("Publish schedules, brackets and standings for your website.")}</span></span>
 			{#if o.public && o.slug}
 				<a class="btn small" href="/l/{o.slug}" target="_blank">/l/{o.slug} ↗</a>
-				<button class="small ghost" onclick={() => navigator.clipboard?.writeText(`${location.origin}/l/${o.slug}`)}>{tr("Copy link")}</button>
+				<button class="small ghost" onclick={() => shareOrCopy({ title: o.name, url: `${location.origin}/l/${o.slug}` })}>{tr("Share link")}</button>
 				<button class="small ghost" onclick={() => run(() => api.put(`/orgs/${o.id}/public`, { public: false }))}>{tr("Unpublish")}</button>
 			{:else}
 				<button class="small primary" onclick={() => run(() => api.put(`/orgs/${o.id}/public`, { public: true }))}>{tr("Publish")}</button>
 			{/if}
 		</div>
 	{/if}
+
+	<OrgPlayerFee orgId={o.id} fee={o.playerFee} admin={o.isAdmin} />
 
 	{#if o.canManage}
 		<div class="row wrap">
@@ -71,6 +84,71 @@
 				<div class="row"><button class="primary small">{tr("Create league")}</button><button type="button" class="small ghost" onclick={() => (newLeague = null)}>{tr("Cancel")}</button></div>
 			</form>
 		{/if}
+	{/if}
+
+	{#if o.venues.length || o.canTicket}
+		<section class="stack">
+			<div class="row between wrap">
+				<h2>{tr("Venues")}</h2>
+				{#if o.canTicket}<button class="small" onclick={() => (newVenue = { name: '', address: '' })}><Icon name="plus" size={16} /> {tr("New venue")}</button>{/if}
+			</div>
+			{#if newVenue}
+				<form class="card pad stack" onsubmit={(e) => (e.preventDefault(), run(async () => { const v = await api.post<{ id: string }>(`/orgs/${o.id}/venues`, newVenue); newVenue = null; await goto(`/venues/${v.id}`); }))}>
+					<div class="grid-2">
+						<label class="field">{tr("Venue name")} <input bind:value={newVenue.name} required maxlength="80" placeholder={tr("Central Park Stadium")} /></label>
+						<label class="field">{tr("Address")} <input bind:value={newVenue.address} maxlength="200" /></label>
+					</div>
+					<div class="row"><button class="primary small">{tr("Create venue")}</button><button type="button" class="small ghost" onclick={() => (newVenue = null)}>{tr("Cancel")}</button></div>
+				</form>
+			{/if}
+			<div class="venues">
+				{#each o.venues as v (v.id)}
+					<a class="card pad stack venue" href="/venues/{v.id}">
+						<span class="bold">{v.name}</span>
+						<span class="small muted">{v.address ?? ''}</span>
+						<span class="small">{v.hasChart ? tr("{0} sections · capacity {1}", [v.sectionCount, v.capacity.toLocaleString()]) : tr("No seating chart yet")}</span>
+					</a>
+				{:else}
+					<p class="small muted">{tr("Add the fields, gyms and stadiums you run to sell tickets for games and events there.")}</p>
+				{/each}
+			</div>
+		</section>
+	{/if}
+
+	{#if data.ticketEvents.length || (o.canTicket && o.venues.length)}
+		<section class="stack">
+			<div class="row between wrap">
+				<h2>{tr("Ticket sales")}</h2>
+				{#if o.canTicket && o.venues.length}<button class="small" onclick={openSale}><Icon name="plus" size={16} /> {tr("Sell tickets")}</button>{/if}
+			</div>
+			{#if newSale}
+				<form class="card pad stack" onsubmit={(e) => (e.preventDefault(), run(async () => { const ev = await api.post<{ id: string }>(`/orgs/${o.id}/ticket-events`, { venueId: newSale!.venueId, matchId: newSale!.matchId || undefined, title: newSale!.title || undefined, startsAt: newSale!.matchId ? undefined : fromLocalInput(newSale!.startsAt) }); newSale = null; await goto(`/ticket-events/${ev.id}`); }))}>
+					<div class="grid-2">
+						<label class="field">{tr("Venue")} <select bind:value={newSale.venueId} required>{#each o.venues as v (v.id)}<option value={v.id}>{v.name}</option>{/each}</select></label>
+						<label class="field">{tr("For a league game")}
+							<select bind:value={newSale.matchId}>
+								<option value="">{tr("No, a separate event")}</option>
+								{#each games as g (g.id)}<option value={g.id}>{g.title} · {dateTime(g.startsAt)}</option>{/each}
+							</select>
+						</label>
+						<label class="field">{tr("Event name")} <input bind:value={newSale.title} maxlength="120" required={!newSale.matchId} placeholder={newSale.matchId ? tr("The game’s teams") : tr("Spring Cup Final")} /></label>
+						{#if !newSale.matchId}<label class="field">{tr("Starts")} <input type="datetime-local" bind:value={newSale.startsAt} required /></label>{/if}
+					</div>
+					<div class="row"><button class="primary small">{tr("Next: set prices")}</button><button type="button" class="small ghost" onclick={() => (newSale = null)}>{tr("Cancel")}</button></div>
+				</form>
+			{/if}
+			<div class="venues">
+				{#each data.ticketEvents as t (t.id)}
+					<a class="card pad stack venue" href="/ticket-events/{t.id}">
+						<span class="row"><span class="bold grow">{t.title}</span><span class="badge {t.status === 'on_sale' ? 'ok' : ''}">{tr(SALE[t.status])}</span></span>
+						<span class="small muted">{dateTime(t.startsAt)} · {t.venueName}</span>
+						<span class="small">{t.capacity == null ? tr("{0} sold", [t.sold.toLocaleString()]) : tr("{0} of {1} sold", [t.sold.toLocaleString(), t.capacity.toLocaleString()])}{t.parkingCapacity ? ` · ${tr("{0} parking", [t.parkingSold.toLocaleString()])}` : ''}</span>
+					</a>
+				{:else}
+					<p class="small muted">{tr("Sell tickets for games and events at your venues, priced by section.")}</p>
+				{/each}
+			</div>
+		</section>
 	{/if}
 
 	{#each o.leagues as l (l.id)}
@@ -93,7 +171,7 @@
 						<label class="field">{tr("Ages")} <input bind:value={newDiv.ageGroup} placeholder="U10" /></label>
 						<label class="field">{tr("Who plays")} <select bind:value={newDiv.gender}>{#each Object.entries(GENDER) as [k, v]}<option value={k}>{v}</option>{/each}</select></label>
 						<label class="field">{tr("Format")} <select bind:value={newDiv.format}><option value="single_elim">{tr("Bracket (single elimination)")}</option><option value="round_robin">{tr("Round robin")}</option></select></label>
-						<label class="field">{tr("Most teams")} <input type="number" min="2" bind:value={newDiv.maxTeams} placeholder={tr("No limit")} /></label>
+						<label class="field">{tr("Max teams")} <input type="number" min="2" bind:value={newDiv.maxTeams} placeholder={tr("No limit")} /></label>
 					</div>
 					<div class="row"><button class="primary small">{tr("Add division")}</button><button type="button" class="small ghost" onclick={() => (newDiv = null)}>{tr("Cancel")}</button></div>
 				</form>
@@ -141,7 +219,7 @@
 								<label class="field">{tr("Address")} <input bind:value={scheduling.address} /></label>
 							</div>
 							<p class="small muted">{(d.format === 'single_elim' ? tr("Games go on each team's schedule and families are notified. Top seeds get byes when the count isn’t a power of two; winners move on automatically.") : tr("Games go on each team's schedule and families are notified. Everyone plays everyone once."))}</p>
-							<div class="row"><button class="primary small">{tr("Make it")}</button><button type="button" class="small ghost" onclick={() => (scheduling = null)}>{tr("Cancel")}</button></div>
+							<div class="row"><button class="primary small">{tr("Create")}</button><button type="button" class="small ghost" onclick={() => (scheduling = null)}>{tr("Cancel")}</button></div>
 						</form>
 					{/if}
 					{#if d.scheduled}
@@ -200,11 +278,11 @@
 	{#if o.canManage}
 		<section class="card pad stack">
 			<h2>{tr("Staff")}</h2>
-			{#each o.staff as s (s.userId + s.role)}<div class="row"><span class="grow">{s.name}</span><span class="badge brand">{s.role.replace('_', ' ')}</span></div>{/each}
+			{#each o.staff as s (s.userId + s.role)}<div class="row"><span class="grow">{s.name}</span><span class="badge brand">{tr(ROLE[s.role] ?? s.role)}</span></div>{/each}
 			{#if o.roles.includes('admin')}
 				<form class="row wrap" onsubmit={(e) => (e.preventDefault(), run(async () => (await api.post(`/orgs/${o.id}/staff`, { email: staffEmail, role: staffRole }), (staffEmail = ''))))}>
 					<input bind:value={staffEmail} type="email" placeholder={tr("Their email")} style="max-width:240px" />
-					<select bind:value={staffRole} style="width:auto"><option value="admin">{tr("Admin")}</option><option value="scheduler">{tr("Scheduler")}</option><option value="ref_coordinator">{tr("Ref coordinator")}</option></select>
+					<select bind:value={staffRole} style="width:auto"><option value="admin">{tr("Admin")}</option><option value="scheduler">{tr("Scheduler")}</option><option value="ref_coordinator">{tr("Ref coordinator")}</option><option value="ticketing">{tr("Ticketing")}</option><option value="scanner">{tr("Ticket scanner")}</option></select>
 					<button class="small">{tr("Add")}</button>
 				</form>
 			{/if}
@@ -223,5 +301,8 @@
 	.match.final { border-color: var(--rule); }
 	.side { gap: 6px; }
 	.side.won { font-weight: 700; }
+	.venues { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+	.venue { gap: 2px; color: inherit; text-decoration: none; }
+	.venue:hover { border-color: var(--rule); }
 	.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 </style>

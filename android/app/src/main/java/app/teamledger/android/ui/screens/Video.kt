@@ -349,7 +349,7 @@ fun ProfileScreen(vm: AppViewModel, userId: String, onBack: () -> Unit) {
                         ClipItem(post.clip, onPlay = { playing = post.clip.playbackUrl }, onSave = { vm.downloadClip(ctx, post.clip) }, onPost = null)
                         if (post.mine) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             TextButton(onClick = { scope.launch { runCatching { vm.api.call("PATCH", "/posts/${post.id}", body("visibility" to if (post.visibility == "public") "family" else "public")) }.onFailure { error = it.userMessage() }; load() } }) {
-                                Text(if (post.visibility == "public") tr("Make family only") else tr("Make public"))
+                                Text(if (post.visibility == "public") tr("Share with family only") else tr("Make public"))
                             }
                             TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/posts/${post.id}") }; load() } }) { Text(tr("Remove")) }
                         }

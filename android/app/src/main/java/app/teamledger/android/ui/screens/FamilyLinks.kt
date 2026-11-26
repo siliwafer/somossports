@@ -258,13 +258,13 @@ fun FamilyLinkScreen(vm: AppViewModel, code: String, onBack: () -> Unit, onTeam:
                                     val chosen = p.yours.find { it.id == matches[k.id] }
                                     ExposedDropdownMenuBox(open, { open = it }) {
                                         OutlinedTextField(
-                                            value = chosen?.let { tr("This is {0}", "${it.firstName} ${it.lastName}".trim()) } ?: tr("New to my family"),
+                                            value = chosen?.let { tr("This is {0}", "${it.firstName} ${it.lastName}".trim()) } ?: tr("Add as a new player"),
                                             onValueChange = {}, readOnly = true,
                                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(open) },
                                             modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                                         )
                                         ExposedDropdownMenu(open, { open = false }) {
-                                            DropdownMenuItem(text = { Text(tr("New to my family")) }, onClick = { matches[k.id] = ""; open = false })
+                                            DropdownMenuItem(text = { Text(tr("Add as a new player")) }, onClick = { matches[k.id] = ""; open = false })
                                             p.yours.forEach { m ->
                                                 val taken = matches.any { (kid, v) -> kid != k.id && v == m.id }
                                                 DropdownMenuItem(enabled = !taken, text = { Text(tr("This is {0}", "${m.firstName} ${m.lastName}".trim())) }, onClick = { matches[k.id] = m.id; open = false })

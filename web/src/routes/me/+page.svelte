@@ -23,7 +23,16 @@
 
 	let { data } = $props();
 	const user = $derived(data.user!);
+	/** A kid's or teen's own login: joining teams, payments, subbing and leagues are for their parents. */
+	const kidLogin = $derived(!!user.playerId && user.tier !== 'adult');
 	let code = $state('');
+	let askingCode = $state(false);
+	let unreadNotes = $state(0);
+	onMount(() => {
+		api.get<{ unread: number }>('/notifications').then((n) => (unreadNotes = n.unread)).catch(() => {});
+	});
+	/** The tile on a team row: its age group ("U12"), else the sport's first letters. */
+	const tileText = (t: Team | (typeof data.teams)[number]) => (t.ageGroup?.replace(/\s+/g, '').slice(0, 4) || tr(sport(t.sport).label).slice(0, 2)).toUpperCase();
 	let showCreate = $state(false);
 	let form = $state({ name: '', sport: 'soccer', otherSport: '', season: '', ageGroup: '', role: 'coach', clubId: '', level: 'rec', gender: 'coed', listed: false, city: '' });
 	let error = $state('');
@@ -58,34 +67,75 @@
 
 <svelte:head><title>{tr("Me · TeamLedger")}</title></svelte:head>
 
-<div class="stack" style="gap:18px; max-width:900px">
-	<div class="card pad row profile">
-		<span class="avatar" aria-hidden="true">{initials}</span>
-		<div class="grow">
-			<h1>{user.name}</h1>
-			<p class="muted small">{user.email}{data.household ? ` · ${familyName(data.household.name)}` : ''}</p>
+<div class="me">
+	<header class="page-head">
+		<div>
+			{#if data.household}<span class="kicker">{familyName(data.household.name)}</span>{/if}
+			<h1>{tr("Me")}</h1>
 		</div>
-		<div class="row wrap" style="gap:6px; justify-content:flex-end">
-			<a class="btn small" href="/notifications"><Icon name="bell" size={16} /> {tr("Notifications")}</a>
-			<a class="btn small" href="/today#needs"><Icon name="alert" size={16} /> {tr("Needs you")}{#if needsCount}<span class="pill">{needsCount}</span>{/if}</a>
+	</header>
+
+	<div class="card rows profile">
+		<div class="row who stripes">
+			<span class="avatar" aria-hidden="true">{initials}</span>
+			<div class="grow">
+				<div class="name">{user.name}</div>
+				<div class="muted ellipsis">{user.email}</div>
+			</div>
 		</div>
+		<a class="row link" href="/notifications"><Icon name="bell" size={20} /><span class="grow">{tr("Notifications")}</span>{#if unreadNotes}<span class="count-dot">{unreadNotes}</span>{/if}<span class="chev"><Icon name="chevron" size={18} /></span></a>
+		<a class="row link" href="/today#needs"><span class="blue"><Icon name="alertcircle" size={20} /></span><span class="grow">{tr("Needs you")}</span>{#if needsCount}<span class="count-dot">{needsCount}</span>{:else}<span class="small muted">{tr("All caught up")}</span>{/if}<span class="chev"><Icon name="chevron" size={18} /></span></a>
 	</div>
 
 	{#if user.playerId ?? data.roles?.selfPlayerId}
-		<section class="card pad stack">
-			<h2>{tr("Your player profile")}</h2>
-			<PlayerProfile playerId={(user.playerId ?? data.roles?.selfPlayerId)!} />
+		<section class="stack">
+			<div class="section-title">{tr("Your player profile")}</div>
+			<div class="card pad"><PlayerProfile playerId={(user.playerId ?? data.roles?.selfPlayerId)!} /></div>
 		</section>
 	{/if}
 
 	<section class="stack">
-		<div class="row between wrap">
-			<h2>{tr("Your teams")} <span class="faint small">{data.teams.length || ''}</span></h2>
-			<div class="row">
+		<div class="section-title">{tr("Your teams")} <span class="n">{data.teams.length || ''}</span></div>
+
+		{#if data.teams.length}
+			<div class="card rows">
+				{#each data.teams as t (t.id)}
+					{@const kids = kidsOn(t.myPlayerIds)}
+					<a class="row team" href="/teams/{t.id}" style="--k:{kids[0]?.color ?? t.color}">
+						<span class="age">{tileText(t)}</span>
+						<span class="grow info">
+							<span class="tname">{t.name}</span>
+							<span class="muted">{tr(sport(t.sport).label)} · {t.season}</span>
+							<span class="row tags">
+								{#each kids as k (k.id)}<span class="tag" style="--k:{k.color}">{k.firstName}</span>{/each}
+								<span class="tag plain">{tr(accessLabel[t.access])}</span>
+							</span>
+							{#if t.pendingRequests}<span class="small req"><Icon name="hand" size={14} /> {(t.pendingRequests === 1 ? tr("1 request to join") : tr("{0} requests to join", [t.pendingRequests]))}</span>{/if}
+						</span>
+						<span class="chev"><Icon name="chevron" size={18} /></span>
+					</a>
+				{/each}
+			</div>
+		{:else}
+			<div class="card empty">{#if kidLogin}{tr("Not on a team yet. Your parent or guardian adds you to teams.")}{:else}{tr("Not on a team yet. Enter your coach's invite code below, or")} <a href="/discover">{tr("find a team")}</a>.{/if}</div>
+		{/if}
+
+		{#if !kidLogin}
+			{#if askingCode}
+				<form class="card pad row wrap" onsubmit={join}>
+					<!-- svelte-ignore a11y_autofocus -->
+					<input class="grow" style="max-width:240px; text-transform:uppercase" bind:value={code} placeholder={tr("ABC-123")} aria-label={tr("Invite code")} autofocus />
+					<button class="primary">{tr("Join")}</button>
+					<button type="button" class="ghost" onclick={() => (askingCode = false)}>{tr("Cancel")}</button>
+				</form>
+			{:else}
+				<button class="dashed" onclick={() => (askingCode = true)}><Icon name="plus" size={18} stroke={2.2} /> {tr("Join with an invite code")}</button>
+			{/if}
+			<div class="row wrap more">
 				<a class="btn small" href="/discover"><Icon name="search" size={16} /> {tr("Find a team")}</a>
 				{#if user.tier === 'adult'}<button class="small" onclick={() => (showCreate = !showCreate)}><Icon name="plus" size={16} /> {tr("Start a team")}</button>{/if}
 			</div>
-		</div>
+		{/if}
 
 		{#if showCreate}
 			<form class="card pad stack" onsubmit={create}>
@@ -115,92 +165,90 @@
 				<p class="small muted">{tr("You'll get an invite code to share with families. Team chat, a parents-only thread and an announcements channel are set up for you.")}</p>
 			</form>
 		{/if}
-
-		<div class="teams">
-			{#each data.teams as t (t.id)}
-				<a class="card pad team" href="/teams/{t.id}" style="--c:{t.color}">
-					<div class="row between">
-						<span class="kick">{sport(t.sport).emoji} {tr(sport(t.sport).label)}{t.ageGroup ? ` · ${t.ageGroup}` : ''}</span>
-						<span class="badge {t.access === 'staff' ? 'accent' : 'brand'}">{tr(accessLabel[t.access])}</span>
-					</div>
-					<h3>{t.name}</h3>
-					<p class="small muted">{t.season}{t.clubName ? ` · ${t.clubName}` : ''}</p>
-					{#if kidsOn(t.myPlayerIds).length}
-						<div class="row small">{#each kidsOn(t.myPlayerIds) as k (k.id)}<span class="row" style="gap:5px"><span class="dot" style="background:{k.color}"></span>{k.firstName}</span>{/each}</div>
-					{/if}
-					{#if t.pendingRequests}<span class="small req"><Icon name="hand" size={14} /> {(t.pendingRequests === 1 ? tr("1 request to join") : tr("{0} requests to join", [t.pendingRequests]))}</span>{/if}
-				</a>
-			{:else}
-				<div class="card empty">{tr("Not on a team yet. Enter your coach's invite code below, or")} <a href="/discover">{tr("find a team")}</a>.</div>
-			{/each}
-		</div>
-
-		<form class="card pad row wrap" onsubmit={join}>
-			<span class="bold">{tr("Have an invite code?")}</span>
-			<input class="grow" style="max-width:200px; text-transform:uppercase" bind:value={code} placeholder={tr("ABC-123")} aria-label={tr("Invite code")} />
-			<button>{tr("Join")}</button>
-		</form>
 	</section>
 
 	{#if data.household}
 		<section class="stack">
-			<div class="row between"><h2>{familyName(data.household.name)}</h2><a class="small" href="/family">{tr("Manage family →")}</a></div>
-			<div class="card">
+			<div class="row between"><div class="section-title">{familyName(data.household.name)}</div><a class="small" href="/family">{tr("Manage family →")}</a></div>
+			<div class="card rows">
 				{#each data.household.players as p (p.id)}
-					<a class="kid row" href="/family#{p.id}">
-						<span class="initial" style="background:{p.color}">{p.firstName[0]}</span>
+					<a class="row link" href="/family#{p.id}" style="--k:{p.color}">
+						<span class="initial">{p.firstName[0]}</span>
 						<span class="grow"><span class="bold">{p.firstName} {p.lastName}</span><br /><span class="small muted">{p.teams.map((t) => t.name).join(', ') || tr("Not on a team yet")}</span></span>
 						<span class="small muted">{tr("Age {0}", [p.age])}</span>
 					</a>
 				{:else}
 					<p class="pad small muted">{tr("No kids added yet.")} <a href="/family">{tr("Add a player")}</a>.</p>
 				{/each}
-				<a class="kid row" href="/family"><Icon name="family" size={18} /><span class="grow">{tr("Parents & guardians")}</span><span class="small muted">{data.household.guardians.length}</span></a>
+				<a class="row link" href="/family"><Icon name="family" size={20} /><span class="grow">{tr("Parents & guardians")}</span><span class="small muted">{data.household.guardians.length}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>
 			</div>
 		</section>
 	{/if}
 
 	{#if data.clubs.length}
 		<section class="stack">
-			<h2>{tr("Clubs")}</h2>
-			<div class="card">
-				{#each data.clubs as c (c.id)}<a class="kid row" href="/club/{c.id}"><Icon name="club" size={18} /><span class="grow bold">{c.name}</span><span class="small muted">{c.roles.map(trv).join(', ')}</span></a>{/each}
+			<div class="section-title">{tr("Clubs")}</div>
+			<div class="card rows">
+				{#each data.clubs as c (c.id)}<a class="row link" href="/club/{c.id}"><Icon name="club" size={20} /><span class="grow bold">{c.name}</span><span class="small muted">{c.roles.map(trv).join(', ')}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>{/each}
 			</div>
 		</section>
 	{/if}
 
-	{#if data.roles && (user.tier === 'adult' || data.roles.roles.includes('player'))}
+	{#if data.roles && !kidLogin && (user.tier === 'adult' || data.roles.roles.includes('player'))}
 		<Subbing roles={data.roles} players={(data.household?.players ?? []).map((p) => ({ id: p.id, firstName: p.firstName, age: p.age }))} />
 	{/if}
 
-	<div class="card">
-		<a class="kid row" href="/payments"><Icon name="money" size={18} /><span class="grow">{tr("Payments")}</span><span class="faint">›</span></a>
-		<a class="kid row" href="/u/{user.id}"><Icon name="video" size={18} /><span class="grow">{tr("My highlights")}</span><span class="faint">›</span></a>
-		<a class="kid row" href="/refs"><Icon name="whistle" size={18} /><span class="grow">{tr("Refereeing")}</span><span class="faint">›</span></a>
-		<a class="kid row" href="/orgs"><Icon name="trophy" size={18} /><span class="grow">{tr("Leagues and organizations")}</span><span class="faint">›</span></a>
-		{#if canImport}<a class="kid row" href="/import"><Icon name="upload" size={18} /><span class="grow">{tr("Bring your data")}<br /><span class="small muted">{tr("Move rosters, schedules and forms over from another app or a spreadsheet")}</span></span><span class="faint">›</span></a>{/if}
+	<div class="card rows">
+		{#if !kidLogin}<a class="row link" href="/payments"><Icon name="money" size={20} /><span class="grow">{tr("Payments")}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>{/if}
+		{#if !kidLogin}<a class="row link" href="/tickets"><Icon name="ticket" size={20} /><span class="grow">{tr("Tickets")}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>{/if}
+		{#if data.roles?.orgs?.length}<a class="row link" href="/scan"><Icon name="check" size={20} /><span class="grow">{tr("Scan tickets")}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>{/if}
+		<a class="row link" href="/u/{user.id}"><Icon name="video" size={20} /><span class="grow">{tr("My highlights")}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>
+		<a class="row link" href="/refs"><Icon name="whistle" size={20} /><span class="grow">{tr("Refereeing")}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>
+		{#if !kidLogin}<a class="row link" href="/orgs"><Icon name="trophy" size={20} /><span class="grow">{tr("Leagues and organizations")}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>{/if}
+		{#if canImport}<a class="row link" href="/import"><Icon name="upload" size={20} /><span class="grow">{tr("Bring your data")}<br /><span class="small muted">{tr("Move rosters, schedules and forms over from another app or a spreadsheet")}</span></span><span class="chev"><Icon name="chevron" size={18} /></span></a>{/if}
 	</div>
 
-	<div class="card">
-		<a class="kid row" href="/calendar"><Icon name="sync" size={18} /><span class="grow">{tr("Calendar sync")}</span><span class="faint">›</span></a>
-		<a class="kid row" href="/welcome"><Icon name="me" size={18} /><span class="grow">{tr("What you do here")}</span><span class="small muted">{data.roles?.roles.map(trv).join(', ')}</span><span class="faint">›</span></a>
-		<a class="kid row" href="/settings"><Icon name="settings" size={18} /><span class="grow">{tr("Settings")}</span><span class="faint">›</span></a>
+	<div class="card rows">
+		<a class="row link" href="/calendar"><Icon name="sync" size={20} /><span class="grow">{tr("Calendar sync")}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>
+		<a class="row link" href="/welcome"><Icon name="me" size={20} /><span class="grow">{tr("What you do here")}</span><span class="small muted ellipsis roles">{data.roles?.roles.map(trv).join(', ')}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>
+		<a class="row link" href="/settings"><Icon name="settings" size={20} /><span class="grow">{tr("Settings")}</span><span class="chev"><Icon name="chevron" size={18} /></span></a>
 	</div>
 </div>
 
 <style>
-	.profile { gap: 14px; }
-	.profile h1 { font-size: 1.8rem; }
-	.avatar { width: 56px; height: 56px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: 1.4rem; flex: none; }
-	.teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-	.team { display: flex; flex-direction: column; gap: 6px; color: var(--text); border-top: 4px solid var(--c); }
-	.team:hover { text-decoration: none; border-color: var(--c); }
-	.kick { font-family: var(--display); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; color: var(--accent); }
-	.req { color: var(--accent); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
-	.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-	.kid { padding: 12px 16px; border-bottom: 1px solid var(--border); color: var(--text); gap: 12px; }
-	.kid:last-child { border-bottom: none; }
-	.kid:hover { text-decoration: none; background: var(--surface-2); }
-	.initial { width: 34px; height: 34px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 700; flex: none; }
-	.pill { background: var(--accent, #f0521c); color: #fff; border-radius: 999px; padding: 0 7px; font-size: .75rem; font-weight: 700; margin-left: 4px; }
+	.me { display: flex; flex-direction: column; gap: 22px; max-width: 720px; }
+	.who { gap: 14px; padding: 16px; border-radius: var(--radius) var(--radius) 0 0; }
+	.avatar {
+		width: 56px; height: 56px; border-radius: 14px; flex: none; display: grid; place-items: center;
+		background: var(--brand); color: #fff;
+		font-family: var(--display); font-weight: 800; font-style: italic; font-size: 1.75rem; letter-spacing: -.01em;
+	}
+	.name { font-weight: 600; font-size: 1.3rem; line-height: 1.2; }
+	.link { padding: 15px 16px; gap: 14px; color: var(--text); font-size: 1.05rem; font-weight: 500; }
+	.link:hover { text-decoration: none; background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+	.rows > .link:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+	.rows > .link:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+	.link > :global(.icon) { color: var(--muted); }
+	.blue { color: var(--brand-text); display: grid; }
+	.roles { max-width: 40%; }
+
+	.team { padding: 14px 16px; gap: 16px; color: var(--text); }
+	.team:hover { text-decoration: none; background: color-mix(in srgb, var(--surface-2) 45%, transparent); }
+	.rows > .team:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+	.rows > .team:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+	.age {
+		width: 48px; height: 48px; border-radius: 12px; flex: none; display: grid; place-items: center;
+		color: var(--k); background: color-mix(in srgb, var(--k) 14%, transparent); border: 1.5px solid color-mix(in srgb, var(--k) 45%, transparent);
+		font-family: var(--display); font-weight: 800; font-style: italic; font-size: 1.25rem; letter-spacing: -.02em;
+	}
+	.info { display: flex; flex-direction: column; gap: 3px; }
+	.tname { font-family: var(--display); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 1.35rem; line-height: 1.05; }
+	.info .muted { font-size: .95rem; }
+	.tags { gap: 8px; margin-top: 3px; padding-left: 3px; }
+	.req { color: var(--brand-text); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+
+	.dashed { width: 100%; background: transparent; border: 1.5px dashed color-mix(in srgb, var(--faint) 60%, transparent); color: var(--brand-text); padding: 16px; font-size: 1.1rem; letter-spacing: .1em; border-radius: var(--radius); }
+	.dashed:hover { border-color: var(--brand); }
+	.more { gap: 8px; }
+	.initial { width: 36px; height: 36px; border-radius: 10px; color: var(--k); background: color-mix(in srgb, var(--k) 16%, transparent); display: grid; place-items: center; font-family: var(--display); font-weight: 800; font-style: italic; font-size: 1.2rem; flex: none; }
 </style>

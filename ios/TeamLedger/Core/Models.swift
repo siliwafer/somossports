@@ -29,6 +29,9 @@ nonisolated struct User: Codable, Sendable, Hashable, Identifiable {
     /// Chosen language (en, es, zh), or nil to follow the device.
     var locale: String? = nil
     var preferences: Preferences
+
+    /// A kid's or teen's own login: joining teams, payments, subbing and leagues are for their parents.
+    var isKidLogin: Bool { playerId != nil && tier != .adult }
 }
 
 nonisolated struct ClubRef: Codable, Sendable, Hashable, Identifiable {
@@ -232,6 +235,8 @@ nonisolated struct TeamEvent: Codable, Sendable, Hashable, Identifiable {
     let updatedAt: Date
 
     var isCancelled: Bool { status == "cancelled" }
+    /// Replies close once it starts.
+    var hasStarted: Bool { startsAt <= .now }
     /// The colour stripe: first kid's colour, or the team colour for staff views.
     var accent: Color { Color(hex: players.first?.color ?? teamColor) }
 }
@@ -297,6 +302,8 @@ nonisolated struct EventDetail: Codable, Sendable, Hashable, Identifiable {
     let canDrive: Bool
 
     var isCancelled: Bool { status == "cancelled" }
+    /// Replies close once it starts.
+    var hasStarted: Bool { startsAt <= .now }
 }
 
 nonisolated struct LastMessage: Codable, Sendable, Hashable { let body: String; let senderName: String?; let createdAt: Date }
@@ -732,6 +739,22 @@ nonisolated struct OrgDetail: Codable, Sendable, Hashable, Identifiable {
     var isAdmin: Bool? = nil
     var slug: String? = nil
     var `public`: Bool? = nil
+    /// Admins and ticketing staff run venues and ticket sales.
+    var canTicket: Bool? = nil
+    /// Admins, ticketing staff and scanners check tickets in.
+    var canScan: Bool? = nil
+    var venues: [VenueSummary]? = nil
+    var playerFee: OrgPlayerFee? = nil
+}
+
+/// An organization's per-player registration: one payment covers any of its teams until `until`.
+nonisolated struct OrgPlayerFee: Codable, Sendable, Hashable {
+    let feeCents: Int?
+    let until: Date?
+    /// This period's charge with every player's line (admins only).
+    var charge: Charge?
+
+    var isActive: Bool { feeCents != nil && (until ?? .distantPast) > .now }
 }
 
 nonisolated struct TeamDivision: Codable, Sendable, Hashable, Identifiable {

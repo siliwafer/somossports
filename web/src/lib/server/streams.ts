@@ -65,7 +65,7 @@ function liveWindow(e: { starts_at: string; ends_at: string; status: string }) {
 	const t = Date.now();
 	if (e.status === 'cancelled') return tt('This event is cancelled.');
 	if (t < Date.parse(e.starts_at) - HOUR) return tt('You can go live from an hour before the start.');
-	if (t > Date.parse(e.ends_at) + HOUR) return tt('Going live closes an hour after the end.');
+	if (t > Date.parse(e.ends_at) + HOUR) return tt('You can go live until an hour after it ends.');
 	return null;
 }
 

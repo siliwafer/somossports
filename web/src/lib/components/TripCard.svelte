@@ -106,11 +106,11 @@
 						<label class="field">{tr("Amount ($)")} <input inputmode="decimal" bind:value={cost.amount} required placeholder="350" /></label>
 						<label class="field">{tr("Name")} <input bind:value={cost.title} placeholder={tr("{0}: travel", [trip.title])} /></label>
 					</div>
-					<label class="row small"><input type="checkbox" style="width:auto" bind:checked={cost.split} /> {tr("This is the total: split it across the {0} travelers' families", [trip.travelers.length])}</label>
+					<label class="row small"><input type="checkbox" style="width:auto" bind:checked={cost.split} /> {tr("This is the total. It's split between the families of the {0} travelers.", [trip.travelers.length])}</label>
 					<div class="row"><button class="primary small">{tr("Ask families")}</button><button type="button" class="ghost small" onclick={() => (cost.open = false)}>{tr("Cancel")}</button></div>
 				</form>
 			{:else}
-				<button class="small" onclick={() => (cost.open = true)}>{tr("Ask for trip costs")}</button>
+				<button class="small" onclick={() => (cost.open = true)}>{tr("Request trip costs")}</button>
 			{/if}
 		</div>
 	{/if}

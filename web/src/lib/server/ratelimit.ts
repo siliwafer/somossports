@@ -22,7 +22,8 @@ export const LIMITS = {
 	messagesPerUser: { max: 60, window: 60 },
 	writesPerUser: { max: 300, window: 60 },
 	feedPerToken: { max: 120, window: 60 * 60 },
-	invitePerIp: { max: 30, window: 15 * 60 }
+	invitePerIp: { max: 30, window: 15 * 60 },
+	ticketOrdersPerIp: { max: 30, window: 15 * 60 }
 } satisfies Record<string, Limit>;
 
 /** Counts one hit; throws 429 when the key is over its limit. */

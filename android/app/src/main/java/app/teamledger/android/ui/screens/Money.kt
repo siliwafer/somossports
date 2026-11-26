@@ -234,7 +234,7 @@ fun TeamExtras(vm: AppViewModel, teamId: String, staff: Boolean, onForm: (String
         }
     }
     if (charges.isEmpty()) Text(if (staff) tr("Ask families for dues, or split a cost like a tournament fee.") else tr("Nothing owed to this team."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (staff) OutlinedButton(onClick = { asking = true }) { Text(tr("+ Ask for money")) }
+    if (staff) OutlinedButton(onClick = { asking = true }) { Text(tr("+ Request payment")) }
 
     SectionLabel(tr("Forms"))
     forms.forEach { f ->
@@ -269,7 +269,7 @@ fun TeamExtras(vm: AppViewModel, teamId: String, staff: Boolean, onForm: (String
         var due by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { asking = false },
-            title = { Text(tr("Ask for money")) },
+            title = { Text(tr("Request payment")) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -467,7 +467,7 @@ fun SubbingScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
             ErrorText(error)
-            who.singleOrNull()?.takeIf { it.id != vm.roles?.selfPlayerId }?.let { Text(tr("{0} would play.", it.firstName), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
+            who.singleOrNull()?.takeIf { it.id != vm.roles?.selfPlayerId }?.let { Text(tr("{0} will play.", it.firstName), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
             Text(tr("Coaches near you who are short a player can find you and ask. You choose whether to go."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (a.available) {
                 if (who.size > 1) {

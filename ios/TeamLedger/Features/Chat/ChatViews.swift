@@ -50,57 +50,75 @@ struct ChatListView: View {
         channels.filter { $0.kind == .direct }.sorted { ($0.lastMessage?.createdAt ?? .distantPast) > ($1.lastMessage?.createdAt ?? .distantPast) }
     }
     private var directUnread: Int { direct.reduce(0) { $0 + $1.unread } }
+    /// "3 TEAMS · 16 NEW".
+    private var kicker: String {
+        let n = teamGroups.count
+        let teams = n == 1 ? tr("1 team") : tr("{0} teams", n)
+        let new = teamUnread + directUnread
+        return new > 0 ? "\(teams) · \(tr("{0} new", new))" : teams
+    }
+    /// Your kids on a team, for the coloured tags beside its name.
+    private func kids(on teamId: String) -> [Player] {
+        guard let team = model.teams.first(where: { $0.id == teamId }) else { return [] }
+        return (model.household?.players ?? []).filter { team.myPlayerIds.contains($0.id) }
+    }
     private var teamUnread: Int { channels.filter { $0.kind != .direct }.reduce(0) { $0 + $1.unread } }
 
     var body: some View {
         NavigationStack(path: $path) {
-            List {
-                Section {
-                    Picker(tr("Show"), selection: $showing) {
-                        Text(teamUnread > 0 ? tr("Team rooms · {0} new", teamUnread) : tr("Team rooms")).tag(Kind.teams)
-                        Text(directUnread > 0 ? tr("Private · {0} new", directUnread) : tr("Private")).tag(Kind.direct)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    PageHeader(tr("Chat"), kicker: kicker) {
+                        NavigationLink { ReportsView().paper() } label: { HeaderButtonLabel(symbol: "checkmark.shield") }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(tr("Reported messages"))
+                        HeaderButton(symbol: "square.and.pencil", label: tr("New private message"), filled: true) { composing = true }
                     }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                    ErrorBanner(message: error).listRowBackground(Color.clear)
-                }
-                switch showing {
-                case .teams:
-                    ForEach(teamGroups) { g in
-                        Section {
-                            ForEach(g.channels) { c in
-                                NavigationLink(value: c) { ChannelRow(channel: c) }
-                                    .listRowBackground(Theme.card)
+                    Segments(selection: $showing, options: [(Kind.teams, tr("Teams"), teamUnread), (Kind.direct, tr("Private"), directUnread)])
+                    ErrorBanner(message: error)
+                    switch showing {
+                    case .teams:
+                        ForEach(teamGroups) { g in
+                            VStack(alignment: .leading, spacing: 10) {
+                                TeamHeader(name: g.name, kids: kids(on: g.id), unread: g.unread)
+                                CardStack {
+                                    ForEach(g.channels) { c in
+                                        NavigationLink(value: c) { ChannelRow(channel: c).padding(14) }
+                                            .buttonStyle(RowButtonStyle())
+                                    }
+                                }
                             }
-                        } header: {
-                            TeamHeader(name: g.name, color: g.color, unread: g.unread)
+                            .padding(.top, 4)
                         }
-                    }
-                    if loaded && teamGroups.isEmpty && error == nil {
-                        ContentUnavailableView(tr("No team rooms yet"), systemImage: "person.3",
-                                               description: Text(tr("Join a team on the Me tab and its chat rooms appear here.")))
-                            .listRowBackground(Color.clear)
-                    }
-                case .direct:
-                    Section {
-                        ForEach(direct) { c in
-                            NavigationLink(value: c) { ChannelRow(channel: c) }
-                                .listRowBackground(Theme.card)
+                        if loaded && teamGroups.isEmpty && error == nil {
+                            ContentUnavailableView(tr("No team rooms yet"), systemImage: "person.3",
+                                                   description: Text(tr("Join a team on the Me tab and its chat rooms appear here.")))
+                        }
+                    case .direct:
+                        if !direct.isEmpty {
+                            CardStack {
+                                ForEach(direct) { c in
+                                    NavigationLink(value: c) { ChannelRow(channel: c).padding(14) }
+                                        .buttonStyle(RowButtonStyle())
+                                }
+                            }
                         }
                         Button { composing = true } label: {
-                            Label(tr("New private message"), systemImage: "square.and.pencil").font(.barlow(.body, .semibold))
+                            Label(tr("New private message"), systemImage: "plus")
+                                .font(Theme.display(17)).tracking(1.4).textCase(.uppercase)
+                                .foregroundStyle(Theme.accentText)
+                                .frame(maxWidth: .infinity).padding(.vertical, 16)
+                                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.muted.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [4, 4])))
+                                .contentShape(Rectangle())
                         }
-                        .listRowBackground(Theme.card)
-                    } footer: {
+                        .buttonStyle(.plain)
                         Text(tr("Messages between you and people on your teams. When a player under 18 is in a conversation, their parents or guardians are always included."))
-                            .font(.barlow(.footnote))
+                            .font(.barlow(.footnote)).foregroundStyle(Theme.muted).padding(.horizontal, 4)
                     }
                 }
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 24)
             }
-            .listSectionSpacing(18)
-            .paper()
-            .navigationTitle(tr("Chat"))
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Channel.self) { ConversationView(channel: $0).paper() }
             .onChange(of: model.pendingChannelId, initial: true) { _, id in
                 guard let id else { return }
@@ -111,14 +129,6 @@ struct ChatListView: View {
                         showing = c.kind == .direct ? .direct : .teams
                         path = NavigationPath([c])
                     }
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink { ReportsView().paper() } label: { Image(systemName: "checkmark.shield") }.accessibilityLabel(tr("Reported messages"))
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(tr("New private message"), systemImage: "square.and.pencil") { composing = true }
                 }
             }
             .task { await load() }
@@ -150,20 +160,21 @@ struct ChatListView: View {
     }
 }
 
-/// A team's name over its rooms, with its kit colour and how many unread messages it has.
+/// A team's name in italic caps over its rooms, with your kids on it and how many unread messages it has.
 private struct TeamHeader: View {
     let name: String
-    let color: String
+    let kids: [Player]
     let unread: Int
     var body: some View {
         HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 2).fill(Color(hex: color)).frame(width: 5, height: 22)
-            Text(name).font(Theme.display(21, relativeTo: .title3)).foregroundStyle(Theme.rule)
-            Spacer()
-            if unread > 0 { Kicker(tr("{0} new", unread), color: Theme.cone, size: 14) }
+            Text(name.uppercased()).font(Theme.heavy(23, relativeTo: .title3)).foregroundStyle(Theme.rule).lineLimit(1).minimumScaleFactor(0.7)
+            ForEach(kids) { k in SlantTag(k.firstName, color: Color(hex: k.color)) }
+            Spacer(minLength: 8)
+            if unread > 0 { Kicker(tr("{0} new", unread), color: Theme.accentText, size: 15) }
         }
-        .textCase(nil)
-        .padding(.leading, -4)
+        .padding(.horizontal, 2)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -173,11 +184,11 @@ extension ChannelKind {
     }
     var symbol: String {
         switch self {
-        case .team: "person.3.fill"
-        case .parents: "figure.2.and.child.holdinghands"
-        case .announcements: "megaphone.fill"
-        case .direct: "bubble.left.fill"
-        case .org: "trophy.fill"
+        case .team: "person.2"
+        case .parents: "figure.and.child.holdinghands"
+        case .announcements: "megaphone"
+        case .direct: "bubble.left"
+        case .org: "trophy"
         }
     }
     /// Who is in the room and who can post: the thing the room name alone doesn't tell you.
@@ -211,51 +222,54 @@ struct ChannelRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 14) {
             Image(systemName: channel.kind.symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(channel.kind.tint)
-                .frame(width: 36, height: 36)
-                .background(channel.kind.tint.opacity(0.14), in: .rect(cornerRadius: 8))
+                .font(.system(size: 17))
+                .foregroundStyle(channel.kind == .announcements ? Theme.accentText : Theme.rule.opacity(0.8))
+                .frame(width: 44, height: 44)
+                .background(Theme.raised, in: .rect(cornerRadius: 12))
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(channel.name).font(.barlow(.body, .bold)).lineLimit(1)
+                    Text(channel.name).font(.barlow(.body, .semibold)).foregroundStyle(Theme.rule).lineLimit(1)
                     Spacer(minLength: 8)
                     if let last = channel.lastMessage {
-                        Text(last.createdAt, format: .relative(presentation: .named))
-                            .font(.barlow(.caption, channel.unread > 0 ? .semibold : .regular))
-                            .foregroundStyle(channel.unread > 0 ? Theme.cone : .secondary)
+                        Text(shortAge(last.createdAt))
+                            .font(.barlow(.subheadline, channel.unread > 0 ? .bold : .regular))
+                            .foregroundStyle(channel.unread > 0 ? Theme.accentText : Theme.muted)
                     }
                 }
                 if channel.kind == .direct {
                     if channel.hasGuardianCopy {
                         Label(tr("Guardian included"), systemImage: "person.2.badge.key")
-                            .font(.barlow(.caption, .medium)).foregroundStyle(Theme.maybe)
+                            .font(.barlow(.subheadline, .medium)).foregroundStyle(Theme.maybe)
                     }
                 } else {
-                    Text(channel.kind.audience).font(.barlow(.caption, .medium)).foregroundStyle(.secondary)
+                    Text(channel.kind.audience).font(.barlow(.subheadline)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
-                HStack(alignment: .firstTextBaseline) {
+                HStack(alignment: .center) {
                     Text(preview)
                         .font(.barlow(.subheadline, channel.unread > 0 ? .semibold : .regular))
-                        .foregroundStyle(channel.unread > 0 ? .primary : (channel.lastMessage == nil ? .tertiary : .secondary))
-                        .lineLimit(2)
+                        .foregroundStyle(channel.unread > 0 ? Theme.rule : (channel.lastMessage == nil ? Theme.muted.opacity(0.7) : Theme.muted))
+                        .lineLimit(1)
                     Spacer(minLength: 8)
-                    if channel.unread > 0 {
-                        Text("\(channel.unread)").font(.barlow(.caption, .bold)).monospacedDigit()
-                            .foregroundStyle(Theme.onFill)
-                            .padding(.horizontal, 7).padding(.vertical, 2)
-                            .background(Theme.cone, in: .capsule)
-                    }
+                    if channel.unread > 0 { CountBadge(n: channel.unread) }
                 }
-                .padding(.top, 2)
             }
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .accessibilityHint(channel.unread > 0 ? "\(channel.unread) unread" : "")
     }
+}
+
+/// Compact age for lists: "now", "5m", "3h", "2d", then the date.
+func shortAge(_ date: Date) -> String {
+    let s = Date.now.timeIntervalSince(date)
+    if s < 60 { return tr("now") }
+    if s < 3600 { return tr("{0}m", Int(s / 60)) }
+    if s < 86400 { return tr("{0}h", Int(s / 3600)) }
+    if s < 7 * 86400 { return tr("{0}d", Int(s / 86400)) }
+    return date.formatted(.dateTime.locale(L10n.locale).month(.abbreviated).day())
 }
 
 struct ConversationView: View {

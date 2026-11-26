@@ -6,7 +6,7 @@ enum ScheduleFilter: Hashable {
 
 /// Where the game is: home, away, or far enough to travel for (a trip, or over three hours' drive).
 enum WhereFilter: String, CaseIterable { case any, home, away, travel
-    var label: String { self == .any ? tr("Anywhere") : tr(rawValue.capitalized) }
+    var label: String { self == .any ? tr("All") : tr(rawValue.capitalized) }
 }
 
 struct ScheduleView: View {
@@ -73,6 +73,13 @@ private struct PersonalSchedule: View {
                     if error != nil { ErrorBanner(message: error).listRowBackground(Color.clear) }
                 } header: {
                     VStack(alignment: .leading, spacing: 8) {
+                        PageHeader(tr("Schedule"), kicker: model.household.map { familyName($0.name.hasSuffix(" family") ? $0.name : "\($0.name) family") }) {
+                            HeaderButton(symbol: "bell", label: tr("Notifications"), badge: model.unreadNotifications) { showNotifications = true }
+                            if !staffTeams.isEmpty {
+                                HeaderButton(symbol: "plus", label: tr("New event"), filled: true) { showNewEvent = true }
+                            }
+                        }
+                        .padding(.bottom, 8)
                         if loaded && !events.isEmpty { tally }
                         filterBar
                     }
@@ -108,24 +115,12 @@ private struct PersonalSchedule: View {
                     }
                 }
             }
-            .navigationTitle(model.household.map { familyName($0.name.hasSuffix(" family") ? $0.name : "\($0.name) family") } ?? tr("Schedule"))
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: EventRoute.self) { EventDetailView(eventId: $0.id).paper() }
             .onChange(of: model.pendingEventId, initial: true) { _, id in
                 guard let id else { return }
                 model.pendingEventId = nil
                 path = NavigationPath([EventRoute(id: id)])
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showNotifications = true } label: {
-                        Image(systemName: model.unreadNotifications > 0 ? "bell.badge" : "bell")
-                    }
-                }
-                if !staffTeams.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(tr("New event"), systemImage: "plus") { showNewEvent = true }
-                    }
-                }
             }
             .refreshable { await load(sync: true) }
             .task { await load() }
@@ -141,21 +136,19 @@ private struct PersonalSchedule: View {
         let overlaps = Int((Double(filtered.filter { !$0.conflicts.isEmpty }.count) / 2).rounded(.up))
         return HStack(spacing: 0) {
             tallyBox(filtered.count, tr("Upcoming"), hot: false)
-            Rectangle().fill(Theme.rule).frame(width: 1.5)
-            tallyBox(needsReply, tr("Need a reply"), hot: needsReply > 0)
-            Rectangle().fill(Theme.rule).frame(width: 1.5)
+            Rectangle().fill(Theme.line).frame(width: 1)
+            tallyBox(needsReply, tr("Needs a reply"), hot: needsReply > 0)
+            Rectangle().fill(Theme.line).frame(width: 1)
             tallyBox(overlaps, overlaps == 1 ? tr("Overlap") : tr("Overlaps"), hot: overlaps > 0)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .background(Theme.card)
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Theme.rule, lineWidth: 1.5))
-        .clipShape(.rect(cornerRadius: 4))
+        .card()
         .padding(.top, 4)
     }
 
     private func tallyBox(_ n: Int, _ label: String, hot: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(n)").font(Theme.display(30, relativeTo: .title)).foregroundStyle(hot ? Theme.cone : .primary).monospacedDigit()
+            Text("\(n)").font(Theme.heavy(32, relativeTo: .title)).foregroundStyle(hot ? Theme.accentText : Theme.rule).monospacedDigit()
             Kicker(label, size: 13)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -290,7 +283,7 @@ struct EventRow: View {
                     }
                     .font(.barlow(.caption)).foregroundStyle(.secondary)
                 }
-                if !event.isCancelled {
+                if !event.isCancelled && !event.hasStarted {
                     ForEach(event.players) { p in
                         RsvpMenu(eventId: event.id, player: p) { status in
                             var copy = event

@@ -17,7 +17,7 @@ import { sendEmail, shareLinkEmail } from './email.ts';
 import { statKinds, sport } from '../sports.ts';
 import type { RecruitProfile, ShareLink, ShareableClip } from '../types.ts';
 
-export const SHARE_FIELDS = ['photo', 'school', 'grad', 'gpa', 'email', 'phone', 'stats', 'clips'] as const;
+export const SHARE_FIELDS = ['photo', 'school', 'grad', 'gpa', 'email', 'phone', 'instagram', 'stats', 'clips'] as const;
 
 async function requireOwner(user: SessionUser, playerId: string) {
 	const p = await playerRow(playerId);
@@ -134,8 +134,8 @@ export async function openShareLink(token: string, opts: { count?: boolean } = {
 	if (!l || l.revoked_at || l.expires_at < now()) return null;
 	const p = (await playerRow(l.player_id))!;
 	const include = new Set(parse(l.include));
-	const prof = await get<{ email: string | null; phone: string | null; school: string | null; grad_date: string | null; gpa: number | null; photo_at: string | null }>(
-		'SELECT email, phone, school, grad_date, gpa, photo_at FROM player_profiles WHERE player_id = ?',
+	const prof = await get<{ email: string | null; phone: string | null; school: string | null; grad_date: string | null; gpa: number | null; photo_at: string | null; instagram: string | null }>(
+		'SELECT email, phone, school, grad_date, gpa, photo_at, instagram FROM player_profiles WHERE player_id = ?',
 		l.player_id
 	);
 	const teams = await all<{ id: string; name: string; sport: string; season: string; jersey: string | null; position: string | null }>(
@@ -186,6 +186,7 @@ export async function openShareLink(token: string, opts: { count?: boolean } = {
 		gpa: include.has('gpa') && prof?.gpa != null ? Number(prof.gpa) : null,
 		email: include.has('email') ? prof?.email ?? null : null,
 		phone: include.has('phone') ? prof?.phone ?? null : null,
+		instagram: include.has('instagram') ? prof?.instagram ?? null : null,
 		teams: teams.map((t) => ({ name: t.name, sport: sport(t.sport).label, season: t.season, jersey: t.jersey, position: t.position, stats: stats.find((s) => s.teamId === t.id) ?? null })).map(({ stats: s, ...t }) => ({ ...t, games: s?.games ?? null, totals: s?.totals ?? [] })),
 		clips: clips.map((c) => ({
 			id: c.id,

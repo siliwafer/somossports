@@ -952,5 +952,229 @@ CREATE INDEX family_links_email ON family_links(lower(guardian_email));
 -- The team a roster was applied to, to send the coach on to its families.
 ALTER TABLE import_files ADD COLUMN applied_team_id TEXT;
 `
+	},
+	{
+		version: 15,
+		name: 'player_instagram',
+		sql: /* sql */ `
+-- A player's Instagram handle (without the @), optional; shared with a scout only when picked.
+ALTER TABLE player_profiles ADD COLUMN instagram TEXT
+`
+	},
+	{
+		version: 16,
+		name: 'venues',
+		sql: /* sql */ `
+-- Ticketing staff run an organization's venues and ticket sales; scanners only check tickets in at the gate.
+ALTER TABLE org_roles DROP CONSTRAINT IF EXISTS org_roles_role_check;
+ALTER TABLE org_roles ADD CONSTRAINT org_roles_role_check CHECK (role IN ('admin','scheduler','ref_coordinator','ticketing','scanner'));
+-- A facility an organization runs, with its seating chart: a top-down image (base64 JPEG/PNG)
+-- that sections and seats are drawn over. Positions are fractions (0..1) of the image's width and height.
+CREATE TABLE venues (
+  id            TEXT PRIMARY KEY,
+  org_id        TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  name          TEXT NOT NULL,
+  address       TEXT,
+  image         TEXT,
+  image_width   INTEGER,
+  image_height  INTEGER,
+  image_at      TEXT,
+  created_by    TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL
+);
+CREATE INDEX venues_org ON venues(org_id);
+-- A section: reserved seating (seats below) or general admission (a capacity, no seats).
+-- shape is a JSON array of [x, y] points, the polygon drawn over the image.
+CREATE TABLE venue_sections (
+  id          TEXT PRIMARY KEY,
+  venue_id    TEXT NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  kind        TEXT NOT NULL CHECK (kind IN ('reserved','ga')),
+  shape       TEXT NOT NULL DEFAULT '[]',
+  color       TEXT NOT NULL DEFAULT '#2f6fde',
+  capacity    INTEGER,
+  sort        INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE INDEX venue_sections_venue ON venue_sections(venue_id, sort);
+CREATE TABLE venue_seats (
+  id          TEXT PRIMARY KEY,
+  venue_id    TEXT NOT NULL REFERENCES venues(id) ON DELETE CASCADE,
+  section_id  TEXT NOT NULL REFERENCES venue_sections(id) ON DELETE CASCADE,
+  row_label   TEXT NOT NULL,
+  seat_label  TEXT NOT NULL,
+  x           REAL NOT NULL,
+  y           REAL NOT NULL,
+  accessible  INTEGER NOT NULL DEFAULT 0,
+  sort        INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (section_id, row_label, seat_label)
+);
+CREATE INDEX venue_seats_venue ON venue_seats(venue_id)
+`
+	},
+	{
+		version: 17,
+		name: 'ticket_sales',
+		sql: /* sql */ `
+-- A game or event an organization sells tickets for, at one of its venues. It can stand for a
+-- league game (match_id) or stand alone. code is the unguessable part of its public sale link.
+CREATE TABLE ticket_events (
+  id            TEXT PRIMARY KEY,
+  org_id        TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  venue_id      TEXT NOT NULL REFERENCES venues(id) ON DELETE RESTRICT,
+  match_id      TEXT REFERENCES matches(id) ON DELETE SET NULL,
+  code          TEXT NOT NULL UNIQUE,
+  title         TEXT NOT NULL,
+  description   TEXT,
+  starts_at     TEXT NOT NULL,
+  doors_at      TEXT,
+  status        TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','on_sale','closed','cancelled')),
+  max_per_order INTEGER NOT NULL DEFAULT 10,
+  created_by    TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at    TEXT NOT NULL,
+  updated_at    TEXT NOT NULL
+);
+CREATE INDEX ticket_events_org ON ticket_events(org_id, starts_at);
+-- Price tiers; price_cents is what the organization receives per ticket.
+CREATE TABLE ticket_tiers (
+  id               TEXT PRIMARY KEY,
+  ticket_event_id  TEXT NOT NULL REFERENCES ticket_events(id) ON DELETE CASCADE,
+  name             TEXT NOT NULL,
+  price_cents      INTEGER NOT NULL CHECK (price_cents >= 0),
+  color            TEXT NOT NULL DEFAULT '#2f6fde',
+  sort             INTEGER NOT NULL DEFAULT 0
+);
+-- Which tier each section sells at (sections left out aren't on sale), and per-seat overrides.
+CREATE TABLE ticket_section_tiers (
+  ticket_event_id  TEXT NOT NULL REFERENCES ticket_events(id) ON DELETE CASCADE,
+  section_id       TEXT NOT NULL REFERENCES venue_sections(id) ON DELETE CASCADE,
+  tier_id          TEXT NOT NULL REFERENCES ticket_tiers(id) ON DELETE CASCADE,
+  PRIMARY KEY (ticket_event_id, section_id)
+);
+CREATE TABLE ticket_seat_tiers (
+  ticket_event_id  TEXT NOT NULL REFERENCES ticket_events(id) ON DELETE CASCADE,
+  seat_id          TEXT NOT NULL REFERENCES venue_seats(id) ON DELETE CASCADE,
+  tier_id          TEXT REFERENCES ticket_tiers(id) ON DELETE CASCADE,
+  PRIMARY KEY (ticket_event_id, seat_id)
+);
+-- An order: what a buyer (signed in or a guest) asked for. Seats are held until hold_until;
+-- the amounts are what the organization receives (price) and what the buyer pays (charged).
+CREATE TABLE ticket_orders (
+  id                TEXT PRIMARY KEY,
+  ticket_event_id   TEXT NOT NULL REFERENCES ticket_events(id) ON DELETE CASCADE,
+  buyer_user_id     TEXT REFERENCES users(id) ON DELETE SET NULL,
+  buyer_name        TEXT NOT NULL,
+  buyer_email       TEXT NOT NULL,
+  access_hash       TEXT NOT NULL,
+  status            TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','expired','cancelled','refunded')),
+  price_cents       INTEGER NOT NULL,
+  charged_cents     INTEGER NOT NULL,
+  platform_cents    INTEGER NOT NULL DEFAULT 0,
+  processing_cents  INTEGER NOT NULL DEFAULT 0,
+  fee_percent       REAL,
+  method            TEXT,
+  checkout_id       TEXT,
+  hold_until        TEXT NOT NULL,
+  paid_at           TEXT,
+  created_at        TEXT NOT NULL
+);
+CREATE INDEX ticket_orders_event ON ticket_orders(ticket_event_id, status);
+CREATE INDEX ticket_orders_buyer ON ticket_orders(buyer_user_id);
+CREATE INDEX ticket_orders_email ON ticket_orders(lower(buyer_email));
+-- One row per admission. A reserved seat can be held or sold once per event (the partial unique
+-- index makes two buyers racing for a seat impossible); general admission counts against capacity.
+CREATE TABLE ticket_items (
+  id               TEXT PRIMARY KEY,
+  order_id         TEXT NOT NULL REFERENCES ticket_orders(id) ON DELETE CASCADE,
+  ticket_event_id  TEXT NOT NULL REFERENCES ticket_events(id) ON DELETE CASCADE,
+  section_id       TEXT NOT NULL REFERENCES venue_sections(id) ON DELETE RESTRICT,
+  seat_id          TEXT REFERENCES venue_seats(id) ON DELETE RESTRICT,
+  tier_id          TEXT REFERENCES ticket_tiers(id) ON DELETE SET NULL,
+  tier_name        TEXT NOT NULL,
+  label            TEXT NOT NULL,
+  price_cents      INTEGER NOT NULL,
+  charged_cents    INTEGER NOT NULL,
+  status           TEXT NOT NULL DEFAULT 'held' CHECK (status IN ('held','sold','released','refunded')),
+  created_at       TEXT NOT NULL
+);
+CREATE UNIQUE INDEX ticket_items_seat ON ticket_items(ticket_event_id, seat_id) WHERE seat_id IS NOT NULL AND status IN ('held','sold');
+CREATE INDEX ticket_items_section ON ticket_items(ticket_event_id, section_id, status);
+CREATE INDEX ticket_items_order ON ticket_items(order_id)
+`
+	},
+	{
+		version: 18,
+		name: 'issued_tickets',
+		sql: /* sql */ `
+-- A sold ticket's QR code is an HMAC of its id and a random nonce (so it can be shown again and
+-- reissued); only its SHA-256 is stored and looked up at the gate.
+ALTER TABLE ticket_items ADD COLUMN qr_nonce TEXT;
+ALTER TABLE ticket_items ADD COLUMN qr_hash TEXT;
+ALTER TABLE ticket_items ADD COLUMN issued_at TEXT;
+ALTER TABLE ticket_items ADD COLUMN checked_in_at TEXT;
+ALTER TABLE ticket_items ADD COLUMN checked_in_by TEXT REFERENCES users(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX ticket_items_qr ON ticket_items(qr_hash) WHERE qr_hash IS NOT NULL;
+-- The language tickets are emailed in, and when they last went out.
+ALTER TABLE ticket_orders ADD COLUMN locale TEXT;
+ALTER TABLE ticket_orders ADD COLUMN emailed_at TEXT;
+-- Server secrets generated on first use, for development and servers without one set in the environment.
+CREATE TABLE app_secrets (
+  name        TEXT PRIMARY KEY,
+  value       TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+)
+`
+	},
+	{
+		version: 19,
+		name: 'ticket_scans',
+		sql: /* sql */ `
+-- Where a ticket was checked in (a gate name the scanner picks, optional).
+ALTER TABLE ticket_items ADD COLUMN checked_in_gate TEXT;
+-- Every scan at the gate, admitted or not, for the event's staff to look back on.
+CREATE TABLE ticket_scans (
+  id               TEXT PRIMARY KEY,
+  ticket_event_id  TEXT NOT NULL REFERENCES ticket_events(id) ON DELETE CASCADE,
+  item_id          TEXT REFERENCES ticket_items(id) ON DELETE SET NULL,
+  result           TEXT NOT NULL,
+  gate             TEXT,
+  scanned_by       TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at       TEXT NOT NULL
+);
+CREATE INDEX ticket_scans_event ON ticket_scans(ticket_event_id, created_at)
+`
+	},
+	{
+		version: 20,
+		name: 'admission_and_parking',
+		sql: /* sql */ `
+-- A ticket type's kind: seating (priced by section on the chart), admission (general admission sold
+-- by count, no chart needed) or parking (a pass per vehicle, one type per lot). capacity caps how
+-- many of an admission or parking type sell; for parking it's the lot's spaces.
+ALTER TABLE ticket_tiers ADD COLUMN kind TEXT NOT NULL DEFAULT 'seating' CHECK (kind IN ('seating','admission','parking'));
+ALTER TABLE ticket_tiers ADD COLUMN capacity INTEGER;
+ALTER TABLE ticket_tiers ADD COLUMN description TEXT;
+-- An optional cap on all general admission at the event (e.g. the gym holds 300 whatever the ticket type).
+ALTER TABLE ticket_events ADD COLUMN admission_capacity INTEGER;
+-- Admission and parking items have no section or seat.
+ALTER TABLE ticket_items ALTER COLUMN section_id DROP NOT NULL;
+ALTER TABLE ticket_items ADD COLUMN kind TEXT NOT NULL DEFAULT 'admission' CHECK (kind IN ('admission','parking'));
+CREATE INDEX ticket_items_tier ON ticket_items(tier_id, status)
+`
+	},
+	{
+		version: 21,
+		name: 'org_player_registration',
+		sql: /* sql */ `
+-- An organization's per-player registration fee: paid once, it covers a player on any team in the
+-- organization's leagues until player_fee_until. When it lapses the player owes it again.
+ALTER TABLE organizations ADD COLUMN player_fee_cents INTEGER;
+ALTER TABLE organizations ADD COLUMN player_fee_until TEXT;
+-- For an organization's player registration charge: the date paying it keeps a player covered until.
+ALTER TABLE charges ADD COLUMN covers_until TEXT;
+CREATE INDEX charges_org_registration ON charges(org_id, covers_until) WHERE kind = 'registration' AND division_id IS NULL
+`
 	}
 ];

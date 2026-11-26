@@ -12,6 +12,7 @@ import { notify } from './notify.ts';
 import { postSystemMessage } from './chat.ts';
 import { LEVELS, GENDERS, sport as sportInfo } from '../sports.ts';
 import type { DiscoverTeam, JoinRequest } from '../types.ts';
+import { syncTeamPlayerFees } from './payments.ts';
 
 interface ListingRow {
 	id: string;
@@ -198,7 +199,10 @@ export async function decideRequest(user: SessionUser, teamId: string, requestId
 		);
 		if (action === 'accept') await run('INSERT INTO roster (team_id, player_id, joined_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', teamId, r.player_id, now());
 	});
-	if (action === 'accept') await postSystemMessage(teamId, `${player.first_name} joined the team`);
+	if (action === 'accept') {
+		await postSystemMessage(teamId, `${player.first_name} joined the team`);
+		await syncTeamPlayerFees(teamId).catch((err) => console.error('[payments]', err));
+	}
 	const guardians = (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND player_id IS NULL', player.household_id)).map((g) => g.id);
 	await notify(guardians, {
 		kind: 'join_decision',

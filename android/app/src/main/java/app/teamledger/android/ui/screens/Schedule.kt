@@ -128,20 +128,13 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
     val needsReply = events.count { !it.isCancelled && it.players.any { p -> p.canRsvp && p.rsvp == null } }
 
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text(vm.household?.name?.let { familyName(if (it.endsWith(" family")) it else "$it family") } ?: tr("Schedule")) },
-            actions = {
-                IconButton(onClick = onNotifications) {
-                    BadgedBox(badge = { if (vm.unreadNotifications > 0) Badge { Text("${vm.unreadNotifications}") } }) {
-                        Icon(Icons.Filled.Notifications, tr("Notifications"))
-                    }
-                }
-                if (staffTeams.isNotEmpty()) IconButton(onClick = onNew) { Icon(Icons.Filled.Add, tr("New event")) }
-            },
-        )
+        app.teamledger.android.ui.components.PageHeader(tr("Schedule"), vm.household?.name?.let { familyName(if (it.endsWith(" family")) it else "$it family") }, Modifier.padding(bottom = 10.dp)) {
+            app.teamledger.android.ui.components.HeaderButton("bell", tr("Notifications"), badge = vm.unreadNotifications, onClick = onNotifications)
+            if (staffTeams.isNotEmpty()) app.teamledger.android.ui.components.HeaderButton("plus", tr("New event"), filled = true, onClick = onNew)
+        }
         if (events.isNotEmpty()) {
             val overlaps = (shown.count { it.conflicts.isNotEmpty() } + 1) / 2
-            Tally(listOf(Triple(shown.size, tr("Upcoming"), false), Triple(needsReply, tr("Need a reply"), needsReply > 0), Triple(overlaps, if (overlaps == 1) tr("Overlap") else tr("Overlaps"), overlaps > 0)))
+            Tally(listOf(Triple(shown.size, tr("Upcoming"), false), Triple(needsReply, tr("Needs a reply"), needsReply > 0), Triple(overlaps, if (overlaps == 1) tr("Overlap") else tr("Overlaps"), overlaps > 0)))
         }
         LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             item { Armband(tr("Everyone"), filter == Filter.All) { filter = Filter.All } }
@@ -154,7 +147,7 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
             item { Armband(tr("My days"), filter == Filter.Mine) { filter = Filter.Mine } }
         }
         LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(listOf("any" to tr("Anywhere"), "home" to tr("Home"), "away" to tr("Away"), "travel" to tr("Travel")), key = { it.first }) { (k, label) ->
+            items(listOf("any" to tr("All"), "home" to tr("Home"), "away" to tr("Away"), "travel" to tr("Travel")), key = { it.first }) { (k, label) ->
                 Armband(label, place == k) { place = k }
             }
         }
@@ -187,15 +180,15 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
 /** Three-box scoreboard under the title: upcoming, needing a reply, overlaps. */
 @Composable
 private fun Tally(boxes: List<Triple<Int, String, Boolean>>) {
-    val rule = MaterialTheme.colorScheme.outline
+    val rule = MaterialTheme.colorScheme.outlineVariant
     Row(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)
-            .border(1.5.dp, rule, RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest, RoundedCornerShape(4.dp)),
+            .border(1.dp, rule, RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(16.dp)),
     ) {
         boxes.forEachIndexed { i, (n, label, hot) ->
-            if (i > 0) Box(Modifier.width(1.5.dp).fillMaxHeight().background(rule))
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text("$n", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 32.sp, color = if (hot) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface)
+            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(rule))
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 9.dp)) {
+                Text("$n", style = app.teamledger.android.ui.heavy(32), lineHeight = 34.sp, color = if (hot) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
                 Text(label.uppercase(), style = kicker(12), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
         }
@@ -277,7 +270,7 @@ fun EventCard(vm: AppViewModel, e: TeamEvent, onClick: () -> Unit, onChange: (Te
                 color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (e.drivers.isNotEmpty()) Text(tr("Driving: {0}", e.drivers.joinToString()), style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             e.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 2.dp)) }
-            if (!e.isCancelled) e.players.forEach { p ->
+            if (!e.isCancelled && !e.hasStarted) e.players.forEach { p ->
                 RsvpControl(vm, e.id, p) { s -> onChange(e.copy(players = e.players.map { if (it.id == p.id) it.copy(rsvp = s) else it })) }
             }
         }

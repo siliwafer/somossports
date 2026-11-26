@@ -309,7 +309,7 @@ struct FamilyLinkView: View {
                                 }
                             } else {
                                 Picker(selection: binding(k.id)) {
-                                    Text(tr("New to my family")).tag("")
+                                    Text(tr("Add as a new player")).tag("")
                                     ForEach(p.yours) { m in
                                         Text(tr("This is {0}", "\(m.firstName) \(m.lastName)".trimmingCharacters(in: .whitespaces))).tag(m.id)
                                             .disabled(matches.contains { $0.key != k.id && $0.value == m.id })

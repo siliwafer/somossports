@@ -21,6 +21,7 @@ interface ProfileRow {
 	gpa: number | null;
 	photo: string | null;
 	photo_at: string | null;
+	instagram: string | null;
 }
 
 const profileRow = (playerId: string) => get<ProfileRow>('SELECT * FROM player_profiles WHERE player_id = ?', playerId);
@@ -62,8 +63,8 @@ export async function getProfile(user: SessionUser, playerId: string): Promise<P
 	const editable = await canEdit(user, playerId);
 	const family = await canSeeFamilySide(user, playerId);
 	const teams = family
-		? await all<{ id: string; name: string; sport: string; color: string; shared: number }>(
-				`SELECT t.id, t.name, t.sport, t.color, (s.team_id IS NOT NULL)::int shared FROM roster r JOIN teams t ON t.id = r.team_id
+		? await all<{ id: string; name: string; sport: string; color: string; shared: number; jersey: string | null }>(
+				`SELECT t.id, t.name, t.sport, t.color, (s.team_id IS NOT NULL)::int shared, r.jersey FROM roster r JOIN teams t ON t.id = r.team_id
 				 LEFT JOIN profile_shares s ON s.player_id = r.player_id AND s.team_id = t.id
 				 WHERE r.player_id = ? AND t.archived = 0 ORDER BY t.name`,
 				playerId
@@ -78,9 +79,10 @@ export async function getProfile(user: SessionUser, playerId: string): Promise<P
 		school: row?.school ?? null,
 		gradDate: row?.grad_date ?? null,
 		gpa: row?.gpa == null ? null : Number(row.gpa),
+		instagram: row?.instagram ?? null,
 		photoUrl: photoUrl(playerId, row?.photo_at ?? null),
 		canEdit: editable,
-		teams: teams.map((t) => ({ id: t.id, name: t.name, sport: t.sport, color: t.color, shared: !!t.shared }))
+		teams: teams.map((t) => ({ id: t.id, name: t.name, sport: t.sport, color: t.color, shared: !!t.shared, jersey: t.jersey }))
 	};
 }
 
@@ -91,6 +93,23 @@ const text = (v: unknown, max: number, label: string) => {
 	return v.trim();
 };
 
+/**
+ * An Instagram handle as people paste it: "@name", "name", or a profile link. Stored without
+ * the @; undefined leaves it alone, empty clears it.
+ */
+export function instagramHandle(v: unknown): string | null | undefined {
+	if (v === undefined) return undefined;
+	if (v === null) return null;
+	if (typeof v !== 'string') throw badRequest('Instagram must be a username');
+	let h = v.trim();
+	if (!h) return null;
+	const url = h.match(/^(?:https?:\/\/)?(?:www\.)?instagram\.com\/([^/?#]+)/i);
+	if (url) h = url[1];
+	h = h.replace(/^@/, '');
+	if (!/^[A-Za-z0-9._]{1,30}$/.test(h)) throw badRequest('That doesn’t look like an Instagram username');
+	return h;
+}
+
 export async function updateProfile(user: SessionUser, playerId: string, body: Record<string, unknown>) {
 	if (!(await canEdit(user, playerId))) throw forbidden('Only the player or their parents can change this');
 	const email = text(body.email, 200, 'Email');
@@ -98,6 +117,7 @@ export async function updateProfile(user: SessionUser, playerId: string, body: R
 	const phone = text(body.phone, 40, 'Phone');
 	const school = text(body.school, 120, 'School');
 	const gradDate = text(body.gradDate, 10, 'Graduation date');
+	const instagram = instagramHandle(body.instagram);
 	if (gradDate && !/^\d{4}-\d{2}(-\d{2})?$/.test(gradDate)) throw badRequest('Graduation date must be YYYY-MM or YYYY-MM-DD');
 	let gpa: number | null | undefined;
 	if (body.gpa !== undefined) {
@@ -109,7 +129,7 @@ export async function updateProfile(user: SessionUser, playerId: string, body: R
 	await run('INSERT INTO player_profiles (player_id, updated_at) VALUES (?, ?) ON CONFLICT (player_id) DO NOTHING', playerId, ts);
 	const sets: string[] = [];
 	const vals: (string | number | null)[] = [];
-	for (const [col, v] of [['email', email], ['phone', phone], ['school', school], ['grad_date', gradDate], ['gpa', gpa]] as const) {
+	for (const [col, v] of [['email', email], ['phone', phone], ['school', school], ['grad_date', gradDate], ['gpa', gpa], ['instagram', instagram]] as const) {
 		if (v === undefined) continue;
 		sets.push(`${col} = ?`);
 		vals.push(v);
@@ -118,7 +138,18 @@ export async function updateProfile(user: SessionUser, playerId: string, body: R
 	vals.push(ts);
 	await run(`UPDATE player_profiles SET ${sets.join(', ')} WHERE player_id = ?`, ...vals, playerId);
 	if (Array.isArray(body.sharedTeamIds)) await setShares(user, playerId, body.sharedTeamIds);
+	if (body.jerseys && typeof body.jerseys === 'object') await setJerseys(playerId, body.jerseys as Record<string, unknown>);
 	return getProfile(user, playerId);
+}
+
+/** The player's number on each of their teams: { teamId: "7" | null }. Coaches can change it too, from the roster. */
+async function setJerseys(playerId: string, jerseys: Record<string, unknown>) {
+	for (const [teamId, v] of Object.entries(jerseys)) {
+		if (v !== null && typeof v !== 'string' && typeof v !== 'number') throw badRequest('Jersey numbers must be text');
+		const jersey = v === null ? '' : String(v).trim();
+		if (jersey.length > 10) throw badRequest('Jersey numbers are at most 10 characters');
+		await run('UPDATE roster SET jersey = ? WHERE team_id = ? AND player_id = ?', jersey || null, teamId, playerId);
+	}
 }
 
 /** Which of the player's teams can see the details. Anything else is unshared. */

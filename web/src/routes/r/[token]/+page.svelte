@@ -31,10 +31,11 @@
 	</header>
 	<main class="inner stack" style="gap:18px">
 		{#if p.note}<div class="card pad note">{p.note}</div>{/if}
-		{#if p.email || p.phone}
+		{#if p.email || p.phone || p.instagram}
 			<section class="card pad row wrap" style="gap:16px">
 				{#if p.email}<a href="mailto:{p.email}">{p.email}</a>{/if}
 				{#if p.phone}<a href="tel:{p.phone}">{p.phone}</a>{/if}
+				{#if p.instagram}<a href="https://www.instagram.com/{p.instagram}/" target="_blank" rel="noopener noreferrer">Instagram @{p.instagram}</a>{/if}
 			</section>
 		{/if}
 		{#each p.teams as t}

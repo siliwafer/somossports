@@ -24,7 +24,7 @@ struct TeamExtrasSections: View {
                     }
                 }
                 if charges.isEmpty { Text(staff ? tr("Ask families for dues, or split a cost like a tournament fee.") : tr("Nothing owed to this team.")).font(.barlow(.callout)).foregroundStyle(.secondary) }
-                if staff { Button(tr("Ask for money"), systemImage: "plus") { asking = true } }
+                if staff { Button(tr("Request payment"), systemImage: "plus") { asking = true } }
             } header: { SectionHeading(tr("Dues and costs")) }
             .listRowBackground(Theme.card)
 
@@ -120,7 +120,7 @@ private struct AskForMoneyView: View {
                 TextField(tr("Note (what it covers)"), text: $note)
                 ErrorBanner(message: error)
             }
-            .navigationTitle(tr("Ask for money"))
+            .navigationTitle(tr("Request payment"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }

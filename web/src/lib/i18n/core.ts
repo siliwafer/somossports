@@ -35,4 +35,4 @@ export function translate(locale: Locale, key: string, args: unknown[] = []) {
 	return args.length ? s.replace(/\{(\d+)\}/g, (m, i) => (Number(i) < args.length ? String(args[Number(i)] ?? '') : m)) : s;
 }
 
-export const dateLocaleFor = (l: Locale) => ({ en: 'en-US', es: 'es', zh: 'zh-CN' })[l];
+export const dateLocaleFor = (l: Locale) => ({ en: 'en-US', es: 'es-MX', zh: 'zh-CN' })[l];

@@ -22,7 +22,10 @@ import kotlinx.serialization.Serializable
     /** Chosen language (en, es, zh), or null to follow the device. */
     val locale: String? = null,
     val preferences: Preferences,
-)
+) {
+    /** A kid's or teen's own login: joining teams, payments, subbing and leagues are for their parents. */
+    val isKidLogin: Boolean get() = playerId != null && tier != "adult"
+}
 
 @Serializable data class ClubRef(val id: String, val name: String, val roles: List<String>)
 @Serializable data class MeResponse(val user: User, val clubs: List<ClubRef>)
@@ -180,6 +183,8 @@ import kotlinx.serialization.Serializable
     val updatedAt: String,
 ) {
     val isCancelled get() = status == "cancelled"
+    /** Replies close once it starts. */
+    val hasStarted get() = !java.time.Instant.parse(startsAt).isAfter(java.time.Instant.now())
 }
 
 @Serializable data class RsvpRow(
@@ -228,6 +233,8 @@ import kotlinx.serialization.Serializable
     val driveMinutes: Int? = null,
 ) {
     val isCancelled get() = status == "cancelled"
+    /** Replies close once it starts. */
+    val hasStarted get() = !java.time.Instant.parse(startsAt).isAfter(java.time.Instant.now())
 }
 
 @Serializable data class LastMessage(val body: String, val senderName: String? = null, val createdAt: String)
@@ -380,7 +387,14 @@ import kotlinx.serialization.Serializable
     val id: String, val name: String, val kind: String, val city: String? = null, val about: String? = null, val roles: List<String>,
     val leagueCount: Int, val leagues: List<League>, val canManage: Boolean, val staff: List<OrgStaff>,
     val isAdmin: Boolean = false, val slug: String? = null, val public: Boolean = false,
+    /** Admins and ticketing staff run venues and ticket sales; scanners (and they) check tickets in. */
+    val canTicket: Boolean = false, val canScan: Boolean = false, val venues: List<VenueSummary> = emptyList(),
+    val playerFee: OrgPlayerFee? = null,
 )
+/** An organization's per-player registration: one payment covers any of its teams until [until]. [charge] is for admins only. */
+@Serializable data class OrgPlayerFee(val feeCents: Int? = null, val until: String? = null, val charge: Charge? = null) {
+    val isActive get() = feeCents != null && until != null && java.time.Instant.parse(until).isAfter(java.time.Instant.now())
+}
 @Serializable data class TeamDivision(val divisionId: String, val divisionName: String, val leagueName: String, val orgName: String, val status: String? = null)
 
 @kotlinx.serialization.Serializable data class RemindResult(val players: Int, val people: Int, val posted: Boolean)

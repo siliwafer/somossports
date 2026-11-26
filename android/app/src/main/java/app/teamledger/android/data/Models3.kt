@@ -4,13 +4,15 @@ import kotlinx.serialization.Serializable
 
 // Private player profiles, trips and scouts. Same shapes as the web app's src/lib/types.ts.
 
-@Serializable data class ProfileTeam(val id: String, val name: String, val sport: String, val color: String, val shared: Boolean)
+@Serializable data class ProfileTeam(val id: String, val name: String, val sport: String, val color: String, val shared: Boolean, val jersey: String? = null)
 
 /** A player's private details: only the player, their family, and staff of teams they shared with see these. */
 @Serializable data class PlayerProfile(
     val playerId: String, val firstName: String, val lastName: String,
     val email: String? = null, val phone: String? = null, val school: String? = null,
     val gradDate: String? = null, val gpa: Double? = null, val photoUrl: String? = null,
+    /** Instagram username, without the @. */
+    val instagram: String? = null,
     val canEdit: Boolean, val teams: List<ProfileTeam> = emptyList(),
 )
 

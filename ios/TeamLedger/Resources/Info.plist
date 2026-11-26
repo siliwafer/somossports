@@ -16,7 +16,7 @@
 	<key>TLDefaultServerURL</key>
 	<string>http://localhost:5173</string>
 	<key>TLDeviceServerURL</key>
-	<string>https://web-development-2a655950.up.railway.app</string>
+	<string>https://teamsledger.siliwafer.dev</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Barlow-Bold.ttf</string>
@@ -24,6 +24,10 @@
 		<string>Barlow-Medium.ttf</string>
 		<string>Barlow-Regular.ttf</string>
 		<string>Barlow-SemiBold.ttf</string>
+		<string>BarlowCondensed-Bold.ttf</string>
+		<string>BarlowCondensed-BoldItalic.ttf</string>
+		<string>BarlowCondensed-ExtraBoldItalic.ttf</string>
+		<string>BarlowCondensed-SemiBold.ttf</string>
 		<string>BarlowSemiCondensed-Bold.ttf</string>
 		<string>BarlowSemiCondensed-ExtraBold.ttf</string>
 		<string>BarlowSemiCondensed-SemiBold.ttf</string>
