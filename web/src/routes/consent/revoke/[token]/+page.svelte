@@ -21,7 +21,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Revoke consent · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Revoke consent · Somos Sports")}</title></svelte:head>
 
 <AuthFrame title={done ? tr("Consent revoked") : tr("Revoke parental consent")}>
 	<div class="stack">
@@ -30,7 +30,7 @@
 			<p>{tr("{0}'s login is deleted and we've stopped collecting information from them. Their profile stays on your Family page, managed by you.", [done])}</p>
 			<a href="/family">{tr("Go to Family")}</a>
 		{:else}
-			<p>{tr("This deletes your child's TeamLedger login straight away. Their profile, teams and schedule stay, managed by you.")}</p>
+			<p>{tr("This deletes your child's Somos Sports login straight away. Their profile, teams and schedule stay, managed by you.")}</p>
 			<button class="danger" disabled={busy} onclick={revoke}>{busy ? tr("Revoking…") : tr("Revoke consent and delete the login")}</button>
 		{/if}
 	</div>

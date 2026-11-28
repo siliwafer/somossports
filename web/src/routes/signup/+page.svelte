@@ -34,13 +34,20 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Create account · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Create account · Somos Sports")}</title></svelte:head>
 
+{#if !page.data.signupsOpen}
+<AuthFrame title={tr("Sign-ups open soon")} subtitle={tr("We're not taking new accounts yet. If you already have one, sign in.")}>
+	<div class="stack">
+		<a class="btn btn-primary" href="/login{page.url.search}">{tr("Sign in")}</a>
+	</div>
+</AuthFrame>
+{:else}
 <AuthFrame title={tr("Create your account")} subtitle={tr("One login for everything you do in sports. Next, tell us your role: parent, player, coach, ref or league organizer.")}>
 	<form class="stack" onsubmit={submit}>
 		{#if preview}
 			<div class="badge brand" style="padding:8px 12px; font-size:.85rem">
-				{preview.kind === 'household' ? tr("Joining the {0} household", [preview.name]) : preview.kind === 'team_staff' ? tr("Joining {0} as staff", [preview.name]) : tr("Invited to {0}", [preview.name])}
+				{preview.kind === 'family_link' ? tr("Your kids on {0} are added once you confirm your email", [preview.name]) : preview.kind === 'household' ? tr("Joining the {0} household", [preview.name]) : preview.kind === 'team_staff' ? tr("Joining {0} as staff", [preview.name]) : tr("Invited to {0}", [preview.name])}
 			</div>
 		{/if}
 		{#if error}<div class="error-box">{error}</div>{/if}
@@ -52,3 +59,4 @@
 		<p class="small muted">{tr("Already have an account?")} <a href="/login{page.url.search}">{tr("Sign in")}</a></p>
 	</form>
 </AuthFrame>
+{/if}

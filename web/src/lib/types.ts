@@ -402,6 +402,8 @@ export interface League {
 	registrationOpen: boolean;
 	divisions: Division[];
 	canManage: boolean;
+	/** League-wide forms (waivers), with how many players have signed: for organization admins. */
+	forms?: { id: string; kind: string; title: string; done: number; total: number }[];
 }
 
 export interface OrgDetail extends OrgSummary {
@@ -785,7 +787,7 @@ export interface PaymentLine {
 	teamId: string | null;
 	playerName: string | null;
 	amountCents: number;
-	status: 'due' | 'paid' | 'waived';
+	status: 'due' | 'paid' | 'waived' | 'refunded';
 	method: string | null;
 	paidAt: string | null;
 	dueAt: string | null;
@@ -816,6 +818,45 @@ export interface OrgPlayerFee {
 	until: string | null;
 	/** This period's charge, with every player's line (admins only). */
 	charge: Charge | null;
+}
+
+export type PayeeKind = 'org' | 'club' | 'team';
+
+/**
+ * Where an organization, club or team gets paid out (a Stripe Express account).
+ *  none: not connected. onboarding: started, details not finished. pending: Stripe is
+ *  verifying. action: Stripe needs more from them. ready: card payments are sent to it.
+ */
+export type PayoutStatus = 'none' | 'onboarding' | 'pending' | 'action' | 'ready';
+
+export interface PayoutTransfer {
+	id: string;
+	title: string;
+	amountCents: number;
+	status: 'held' | 'sent' | 'failed' | 'reversed';
+	/** Tickets wait until the event starts. */
+	holdUntil: string | null;
+	createdAt: string;
+	sentAt: string | null;
+	/** Who it went (or will go) to, when that's someone else: a team's club. */
+	recipient: string | null;
+}
+
+export interface PayoutAccount {
+	payeeKind: PayeeKind;
+	payeeId: string;
+	name: string;
+	provider: MyPayments['provider'];
+	status: PayoutStatus;
+	payoutsEnabled: boolean;
+	/** Can connect the account and open the Stripe dashboard (org admins, club owners and treasurers, head coaches). */
+	canManage: boolean;
+	/** A team without its own account is paid through its club's, when the club has one. */
+	viaClub: { id: string; name: string; status: PayoutStatus } | null;
+	heldCents: number;
+	sentCents: number;
+	failedCents: number;
+	recent: PayoutTransfer[];
 }
 
 export interface MyPayments {
@@ -1200,7 +1241,7 @@ export interface ImportFile {
 	/** Signed download link; null for data typed in. */
 	url: string | null;
 	kind: ImportKind;
-	/** Who decided the kind: our parser, Claude, the person who uploaded it, or TeamLedger staff. */
+	/** Who decided the kind: our parser, Claude, the person who uploaded it, or Somos Sports staff. */
 	kindSource: 'rule' | 'ai' | 'person' | 'staff';
 	status: ImportFileStatus;
 	proposal: ImportProposal | null;
@@ -1295,6 +1336,8 @@ export interface FamilyLinkPreview {
 	/** Imported kid id → your kid's id when they look like the same child. */
 	suggested: Record<string, string | null>;
 	canLink: boolean;
+	/** Why this person can't link it yet (confirm your email; sent to a different address), in their language. */
+	blockedReason?: string | null;
 }
 
 // ---------- Ticket sales ----------

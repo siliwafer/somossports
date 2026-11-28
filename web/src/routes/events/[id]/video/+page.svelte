@@ -156,7 +156,7 @@
 				<!-- svelte-ignore a11y_media_has_caption -->
 				<video bind:this={preview} autoplay muted playsinline class="preview"></video>
 			{:else if myLive.ingest?.rtmpUrl}
-				<p class="small">{tr("Waiting for video. Publish from the TeamLedger app, or any RTMP camera app:")}</p>
+				<p class="small">{tr("Waiting for video. Publish from the Somos Sports app, or any RTMP camera app:")}</p>
 				<code class="inline" style="word-break:break-all">{myLive.ingest.rtmpUrl}/{myLive.ingest.streamKey}</code>
 			{:else if myLive.ingest?.whipUrl}
 				<button onclick={() => run(() => whipPublish(myLive.ingest!.whipUrl!))}>{tr("Turn on this device's camera")}</button>

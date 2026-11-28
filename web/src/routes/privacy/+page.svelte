@@ -4,14 +4,14 @@
 	const updated = tr("November 18, 2026");
 </script>
 
-<svelte:head><title>{tr("Privacy policy · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Privacy policy · Somos Sports")}</title></svelte:head>
 
 <article class="legal">
 	<p class="draft">{tr("Draft for legal review. Not yet in effect.")}</p>
 	<h1>{tr("Privacy policy")}</h1>
 	<p class="muted">{tr("Last updated {0}", [updated])}</p>
 
-	<p>{tr("TeamLedger is operated by [Company legal name], [postal address] (“we”). This policy explains what we collect when families, players, coaches and clubs use TeamLedger, why, and the choices you have. Contact us at [privacy@yourdomain.com].")}</p>
+	<p>{tr("Somos Sports is operated by [Company legal name], [postal address] (“we”). This policy explains what we collect when families, players, coaches and clubs use Somos Sports, why, and the choices you have. Contact us at [privacy@yourdomain.com].")}</p>
 
 	<h2>{tr("What we collect")}</h2>
 	<ul>
@@ -35,7 +35,7 @@
 	<p>{tr("We use service providers to host data ([hosting provider, e.g. Railway]), send email ([e.g. Resend]) and deliver push notifications (Apple and Google). They process data only on our instructions.")}</p>
 
 	<h2 id="children">{tr("Children's privacy (under 13)")}</h2>
-	<p>{tr("TeamLedger is used by families with children. A child under 13 doesn't need an account: a parent manages their profile. A parent may choose to give a child under 13 a restricted login, and only after giving verified consent by email, as the US Children's Online Privacy Protection Act (COPPA) requires.")}</p>
+	<p>{tr("Somos Sports is used by families with children. A child under 13 doesn't need an account: a parent manages their profile. A parent may choose to give a child under 13 a restricted login, and only after giving verified consent by email, as the US Children's Online Privacy Protection Act (COPPA) requires.")}</p>
 	<ul>
 		<li><strong>{tr("What we collect from the child:")}</strong> {tr("only an email address and password, to let them sign in. Everything else on the child's profile is entered by the parent.")}</li>
 		<li><strong>{tr("What the child can do:")}</strong> {tr("view the family schedule and their teams. Children under 13 cannot send or receive messages, cannot RSVP, and have no public profile.")}</li>

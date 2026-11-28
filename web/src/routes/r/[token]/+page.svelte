@@ -69,7 +69,7 @@
 				</div>
 			</section>
 		{/if}
-		<p class="tiny faint">{tr("Shared privately through TeamLedger. This link stops working {0}.", [new Date(p.expiresAt).toLocaleDateString()])}</p>
+		<p class="tiny faint">{tr("Shared privately through Somos Sports. This link stops working {0}.", [new Date(p.expiresAt).toLocaleDateString()])}</p>
 		<div class="row"><Logo /></div>
 	</main>
 </div>

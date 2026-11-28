@@ -163,7 +163,7 @@
 				<select bind:value={teamId}>{#each project.targets.teams as t (t.id)}<option value={t.id}>{t.name}</option>{/each}</select>
 			</label>
 		{:else if !project.targets.teams.length}
-			<p class="small muted">{tr("Rosters and schedules go on a team. Send this to the TeamLedger team and we’ll put it in the right place.")}</p>
+			<p class="small muted">{tr("Rosters and schedules go on a team. Send this to the Somos Sports team and we’ll put it in the right place.")}</p>
 		{/if}
 		{#if draft.kind === 'roster'}<label class="row small"><input type="checkbox" bind:checked={invite} style="width:auto" /> {tr("Email each family a link to set up their login")}</label>{/if}
 		<span class="grow"></span>

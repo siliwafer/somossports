@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { tr, trv } from '#lib/i18n/index.svelte.ts';
 	import TeamExtras from '#lib/components/TeamExtras.svelte';
+	import Payouts from '#lib/components/Payouts.svelte';
 	import TeamTrips from '#lib/components/TeamTrips.svelte';
 	import PastGames from '#lib/components/PastGames.svelte';
 	import RosterTools from '#lib/components/RosterTools.svelte';
@@ -30,16 +31,31 @@
 
 	async function copy(code: string) {
 		const url = `${page.url.origin}/join/${code}`;
-		if ((await shareOrCopy({ title: tr("Join {0} on TeamLedger", [t.name]), url })) !== 'copied') return;
+		if ((await shareOrCopy({ title: tr("Join {0} on Somos Sports", [t.name]), url })) !== 'copied') return;
 		copied = code;
 		setTimeout(() => (copied = ''), 1500);
 	}
 
-	let listing = $state({ listed: false, recruiting: true, level: 'rec', gender: 'coed', city: '', about: '' });
+	let listing = $state({ listed: false, recruiting: true, level: 'rec', gender: 'coed', city: '', about: '', timezone: 'America/Los_Angeles' });
+	/** Where the team plays: imported schedules and notification times are read in this zone. */
+	const ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu', 'America/Puerto_Rico', 'America/Toronto', 'America/Vancouver', 'America/Mexico_City', 'Europe/London', 'Europe/Madrid', 'Asia/Shanghai'];
+	const zoneLabel = (z: string) => `${z.split('/').pop()!.replaceAll('_', ' ')} (${new Intl.DateTimeFormat('en-US', { timeZone: z, timeZoneName: 'short' }).formatToParts().find((p) => p.type === 'timeZoneName')?.value ?? ''})`;
 	let editingListing = $state(false);
 	$effect(() => {
-		listing = { listed: t.listed, recruiting: t.recruiting, level: t.level, gender: t.gender ?? 'coed', city: t.city ?? '', about: t.about ?? '' };
+		listing = { listed: t.listed, recruiting: t.recruiting, level: t.level, gender: t.gender ?? 'coed', city: t.city ?? '', about: t.about ?? '', timezone: t.timezone };
 	});
+
+	async function removeStaff(s: { userId: string; name: string }) {
+		const self = s.userId === data.user?.id;
+		if (!confirm(self ? tr('Leave {0}? You’ll no longer coach it.', [t.name]) : tr('Take {0} off the staff?', [s.name]))) return;
+		try {
+			await api.del(`/teams/${t.id}/staff/${s.userId}`);
+			if (self) location.href = '/me';
+			else refreshAll();
+		} catch (err) {
+			error = errorText(err);
+		}
+	}
 
 	async function saveListing(e: SubmitEvent) {
 		e.preventDefault();
@@ -89,7 +105,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("{0} · TeamLedger", [t.name])}</title></svelte:head>
+<svelte:head><title>{tr("{0} · Somos Sports", [t.name])}</title></svelte:head>
 
 <div class="stack" style="gap:16px">
 	<a href="/me" class="back">{tr("← Me")}</a>
@@ -137,6 +153,7 @@
 	{/if}
 
 	<TeamExtras teamId={t.id} staff={t.canManage} />
+	{#if t.canManage}<Payouts kind="team" id={t.id} />{/if}
 	<TeamTrips teamId={t.id} staff={t.canManage} events={data.events} mine={t.myPlayerIds} />
 	{#if t.familyInviteCode}<RosterTools teamId={t.id} />{/if}
 
@@ -154,6 +171,7 @@
 						<label class="field">{tr("Level")} <select bind:value={listing.level}>{#each LEVELS as l (l.id)}<option value={l.id}>{tr(l.label)}</option>{/each}</select></label>
 						<label class="field">{tr("Who plays")} <select bind:value={listing.gender}>{#each GENDERS as g (g.id)}<option value={g.id}>{tr(g.label)}</option>{/each}</select></label>
 						<label class="field">{tr("Town or city")} <input bind:value={listing.city} /></label>
+						<label class="field">{tr("Time zone")} <select bind:value={listing.timezone}>{#each ZONES.includes(listing.timezone) ? ZONES : [listing.timezone, ...ZONES] as z (z)}<option value={z}>{zoneLabel(z)}</option>{/each}</select></label>
 					</div>
 					<label class="field">{tr("About the team")} <textarea bind:value={listing.about} rows="3" placeholder={tr("Practice days, tryouts, cost…")}></textarea></label>
 					<p class="small muted">{tr("Families see the team's name, sport, ages, level, town, coaches and this note. Never the roster.")}</p>
@@ -216,7 +234,7 @@
 			</ul>
 			<h3 class="section-title">{tr("Staff")}</h3>
 			<ul class="list">
-				{#each t.staff as s (s.userId)}<li class="row"><span class="grow">{s.name}</span><span class="badge brand">{trv(s.role)}</span></li>{/each}
+				{#each t.staff as s (s.userId)}<li class="row"><span class="grow">{s.name}</span><span class="badge brand">{trv(s.role)}</span>{#if t.familyInviteCode && t.staff.length > 1}<button class="small ghost danger" onclick={() => removeStaff(s)}>{s.userId === data.user?.id ? tr('Leave') : tr('Remove')}</button>{/if}</li>{/each}
 			</ul>
 		</section>
 

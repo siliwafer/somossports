@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Let's Play Soccer · Indoor Soccer Leagues for Adults &amp; Youth</title>
+	<meta name="description" content="Indoor soccer leagues for adults and kids at 19 Let's Play facilities across the country. Find your facility, check your schedule and standings, and register a team.">
+	<link rel="canonical" href="https://preview.letsplaysoccer.somossports.com/">
+	<link rel="icon" href="img/logo.png" type="image/png">
+	<meta name="theme-color" content="#082595">
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="Let's Play Soccer">
+	<meta property="og:title" content="Let's Play Soccer · Indoor Soccer Leagues for Adults &amp; Youth">
+	<meta property="og:description" content="19 indoor facilities. Find yours, check your schedule and standings, and register a team.">
+	<meta property="og:url" content="https://preview.letsplaysoccer.somossports.com/">
+	<meta property="og:image" content="https://preview.letsplaysoccer.somossports.com/og-image.png">
+	<meta property="og:image:width" content="1200">
+	<meta property="og:image:height" content="630">
+	<meta property="og:image:alt" content="Let's Play Soccer: indoor soccer leagues for adults and youth">
+	<meta name="twitter:card" content="summary_large_image">
+	<meta name="twitter:title" content="Let's Play Soccer · Indoor Soccer Leagues for Adults &amp; Youth">
+	<meta name="twitter:description" content="19 indoor facilities. Find yours, check your schedule and standings, and register a team.">
+	<meta name="twitter:image" content="https://preview.letsplaysoccer.somossports.com/og-image.png">
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,500;0,600;0,700;0,800;1,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="top" id="top">
+	<div class="wrap top-inner">
+		<a class="brand" href="#/" aria-label="Let's Play Soccer home">
+			<img src="img/logo.png" alt="" width="52" height="41">
+			<span>Let's Play<small>Soccer</small></span>
+		</a>
+		<nav class="top-nav" id="top-nav" aria-label="Main">
+			<a href="#/" data-nav="home">Facilities</a>
+			<a href="#/" data-nav="how" data-scroll="how">How it works</a>
+			<button class="fac-switch" id="fac-switch" hidden></button>
+			<a class="btn btn-red btn-sm" data-somos="register" href="#">Register a team</a>
+		</nav>
+	</div>
+</header>
+
+<main id="app" tabindex="-1"></main>
+
+<footer class="foot">
+	<div class="wrap foot-inner">
+		<div>
+			<img src="img/logo.png" alt="" width="44" height="35">
+			<p>Indoor soccer for adults and youth, all year round.</p>
+		</div>
+		<p class="small" id="data-note"></p>
+		<p class="small">Leagues, registration &amp; payments by <a data-somos="home" href="#">Somos Sports</a></p>
+	</div>
+</footer>
+
+<template id="tpl-home">
+	<section class="hero">
+		<img class="hero-img" src="img/hero-2.jpg" alt="A Let's Play ball on the turf of an indoor field">
+		<div class="hero-shade"></div>
+		<div class="wrap hero-body">
+			<p class="kicker">Indoor soccer · 19 facilities · 9 states</p>
+			<h1>Let's <span>play.</span></h1>
+			<p class="lede">Adult leagues every night of the week, youth leagues from under‑5 to high school, all indoors, all year.</p>
+			<form class="finder" id="finder" role="search">
+				<label for="finder-q">Find your facility</label>
+				<div class="finder-row">
+					<input id="finder-q" type="search" placeholder="City or state" autocomplete="off">
+					<button class="btn btn-red" type="submit">Go</button>
+				</div>
+				<button class="near" type="button" id="near-me">📍 Use my location</button>
+			</form>
+		</div>
+	</section>
+
+	<section class="stats wrap" aria-label="This season">
+		<div><strong data-stat="games">–</strong><span>games on the schedule</span></div>
+		<div><strong data-stat="teams">–</strong><span>teams playing</span></div>
+		<div><strong data-stat="divisions">–</strong><span>active divisions</span></div>
+		<div><strong data-stat="facilities">–</strong><span>facilities</span></div>
+	</section>
+
+	<section class="section wrap" id="facilities">
+		<div class="head">
+			<p class="kicker dark">Pick your field</p>
+			<h2>Facilities</h2>
+		</div>
+		<div id="fac-list" class="fac-list"></div>
+	</section>
+
+	<section class="section band" id="how">
+		<div class="wrap split">
+			<div class="split-media"><img src="img/hero-1.jpg" alt="Two players on an indoor field" loading="lazy"></div>
+			<div>
+				<p class="kicker dark">How it works</p>
+				<h2>Sign up, pay and play, all from your phone</h2>
+				<ol class="steps">
+					<li><strong>Register your team</strong> in a league at your facility. Captains get a code to share.</li>
+					<li><strong>Pay online:</strong> the whole team fee, or let each player pay their share.</li>
+					<li><strong>Players join with the code</strong> and get the schedule, reminders and team chat.</li>
+					<li><strong>Check scores and standings</strong> after every game.</li>
+				</ol>
+				<div class="cta-row">
+					<a class="btn btn-blue" data-somos="register" href="#">Register a team</a>
+					<a class="btn btn-line" data-somos="freeagent" href="#">I need a team</a>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section class="cards wrap">
+		<a class="card-cta" data-somos="register" href="#">
+			<img data-stock="ball" alt="" loading="lazy">
+			<div><strong>Adult leagues</strong><span>Men's, women's and coed, from first-timers to former pros.</span></div>
+		</a>
+		<a class="card-cta" data-somos="register" href="#">
+			<img data-stock="youth" alt="" loading="lazy">
+			<div><strong>Youth leagues</strong><span>Boys and girls, under‑5 through high school.</span></div>
+		</a>
+		<a class="card-cta" data-somos="freeagent" href="#">
+			<img data-stock="lights" alt="" loading="lazy">
+			<div><strong>No team? No problem.</strong><span>Sign up on your own and we'll put you on one.</span></div>
+		</a>
+	</section>
+</template>
+
+<template id="tpl-facility">
+	<section class="fac-hero">
+		<div class="wrap">
+			<a class="back" href="#/">← All facilities</a>
+			<div class="fac-hero-row">
+				<div>
+					<p class="kicker" data-f="state"></p>
+					<h1 data-f="title"></h1>
+					<p class="fac-addr" data-f="address"></p>
+				</div>
+				<div class="fac-actions">
+					<a class="btn btn-red" data-somos="register" href="#">Register a team</a>
+					<a class="btn btn-glass" data-somos="freeagent" href="#">I need a team</a>
+					<a class="btn btn-glass" data-somos="pay" href="#">Pay fees</a>
+				</div>
+			</div>
+			<nav class="tabs" aria-label="Facility">
+				<a data-tab="schedule">Schedule</a>
+				<a data-tab="standings">Standings</a>
+				<a data-tab="teams">Find my team</a>
+				<a data-tab="info">Info</a>
+			</nav>
+		</div>
+	</section>
+	<section class="wrap fac-body" id="fac-body"></section>
+</template>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

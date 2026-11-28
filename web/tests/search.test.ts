@@ -7,7 +7,7 @@ import { createEvent, searchEvents } from '../src/lib/server/events.ts';
 import { ApiError } from '../src/lib/server/errors.ts';
 
 process.env.NODE_ENV = 'test';
-const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.somossports.com`))!.id))!;
 const inDays = (d: number) => new Date(Date.now() + d * 86400_000).toISOString();
 
 before(async () => {
@@ -33,7 +33,7 @@ test('schedule search finds events by place, kid, kind and opponent, upcoming th
 
 	// Past events come back too, latest first.
 	const staff = await as('coach.dana');
-	const team = (await get<{ team_id: string }>("SELECT team_id FROM team_staff ts JOIN users u ON u.id = ts.user_id WHERE u.email = 'coach.dana@demo.teamledger.app' LIMIT 1"))!.team_id;
+	const team = (await get<{ team_id: string }>("SELECT team_id FROM team_staff ts JOIN users u ON u.id = ts.user_id WHERE u.email = 'coach.dana@demo.somossports.com' LIMIT 1"))!.team_id;
 	for (const [d, opp] of [[-20, 'Ríverside Owls'], [-5, 'Riverside Owls'], [6, 'Riverside Owls']] as const)
 		await createEvent(staff, team, { type: 'game', opponent: opp, homeAway: 'home', startsAt: inDays(d), endsAt: new Date(Date.parse(inDays(d)) + 3600_000).toISOString() });
 	const owls = await searchEvents(staff, 'riverside owls');

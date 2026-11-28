@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts everything needed to test TeamLedger on this Mac:
+# Starts everything needed to test Somos Sports on this Mac:
 #   - the web server (with demo data the first time) on http://localhost:5173
 #   - the iOS app in a simulator
 #   - the Android app in an emulator
@@ -16,8 +16,8 @@ PARTS=("$@")
 [ ${#PARTS[@]} -eq 0 ] && PARTS=(web ios android)
 want() { [[ " ${PARTS[*]} " == *" $1 "* ]]; }
 
-IOS_SIM="${IOS_SIM:-TeamLedger iPhone}"
-AVD="${AVD:-TeamLedger}"
+IOS_SIM="${IOS_SIM:-Somos Sports iPhone}"
+AVD="${AVD:-SomosSports}"
 ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 for d in "$ANDROID_SDK" "$HOME/Library/Android/sdk" /opt/homebrew/share/android-commandlinetools; do
   if [ -n "$d" ] && [ -x "$d/platform-tools/adb" ]; then ANDROID_SDK="$d"; break; fi
@@ -44,17 +44,17 @@ fi
 if want ios; then
   step "iOS app in the simulator \"$IOS_SIM\""
   cd "$ROOT/ios"
-  [ -d TeamLedger.xcodeproj ] || xcodegen generate
+  [ -d SomosSports.xcodeproj ] || xcodegen generate
   if ! xcrun simctl list devices | grep -q "$IOS_SIM ("; then
     RUNTIME=$(xcrun simctl list runtimes iOS -j | python3 -c 'import sys,json; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"]]; print(r[-1]["identifier"])')
     xcrun simctl create "$IOS_SIM" "iPhone 17 Pro" "$RUNTIME" >/dev/null
   fi
   xcrun simctl boot "$IOS_SIM" 2>/dev/null || true
   open -a Simulator 2>/dev/null || echo "(The simulator is running, but this Mac has no Simulator app to show it: use the Claude app's simulator panel)"
-  xcodebuild -project TeamLedger.xcodeproj -scheme TeamLedger -destination 'generic/platform=iOS Simulator' \
+  xcodebuild -project SomosSports.xcodeproj -scheme SomosSports -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath build -quiet build
-  xcrun simctl install "$IOS_SIM" build/Build/Products/Debug-iphonesimulator/TeamLedger.app
-  xcrun simctl launch "$IOS_SIM" app.teamledger.ios >/dev/null
+  xcrun simctl install "$IOS_SIM" build/Build/Products/Debug-iphonesimulator/SomosSports.app
+  xcrun simctl launch "$IOS_SIM" com.siliwafer.somossports >/dev/null
   echo "Launched"
 fi
 
@@ -68,11 +68,11 @@ if want android; then
   fi
   cd "$ROOT/android"
   ./gradlew -q installDebug
-  "$ADB" shell am start -n app.teamledger.android/.MainActivity >/dev/null
+  "$ADB" shell am start -n com.siliwafer.somossports/.MainActivity >/dev/null
   echo "Launched"
 fi
 
 step "Ready"
 echo "Web app:     http://localhost:5173"
 echo "Test tools:  http://localhost:5173/dev  (demo accounts, inbox, push log, reset)"
-echo "Password for every demo account: teamledger-demo"
+echo "Password for every demo account: somossports-demo"

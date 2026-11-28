@@ -38,7 +38,7 @@
 	];
 </script>
 
-<svelte:head><title>Test tools · TeamLedger</title></svelte:head>
+<svelte:head><title>Test tools · Somos Sports</title></svelte:head>
 
 <div class="stack dev" style="gap:18px; max-width:900px; margin:0 auto; padding:16px">
 	<div class="page-head">
@@ -49,7 +49,7 @@
 
 	<section class="card pad stack">
 		<h2>Demo accounts</h2>
-		<p class="small muted">Every password is <code class="inline">{data.password}</code>. Each address ends in <code class="inline">@demo.teamledger.app</code>.</p>
+		<p class="small muted">Every password is <code class="inline">{data.password}</code>. Each address ends in <code class="inline">@demo.somossports.com</code>.</p>
 		<table>
 			<tbody>
 				{#each accounts as [who, what]}

@@ -12,7 +12,7 @@ import { tl, t } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
-import { ageOn, canManageSchedule, canRsvpFor, guardianIdsForPlayer, isGuardian, myPlayerIds, requireTeamAccess, tierForAge } from './policy.ts';
+import { ageOn, canManageSchedule, canRsvpFor, guardianIdsForPlayer, isGuardian, myPlayerIds, requireTeamAccess, tierForAge, userTier } from './policy.ts';
 import { sendMessage } from './chat.ts';
 import { orgRoles } from './orgs.ts';
 import { notify, teamAudience } from './notify.ts';
@@ -113,6 +113,11 @@ export async function createForm(user: SessionUser, scope: { teamId?: string; le
 		if (!l) throw notFound('League not found');
 		if (!(await orgRoles(user.id, l.org_id)).includes('admin')) throw forbidden('Only organization admins can add league forms');
 		orgId = l.org_id;
+		// One waiver (or medical form) per league: a second tap opens the one already there, without telling every family again.
+		if (kind !== 'custom') {
+			const existing = await get<{ id: string }>('SELECT id FROM forms WHERE league_id = ? AND kind = ? ORDER BY created_at LIMIT 1', scope.leagueId, kind);
+			if (existing) return getForm(user, existing.id);
+		}
 	} else throw badRequest('A form belongs to a team or a league');
 	const tpl = TEMPLATES[kind];
 	const title = (typeof input.title === 'string' && input.title.trim().slice(0, 120)) || (kind === 'waiver' ? 'Participation waiver' : kind === 'medical' ? 'Medical information' : '');
@@ -168,9 +173,14 @@ export async function leagueForms(user: SessionUser, leagueId: string): Promise<
 	return Promise.all((await all<FormRow>(`${FORM_SELECT} WHERE f.league_id = ? ORDER BY f.created_at`, leagueId)).map((f) => toForm(user, f)));
 }
 
+/** Guardians, and adult players for themselves. Teens with their own login see forms but don't sign them. */
+function signsForms(user: SessionUser) {
+	return isGuardian(user) && (!user.playerId || userTier(user) === 'adult');
+}
+
 /** Forms still to fill in for your players. */
 export async function formTodos(user: SessionUser): Promise<FormTodo[]> {
-	if (!isGuardian(user) && !user.playerId) return [];
+	if (!signsForms(user)) return [];
 	const mine = await myPlayerIds(user);
 	if (!mine.length) return [];
 	const teams = await all<{ team_id: string; player_id: string; first_name: string }>(
@@ -207,6 +217,8 @@ export async function submitForm(user: SessionUser, formId: string, input: { pla
 	if (!f) throw notFound('Form not found');
 	const playerId = typeof input.playerId === 'string' ? input.playerId : '';
 	if (!(await canRsvpFor(user, playerId)) || !(await playersFor(f)).some((p) => p.id === playerId)) throw forbidden('You can only fill this in for your own player');
+	// Waivers and medical forms are signed by a parent or guardian, or by an adult player for themself.
+	if (!signsForms(user)) throw forbidden('A parent or guardian signs this one. Ask them to open it in Somos Sports.');
 	const fields = JSON.parse(f.fields) as FormField[];
 	const raw = (typeof input.answers === 'object' && input.answers) || {};
 	const answers: Record<string, string> = {};

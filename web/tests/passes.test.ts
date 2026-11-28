@@ -85,7 +85,7 @@ test('the buyer gets an email with each ticket, its QR code and a PDF', async ()
 	await resendTickets(null, placed.orderId, key, BASE);
 	assert.equal(outbox.length, 1);
 	// In Spanish for a Spanish speaker.
-	const marco = (await loadUser((await findUserByEmail('marco@demo.teamledger.app'))!.id))!;
+	const marco = (await loadUser((await findUserByEmail('marco@demo.somossports.com'))!.id))!;
 	outbox.length = 0;
 	const ev = await publicTicketEvent(code);
 	const seat = ev.sections.flatMap((s) => s.seats.filter((x) => x.tierId && !x.taken))[0];
@@ -121,10 +121,10 @@ test('Apple Wallet: a signed .pkpass with the ticket’s QR code', async () => {
 	const order = await buyerOrder(null, placed.orderId, placed.token);
 	assert.equal(order.items[0].appleWalletUrl, null, 'no pass link until Apple Wallet is set up');
 
-	const pass = selfSigned('Pass Type ID: pass.app.teamledger.test');
+	const pass = selfSigned('Pass Type ID: pass.com.siliwafer.somossports.test');
 	const wwdr = selfSigned('Apple Worldwide Developer Relations');
 	Object.assign(process.env, {
-		APPLE_PASS_TYPE_ID: 'pass.app.teamledger.test',
+		APPLE_PASS_TYPE_ID: 'pass.com.siliwafer.somossports.test',
 		APPLE_TEAM_ID: 'TEAM123456',
 		APPLE_PASS_CERT: Buffer.from(pass.cert).toString('base64'),
 		APPLE_PASS_KEY: pass.key.replace(/\n/g, '\\n'),
@@ -138,7 +138,7 @@ test('Apple Wallet: a signed .pkpass with the ticket’s QR code', async () => {
 		const files = unzip(applePass(ticket));
 		for (const name of ['pass.json', 'manifest.json', 'signature', 'icon.png', 'icon@2x.png', 'logo.png']) assert.ok(files.has(name), name);
 		const json = JSON.parse(files.get('pass.json')!.toString());
-		assert.equal(json.passTypeIdentifier, 'pass.app.teamledger.test');
+		assert.equal(json.passTypeIdentifier, 'pass.com.siliwafer.somossports.test');
 		assert.equal(json.teamIdentifier, 'TEAM123456');
 		assert.equal(json.serialNumber, ticket.itemId);
 		assert.equal(json.barcodes[0].message, ticket.qr);
@@ -149,7 +149,7 @@ test('Apple Wallet: a signed .pkpass with the ticket’s QR code', async () => {
 		assert.ok(!('manifest.json' in manifest) && !('signature' in manifest));
 		// The signature is PKCS#7 over the manifest, signed by the pass certificate.
 		const p7 = forge.pkcs7.messageFromAsn1(forge.asn1.fromDer(files.get('signature')!.toString('binary'))) as forge.pkcs7.PkcsSignedData;
-		assert.ok(p7.certificates.some((c) => c.subject.getField('CN').value === 'Pass Type ID: pass.app.teamledger.test'));
+		assert.ok(p7.certificates.some((c) => c.subject.getField('CN').value === 'Pass Type ID: pass.com.siliwafer.somossports.test'));
 		assert.ok(p7.certificates.some((c) => c.subject.getField('CN').value === 'Apple Worldwide Developer Relations'));
 		// When openssl is around, check the signature itself.
 		const dir = mkdtempSync(join(tmpdir(), 'pkpass-'));
@@ -171,7 +171,7 @@ test('Google Wallet: a signed "Save to Google Wallet" link for each ticket', asy
 	assert.ok((await buyerOrder(null, placed.orderId, placed.token)).items.every((i) => i.googleWalletUrl === null));
 	const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 	process.env.GOOGLE_WALLET_ISSUER_ID = '3388000000012345678';
-	process.env.GOOGLE_WALLET_CREDENTIALS = Buffer.from(JSON.stringify({ client_email: 'wallet@teamledger-test.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) })).toString('base64');
+	process.env.GOOGLE_WALLET_CREDENTIALS = Buffer.from(JSON.stringify({ client_email: 'wallet@somossports-test.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) })).toString('base64');
 	try {
 		assert.ok(googleWalletReady());
 		const order = await buyerOrder(null, placed.orderId, placed.token);
@@ -182,7 +182,7 @@ test('Google Wallet: a signed "Save to Google Wallet" link for each ticket', asy
 		const claims = JSON.parse(Buffer.from(c, 'base64url').toString());
 		assert.equal(claims.aud, 'google');
 		assert.equal(claims.typ, 'savetowallet');
-		assert.equal(claims.iss, 'wallet@teamledger-test.iam.gserviceaccount.com');
+		assert.equal(claims.iss, 'wallet@somossports-test.iam.gserviceaccount.com');
 		const obj = claims.payload.eventTicketObjects[0];
 		assert.equal(obj.barcode.type, 'QR_CODE');
 		assert.equal(obj.barcode.value, order.items[0].qr);

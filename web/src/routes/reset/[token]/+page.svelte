@@ -36,7 +36,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Choose a new password · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Choose a new password · Somos Sports")}</title></svelte:head>
 
 <AuthFrame title={tr("Choose a new password")}>
 	{#if done}

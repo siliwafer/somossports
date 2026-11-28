@@ -129,7 +129,7 @@
 	});
 </script>
 
-<svelte:head><title>{tr("Today · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Today · Somos Sports")}</title></svelte:head>
 
 {#if orgMode}
 	<OrgToday orgId={orgMode} />

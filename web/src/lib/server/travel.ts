@@ -30,7 +30,7 @@ export async function geocode(address: string): Promise<Point | null> {
 			return j.results?.[0]?.geometry.location ?? null;
 		}
 		const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(address)}`, {
-			headers: { 'user-agent': 'TeamLedger/1.0 (team schedule app)' }
+			headers: { 'user-agent': 'SomosSports/1.0 (team schedule app)' }
 		});
 		const j = (await r.json()) as { lat: string; lon: string }[];
 		return j[0] ? { lat: Number(j[0].lat), lng: Number(j[0].lon) } : null;
@@ -158,7 +158,7 @@ export async function homePoint(user: SessionUser): Promise<Point | null> {
 const queue = ((globalThis as typeof globalThis & { __tlGeo?: { ids: Set<string>; running: boolean } }).__tlGeo ??= { ids: new Set(), running: false });
 
 export function geocodeLater(eventIds: string[]) {
-	if (process.env.NODE_ENV === 'test' || process.env.TEAMLEDGER_NO_GEOCODE) return;
+	if (process.env.NODE_ENV === 'test' || process.env.SOMOSSPORTS_NO_GEOCODE) return;
 	for (const i of eventIds.slice(0, 20)) queue.ids.add(i);
 	if (queue.running) return;
 	queue.running = true;

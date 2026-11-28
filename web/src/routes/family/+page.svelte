@@ -42,6 +42,9 @@
 	const setColor = (p: Player, color: string) => run(() => api.patch(`/household/players/${p.id}`, { color }));
 	const removePlayer = (p: Player) => confirm(tr("Remove {0} from your household? Their RSVPs and team spots are removed too.", [p.firstName])) && run(() => api.del(`/household/players/${p.id}`));
 	const makeInvite = () => run(async () => (invite = await api.post('/household/invites')));
+	const cancelInvites = () => run(async () => { await api.del('/household/invites'); invite = null; });
+	const removeGuardian = (g: { id: string; name: string }) => confirm(tr('Take {0} out of your family? They keep their login but no longer see or act for your kids.', [g.name])) && run(() => api.del(`/household/guardians/${g.id}`));
+	const leave = () => confirm(tr('Leave this family? You’ll no longer see or act for these kids.')) && run(async () => { await api.post('/household/leave'); location.href = '/me'; });
 	const createLogin = (e: SubmitEvent, p: Player) => {
 		e.preventDefault();
 		run(async () => {
@@ -61,7 +64,7 @@
 	const swatches = ['#e11d48', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#4d7c0f'];
 </script>
 
-<svelte:head><title>{tr("Family · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Family · Somos Sports")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:860px">
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px"><span class="kicker">{tr("Household")}</span><h1>{familyName(h.name)}</h1></div>
@@ -150,13 +153,16 @@
 			{#if guardian}<button class="small" onclick={makeInvite}>{tr("Invite another guardian")}</button>{/if}
 		</div>
 		{#each h.guardians as g (g.id)}
-			<div class="row"><span class="avatar neutral">{g.name[0]}</span><div class="grow"><div class="bold">{g.name}{g.id === data.user?.id ? ' (you)' : ''}</div><div class="small muted">{g.email}</div></div></div>
+			<div class="row"><span class="avatar neutral">{g.name[0]}</span><div class="grow"><div class="bold">{g.name}{g.id === data.user?.id ? ` (${tr('you')})` : ''}</div><div class="small muted">{g.email}</div></div>
+				{#if guardian && g.id !== data.user?.id}<button class="small ghost danger" onclick={() => removeGuardian(g)}>{tr('Remove')}</button>{/if}
+				{#if g.id === data.user?.id && h.guardians.length > 1}<button class="small ghost" onclick={leave}>{tr('Leave this family')}</button>{/if}
+			</div>
 		{/each}
 		{#if invite}
 			<div class="sub stack">
 				<p class="small">{tr("Send this to a co-parent, step-parent or grandparent. They get their own login, notifications, calendar and payment method.")}</p>
 				<code class="inline" style="font-size:1rem">{page.url.origin}/signup?invite={invite.code}</code>
-				<p class="tiny faint">{tr("Code {0} · expires in 14 days", [invite.code])}</p>
+				<p class="tiny faint">{tr("Code {0} · works once, for 14 days", [invite.code])} <button class="small ghost" onclick={cancelInvites}>{tr('Cancel invite')}</button></p>
 			</div>
 		{/if}
 	</section>

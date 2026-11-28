@@ -27,7 +27,7 @@ let notice = { kind: 'event_cancelled' as const, title: 'Cancelled', body: 'Prac
 
 before(async () => {
 	await seed(':memory:');
-	anaId = (await findUserByEmail('ana@demo.teamledger.app'))!.id;
+	anaId = (await findUserByEmail('ana@demo.somossports.com'))!.id;
 	notice = { ...notice, eventId: (await get<{ id: string }>('SELECT id FROM events LIMIT 1'))!.id };
 });
 after(closeDb);

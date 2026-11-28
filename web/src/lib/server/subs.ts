@@ -129,6 +129,8 @@ export async function cancelSubRequest(user: SessionUser, requestId: string) {
 	if (!r) throw notFound('Sub request not found');
 	if (!(await canManageSchedule(user, r.team_id))) throw forbidden();
 	await run("UPDATE sub_requests SET status = 'cancelled' WHERE id = ?", requestId);
+	// Accepted subs lose access to the game, and their families hear it's off.
+	await tellSubs(r, (await all<{ player_id: string }>("SELECT player_id FROM sub_offers WHERE request_id = ? AND status = 'accepted'", requestId)).map((o) => o.player_id));
 	return getSubRequest(user, requestId);
 }
 
@@ -191,6 +193,28 @@ async function refreshStatus(requestId: string) {
 	if (r.status === 'cancelled') return;
 	const filled = Number((await get<{ n: number }>("SELECT COUNT(*) n FROM sub_offers WHERE request_id = ? AND status = 'accepted'", requestId))!.n);
 	await run('UPDATE sub_requests SET status = ? WHERE id = ?', filled >= r.spots ? 'filled' : 'open', requestId);
+}
+
+async function tellSubs(r: RequestRow, playerIds: string[]) {
+	for (const pid of playerIds) {
+		const p = await get<{ first_name: string; household_id: string }>('SELECT first_name, household_id FROM players WHERE id = ?', pid);
+		if (!p) continue;
+		const family = (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? OR player_id = ?', p.household_id, pid)).map((u) => u.id);
+		await notify(family, { kind: 'sub_decision', title: r.team_name, body: tl("{0} doesn't need {1} to sub for {2} any more.", [r.team_name, p.first_name, r.title]) });
+	}
+}
+
+/** The team takes back an accepted sub (plans changed); their family hears, and the game leaves their schedule. */
+export async function removeSub(user: SessionUser, offerId: string) {
+	const o = await get<{ request_id: string; player_id: string; status: string }>('SELECT * FROM sub_offers WHERE id = ?', offerId);
+	if (!o) throw notFound('Offer not found');
+	const r = (await get<RequestRow>(`${REQUEST_SELECT} WHERE r.id = ?`, o.request_id))!;
+	if (!(await canManageSchedule(user, r.team_id))) throw forbidden('Only the team’s coaches can remove a sub');
+	if (o.status !== 'accepted') throw badRequest('Only an accepted sub can be removed');
+	await run("UPDATE sub_offers SET status = 'declined', decided_by = ?, decided_at = ? WHERE id = ?", user.id, now(), offerId);
+	await refreshStatus(o.request_id);
+	await tellSubs(r, [o.player_id]);
+	return getSubRequest(user, o.request_id);
 }
 
 /** Someone on the team accepts or declines an offer. */

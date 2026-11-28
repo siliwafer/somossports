@@ -1,16 +1,17 @@
 /**
- * Bringing a team's, club's or organization's existing data into TeamLedger.
+ * Bringing a team's, club's or organization's existing data into Somos Sports.
  *
  * Someone who runs a team (or a club or organization) starts an import and uploads whatever
  * they have: spreadsheets, exports from other apps, PDFs, photos of paper forms. We read
  * what we can straight away (CSV, Excel and calendar files by their headings; small simple
  * files with Claude, within a spending cap) into a roster, schedule or form they check, edit
- * and apply themselves. Anything else, plus whatever they send us, waits for TeamLedger staff
+ * and apply themselves. Anything else, plus whatever they send us, waits for Somos Sports staff
  * (OPS_EMAILS), who download the files, process them however they like, and post back a
  * result for the customer to apply, or apply it for them.
  */
 import { z } from 'zod';
 import { all, get, run, now, id, inList, tx } from './db.ts';
+import { isOps } from './staff.ts';
 import type { SessionUser } from './auth.ts';
 import { loadUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -45,12 +46,8 @@ export const IMPORT_MAX_BODY = Math.ceil((FILE_MAX * 4) / 3) + 64 * 1024;
 
 // ---------- Who can do what ----------
 
-/** TeamLedger staff who process imports by hand: OPS_EMAILS, comma-separated. */
-export function isOps(user: SessionUser | null | undefined) {
-	if (!user) return false;
-	const list = (process.env.OPS_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
-	return list.includes(user.email.toLowerCase());
-}
+/** Somos Sports staff who process imports by hand: OPS_EMAILS, comma-separated. */
+export { isOps } from './staff.ts';
 
 /**
  * Where this person can bring data in: teams they coach, clubs they run, and organizations
@@ -458,7 +455,7 @@ export async function saveProposal(user: SessionUser, fileId: unknown, input: { 
 
 // ---------- Applying ----------
 
-/** Put a reviewed roster, schedule or form into TeamLedger. Staff apply as the person who started the import. */
+/** Put a reviewed roster, schedule or form into Somos Sports. Staff apply as the person who started the import. */
 export async function applyFile(user: SessionUser, fileId: unknown, input: { teamId?: unknown; leagueId?: unknown; proposal?: unknown; invite?: unknown }, origin: string) {
 	const { f, r } = await fileOf(user, fileId);
 	if (f.status === 'applied') throw badRequest('This was already applied');
@@ -591,7 +588,7 @@ async function applySchedule(user: SessionUser, teamId: string, events: Schedule
 	return t('Added {0} events to {1}', [added, team.name]) + (skipped ? t('; {0} were already on the schedule', [skipped]) : '') + '.';
 }
 
-// ---------- Handing it to TeamLedger staff ----------
+// ---------- Handing it to Somos Sports staff ----------
 
 /** Send everything not yet applied to staff, with an optional note. */
 export async function submitImport(user: SessionUser, importId: unknown, input: { note?: unknown }, origin: string) {
@@ -623,7 +620,7 @@ export async function postMessage(user: SessionUser, importId: unknown, input: {
 	const staff = isOps(user) && user.id !== r.created_by;
 	await addMessage(user, r.id, input.body, staff);
 	if (staff)
-		await notify([r.created_by], { kind: 'import_update', title: tl('TeamLedger: {0}', [r.title]), body: String(input.body).trim().slice(0, 140), path: `/import/${r.id}` });
+		await notify([r.created_by], { kind: 'import_update', title: tl('Somos Sports: {0}', [r.title]), body: String(input.body).trim().slice(0, 140), path: `/import/${r.id}` });
 	return getImport(user, r.id);
 }
 
@@ -659,7 +656,7 @@ export async function opsSetStatus(user: SessionUser, importId: unknown, input: 
 	if (status === 'done' || (typeof input.message === 'string' && input.message.trim()))
 		await notify([r.created_by], {
 			kind: 'import_update',
-			title: status === 'done' ? tl('Your data is in: {0}', [r.title]) : tl('TeamLedger: {0}', [r.title]),
+			title: status === 'done' ? tl('Your data is in: {0}', [r.title]) : tl('Somos Sports: {0}', [r.title]),
 			body: typeof input.message === 'string' && input.message.trim() ? input.message.trim().slice(0, 140) : tl('Open it to see what was added.'),
 			path: `/import/${r.id}`
 		});

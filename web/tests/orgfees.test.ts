@@ -9,7 +9,7 @@ import { listEvents, setRsvp } from '../src/lib/server/events.ts';
 import { ApiError } from '../src/lib/server/errors.ts';
 
 process.env.NODE_ENV = 'test';
-const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.somossports.com`))!.id))!;
 const teamId = async (name: string) => (await get<{ id: string }>('SELECT id FROM teams WHERE name = ?', name))!.id;
 const days = (n: number) => new Date(Date.now() + n * 86400_000).toISOString();
 

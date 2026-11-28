@@ -22,7 +22,8 @@ import { validEmail } from './auth.ts';
 import { ApiError, badRequest, forbidden, notFound } from './errors.ts';
 import { orgRoles } from './orgs.ts';
 import { canScan, canTicket, imageUrl, venueDetail } from './venues.ts';
-import { feePercentFor, grossUp, paymentProvider, stripe } from './payments.ts';
+import { feePercentFor, grossUp, paymentProvider, refundCheckout, stripe } from './payments.ts';
+import { sendEmail } from './email.ts';
 import { notify } from './notify.ts';
 import { t, tl, requestLocale } from './locale.ts';
 import { issueTickets, orderKey, qrPayload, checkOrderKey } from './ticketcodes.ts';
@@ -32,8 +33,12 @@ import { limit } from './ratelimit.ts';
 import type { TicketKind, OrgRole, PlacedOrder, PublicTicketEvent, PublicTicketSection, TicketEventDetail, TicketEventStatus, TicketEventSummary, TicketOrder, TicketOrderSummary, TicketTier } from '../types.ts';
 
 const clean = (s: unknown, max = 100) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
-/** How long seats are held while the buyer pays (Stripe's shortest checkout lifetime is 30 minutes). */
-export const HOLD_MINUTES = 30;
+/**
+ * How long seats are held while the buyer pays. Stripe's shortest checkout lifetime is 30 minutes
+ * from when the session is made, so checkout ends at 31 and the hold outlasts it.
+ */
+export const HOLD_MINUTES = 33;
+const CHECKOUT_MINUTES = 31;
 const STATUSES: TicketEventStatus[] = ['draft', 'on_sale', 'closed', 'cancelled'];
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -279,7 +284,12 @@ export async function updateTicketEvent(user: SessionUser, eventId: string, inpu
 		await run('UPDATE ticket_events SET title = ? WHERE id = ?', t, eventId);
 	}
 	if (input.description !== undefined) await run('UPDATE ticket_events SET description = ? WHERE id = ?', clean(input.description, 2000) || null, eventId);
-	if (input.startsAt !== undefined) await run('UPDATE ticket_events SET starts_at = ? WHERE id = ?', when(input.startsAt, 'Start'), eventId);
+	if (input.startsAt !== undefined) {
+		const starts = when(input.startsAt, 'Start');
+		await run('UPDATE ticket_events SET starts_at = ? WHERE id = ?', starts, eventId);
+		// The organization is paid once the event has happened: a new date moves that too.
+		await run("UPDATE payout_transfers SET hold_until = ? WHERE source_kind = 'ticket_order' AND status IN ('held','failed') AND source_id IN (SELECT id FROM ticket_orders WHERE ticket_event_id = ?)", starts, eventId);
+	}
 	if (input.doorsAt !== undefined) await run('UPDATE ticket_events SET doors_at = ? WHERE id = ?', input.doorsAt ? when(input.doorsAt, 'Doors') : null, eventId);
 	if (input.maxPerOrder !== undefined) await run('UPDATE ticket_events SET max_per_order = ? WHERE id = ?', maxPerOrder(input.maxPerOrder), eventId);
 	if (input.admissionCapacity !== undefined) await run('UPDATE ticket_events SET admission_capacity = ? WHERE id = ?', limitOrNull(input.admissionCapacity, 'The admission limit'), eventId);
@@ -300,6 +310,7 @@ export async function updateTicketEvent(user: SessionUser, eventId: string, inpu
 		}
 		if (s === 'draft' && (await get("SELECT 1 FROM ticket_items WHERE ticket_event_id = ? AND status IN ('held','sold')", eventId))) throw badRequest('Tickets are already sold. Close sales instead.');
 		await run('UPDATE ticket_events SET status = ? WHERE id = ?', s, eventId);
+		if (s === 'cancelled') await tellBuyersCancelled(eventId);
 	}
 	await run('UPDATE ticket_events SET updated_at = ? WHERE id = ?', now(), eventId);
 	return ticketEventDetail(user, eventId);
@@ -643,7 +654,8 @@ export async function placeOrder(
 		customer_email: email,
 		client_reference_id: orderId,
 		'metadata[ticket_order]': orderId,
-		expires_at: String(Math.floor(Date.parse(holdUntil) / 1000)),
+		// From now (just before the Stripe call), not from when the hold began.
+		expires_at: String(Math.floor(Date.now() / 1000) + CHECKOUT_MINUTES * 60),
 		success_url: `${orderUrl}&session={CHECKOUT_SESSION_ID}`,
 		cancel_url: `${base}/t/${e.code}?cancel=${orderId}&token=${token}`
 	};
@@ -684,6 +696,8 @@ export async function markOrderPaid(orderId: string, method: string, checkoutId:
 			conflicts.push(item.label);
 		}
 	}
+	// The organization's share, sent on once the event starts (payouts.ts).
+	if (method === 'card' || method === 'test') await (await import('./payouts.ts')).recordTicketEarning(orderId).catch((err) => console.error('[payouts] record', orderId, err));
 	// Every sold ticket gets its QR code, and the buyer gets them by email.
 	await issueTickets(orderId);
 	await sendTicketsEmail(orderId, base).catch((err) => console.error('[tickets] email', orderId, err));
@@ -692,6 +706,63 @@ export async function markOrderPaid(orderId: string, method: string, checkoutId:
 		const to = (await all<{ user_id: string }>("SELECT DISTINCT user_id FROM org_roles WHERE org_id = ? AND role IN ('admin','ticketing')", e.org_id)).map((r) => r.user_id);
 		await notify(to, { kind: 'payment', title: tl('Refund needed: {0}', [e.title]), body: tl('A late payment came in for seats that were sold again: {0}. Refund it in Stripe.', [conflicts.join(', ')]) });
 	}
+}
+
+/**
+ * Cancelled: nothing is paid out to the organization for it (payouts.ts checks), and every buyer
+ * hears right away. Staff then refund each order (or all of them) from the event page.
+ */
+async function tellBuyersCancelled(eventId: string) {
+	const e = (await get<{ title: string; org_name: string }>('SELECT e.title, o.name org_name FROM ticket_events e JOIN organizations o ON o.id = e.org_id WHERE e.id = ?', eventId))!;
+	for (const o of await all<{ buyer_email: string; buyer_name: string; buyer_user_id: string | null }>("SELECT buyer_email, buyer_name, buyer_user_id FROM ticket_orders WHERE ticket_event_id = ? AND status = 'paid'", eventId)) {
+		await sendEmail({
+			to: o.buyer_email,
+			subject: t('Cancelled: {0}', [e.title]),
+			text: t('{0} cancelled {1}. Your tickets won’t be used, and {0} will refund you to the card you paid with.', [e.org_name, e.title]),
+			html: ''
+		}).catch((err) => console.error('[tickets] cancel email', err));
+		if (o.buyer_user_id) await notify([o.buyer_user_id], { kind: 'payment', title: tl('Cancelled: {0}', [e.title]), body: tl('{0} will refund your tickets.', [e.org_name]) });
+	}
+}
+
+/** Staff give an order back: the card is refunded, the tickets stop working, the buyer is told. */
+export async function refundTicketOrder(user: SessionUser, orderId: string) {
+	const o = await get<{ id: string; status: string; method: string | null; checkout_id: string | null; ticket_event_id: string; price_cents: number; buyer_email: string; buyer_user_id: string | null }>(
+		'SELECT id, status, method, checkout_id, ticket_event_id, price_cents, buyer_email, buyer_user_id FROM ticket_orders WHERE id = ?',
+		orderId
+	);
+	if (!o) throw notFound('Order not found');
+	const e = await eventRow('id', o.ticket_event_id);
+	await staff(user, e.org_id, true);
+	if (o.status === 'refunded') return ticketEventDetail(user, e.id);
+	if (o.status !== 'paid') throw badRequest('Only paid orders can be refunded');
+	if (o.method === 'card') {
+		if (!o.checkout_id) throw badRequest('This payment can’t be found in Stripe');
+		await refundCheckout(o.checkout_id, `order-${o.id}`);
+	}
+	await markOrderRefunded(o.id);
+	await sendEmail({ to: o.buyer_email, subject: t('Refunded: {0}', [e.title]), text: t('Your order for {0} was refunded to the card you paid with. Your tickets no longer work.', [e.title]), html: '' }).catch((err) =>
+		console.error('[tickets] refund email', err)
+	);
+	if (o.buyer_user_id) await notify([o.buyer_user_id], { kind: 'payment', title: tl('Refunded: {0}', [e.title]), body: tl('Your tickets were refunded.') });
+	return ticketEventDetail(user, e.id);
+}
+
+/** Every paid order for a cancelled event, refunded in one go. */
+export async function refundAllTickets(user: SessionUser, eventId: string) {
+	const e = await eventRow('id', eventId);
+	await staff(user, e.org_id, true);
+	if (e.status !== 'cancelled') throw badRequest('Cancel the event first');
+	for (const o of await all<{ id: string }>("SELECT id FROM ticket_orders WHERE ticket_event_id = ? AND status = 'paid'", eventId)) await refundTicketOrder(user, o.id);
+	return ticketEventDetail(user, eventId);
+}
+
+/** Refunded (by staff, or in Stripe): the order and its tickets are void, and the organization's share comes back. */
+export async function markOrderRefunded(orderId: string) {
+	const res = await run("UPDATE ticket_orders SET status = 'refunded' WHERE id = ? AND status = 'paid'", orderId);
+	if (!res.changes) return;
+	await run("UPDATE ticket_items SET status = 'refunded' WHERE order_id = ? AND status = 'sold'", orderId);
+	await (await import('./payouts.ts')).takeBackEarning('ticket_order', orderId);
 }
 
 /** The buyer backed out of paying, or the checkout expired: the seats go back on sale. */

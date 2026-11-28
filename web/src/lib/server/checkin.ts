@@ -110,7 +110,7 @@ export async function scanTicket(user: SessionUser, eventId: string, input: { co
 	let row = item;
 	if (!item) {
 		outcome = 'not_found';
-		message = looksLikeTicket(code) ? t('This ticket isn’t valid. It may have been replaced by a newer one.') : t('That isn’t a TeamLedger ticket.');
+		message = looksLikeTicket(code) ? t('This ticket isn’t valid. It may have been replaced by a newer one.') : t('That isn’t a Somos Sports ticket.');
 	} else if (item.ticket_event_id !== eventId) {
 		outcome = 'wrong_event';
 		// Only name the other event if it's this organization's.

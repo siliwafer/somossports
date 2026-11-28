@@ -1,4 +1,4 @@
-# TeamLedger
+# Somos Sports
 
 Youth-sports app built around the family household, from *Team App: Proposal & Build Plan*
 (Nov 17, 2026). This repo is the **Phase 1 MVP**: households with several guardians and
@@ -29,17 +29,17 @@ consent) are printed to the dev server log. To use a real Postgres, set `DATABAS
 (see [`web/.env.example`](web/.env.example)); seeding it needs `SEED_RESET_DATABASE=yes`
 because it wipes the database.
 
-Open http://localhost:5173. Every demo account uses the password `teamledger-demo`:
+Open http://localhost:5173. Every demo account uses the password `somossports-demo`:
 `ana@` and `marco@` (parents of Mia 11, Leo 14, Sofia 8), `leo@` (14-year-old with his own
 login), `coach.dana@`, `coach.sam@`, `director@` (club director), `wei@`, `ngozi@`, all
-`…@demo.teamledger.app`.
+`…@demo.somossports.com`.
 
 ```bash
 cd web && npm test          # safeguarding, age rules, iCal, consent, password reset, rate limits
 cd web && npm run check     # svelte-check / TypeScript
 ```
 
-**iOS.** `cd ios && xcodegen generate && open TeamLedger.xcodeproj`, then run on an iOS 26+
+**iOS.** `cd ios && xcodegen generate && open SomosSports.xcodeproj`, then run on an iOS 26+
 simulator. It talks to `http://localhost:5173` (change it from the login screen). In Debug,
 the launch argument `-demoLogin ana` signs in automatically.
 

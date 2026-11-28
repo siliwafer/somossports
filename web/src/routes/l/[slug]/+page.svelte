@@ -85,7 +85,7 @@
 		{:else}
 			<p class="muted">{tr("No leagues yet.")}</p>
 		{/if}
-		<footer><Logo size={20} /> <span class="small muted">{tr("Schedules by TeamLedger")}</span></footer>
+		<footer><Logo size={20} /> <span class="small muted">{tr("Schedules by Somos Sports")}</span></footer>
 	</main>
 </div>
 

@@ -4,7 +4,7 @@
 	import { ago } from '#lib/format.ts';
 	import type { ImportSummary } from '#lib/types.ts';
 
-	/** TeamLedger staff: every import, waiting ones first, and what automatic reading has cost. (Staff-only, English.) */
+	/** Somos Sports staff: every import, waiting ones first, and what automatic reading has cost. (Staff-only, English.) */
 	type Usage = { enabled: boolean; model: string; month: number; monthlyCap: number; perImportCap: number };
 	let imports = $state<ImportSummary[]>([]);
 	let usage = $state<Usage | null>(null);
@@ -21,11 +21,11 @@
 	onMount(load);
 </script>
 
-<svelte:head><title>Imports queue · TeamLedger</title></svelte:head>
+<svelte:head><title>Imports queue · Somos Sports</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:1000px">
 	<div class="page-head">
-		<div><span class="small muted">TeamLedger staff</span><h1>Imports</h1></div>
+		<div><span class="small muted">Somos Sports staff</span><h1>Imports</h1></div>
 		<select bind:value={filter} onchange={load} style="width:auto">
 			<option value="">Waiting first</option><option value="submitted">Submitted</option><option value="in_progress">In progress</option><option value="open">Open</option><option value="done">Done</option>
 		</select>

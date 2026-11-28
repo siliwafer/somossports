@@ -14,7 +14,7 @@ const web = resolve(import.meta.dirname, '..');
 const root = resolve(web, '..');
 const catalogs = { es: JSON.parse(readFileSync(join(web, 'src/lib/i18n/es.json'), 'utf8')), zh: JSON.parse(readFileSync(join(web, 'src/lib/i18n/zh.json'), 'utf8')) };
 
-const targets = [join(root, 'ios/TeamLedger/Resources/i18n'), join(root, 'android/app/src/main/assets/i18n')];
+const targets = [join(root, 'ios/SomosSports/Resources/i18n'), join(root, 'android/app/src/main/assets/i18n')];
 for (const dir of targets) {
 	mkdirSync(dir, { recursive: true });
 	for (const l of ['es', 'zh']) copyFileSync(join(web, `src/lib/i18n/${l}.json`), join(dir, `${l}.json`));
@@ -43,11 +43,11 @@ const scan = (dir: string, ext: string[], re: RegExp) => {
 };
 scan(join(web, 'src'), ['.svelte', '.ts'], /\b(?:tr|tl|tt|t|L)\(\s*"((?:[^"\\]|\\.)*)"/g);
 scan(join(web, 'src'), ['.svelte', '.ts'], /\b(?:tr|tl|tt|t|L)\(\s*'((?:[^'\\]|\\.)*)'/g);
-scan(join(root, 'ios/TeamLedger'), ['.swift'], /\btr\("((?:[^"\\]|\\.)*)"/g);
+scan(join(root, 'ios/SomosSports'), ['.swift'], /\btr\("((?:[^"\\]|\\.)*)"/g);
 scan(join(root, 'android/app/src/main/java'), ['.kt'], /\btr\("((?:[^"\\]|\\.)*)"/g);
 // Plural pairs, trn(n, "1 player", "{0} players"), and either side of tr(cond ? "a" : "b").
 const Q = '"((?:[^"\\\\]|\\\\.)*)"', SKIP = '"(?:[^"\\\\]|\\\\.)*"';
-for (const [dir, ext] of [[join(root, 'ios/TeamLedger'), '.swift'], [join(root, 'android/app/src/main/java'), '.kt']] as const) {
+for (const [dir, ext] of [[join(root, 'ios/SomosSports'), '.swift'], [join(root, 'android/app/src/main/java'), '.kt']] as const) {
 	scan(dir, [ext], new RegExp(`\\btrn\\([^,"]+,\\s*${Q}`, 'g'));
 	scan(dir, [ext], new RegExp(`\\btrn\\([^,"]+,\\s*${SKIP},\\s*${Q}`, 'g'));
 	scan(dir, [ext], new RegExp(`\\btr\\([^()"]*(?:"[^"]*"[^()"]*)*\\?\\s*${Q}`, 'g'));

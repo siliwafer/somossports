@@ -686,7 +686,7 @@ ALTER TABLE events ADD COLUMN geocoded_at TEXT
 		name: 'processing fees added to what payers are charged',
 		sql: /* sql */ `
 -- Our fee, as a percent of the price. NULL uses the global default (PLATFORM_FEE_PERCENT).
--- Set by TeamLedger (scripts/fees.ts), never shown to organizations or coaches.
+-- Set by Somos Sports (scripts/fees.ts), never shown to organizations or coaches.
 ALTER TABLE organizations ADD COLUMN fee_percent DOUBLE PRECISION;
 ALTER TABLE teams ADD COLUMN fee_percent DOUBLE PRECISION;
 -- What the payer is charged for a line: the price plus our fee plus card processing, so the
@@ -867,7 +867,7 @@ ALTER TABLE notifications ADD COLUMN path TEXT
 		sql: /* sql */ `
 -- Bringing a team's, club's or organization's existing data in: uploaded files,
 -- what we read out of them (a roster, a schedule, a form) for the customer to
--- review and apply, and anything left for TeamLedger staff to process by hand.
+-- review and apply, and anything left for Somos Sports staff to process by hand.
 CREATE TABLE imports (
   id          TEXT PRIMARY KEY,
   scope_kind  TEXT NOT NULL CHECK (scope_kind IN ('team','club','org')),
@@ -1175,6 +1175,70 @@ ALTER TABLE organizations ADD COLUMN player_fee_until TEXT;
 -- For an organization's player registration charge: the date paying it keeps a player covered until.
 ALTER TABLE charges ADD COLUMN covers_until TEXT;
 CREATE INDEX charges_org_registration ON charges(org_id, covers_until) WHERE kind = 'registration' AND division_id IS NULL
+`
+	},
+	{
+		version: 22,
+		name: 'payouts',
+		sql: /* sql */ `
+-- Where an organization, club or team gets paid: its Stripe Connect (Express) account. Stripe
+-- verifies the person and the bank account; we keep what Stripe last told us about it.
+CREATE TABLE payout_accounts (
+  payee_kind         TEXT NOT NULL CHECK (payee_kind IN ('org','club','team')),
+  payee_id           TEXT NOT NULL,
+  stripe_account_id  TEXT NOT NULL UNIQUE,
+  details_submitted  INTEGER NOT NULL DEFAULT 0,
+  transfers_active   INTEGER NOT NULL DEFAULT 0,
+  payouts_enabled    INTEGER NOT NULL DEFAULT 0,
+  currently_due      TEXT,
+  disabled_reason    TEXT,
+  created_by         TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at         TEXT NOT NULL,
+  updated_at         TEXT NOT NULL,
+  PRIMARY KEY (payee_kind, payee_id)
+);
+-- What each card payment owes the team or organization that asked for it (the price, never our fee
+-- or card processing), and where it went. held: waiting for the payee to connect (or for the event,
+-- for tickets); sent: transferred; failed: Stripe refused (retried hourly); reversed: refunded.
+CREATE TABLE payout_transfers (
+  id                  TEXT PRIMARY KEY,
+  source_kind         TEXT NOT NULL CHECK (source_kind IN ('payment','ticket_order')),
+  source_id           TEXT NOT NULL,
+  payee_kind          TEXT NOT NULL CHECK (payee_kind IN ('org','team')),
+  payee_id            TEXT NOT NULL,
+  title               TEXT NOT NULL,
+  amount_cents        INTEGER NOT NULL,
+  checkout_id         TEXT,
+  stripe_charge_id    TEXT,
+  status              TEXT NOT NULL DEFAULT 'held' CHECK (status IN ('held','sent','failed','reversed')),
+  hold_until          TEXT,
+  recipient_kind      TEXT,
+  recipient_id        TEXT,
+  stripe_transfer_id  TEXT,
+  reversed_cents      INTEGER NOT NULL DEFAULT 0,
+  error               TEXT,
+  attempts            INTEGER NOT NULL DEFAULT 0,
+  created_at          TEXT NOT NULL,
+  sent_at             TEXT,
+  UNIQUE (source_kind, source_id)
+);
+CREATE INDEX payout_transfers_payee ON payout_transfers(payee_kind, payee_id, status);
+CREATE INDEX payout_transfers_open ON payout_transfers(status) WHERE status IN ('held','failed');
+CREATE INDEX payout_transfers_charge ON payout_transfers(stripe_charge_id)
+`
+	},
+	{
+		version: 23,
+		name: 'keep_money_records',
+		sql: /* sql */ `
+-- Payment lines are money records: removing a household (a family merged into another, or the
+-- last guardian deleting their account) must never delete them with it.
+ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_household_id_fkey;
+ALTER TABLE payments ADD CONSTRAINT payments_household_id_fkey FOREIGN KEY (household_id) REFERENCES households(id) ON DELETE SET NULL
+;
+-- A card payment given back.
+ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_status_check;
+ALTER TABLE payments ADD CONSTRAINT payments_status_check CHECK (status IN ('due','paid','waived','refunded'))
 `
 	}
 ];

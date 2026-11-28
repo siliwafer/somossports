@@ -6,6 +6,7 @@
 	import OrgSchedule from '#lib/components/OrgSchedule.svelte';
 	import { mode } from '#lib/client/mode.svelte.ts';
 	import type { TeamEvent } from '#lib/types.ts';
+	import Landing from '#lib/components/Landing.svelte';
 
 	let { data } = $props();
 	const org = $derived(data.roles?.orgs.find((o) => o.id === mode.orgId) ?? null);
@@ -67,7 +68,11 @@
 	const isOn = (f: Filter) => JSON.stringify(f) === JSON.stringify(filter);
 </script>
 
-<svelte:head><title>{tr("Schedule · TeamLedger")}</title></svelte:head>
+<svelte:head>{#if !data.landing}<title>{tr("Schedule · Somos Sports")}</title>{/if}</svelte:head>
+
+{#if data.landing}
+	<Landing />
+{:else}
 
 {#if org}
 	<OrgSchedule orgId={org.id} orgName={org.name} />
@@ -167,6 +172,7 @@
 	{/if}
 </div>
 
+{/if}
 {/if}
 <style>
 	.tally { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }

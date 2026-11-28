@@ -1,0 +1,50 @@
+<!doctype html>
+<!--
+	OpenGraph image for preview.thesportshubutah.somossports.com (1200x630).
+	Render: sites/_og/render.sh  →  sites/thesportshubutah/og-image.png
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,100..125,500..900;1,62..125,800..900&family=Inter:wght@500;600&display=block" rel="stylesheet">
+<style>
+	:root { --ink: #0a0e17; --court: #3b5bff; --volt: #e4ff3a; }
+	* { box-sizing: border-box; margin: 0; }
+	html, body { width: 1200px; height: 630px; overflow: hidden; background: var(--ink); }
+	.card { position: relative; width: 1200px; height: 630px; font-family: 'Archivo', sans-serif; color: #fff; }
+
+	/* Court photo on the right, cut on the same diagonal as the stripes */
+	.photo { position: absolute; inset: 0 0 0 auto; width: 560px; clip-path: polygon(150px 0, 100% 0, 100% 100%, 0 100%); }
+	.photo img { width: 100%; height: 100%; object-fit: cover; object-position: 40% 50%; filter: saturate(1.1) contrast(1.05); }
+	.photo::after { content: ''; position: absolute; inset: 0; background:
+		linear-gradient(90deg, rgba(10, 14, 23, .55), rgba(10, 14, 23, .1) 45%, rgba(10, 14, 23, .25)),
+		repeating-linear-gradient(-65deg, transparent 0 34px, rgba(59, 91, 255, .28) 34px 44px); }
+	.edge { position: absolute; top: 0; bottom: 0; left: 640px; width: 150px; background: linear-gradient(to bottom right, transparent calc(50% - 5px), var(--volt) calc(50% - 5px), var(--volt) calc(50% + 5px), transparent calc(50% + 5px)); }
+
+	.body { position: absolute; left: 72px; top: 0; bottom: 92px; width: 640px; display: flex; flex-direction: column; justify-content: center; }
+	.mark { width: 76px; height: 76px; border-radius: 18px; background: var(--volt); color: var(--ink); display: grid; place-items: center; font: italic 900 38px/1 'Archivo'; font-stretch: 75%; transform: rotate(-6deg); margin-bottom: 26px; box-shadow: 0 12px 40px rgba(228, 255, 58, .25); }
+	.the { font: italic 800 34px/1 'Archivo'; font-stretch: 80%; letter-spacing: .04em; color: rgba(255, 255, 255, .7); text-transform: uppercase; }
+	h1 { font: italic 900 118px/.86 'Archivo'; font-stretch: 72%; letter-spacing: -.01em; text-transform: uppercase; margin-top: 6px; }
+	.sub { margin-top: 26px; font: 700 23px/1 'Archivo'; letter-spacing: .32em; text-transform: uppercase; color: var(--volt); }
+	.where { margin-top: 14px; font: 600 22px/1 'Inter'; color: rgba(255, 255, 255, .72); }
+
+	.foot { position: absolute; left: 72px; bottom: 48px; padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, .12); width: 500px; display: flex; align-items: center; gap: 12px; font: 600 18px/1 'Inter'; color: rgba(255, 255, 255, .6); }
+	.foot img { width: 30px; height: 30px; }
+	.foot strong { color: #fff; font: italic 900 20px/1 'Archivo'; font-stretch: 80%; letter-spacing: .02em; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div class="card">
+	<div class="photo"><img src="https://lh3.googleusercontent.com/gps-cs-s/ANWiy9TQ2V7mGkQTv9fWz_aC5kU6rUibXAW9vs1RFV9mn99Xu_dE_oOVg7UoUGqLJbkKRBBkPrws5w6aIuw3Q1N3YtOvrGpRSXJj-SNhjIYC0_k2LV5qazRR886m7p1WTDi1Oi_4RWiu=w1400-k-no" alt=""></div>
+	<div class="edge"></div>
+	<div class="body">
+		<div class="mark">SH</div>
+		<div class="the">The</div>
+		<h1>Sports Hub</h1>
+		<div class="sub">Indoor futsal &amp; turf</div>
+		<div class="where">Springville, Utah · Leagues, rentals &amp; youth</div>
+	</div>
+	<div class="foot"><img src="somos-mark.svg" alt="">Leagues &amp; registration on <strong>Somos Sports</strong></div>
+</div>
+</body>
+</html>

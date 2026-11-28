@@ -5,7 +5,7 @@
  *
  * Everything comes from a fixed pseudo-random sequence, so every reseed gives
  * the same people. Every account uses the demo password; addresses are
- * first.last@demo.teamledger.app (second guardians too).
+ * first.last@demo.somossports.com (second guardians too).
  */
 import { run, now, get } from '../src/lib/server/db.ts';
 import { loadUser, type SessionUser } from '../src/lib/server/auth.ts';
@@ -108,7 +108,7 @@ export async function seedCommunity(opts: {
 	const reload = async (u: SessionUser) => (await loadUser(u.id))!;
 	const year = new Date().getUTCFullYear();
 	const born = (age: number) => `${year - age}-${String(1 + Math.floor(rand() * 12)).padStart(2, '0')}-${String(1 + Math.floor(rand() * 27)).padStart(2, '0')}`;
-	const email = (first: string, last: string) => `${first}.${last}`.toLowerCase().replace(/[^a-z.]/g, '') + '@demo.teamledger.app';
+	const email = (first: string, last: string) => `${first}.${last}`.toLowerCase().replace(/[^a-z.]/g, '') + '@demo.somossports.com';
 
 	// --- Households ---
 	const homes: Home[] = [];
@@ -141,7 +141,7 @@ export async function seedCommunity(opts: {
 
 	// --- More coaches and teams ---
 	const coach = async (first: string, last: string) =>
-		reload(await signupDemo({ name: `${first} ${last}`, email: `coach.${first}@demo.teamledger.app`.toLowerCase(), password: opts.password, householdName: `${last} family` }));
+		reload(await signupDemo({ name: `${first} ${last}`, email: `coach.${first}@demo.somossports.com`.toLowerCase(), password: opts.password, householdName: `${last} family` }));
 	const mike = await coach('Mike', 'Sullivan');
 	const lisa = await coach('Lisa', 'Bennett');
 	const jason = await coach('Jason', 'Kelly');
@@ -315,7 +315,7 @@ export async function seedCommunity(opts: {
 	await run(
 		`INSERT INTO channel_reads (channel_id, user_id, last_read_seq)
 		 SELECT m.channel_id, u.id, MAX(m.seq) FROM messages m CROSS JOIN users u
-		 WHERE u.email ILIKE '%@demo.teamledger.app' AND u.email NOT IN ('ana@demo.teamledger.app','marco@demo.teamledger.app','leo@demo.teamledger.app','coach.dana@demo.teamledger.app','coach.sam@demo.teamledger.app','wei@demo.teamledger.app')
+		 WHERE u.email ILIKE '%@demo.somossports.com' AND u.email NOT IN ('ana@demo.somossports.com','marco@demo.somossports.com','leo@demo.somossports.com','coach.dana@demo.somossports.com','coach.sam@demo.somossports.com','wei@demo.somossports.com')
 		 GROUP BY m.channel_id, u.id
 		 ON CONFLICT (channel_id, user_id) DO UPDATE SET last_read_seq = EXCLUDED.last_read_seq`
 	);

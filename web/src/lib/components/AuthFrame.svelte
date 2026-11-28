@@ -22,8 +22,8 @@
 			</g>
 			<circle cx="200" cy="300" r="3" fill="currentColor" />
 		</svg>
-		<a class="brand" href="/"><Logo size={34} /></a>
-		<p class="slogan">{tr("Every kid.")}<br />{tr("Every game.")}<br /><em>{tr("One calendar.")}</em></p>
+		<a class="brand" href="/"><Logo size={44} /></a>
+		<p class="slogan">{tr("Every player.")}<br />{tr("Every game.")}<br /><em>{tr("One app.")}</em></p>
 		<p class="sub">{tr("Schedules, rosters, scores and team chat for families, players, coaches, refs and leagues.")}</p>
 	</aside>
 	<main class="side">

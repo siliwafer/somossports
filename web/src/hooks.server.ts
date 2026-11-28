@@ -4,6 +4,7 @@ import { startPushWorker } from '#lib/server/push.ts';
 import { dbKind } from '#lib/server/db.ts';
 import { processStreams } from '#lib/server/streams.ts';
 import { sendPaymentReminders, syncAllOrgPlayerFees } from '#lib/server/payments.ts';
+import { sweepPayouts } from '#lib/server/payouts.ts';
 import { withLocale, noteDeviceLocale } from '#lib/server/locale.ts';
 import { pickLocale, isLocale } from '#lib/i18n/core.ts';
 
@@ -18,6 +19,8 @@ export const init: ServerInit = async () => {
 	setInterval(() => void sendPaymentReminders().catch((err) => console.error('[payments]', err)), 3600_000).unref();
 	// Organization player registration: new players, and registrations that have lapsed.
 	setInterval(() => void syncAllOrgPlayerFees().catch((err) => console.error('[payments]', err)), 3600_000).unref();
+	// Payouts: send what teams and organizations are owed once they can take it; retry failures.
+	setInterval(() => void sweepPayouts().catch((err) => console.error('[payouts]', err)), 3600_000).unref();
 };
 
 const SECURITY_HEADERS: Record<string, string> = {

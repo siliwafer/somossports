@@ -4,6 +4,7 @@
 	import Icon from '#lib/components/Icon.svelte';
 	import DivisionTools from '#lib/components/DivisionTools.svelte';
 	import OrgPlayerFee from '#lib/components/OrgPlayerFee.svelte';
+	import Payouts from '#lib/components/Payouts.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { shareOrCopy } from '#lib/client/share.ts';
 	import { dateTime, fromLocalInput } from '#lib/format.ts';
@@ -18,6 +19,9 @@
 	let newDiv = $state<{ leagueId: string; name: string; ageGroup: string; gender: string; format: string; maxTeams: string } | null>(null);
 	let scheduling = $state<{ divisionId: string; firstGameAt: string; gameMinutes: number; daysBetweenRounds: number; locationName: string; address: string } | null>(null);
 	let scoring = $state<{ id: string; home: string; away: string } | null>(null);
+	/** Moving a league game: both teams' schedules follow, and both teams and the refs are told. */
+	let moving = $state<{ id: string; when: string; place: string } | null>(null);
+	const localInput = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 	let refFor = $state<string | null>(null);
 	let staffEmail = $state('');
 	let staffRole = $state('scheduler');
@@ -45,7 +49,7 @@
 	const label = (m: Match, side: 'home' | 'away') => m[side].name ?? (m.status === 'final' && !m[side].teamId ? tr("Bye") : 'TBD');
 </script>
 
-<svelte:head><title>{tr("{0} · TeamLedger", [o.name])}</title></svelte:head>
+<svelte:head><title>{tr("{0} · Somos Sports", [o.name])}</title></svelte:head>
 
 <div class="stack" style="gap:18px">
 	<a href="/orgs" class="back">{tr("← Organizations")}</a>
@@ -69,6 +73,7 @@
 	{/if}
 
 	<OrgPlayerFee orgId={o.id} fee={o.playerFee} admin={o.isAdmin} />
+	{#if o.isAdmin}<Payouts kind="org" id={o.id} />{/if}
 
 	{#if o.canManage}
 		<div class="row wrap">
@@ -160,10 +165,15 @@
 					{#if l.canManage}
 						<button class="small" onclick={() => run(() => api.patch(`/leagues/${l.id}`, { registrationOpen: !l.registrationOpen }))}>{l.registrationOpen ? tr("Close registration") : tr("Open registration")}</button>
 						<button class="small" onclick={() => (newDiv = { leagueId: l.id, name: '', ageGroup: '', gender: 'coed', format: 'single_elim', maxTeams: '' })}>{tr("+ Division")}</button>
-						{#if o.isAdmin}<button class="small" title={tr("Every player in this league signs it")} onclick={() => run(() => api.post(`/leagues/${l.id}/forms`, { kind: 'waiver', title: `${l.name} waiver` }))}>{tr("+ League waiver")}</button>{/if}
+						{#if o.isAdmin && !l.forms?.some((f) => f.kind === 'waiver')}<button class="small" title={tr("Every player in this league signs it")} onclick={() => run(() => api.post(`/leagues/${l.id}/forms`, { kind: 'waiver', title: `${l.name} waiver` }))}>{tr("+ League waiver")}</button>{/if}
 					{/if}
 				</div>
 			</div>
+			{#if l.forms?.length}
+				<div class="row wrap small">
+					{#each l.forms as f (f.id)}<a class="chip" href="/forms/{f.id}">{f.title} · {tr('{0} of {1} signed', [f.done, f.total])}</a>{/each}
+				</div>
+			{/if}
 			{#if newDiv?.leagueId === l.id}
 				<form class="card pad stack" onsubmit={(e) => (e.preventDefault(), run(async () => (await api.post(`/leagues/${l.id}/divisions`, { ...newDiv, maxTeams: Number(newDiv!.maxTeams) || null }), (newDiv = null))))}>
 					<div class="grid-2">
@@ -240,6 +250,7 @@
 											{#if m.home.teamId && m.away.teamId && (l.canManage || canRefs)}
 												<div class="row wrap">
 													{#if l.canManage}<button class="small ghost" onclick={() => (scoring = { id: m.id, home: String(m.home.score ?? ''), away: String(m.away.score ?? '') })}>{tr("Score")}</button>{/if}
+													{#if l.canManage && m.status !== 'final' && m.startsAt}<button class="small ghost" onclick={() => (moving = { id: m.id, when: localInput(m.startsAt!), place: m.locationName ?? '' })}>{tr("Move")}</button>{/if}
 													{#if canRefs}<button class="small ghost" onclick={() => (refFor = refFor === m.id ? null : m.id)}>{tr("Refs")}</button>{/if}
 												</div>
 											{/if}
@@ -248,6 +259,14 @@
 													<input type="number" min="0" bind:value={scoring.home} style="width:60px" aria-label={tr("{0} score", [label(m, 'home')])} />
 													<input type="number" min="0" bind:value={scoring.away} style="width:60px" aria-label={tr("{0} score", [label(m, 'away')])} />
 													<button class="small primary">{tr("Save")}</button>
+												</form>
+											{/if}
+											{#if moving?.id === m.id}
+												<form class="row wrap" onsubmit={(e) => (e.preventDefault(), run(async () => (await api.patch(`/matches/${m.id}`, { startsAt: new Date(moving!.when).toISOString(), locationName: moving!.place }), (moving = null))))}>
+													<input type="datetime-local" bind:value={moving.when} aria-label={tr("New time")} required />
+													<input bind:value={moving.place} placeholder={tr("Venue")} aria-label={tr("Venue")} style="max-width:180px" />
+													<button class="small primary">{tr("Move game")}</button>
+													<button type="button" class="small ghost" onclick={() => (moving = null)}>{tr("Cancel")}</button>
 												</form>
 											{/if}
 											{#if refFor === m.id}

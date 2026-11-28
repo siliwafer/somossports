@@ -152,7 +152,7 @@ export async function rosterPdf(user: SessionUser, teamId: string, fields: Roste
 
 	const privateCols = fields.some((f) => f !== 'position' && f !== 'birthdate');
 	const pages = pdf.pageCount;
-	const footer = `${rows.length === 1 ? L('1 player') : L('{0} players', [rows.length])}${privateCols ? ` · ${L('Details appear only for players who chose to share them with the team')}` : ''} · TeamLedger`;
+	const footer = `${rows.length === 1 ? L('1 player') : L('{0} players', [rows.length])}${privateCols ? ` · ${L('Details appear only for players who chose to share them with the team')}` : ''} · Somos Sports`;
 	// Footer on the last page only (we don't revisit earlier pages).
 	pdf.text(pages > 1 ? `${footer} · ${L('{0} pages', [pages])}` : footer, M, pdf.height - M + 4, { size: 8, color: MUTED, maxWidth: right - M });
 	return { bytes: pdf.toBuffer({ title: `${team.name} roster` }), filename: `${team.name.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-')}-roster.pdf` };

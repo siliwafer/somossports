@@ -14,7 +14,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Notifications · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Notifications · Somos Sports")}</title></svelte:head>
 
 <div class="stack" style="max-width:720px">
 	<div class="page-head"><h1>{tr("Notifications")}</h1>{#if data.unread}<button class="small" onclick={readAll}>{tr("Mark all read")}</button>{/if}</div>

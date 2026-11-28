@@ -16,7 +16,7 @@ import { aiInput, aiSpend, AI_TEXT_MAX } from '../src/lib/server/importai.ts';
 process.env.NODE_ENV = 'test';
 delete process.env.ANTHROPIC_API_KEY;
 const ORIGIN = 'https://app.example';
-const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.somossports.com`))!.id))!;
 const teamId = async (name: string) => (await get<{ id: string }>('SELECT id FROM teams WHERE name = ?', name))!.id;
 const b64 = (s: string | Buffer) => Buffer.from(s).toString('base64');
 
@@ -147,7 +147,7 @@ test('a form typed in becomes a team form; files we can’t read go to staff, wh
 	assert.equal(p.files.find((f) => f.id === zip.id)!.status, 'queued');
 
 	await assert.rejects(opsImports(dana), ApiError, 'not staff');
-	process.env.OPS_EMAILS = 'ops@demo.teamledger.app, coach.sam@demo.teamledger.app';
+	process.env.OPS_EMAILS = 'ops@demo.somossports.com, coach.sam@demo.somossports.com';
 	const sam = await as('coach.sam');
 	assert.ok((await opsImports(sam)).some((x) => x.id === imp.id && x.waiting === 1));
 	await assert.rejects(opsSetResult(sam, zip.id, { proposal: '{"kind":"roster","rows":[{"firstName":"A"}]}' }), /doesn’t look right/);
@@ -166,4 +166,21 @@ test('a form typed in becomes a team form; files we can’t read go to staff, wh
 	p = (await applyFile(sam, zip.id, {}, ORIGIN)) as typeof p;
 	assert.match(p.files.find((f) => f.id === zip.id)!.appliedSummary!, /Added 1 events/);
 	delete process.env.OPS_EMAILS;
+});
+
+test('a team keeps its own time zone: imported times land in it, and coaches can change it', async () => {
+	const { createTeam, updateTeam } = await import('../src/lib/server/teams.ts');
+	const dana = await as('coach.dana');
+	const team = await createTeam(dana, { name: 'Brooklyn Bolts', sport: 'soccer', season: 'Fall 2026', timezone: 'America/New_York' });
+	assert.equal(team.timezone, 'America/New_York');
+	const imp = await createImport(dana, { scopeKind: 'team', scopeId: team.id, title: 'Schedule' });
+	const p = await addTyped(dana, imp.id, 'schedule');
+	const f = p.files.at(-1)!;
+	await applyFile(dana, f.id, { teamId: team.id, proposal: { kind: 'schedule', events: [{ type: 'game', date: '2026-10-03', start: '09:00', end: null, title: null, opponent: 'Eagles', homeAway: 'home', locationName: null, address: null, notes: null }] } }, ORIGIN);
+	const e = (await get<{ starts_at: string }>('SELECT starts_at FROM events WHERE team_id = ?', team.id))!;
+	assert.equal(new Date(e.starts_at).toISOString(), '2026-10-03T13:00:00.000Z', '9:00 AM in New York, not Pacific');
+	await assert.rejects(updateTeam(dana, team.id, { timezone: 'Mars/Olympus' }), /time zone/);
+	assert.equal((await updateTeam(dana, team.id, { timezone: 'America/Chicago' })).timezone, 'America/Chicago');
+	// No zone given (an older app): still Pacific, as before.
+	assert.equal((await createTeam(dana, { name: 'Old App Team', sport: 'soccer', season: 'Fall 2026' })).timezone, 'America/Los_Angeles');
 });

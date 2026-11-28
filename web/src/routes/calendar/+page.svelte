@@ -13,7 +13,7 @@
 
 	type Option = { scope: FeedScope; scopeId: string | null; label: string; hint: string; color?: string };
 	const options = $derived<Option[]>([
-		...(data.household?.players.length ? [{ scope: 'household' as const, scopeId: null, label: tr("Whole family"), hint: tr("Every kid, every team") }] : []),
+		...(data.household?.players.length ? [{ scope: 'household' as const, scopeId: null, label: tr("Whole family"), hint: tr("Every player, every team") }] : []),
 		...(data.household?.players ?? []).map((p) => ({ scope: 'player' as const, scopeId: p.id, label: p.firstName, hint: tr("Just their games and practices"), color: p.color })),
 		...data.teams.map((t) => ({ scope: 'team' as const, scopeId: t.id, label: t.name, hint: tr("The whole team schedule"), color: t.color })),
 		{ scope: 'mine', scopeId: null, label: tr("My days"), hint: tr("Only events you coach or drive") }
@@ -42,7 +42,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Calendar sync · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Calendar sync · Somos Sports")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:860px">
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:10px">
@@ -96,7 +96,7 @@
 
 	<section class="card pad stack">
 		<h2><Icon name="bolt" size={20} /> {tr("Instant sync")}</h2>
-		<p class="small muted">{tr("Subscribed calendars refresh on the calendar app's schedule, and Google can take many hours. For changes within seconds, turn on")} <b>{tr("Instant sync")}</b> {tr("in the TeamLedger iPhone or Android app. It writes events straight into your phone's calendar (Apple EventKit on iPhone, your Google calendar on Android).")}</p>
+		<p class="small muted">{tr("Subscribed calendars refresh on the calendar app's schedule, and Google can take many hours. For changes within seconds, turn on")} <b>{tr("Instant sync")}</b> {tr("in the Somos Sports iPhone or Android app. It writes events straight into your phone's calendar (Apple EventKit on iPhone, your Google calendar on Android).")}</p>
 	</section>
 </div>
 

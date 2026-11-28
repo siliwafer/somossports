@@ -11,7 +11,7 @@ import { all, run, tx } from './db.ts';
  *
  * - APNs (iOS): HTTP/2 to api.push.apple.com with a token-based (.p8) key.
  *   Set APNS_KEY (the .p8 file contents), APNS_KEY_ID, APNS_TEAM_ID and
- *   optionally APNS_TOPIC (the bundle id, default app.teamledger.ios).
+ *   optionally APNS_TOPIC (the bundle id, default com.siliwafer.somossports).
  * - FCM HTTP v1 (Android): set FCM_SERVICE_ACCOUNT to the Firebase service
  *   account JSON.
  *
@@ -119,15 +119,15 @@ async function sendApns(token: string, environment: string, p: PushPayload) {
 		console.info(`[push:ios] (not configured) ${token.slice(0, 8)}… ${p.title}: ${p.body}`);
 		return;
 	}
-	// TEAMLEDGER_APNS_HOST points at a local fake in tests.
-	const host = process.env.TEAMLEDGER_APNS_HOST || (environment === 'sandbox' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com');
+	// SOMOSSPORTS_APNS_HOST points at a local fake in tests.
+	const host = process.env.SOMOSSPORTS_APNS_HOST || (environment === 'sandbox' ? 'api.sandbox.push.apple.com' : 'api.push.apple.com');
 	const body = JSON.stringify(apnsBody(p));
 	const { status, text } = await new Promise<{ status: number; text: string }>((resolve, reject) => {
 		const req = apnsSession(host).request({
 			':method': 'POST',
 			':path': `/3/device/${encodeURIComponent(token)}`,
 			authorization: `bearer ${apnsAuth()}`,
-			'apns-topic': process.env.APNS_TOPIC || 'app.teamledger.ios',
+			'apns-topic': process.env.APNS_TOPIC || 'com.siliwafer.somossports',
 			'apns-push-type': 'alert',
 			'apns-priority': '10',
 			'apns-expiration': String(Math.floor(Date.now() / 1000) + 86400),
@@ -235,7 +235,7 @@ async function sendFcm(token: string, p: PushPayload) {
 		console.info(`[push:android] (not configured) ${token.slice(0, 8)}… ${p.title}: ${p.body}`);
 		return;
 	}
-	const base = process.env.TEAMLEDGER_FCM_URL || 'https://fcm.googleapis.com';
+	const base = process.env.SOMOSSPORTS_FCM_URL || 'https://fcm.googleapis.com';
 	const res = await fetch(`${base}/v1/projects/${sa.project_id}/messages:send`, {
 		method: 'POST',
 		headers: { authorization: `Bearer ${await fcmAccessToken(sa)}`, 'content-type': 'application/json' },
@@ -264,9 +264,9 @@ async function sendFcm(token: string, p: PushPayload) {
 // Without APNs or FCM credentials, development servers on a Mac hand pushes
 // straight to the booted iOS Simulator (`xcrun simctl push`) and to the
 // Android emulator (a broadcast that only debug builds listen for), so the
-// apps can be tested on this machine. TEAMLEDGER_LOCAL_PUSH=0 turns it off.
+// apps can be tested on this machine. SOMOSSPORTS_LOCAL_PUSH=0 turns it off.
 
-const localDelivery = () => process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test' && process.env.TEAMLEDGER_LOCAL_PUSH !== '0';
+const localDelivery = () => process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'test' && process.env.SOMOSSPORTS_LOCAL_PUSH !== '0';
 
 function exec(cmd: string, args: string[], input?: string) {
 	return new Promise<{ ok: boolean; stdout: string }>((resolve) => {
@@ -281,7 +281,7 @@ async function simulatorPush(p: PushPayload) {
 	const list = await exec('xcrun', ['simctl', 'list', 'devices', 'booted', '-j']);
 	if (!list.ok) return false;
 	const booted = Object.values(JSON.parse(list.stdout).devices as Record<string, { udid: string; name: string }[]>).flat();
-	const bundle = process.env.APNS_TOPIC || 'app.teamledger.ios';
+	const bundle = process.env.APNS_TOPIC || 'com.siliwafer.somossports';
 	const payload = JSON.stringify(apnsBody(p));
 	const results = await Promise.all(booted.map(async (d) => ((await exec('xcrun', ['simctl', 'push', d.udid, bundle, '-'], payload)).ok ? d.name : null)));
 	const reached = results.filter(Boolean);
@@ -299,7 +299,7 @@ async function emulatorPush(p: PushPayload) {
 	// adb shell joins its arguments into one remote command line, so quote each value.
 	const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 	const extras = Object.entries(fcmMessage('', p).message.data).flatMap(([k, v]) => ['--es', k, q(v)]);
-	const { ok } = await exec(adbPath(), ['-e', 'shell', 'am', 'broadcast', '-a', 'app.teamledger.DEV_PUSH', '-p', 'app.teamledger.android', ...extras]);
+	const { ok } = await exec(adbPath(), ['-e', 'shell', 'am', 'broadcast', '-a', 'com.siliwafer.somossports.DEV_PUSH', '-p', 'com.siliwafer.somossports', ...extras]);
 	if (ok) console.info(`[push:android] delivered to the Android emulator: ${p.title}`);
 	return ok;
 }

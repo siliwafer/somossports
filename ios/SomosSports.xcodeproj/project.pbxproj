@@ -1,0 +1,823 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		02059555BC4B454D8AD5449B /* TravelViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDDF0403E54E5353EA75C8B3 /* TravelViews.swift */; };
+		02F019959453D9577DDE7752 /* Barlow-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6E5CD10484FA746A83E35F83 /* Barlow-OFL.txt */; };
+		096967232CAD6D9C4BF25C47 /* SomosSportsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B012A6E783F0E2B02D34DA3A /* SomosSportsApp.swift */; };
+		0B00D6416B2B991BF28D4939 /* TeamExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36AD332AD3B473E450E6DB3A /* TeamExtras.swift */; };
+		0BDC89AA0923A3DB556DD796 /* RefsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9E4594BFC1F3A381610617D /* RefsView.swift */; };
+		15F6EB1F5E4CC8D500AE6346 /* Sports.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39846A3F3A742A878974D5BD /* Sports.swift */; };
+		16A44B7A730D5AB45CE0E59A /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CC68D662A5B9F80E483B7F7 /* LoginView.swift */; };
+		17FBC2D5E589FE499FEC975F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E68FC6EB5F0A076E9385331 /* SettingsView.swift */; };
+		1ED192D8E4E07B0D0BB17697 /* PastGames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A3B5BAEC6ECDD846F5C2640 /* PastGames.swift */; };
+		21CE66D107A2D86ADD70C45F /* Barlow-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7936F3E70B789A43A8710217 /* Barlow-Italic.ttf */; };
+		273350A8247CD948E782DEAE /* GameScoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B90598478C2127A1C93AA46 /* GameScoreView.swift */; };
+		292470059A19F5E0AC70AB2D /* ScanViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87646487EB7E1B7816246EC0 /* ScanViews.swift */; };
+		2AB4D68C5AFD928CBF6B00CB /* ScheduleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4DD4A9BF46995D970161FAF /* ScheduleView.swift */; };
+		2BE50157D6C978FD7593C2E3 /* BarlowSemiCondensed-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5776CD963E6809EDDE6B3029 /* BarlowSemiCondensed-Bold.ttf */; };
+		2E5DBF9F16DE47EA500C6802 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3E3BAB62D4495DD37A9D9452 /* InfoPlist.strings */; };
+		2F46DDCFD44B3EE6A232EBE3 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75331A9872C10C86BCD5055C /* TodayView.swift */; };
+		35322D63A4B035DFC82D6B62 /* TeamsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CFD48ACD14B1BEFDE613002 /* TeamsView.swift */; };
+		36821E35E07FA299680311E6 /* L10n.swift in Sources */ = {isa = PBXBuildFile; fileRef = EABDA73C4ACD86AC83C7DB15 /* L10n.swift */; };
+		422C0D462A2BD2A59952AE5E /* EventFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E911C03C01F4863BCDE61A90 /* EventFormView.swift */; };
+		42B9AD64DCFDC23D5DA3D974 /* TicketModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70349C854AA5AB931E75E18E /* TicketModels.swift */; };
+		42EE9C00A62AD1EABBEC7DF8 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DE17AAE25B152A3C27CCCA3 /* RootView.swift */; };
+		44BABBE4974B60B69CB155C2 /* AppLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87E1EBE6C21E1ACA5350B557 /* AppLinks.swift */; };
+		49D28F32D8FE3FEBDA2CDE1B /* Money.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE6EB10A218830F95444D7AE /* Money.swift */; };
+		4A58CAA91B38121EBAC79F15 /* FamilyLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5666ADD098C29BCC334385BB /* FamilyLinks.swift */; };
+		4C3C6BB7F3219DF4294AD0F9 /* BarlowCondensed-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7E2FF5DB7664D6106929383B /* BarlowCondensed-Bold.ttf */; };
+		4F26A3DF3DADF16D17A756D8 /* LiveCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACC07276B3129EB375D37F12 /* LiveCamera.swift */; };
+		4F32A1D8B2DC5BDFEFB09852 /* EventExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA6302281624294F971A76A /* EventExtras.swift */; };
+		5020F8D2EDE5855B82A7DE84 /* VenueModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7576536F1CA2B2E326B8C60 /* VenueModels.swift */; };
+		575F4F9283E56B3B9C31EF4A /* PaymentsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D2E6288802A6A914460933 /* PaymentsViews.swift */; };
+		5AC9C77EA0E562B663772E3A /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49A991CF3DA23BA8D89FB177 /* APIClient.swift */; };
+		6888285225442DF1365851B4 /* OrgViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DFD43C7499CF85AB606EE7F /* OrgViews.swift */; };
+		6CA9575EEF0328D4BF1653BD /* GameVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A24013B3EAD328ACA3E5558 /* GameVideoView.swift */; };
+		6F49E8997A212249D9716BC1 /* SubbingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DADDF9F848C3357C1C4EBC26 /* SubbingView.swift */; };
+		6F7D6FE74E2D844062618D0D /* LeaveAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FB57063AFCBB87900DF9056 /* LeaveAlerts.swift */; };
+		71B7C61EA680277C3773CB7E /* ImportViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07A8CDDEA3DA27F18E829671 /* ImportViews.swift */; };
+		73A404EBEF0E080E7DB5CA77 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A2EA27A6FF44F4B53F67E6 /* Models.swift */; };
+		7B1A675796796E7B26649F6F /* BarlowSemiCondensed-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5442E78AD4797756876EBA40 /* BarlowSemiCondensed-ExtraBold.ttf */; };
+		7E8C17C8CAC0E3E9EEF977D9 /* LocalCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = B79FFECF42425437FB98B908 /* LocalCache.swift */; };
+		800B8DDE1DC1B2ED681F076D /* Midnight.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7787EBEA54926BACFF04D1F /* Midnight.swift */; };
+		82263BA71F8E8886CBF46252 /* CalendarSyncView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E52F9475431B34F4335CAFAB /* CalendarSyncView.swift */; };
+		87236311727F59F5368EF6DF /* Models3.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55AC3024A481D4BB6A98BEE6 /* Models3.swift */; };
+		8751C86E542B217E84547116 /* Models2.swift in Sources */ = {isa = PBXBuildFile; fileRef = FCBCA6FA55F3F1A1C70C12C8 /* Models2.swift */; };
+		8A6301F0FEE727999C878D4F /* VenueViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E59DA2AF5926C83D4B3380F /* VenueViews.swift */; };
+		8B48E1BE1CA3E64FBEE316A3 /* zh.json in Resources */ = {isa = PBXBuildFile; fileRef = C46A7F56A8FE7755EF66944D /* zh.json */; };
+		8C52A82B5C01ADCFA852D2B2 /* PayoutsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7D92B4A4BEC5828A89255D8 /* PayoutsViews.swift */; };
+		8C6F364263D580322411E2AA /* BarlowCondensed-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0C38A17EE9DEFC081677BDE7 /* BarlowCondensed-BoldItalic.ttf */; };
+		90D7F8AA0F8DDD025FFD9C28 /* ChatAttachments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2218E27C9EA2CBE87A0B262B /* ChatAttachments.swift */; };
+		91FE016B1ED6D1199D574209 /* Barlow-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7333FE42FCE763B9228906FE /* Barlow-Regular.ttf */; };
+		9BE9D3BDFD927B2D100B6632 /* BarlowCondensed-ExtraBoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AFF1C63B1308C853C0361AD3 /* BarlowCondensed-ExtraBoldItalic.ttf */; };
+		A1FD407EAEF236419D6904AC /* MeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7013F90F623995BB352BAD34 /* MeView.swift */; };
+		A8F02BF98F022E7955C67441 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F877E4F7DA289EB4056E4BC9 /* WelcomeView.swift */; };
+		ACA6D26DA5C0EEF01ADB7CE0 /* InstantSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B173D328D5712CCAC5B2307 /* InstantSync.swift */; };
+		ADC068B8682CF6C34899442D /* ScheduleSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A33A7030B1CDC2F1D86D811A /* ScheduleSearchView.swift */; };
+		BBEE93C7F9D5DAD127A3B440 /* ChatViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BD70374378A4510554C2ED8 /* ChatViews.swift */; };
+		BDC283B504201B7EFA6EDB39 /* BarlowCondensed-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 41C22FE66AAEC82D1E1D7BA4 /* BarlowCondensed-SemiBold.ttf */; };
+		BEAD1F355CBE2D84740DF410 /* TicketViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7F89FB119A720B5654C5801 /* TicketViews.swift */; };
+		C4F4C46E0F9C10B6C9875A77 /* es.json in Resources */ = {isa = PBXBuildFile; fileRef = 43803A6AB4D61A256B8EAC88 /* es.json */; };
+		CA0DE0A646B69CC9B5E61B77 /* BarlowSemiCondensed-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2BB19C86C1473EF8BE2ACE8C /* BarlowSemiCondensed-SemiBold.ttf */; };
+		D0C8B282452E3AF2BB52ADD3 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = D35C9BCF5ED61FC91BF987A8 /* Theme.swift */; };
+		D4EC9A772F4DC546A5D602EF /* EventDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2A20AAADEE07A5D8544B246 /* EventDetailView.swift */; };
+		D7BA4F9F235C5ACC85169DE1 /* Barlow-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AF5E25FAE51EBCE2915EA439 /* Barlow-Medium.ttf */; };
+		D8483C4EA665865DBFDD4F77 /* OpenLeagues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E203674A4B0EECC4FBB09CD /* OpenLeagues.swift */; };
+		D94B15DB30E4CF5C3DE6A89C /* FamilyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB607F79AF8E8B3F9490CB71 /* FamilyView.swift */; };
+		DF0B33F926FA4F16A07B9FB8 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 754EAEFFC5B0AC1D53351A47 /* AppModel.swift */; };
+		E0D3DF9E8FA7513D0DF29A7A /* Barlow-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C242EFF38122BA9A74FE970D /* Barlow-SemiBold.ttf */; };
+		E3F1147C3BE9BFA6A5F9FCCD /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EA6FACB9DAB5A6B27F805820 /* Assets.xcassets */; };
+		E8E69E099644B4C9BCACE149 /* DiscoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D1D6C44594E7C54C095A225 /* DiscoverView.swift */; };
+		F1A71DFC42DC26B4F39399A5 /* OrgModeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E142D3E3C8802FC568E69152 /* OrgModeViews.swift */; };
+		F2D2FD3717D8C90A23AC351D /* ClipEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79C7E7BD7C7C01166AF39E1E /* ClipEditorView.swift */; };
+		FCDDAABA876A89021D0DBDF0 /* Barlow-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 71953C849676CA2CCD27CAD3 /* Barlow-Bold.ttf */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		07A8CDDEA3DA27F18E829671 /* ImportViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportViews.swift; sourceTree = "<group>"; };
+		0BD70374378A4510554C2ED8 /* ChatViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatViews.swift; sourceTree = "<group>"; };
+		0C38A17EE9DEFC081677BDE7 /* BarlowCondensed-BoldItalic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowCondensed-BoldItalic.ttf"; sourceTree = "<group>"; };
+		0E203674A4B0EECC4FBB09CD /* OpenLeagues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenLeagues.swift; sourceTree = "<group>"; };
+		1A3B5BAEC6ECDD846F5C2640 /* PastGames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PastGames.swift; sourceTree = "<group>"; };
+		1FB57063AFCBB87900DF9056 /* LeaveAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveAlerts.swift; sourceTree = "<group>"; };
+		2218E27C9EA2CBE87A0B262B /* ChatAttachments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAttachments.swift; sourceTree = "<group>"; };
+		2BB19C86C1473EF8BE2ACE8C /* BarlowSemiCondensed-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowSemiCondensed-SemiBold.ttf"; sourceTree = "<group>"; };
+		3356EA651C195632704DFE04 /* SomosSports.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SomosSports.entitlements; sourceTree = "<group>"; };
+		36AD332AD3B473E450E6DB3A /* TeamExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamExtras.swift; sourceTree = "<group>"; };
+		39846A3F3A742A878974D5BD /* Sports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sports.swift; sourceTree = "<group>"; };
+		3CFD48ACD14B1BEFDE613002 /* TeamsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamsView.swift; sourceTree = "<group>"; };
+		41C22FE66AAEC82D1E1D7BA4 /* BarlowCondensed-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowCondensed-SemiBold.ttf"; sourceTree = "<group>"; };
+		43803A6AB4D61A256B8EAC88 /* es.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = es.json; sourceTree = "<group>"; };
+		49A991CF3DA23BA8D89FB177 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		4B173D328D5712CCAC5B2307 /* InstantSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstantSync.swift; sourceTree = "<group>"; };
+		5442E78AD4797756876EBA40 /* BarlowSemiCondensed-ExtraBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowSemiCondensed-ExtraBold.ttf"; sourceTree = "<group>"; };
+		55AC3024A481D4BB6A98BEE6 /* Models3.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models3.swift; sourceTree = "<group>"; };
+		5666ADD098C29BCC334385BB /* FamilyLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyLinks.swift; sourceTree = "<group>"; };
+		5776CD963E6809EDDE6B3029 /* BarlowSemiCondensed-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowSemiCondensed-Bold.ttf"; sourceTree = "<group>"; };
+		5A24013B3EAD328ACA3E5558 /* GameVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameVideoView.swift; sourceTree = "<group>"; };
+		5B90598478C2127A1C93AA46 /* GameScoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameScoreView.swift; sourceTree = "<group>"; };
+		5E59DA2AF5926C83D4B3380F /* VenueViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VenueViews.swift; sourceTree = "<group>"; };
+		6CC68D662A5B9F80E483B7F7 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		6D1D6C44594E7C54C095A225 /* DiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverView.swift; sourceTree = "<group>"; };
+		6E5CD10484FA746A83E35F83 /* Barlow-OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Barlow-OFL.txt"; sourceTree = "<group>"; };
+		6E68FC6EB5F0A076E9385331 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		7013F90F623995BB352BAD34 /* MeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeView.swift; sourceTree = "<group>"; };
+		70349C854AA5AB931E75E18E /* TicketModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketModels.swift; sourceTree = "<group>"; };
+		71953C849676CA2CCD27CAD3 /* Barlow-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Barlow-Bold.ttf"; sourceTree = "<group>"; };
+		7333FE42FCE763B9228906FE /* Barlow-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Barlow-Regular.ttf"; sourceTree = "<group>"; };
+		75331A9872C10C86BCD5055C /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		754EAEFFC5B0AC1D53351A47 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		7936F3E70B789A43A8710217 /* Barlow-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Barlow-Italic.ttf"; sourceTree = "<group>"; };
+		79C7E7BD7C7C01166AF39E1E /* ClipEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipEditorView.swift; sourceTree = "<group>"; };
+		7E2FF5DB7664D6106929383B /* BarlowCondensed-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowCondensed-Bold.ttf"; sourceTree = "<group>"; };
+		81C0D85F5F06D317018CEDA0 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		87646487EB7E1B7816246EC0 /* ScanViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanViews.swift; sourceTree = "<group>"; };
+		87E1EBE6C21E1ACA5350B557 /* AppLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLinks.swift; sourceTree = "<group>"; };
+		8CA6302281624294F971A76A /* EventExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventExtras.swift; sourceTree = "<group>"; };
+		8DFD43C7499CF85AB606EE7F /* OrgViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrgViews.swift; sourceTree = "<group>"; };
+		9493B75FBA37F4E2752C7A95 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		94A2EA27A6FF44F4B53F67E6 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		9C201CC417D24654757875A3 /* SomosSports.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SomosSports.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9DE17AAE25B152A3C27CCCA3 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		A33A7030B1CDC2F1D86D811A /* ScheduleSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleSearchView.swift; sourceTree = "<group>"; };
+		A63A477F1F096899B07E5C3B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		A7576536F1CA2B2E326B8C60 /* VenueModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VenueModels.swift; sourceTree = "<group>"; };
+		A7D92B4A4BEC5828A89255D8 /* PayoutsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PayoutsViews.swift; sourceTree = "<group>"; };
+		ACC07276B3129EB375D37F12 /* LiveCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveCamera.swift; sourceTree = "<group>"; };
+		AF5E25FAE51EBCE2915EA439 /* Barlow-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Barlow-Medium.ttf"; sourceTree = "<group>"; };
+		AFF1C63B1308C853C0361AD3 /* BarlowCondensed-ExtraBoldItalic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowCondensed-ExtraBoldItalic.ttf"; sourceTree = "<group>"; };
+		B012A6E783F0E2B02D34DA3A /* SomosSportsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SomosSportsApp.swift; sourceTree = "<group>"; };
+		B2A20AAADEE07A5D8544B246 /* EventDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventDetailView.swift; sourceTree = "<group>"; };
+		B79FFECF42425437FB98B908 /* LocalCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalCache.swift; sourceTree = "<group>"; };
+		B9E4594BFC1F3A381610617D /* RefsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RefsView.swift; sourceTree = "<group>"; };
+		C242EFF38122BA9A74FE970D /* Barlow-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Barlow-SemiBold.ttf"; sourceTree = "<group>"; };
+		C46A7F56A8FE7755EF66944D /* zh.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = zh.json; sourceTree = "<group>"; };
+		D0D2E6288802A6A914460933 /* PaymentsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaymentsViews.swift; sourceTree = "<group>"; };
+		D35C9BCF5ED61FC91BF987A8 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		D4DD4A9BF46995D970161FAF /* ScheduleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScheduleView.swift; sourceTree = "<group>"; };
+		D7787EBEA54926BACFF04D1F /* Midnight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Midnight.swift; sourceTree = "<group>"; };
+		D7F89FB119A720B5654C5801 /* TicketViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TicketViews.swift; sourceTree = "<group>"; };
+		DADDF9F848C3357C1C4EBC26 /* SubbingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubbingView.swift; sourceTree = "<group>"; };
+		DB09D68B29AE0CBD6EA81634 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		E142D3E3C8802FC568E69152 /* OrgModeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrgModeViews.swift; sourceTree = "<group>"; };
+		E52F9475431B34F4335CAFAB /* CalendarSyncView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarSyncView.swift; sourceTree = "<group>"; };
+		E911C03C01F4863BCDE61A90 /* EventFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventFormView.swift; sourceTree = "<group>"; };
+		EA6FACB9DAB5A6B27F805820 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		EABDA73C4ACD86AC83C7DB15 /* L10n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L10n.swift; sourceTree = "<group>"; };
+		EB607F79AF8E8B3F9490CB71 /* FamilyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FamilyView.swift; sourceTree = "<group>"; };
+		EDDF0403E54E5353EA75C8B3 /* TravelViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TravelViews.swift; sourceTree = "<group>"; };
+		F877E4F7DA289EB4056E4BC9 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
+		FCBCA6FA55F3F1A1C70C12C8 /* Models2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models2.swift; sourceTree = "<group>"; };
+		FE6EB10A218830F95444D7AE /* Money.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Money.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		18642BF9565326195194CC8A /* Orgs */ = {
+			isa = PBXGroup;
+			children = (
+				8DFD43C7499CF85AB606EE7F /* OrgViews.swift */,
+			);
+			path = Orgs;
+			sourceTree = "<group>";
+		};
+		1B7339D8B5CC3E2B2EC8C08D /* Video */ = {
+			isa = PBXGroup;
+			children = (
+				79C7E7BD7C7C01166AF39E1E /* ClipEditorView.swift */,
+				5A24013B3EAD328ACA3E5558 /* GameVideoView.swift */,
+				ACC07276B3129EB375D37F12 /* LiveCamera.swift */,
+			);
+			path = Video;
+			sourceTree = "<group>";
+		};
+		297F63D741945748D2C82807 /* SomosSports */ = {
+			isa = PBXGroup;
+			children = (
+				E3DBE61089637B5DCF80EDAE /* App */,
+				6ADDDDABDD37FECFFE519ADB /* Core */,
+				B71DF9C9424F59144479E658 /* Features */,
+				E574D26B911D8D2EFFFA7165 /* Resources */,
+			);
+			path = SomosSports;
+			sourceTree = "<group>";
+		};
+		3C9222DC4020F7B0361413F8 /* Roles */ = {
+			isa = PBXGroup;
+			children = (
+				E142D3E3C8802FC568E69152 /* OrgModeViews.swift */,
+				F877E4F7DA289EB4056E4BC9 /* WelcomeView.swift */,
+			);
+			path = Roles;
+			sourceTree = "<group>";
+		};
+		3F3FF2528D486E533AAD8EA3 /* Auth */ = {
+			isa = PBXGroup;
+			children = (
+				6CC68D662A5B9F80E483B7F7 /* LoginView.swift */,
+			);
+			path = Auth;
+			sourceTree = "<group>";
+		};
+		3F68472D7FCC4F7EE4FEF1A9 /* Venues */ = {
+			isa = PBXGroup;
+			children = (
+				87646487EB7E1B7816246EC0 /* ScanViews.swift */,
+				D7F89FB119A720B5654C5801 /* TicketViews.swift */,
+				5E59DA2AF5926C83D4B3380F /* VenueViews.swift */,
+			);
+			path = Venues;
+			sourceTree = "<group>";
+		};
+		64626465600D30BE61260091 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9C201CC417D24654757875A3 /* SomosSports.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		65698B8BD9429ACB23BF6CA6 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				6E68FC6EB5F0A076E9385331 /* SettingsView.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		6ADDDDABDD37FECFFE519ADB /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				49A991CF3DA23BA8D89FB177 /* APIClient.swift */,
+				754EAEFFC5B0AC1D53351A47 /* AppModel.swift */,
+				EABDA73C4ACD86AC83C7DB15 /* L10n.swift */,
+				B79FFECF42425437FB98B908 /* LocalCache.swift */,
+				D7787EBEA54926BACFF04D1F /* Midnight.swift */,
+				94A2EA27A6FF44F4B53F67E6 /* Models.swift */,
+				FCBCA6FA55F3F1A1C70C12C8 /* Models2.swift */,
+				55AC3024A481D4BB6A98BEE6 /* Models3.swift */,
+				FE6EB10A218830F95444D7AE /* Money.swift */,
+				39846A3F3A742A878974D5BD /* Sports.swift */,
+				D35C9BCF5ED61FC91BF987A8 /* Theme.swift */,
+				70349C854AA5AB931E75E18E /* TicketModels.swift */,
+				A7576536F1CA2B2E326B8C60 /* VenueModels.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		798FA7106A8FDC32F021069A /* Discover */ = {
+			isa = PBXGroup;
+			children = (
+				6D1D6C44594E7C54C095A225 /* DiscoverView.swift */,
+				0E203674A4B0EECC4FBB09CD /* OpenLeagues.swift */,
+			);
+			path = Discover;
+			sourceTree = "<group>";
+		};
+		79AD4305D3A24668C5ED8925 /* Scores */ = {
+			isa = PBXGroup;
+			children = (
+				5B90598478C2127A1C93AA46 /* GameScoreView.swift */,
+			);
+			path = Scores;
+			sourceTree = "<group>";
+		};
+		8D91256334518B30B0DA51B5 /* Links */ = {
+			isa = PBXGroup;
+			children = (
+				87E1EBE6C21E1ACA5350B557 /* AppLinks.swift */,
+			);
+			path = Links;
+			sourceTree = "<group>";
+		};
+		9240BE3AE7DEDDD693D09567 /* Today */ = {
+			isa = PBXGroup;
+			children = (
+				1FB57063AFCBB87900DF9056 /* LeaveAlerts.swift */,
+				75331A9872C10C86BCD5055C /* TodayView.swift */,
+			);
+			path = Today;
+			sourceTree = "<group>";
+		};
+		9F46E52E83CDEEAF7A8D8C4E /* Calendar */ = {
+			isa = PBXGroup;
+			children = (
+				E52F9475431B34F4335CAFAB /* CalendarSyncView.swift */,
+				4B173D328D5712CCAC5B2307 /* InstantSync.swift */,
+			);
+			path = Calendar;
+			sourceTree = "<group>";
+		};
+		AF0D1DE3E7E8501983D2DC18 /* Teams */ = {
+			isa = PBXGroup;
+			children = (
+				5666ADD098C29BCC334385BB /* FamilyLinks.swift */,
+				1A3B5BAEC6ECDD846F5C2640 /* PastGames.swift */,
+				36AD332AD3B473E450E6DB3A /* TeamExtras.swift */,
+				3CFD48ACD14B1BEFDE613002 /* TeamsView.swift */,
+				EDDF0403E54E5353EA75C8B3 /* TravelViews.swift */,
+			);
+			path = Teams;
+			sourceTree = "<group>";
+		};
+		B2CD3A3681B1410623A3042B /* Payments */ = {
+			isa = PBXGroup;
+			children = (
+				D0D2E6288802A6A914460933 /* PaymentsViews.swift */,
+				A7D92B4A4BEC5828A89255D8 /* PayoutsViews.swift */,
+			);
+			path = Payments;
+			sourceTree = "<group>";
+		};
+		B71DF9C9424F59144479E658 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				3F3FF2528D486E533AAD8EA3 /* Auth */,
+				9F46E52E83CDEEAF7A8D8C4E /* Calendar */,
+				E1ECF16E2FB3614477E9EE5C /* Chat */,
+				798FA7106A8FDC32F021069A /* Discover */,
+				F2E83EB70FFBF421A46B1C36 /* Family */,
+				8D91256334518B30B0DA51B5 /* Links */,
+				DBE5E88DF2808CE5DB31729F /* Me */,
+				18642BF9565326195194CC8A /* Orgs */,
+				B2CD3A3681B1410623A3042B /* Payments */,
+				CB0F6990BC6117D05275526D /* Refs */,
+				3C9222DC4020F7B0361413F8 /* Roles */,
+				D83D94B7B0A5F5D586EC9D7B /* Schedule */,
+				79AD4305D3A24668C5ED8925 /* Scores */,
+				65698B8BD9429ACB23BF6CA6 /* Settings */,
+				AF0D1DE3E7E8501983D2DC18 /* Teams */,
+				9240BE3AE7DEDDD693D09567 /* Today */,
+				3F68472D7FCC4F7EE4FEF1A9 /* Venues */,
+				1B7339D8B5CC3E2B2EC8C08D /* Video */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		BA46806FBD6F67C38B2380BA /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				71953C849676CA2CCD27CAD3 /* Barlow-Bold.ttf */,
+				7936F3E70B789A43A8710217 /* Barlow-Italic.ttf */,
+				AF5E25FAE51EBCE2915EA439 /* Barlow-Medium.ttf */,
+				6E5CD10484FA746A83E35F83 /* Barlow-OFL.txt */,
+				7333FE42FCE763B9228906FE /* Barlow-Regular.ttf */,
+				C242EFF38122BA9A74FE970D /* Barlow-SemiBold.ttf */,
+				7E2FF5DB7664D6106929383B /* BarlowCondensed-Bold.ttf */,
+				0C38A17EE9DEFC081677BDE7 /* BarlowCondensed-BoldItalic.ttf */,
+				AFF1C63B1308C853C0361AD3 /* BarlowCondensed-ExtraBoldItalic.ttf */,
+				41C22FE66AAEC82D1E1D7BA4 /* BarlowCondensed-SemiBold.ttf */,
+				5776CD963E6809EDDE6B3029 /* BarlowSemiCondensed-Bold.ttf */,
+				5442E78AD4797756876EBA40 /* BarlowSemiCondensed-ExtraBold.ttf */,
+				2BB19C86C1473EF8BE2ACE8C /* BarlowSemiCondensed-SemiBold.ttf */,
+			);
+			path = Fonts;
+			sourceTree = "<group>";
+		};
+		CB0F6990BC6117D05275526D /* Refs */ = {
+			isa = PBXGroup;
+			children = (
+				B9E4594BFC1F3A381610617D /* RefsView.swift */,
+			);
+			path = Refs;
+			sourceTree = "<group>";
+		};
+		D83D94B7B0A5F5D586EC9D7B /* Schedule */ = {
+			isa = PBXGroup;
+			children = (
+				B2A20AAADEE07A5D8544B246 /* EventDetailView.swift */,
+				8CA6302281624294F971A76A /* EventExtras.swift */,
+				E911C03C01F4863BCDE61A90 /* EventFormView.swift */,
+				A33A7030B1CDC2F1D86D811A /* ScheduleSearchView.swift */,
+				D4DD4A9BF46995D970161FAF /* ScheduleView.swift */,
+			);
+			path = Schedule;
+			sourceTree = "<group>";
+		};
+		DBE5E88DF2808CE5DB31729F /* Me */ = {
+			isa = PBXGroup;
+			children = (
+				07A8CDDEA3DA27F18E829671 /* ImportViews.swift */,
+				7013F90F623995BB352BAD34 /* MeView.swift */,
+				DADDF9F848C3357C1C4EBC26 /* SubbingView.swift */,
+			);
+			path = Me;
+			sourceTree = "<group>";
+		};
+		E08B0D4021EDA91F987AE209 = {
+			isa = PBXGroup;
+			children = (
+				297F63D741945748D2C82807 /* SomosSports */,
+				64626465600D30BE61260091 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E1ECF16E2FB3614477E9EE5C /* Chat */ = {
+			isa = PBXGroup;
+			children = (
+				2218E27C9EA2CBE87A0B262B /* ChatAttachments.swift */,
+				0BD70374378A4510554C2ED8 /* ChatViews.swift */,
+			);
+			path = Chat;
+			sourceTree = "<group>";
+		};
+		E3DBE61089637B5DCF80EDAE /* App */ = {
+			isa = PBXGroup;
+			children = (
+				9DE17AAE25B152A3C27CCCA3 /* RootView.swift */,
+				B012A6E783F0E2B02D34DA3A /* SomosSportsApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		E574D26B911D8D2EFFFA7165 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				EA6FACB9DAB5A6B27F805820 /* Assets.xcassets */,
+				A63A477F1F096899B07E5C3B /* Info.plist */,
+				3E3BAB62D4495DD37A9D9452 /* InfoPlist.strings */,
+				3356EA651C195632704DFE04 /* SomosSports.entitlements */,
+				BA46806FBD6F67C38B2380BA /* Fonts */,
+				F37CC02C04C5E194E29B2A40 /* i18n */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		F2E83EB70FFBF421A46B1C36 /* Family */ = {
+			isa = PBXGroup;
+			children = (
+				EB607F79AF8E8B3F9490CB71 /* FamilyView.swift */,
+			);
+			path = Family;
+			sourceTree = "<group>";
+		};
+		F37CC02C04C5E194E29B2A40 /* i18n */ = {
+			isa = PBXGroup;
+			children = (
+				43803A6AB4D61A256B8EAC88 /* es.json */,
+				C46A7F56A8FE7755EF66944D /* zh.json */,
+			);
+			path = i18n;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3DABFDFA69F21D620C896BDE /* SomosSports */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3F05F2A71F6050B244ED1B5D /* Build configuration list for PBXNativeTarget "SomosSports" */;
+			buildPhases = (
+				841094DC70C4EE5BFDAAB47C /* Sources */,
+				0B1E8FB6682975C2CF247F50 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SomosSports;
+			packageProductDependencies = (
+			);
+			productName = SomosSports;
+			productReference = 9C201CC417D24654757875A3 /* SomosSports.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		06584E67E664CC4A1A66A9A1 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					3DABFDFA69F21D620C896BDE = {
+						DevelopmentTeam = 383VYQFVTT;
+					};
+				};
+			};
+			buildConfigurationList = 7F306548D7B5AF2B6F269E19 /* Build configuration list for PBXProject "SomosSports" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+				es,
+				"zh-Hans",
+			);
+			mainGroup = E08B0D4021EDA91F987AE209;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3DABFDFA69F21D620C896BDE /* SomosSports */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0B1E8FB6682975C2CF247F50 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E3F1147C3BE9BFA6A5F9FCCD /* Assets.xcassets in Resources */,
+				FCDDAABA876A89021D0DBDF0 /* Barlow-Bold.ttf in Resources */,
+				21CE66D107A2D86ADD70C45F /* Barlow-Italic.ttf in Resources */,
+				D7BA4F9F235C5ACC85169DE1 /* Barlow-Medium.ttf in Resources */,
+				02F019959453D9577DDE7752 /* Barlow-OFL.txt in Resources */,
+				91FE016B1ED6D1199D574209 /* Barlow-Regular.ttf in Resources */,
+				E0D3DF9E8FA7513D0DF29A7A /* Barlow-SemiBold.ttf in Resources */,
+				4C3C6BB7F3219DF4294AD0F9 /* BarlowCondensed-Bold.ttf in Resources */,
+				8C6F364263D580322411E2AA /* BarlowCondensed-BoldItalic.ttf in Resources */,
+				9BE9D3BDFD927B2D100B6632 /* BarlowCondensed-ExtraBoldItalic.ttf in Resources */,
+				BDC283B504201B7EFA6EDB39 /* BarlowCondensed-SemiBold.ttf in Resources */,
+				2BE50157D6C978FD7593C2E3 /* BarlowSemiCondensed-Bold.ttf in Resources */,
+				7B1A675796796E7B26649F6F /* BarlowSemiCondensed-ExtraBold.ttf in Resources */,
+				CA0DE0A646B69CC9B5E61B77 /* BarlowSemiCondensed-SemiBold.ttf in Resources */,
+				2E5DBF9F16DE47EA500C6802 /* InfoPlist.strings in Resources */,
+				C4F4C46E0F9C10B6C9875A77 /* es.json in Resources */,
+				8B48E1BE1CA3E64FBEE316A3 /* zh.json in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		841094DC70C4EE5BFDAAB47C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5AC9C77EA0E562B663772E3A /* APIClient.swift in Sources */,
+				44BABBE4974B60B69CB155C2 /* AppLinks.swift in Sources */,
+				DF0B33F926FA4F16A07B9FB8 /* AppModel.swift in Sources */,
+				82263BA71F8E8886CBF46252 /* CalendarSyncView.swift in Sources */,
+				90D7F8AA0F8DDD025FFD9C28 /* ChatAttachments.swift in Sources */,
+				BBEE93C7F9D5DAD127A3B440 /* ChatViews.swift in Sources */,
+				F2D2FD3717D8C90A23AC351D /* ClipEditorView.swift in Sources */,
+				E8E69E099644B4C9BCACE149 /* DiscoverView.swift in Sources */,
+				D4EC9A772F4DC546A5D602EF /* EventDetailView.swift in Sources */,
+				4F32A1D8B2DC5BDFEFB09852 /* EventExtras.swift in Sources */,
+				422C0D462A2BD2A59952AE5E /* EventFormView.swift in Sources */,
+				4A58CAA91B38121EBAC79F15 /* FamilyLinks.swift in Sources */,
+				D94B15DB30E4CF5C3DE6A89C /* FamilyView.swift in Sources */,
+				273350A8247CD948E782DEAE /* GameScoreView.swift in Sources */,
+				6CA9575EEF0328D4BF1653BD /* GameVideoView.swift in Sources */,
+				71B7C61EA680277C3773CB7E /* ImportViews.swift in Sources */,
+				ACA6D26DA5C0EEF01ADB7CE0 /* InstantSync.swift in Sources */,
+				36821E35E07FA299680311E6 /* L10n.swift in Sources */,
+				6F7D6FE74E2D844062618D0D /* LeaveAlerts.swift in Sources */,
+				4F26A3DF3DADF16D17A756D8 /* LiveCamera.swift in Sources */,
+				7E8C17C8CAC0E3E9EEF977D9 /* LocalCache.swift in Sources */,
+				16A44B7A730D5AB45CE0E59A /* LoginView.swift in Sources */,
+				A1FD407EAEF236419D6904AC /* MeView.swift in Sources */,
+				800B8DDE1DC1B2ED681F076D /* Midnight.swift in Sources */,
+				73A404EBEF0E080E7DB5CA77 /* Models.swift in Sources */,
+				8751C86E542B217E84547116 /* Models2.swift in Sources */,
+				87236311727F59F5368EF6DF /* Models3.swift in Sources */,
+				49D28F32D8FE3FEBDA2CDE1B /* Money.swift in Sources */,
+				D8483C4EA665865DBFDD4F77 /* OpenLeagues.swift in Sources */,
+				F1A71DFC42DC26B4F39399A5 /* OrgModeViews.swift in Sources */,
+				6888285225442DF1365851B4 /* OrgViews.swift in Sources */,
+				1ED192D8E4E07B0D0BB17697 /* PastGames.swift in Sources */,
+				575F4F9283E56B3B9C31EF4A /* PaymentsViews.swift in Sources */,
+				8C52A82B5C01ADCFA852D2B2 /* PayoutsViews.swift in Sources */,
+				0BDC89AA0923A3DB556DD796 /* RefsView.swift in Sources */,
+				42EE9C00A62AD1EABBEC7DF8 /* RootView.swift in Sources */,
+				292470059A19F5E0AC70AB2D /* ScanViews.swift in Sources */,
+				ADC068B8682CF6C34899442D /* ScheduleSearchView.swift in Sources */,
+				2AB4D68C5AFD928CBF6B00CB /* ScheduleView.swift in Sources */,
+				17FBC2D5E589FE499FEC975F /* SettingsView.swift in Sources */,
+				096967232CAD6D9C4BF25C47 /* SomosSportsApp.swift in Sources */,
+				15F6EB1F5E4CC8D500AE6346 /* Sports.swift in Sources */,
+				6F49E8997A212249D9716BC1 /* SubbingView.swift in Sources */,
+				0B00D6416B2B991BF28D4939 /* TeamExtras.swift in Sources */,
+				35322D63A4B035DFC82D6B62 /* TeamsView.swift in Sources */,
+				D0C8B282452E3AF2BB52ADD3 /* Theme.swift in Sources */,
+				42B9AD64DCFDC23D5DA3D974 /* TicketModels.swift in Sources */,
+				BEAD1F355CBE2D84740DF410 /* TicketViews.swift in Sources */,
+				2F46DDCFD44B3EE6A232EBE3 /* TodayView.swift in Sources */,
+				02059555BC4B454D8AD5449B /* TravelViews.swift in Sources */,
+				5020F8D2EDE5855B82A7DE84 /* VenueModels.swift in Sources */,
+				8A6301F0FEE727999C878D4F /* VenueViews.swift in Sources */,
+				A8F02BF98F022E7955C67441 /* WelcomeView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		3E3BAB62D4495DD37A9D9452 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				DB09D68B29AE0CBD6EA81634 /* en */,
+				9493B75FBA37F4E2752C7A95 /* es */,
+				81C0D85F5F06D317018CEDA0 /* zh-Hans */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		37E9991E3692C48D3396969F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 383VYQFVTT;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		9E82BD6EDF4EA934BE2E7C5F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 383VYQFVTT;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		C5F2404CC54F8CDD793FDB12 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = SomosSports/Resources/SomosSports.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SomosSports/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Somos Sports";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Instant sync writes your family's games and practices into a Somos Sports calendar on this iPhone and keeps them up to date.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Stream your kid's game live to the team, record it so families who can't be there can watch, and scan tickets at the gate.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Work out the drive to your next game, so we can tell you when to leave.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Include the sound of the game in your live stream.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save game clips you download to your Photos.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIBackgroundModes = "remote-notification";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.siliwafer.somossports;
+				PRODUCT_NAME = SomosSports;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F30E78623D8E443B74943791 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = SomosSports/Resources/SomosSports.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SomosSports/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Somos Sports";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Instant sync writes your family's games and practices into a Somos Sports calendar on this iPhone and keeps them up to date.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Stream your kid's game live to the team, record it so families who can't be there can watch, and scan tickets at the gate.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Work out the drive to your next game, so we can tell you when to leave.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Include the sound of the game in your live stream.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Save game clips you download to your Photos.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIBackgroundModes = "remote-notification";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.siliwafer.somossports;
+				PRODUCT_NAME = SomosSports;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3F05F2A71F6050B244ED1B5D /* Build configuration list for PBXNativeTarget "SomosSports" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F30E78623D8E443B74943791 /* Debug */,
+				C5F2404CC54F8CDD793FDB12 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7F306548D7B5AF2B6F269E19 /* Build configuration list for PBXProject "SomosSports" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				37E9991E3692C48D3396969F /* Debug */,
+				9E82BD6EDF4EA934BE2E7C5F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 06584E67E664CC4A1A66A9A1 /* Project object */;
+}

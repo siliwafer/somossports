@@ -25,13 +25,13 @@
 	});
 </script>
 
-<svelte:head><title>{tr("Confirm email · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Confirm email · Somos Sports")}</title></svelte:head>
 
 <AuthFrame title={status === 'done' ? tr("Email confirmed") : status === 'failed' ? tr("That didn't work") : tr("Confirming…")}>
 	<div class="stack">
 		{#if status === 'done'}
 			<p><strong>{message}</strong> {tr("is confirmed. Thanks!")}</p>
-			<a class="btn btn-primary" style="align-self:flex-start" href="/">{tr("Go to TeamLedger")}</a>
+			<a class="btn btn-primary" style="align-self:flex-start" href="/">{tr("Go to Somos Sports")}</a>
 		{:else if status === 'failed'}
 			<p>{message}</p>
 			<p class="small muted">{tr("Sign in and use “Resend confirmation email” in Settings to get a new link.")}</p>

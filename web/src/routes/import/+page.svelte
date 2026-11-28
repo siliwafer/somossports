@@ -40,11 +40,11 @@
 			error = errorText(err);
 		}
 	}
-	const statusLabel = (s: ImportSummary['status']) => ({ open: tr("In progress"), submitted: tr("With TeamLedger"), in_progress: tr("TeamLedger is working on it"), done: tr("Done") })[s];
+	const statusLabel = (s: ImportSummary['status']) => ({ open: tr("In progress"), submitted: tr("With Somos Sports"), in_progress: tr("Somos Sports is working on it"), done: tr("Done") })[s];
 	const kindLabel = (k: ImportScope['kind']) => ({ team: tr("Team"), club: tr("Club"), org: tr("Organization") })[k];
 </script>
 
-<svelte:head><title>{tr("Bring your data · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Bring your data · Somos Sports")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:860px">
 	<div class="page-head">

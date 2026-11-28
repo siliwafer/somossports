@@ -1,4 +1,4 @@
-/** Tiny JSON client for the TeamLedger API (the web app signs in with a cookie). */
+/** Tiny JSON client for the Somos Sports API (the web app signs in with a cookie). */
 export class ApiFailure extends Error {
 	status: number;
 	code: string;

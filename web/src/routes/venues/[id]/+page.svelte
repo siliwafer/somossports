@@ -63,7 +63,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr('{0} · TeamLedger', [venue.name])}</title></svelte:head>
+<svelte:head><title>{tr('{0} · Somos Sports', [venue.name])}</title></svelte:head>
 
 <div class="stack" style="gap:16px">
 	<a href="/orgs/{venue.orgId}" class="back">← {venue.orgName}</a>

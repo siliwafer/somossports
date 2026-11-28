@@ -7,7 +7,7 @@ export const GET = api(async ({ user }) => {
 	return new Response(JSON.stringify(data, null, 2), {
 		headers: {
 			'content-type': 'application/json; charset=utf-8',
-			'content-disposition': `attachment; filename="teamledger-data-${new Date().toISOString().slice(0, 10)}.json"`,
+			'content-disposition': `attachment; filename="somossports-data-${new Date().toISOString().slice(0, 10)}.json"`,
 			'cache-control': 'no-store'
 		}
 	});

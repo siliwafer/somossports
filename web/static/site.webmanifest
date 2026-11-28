@@ -1,0 +1,11 @@
+{
+	"name": "Somos Sports",
+	"short_name": "Somos",
+	"icons": [
+		{ "src": "/brand/android-chrome-192.png", "sizes": "192x192", "type": "image/png" },
+		{ "src": "/brand/android-chrome-512.png", "sizes": "512x512", "type": "image/png" }
+	],
+	"theme_color": "#0a0d15",
+	"background_color": "#0a0d15",
+	"display": "standalone"
+}

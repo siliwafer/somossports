@@ -13,12 +13,12 @@
  *  - Coaches and organizers can mark a line paid (cash, check) or waive it.
  *  - Coaches and organizers set the price they want to receive. Payers are
  *    charged that price plus our fee (PLATFORM_FEE_PERCENT, 3% by default, with
- *    per-organization and per-team overrides set by TeamLedger) plus card
+ *    per-organization and per-team overrides set by Somos Sports) plus card
  *    processing, grossed up so the price arrives in full. Payers only ever see
  *    the total; coaches and organizers only ever see their price. Paid in cash,
  *    a line is just the price.
- *  - Money goes to the TeamLedger Stripe account. Paying it out to each
- *    organization or team needs Stripe Connect, which isn't built yet.
+ *  - Money goes to the Somos Sports Stripe account; what each organization or
+ *    team is owed (the price) is sent on to its connected account (payouts.ts).
  */
 import { dateLocaleFor, type Locale } from '../i18n/core.ts';
 import { tl } from './locale.ts';
@@ -50,11 +50,12 @@ interface LineRow {
 	player_first: string | null;
 	amount_cents: number;
 	charged_cents: number | null;
-	status: 'due' | 'paid' | 'waived';
+	status: 'due' | 'paid' | 'waived' | 'refunded';
 	method: string | null;
 	paid_at: string | null;
 	due_at: string | null;
 	from_name: string;
+	checkout_id: string | null;
 }
 
 const LINE_SELECT = `SELECT p.*, c.kind, c.title, c.due_at, h.name household_name, pt.name payer_team_name, pl.first_name player_first,
@@ -354,6 +355,9 @@ export async function markLine(user: SessionUser, lineId: string, status: unknow
 	const l = await lineRow(lineId);
 	const c = (await get<{ team_id: string | null; org_id: string | null }>('SELECT team_id, org_id FROM charges WHERE id = ?', l.charge_id))!;
 	if (!(await canManageCharge(user, c))) throw forbidden();
+	// A card payment is real money: it can only be undone with a refund, never overwritten.
+	if (l.status === 'paid' && (l.method === 'card' || l.method === 'test')) throw badRequest('This was paid by card. Refund it instead.');
+	if (l.status === 'refunded') throw badRequest('This was refunded');
 	if (status === 'paid') await run("UPDATE payments SET status = 'paid', method = 'cash', paid_at = ?, paid_by = ? WHERE id = ?", now(), user.id, lineId);
 	else if (status === 'waived') await run("UPDATE payments SET status = 'waived', method = 'waived', paid_at = ?, paid_by = ? WHERE id = ?", now(), user.id, lineId);
 	else if (status === 'due') await run("UPDATE payments SET status = 'due', method = NULL, paid_at = NULL, paid_by = NULL WHERE id = ?", lineId);
@@ -372,10 +376,12 @@ export async function deleteCharge(user: SessionUser, chargeId: string) {
 
 // ---------- Checkout ----------
 
-export async function stripe<T>(method: string, path: string, form?: Record<string, string>): Promise<T> {
+export async function stripe<T>(method: string, path: string, form?: Record<string, string>, opts: { idempotencyKey?: string } = {}): Promise<T> {
+	const headers: Record<string, string> = { authorization: `Bearer ${env('STRIPE_SECRET_KEY')}`, 'content-type': 'application/x-www-form-urlencoded' };
+	if (opts.idempotencyKey) headers['idempotency-key'] = opts.idempotencyKey;
 	const res = await fetch(`https://api.stripe.com/v1${path}`, {
 		method,
-		headers: { authorization: `Bearer ${env('STRIPE_SECRET_KEY')}`, 'content-type': 'application/x-www-form-urlencoded' },
+		headers,
 		body: form ? new URLSearchParams(form).toString() : undefined
 	});
 	const json = (await res.json().catch(() => ({}))) as T & { error?: { message: string } };
@@ -392,6 +398,15 @@ export async function startCheckout(user: SessionUser, lineId: string, base: str
 	if (provider === 'test') {
 		await markPaid(lineId, 'test', null, user.id);
 		return { url: `${base}/payments?paid=${lineId}` };
+	}
+	// A second tap (or another guardian) reuses the checkout already open, so one line is never paid twice.
+	if (l.checkout_id) {
+		const open = await stripe<{ status: string; payment_status: string; url: string | null }>('GET', `/checkout/sessions/${l.checkout_id}`).catch(() => null);
+		if (open?.status === 'open' && open.url) return { url: open.url };
+		if (open?.payment_status === 'paid') {
+			await markPaid(lineId, 'card', l.checkout_id, null);
+			throw badRequest('This is already paid');
+		}
 	}
 	const session = await stripe<{ id: string; url: string }>('POST', '/checkout/sessions', {
 		mode: 'payment',
@@ -418,7 +433,18 @@ async function markPaid(lineId: string, method: string, checkoutId: string | nul
 		checkoutId,
 		lineId
 	);
-	if (!res.changes) return;
+	if (!res.changes) {
+		// A second card payment for a line that's already settled (a second checkout, or the coach
+		// marked it paid in cash meanwhile): give the money straight back rather than keep it.
+		const cur = await get<{ status: string; method: string | null; checkout_id: string | null }>('SELECT status, method, checkout_id FROM payments WHERE id = ?', lineId);
+		if (method === 'card' && checkoutId && cur && (cur.method !== 'card' || cur.checkout_id !== checkoutId)) {
+			await refundCheckout(checkoutId, `duplicate-${checkoutId}`).catch((err) => console.error('[payments] duplicate refund failed', checkoutId, err));
+			console.warn('[payments] refunded a duplicate payment for', lineId, checkoutId);
+		}
+		return;
+	}
+	// What the team or organization is owed, sent on to them (payouts.ts).
+	if (method === 'card' || method === 'test') await (await import('./payouts.ts')).recordPaymentEarning(lineId).catch((err) => console.error('[payouts] record', lineId, err));
 	// Let whoever asked for the money know.
 	const c = (await get<{ created_by: string | null; title: string; team_id: string | null; org_id: string | null }>(
 		'SELECT c.created_by, c.title, c.team_id, c.org_id FROM payments p JOIN charges c ON c.id = p.charge_id WHERE p.id = ?',
@@ -429,6 +455,40 @@ async function markPaid(lineId: string, method: string, checkoutId: string | nul
 	await notify(to, { kind: 'payment', title: tl("Paid: {0}", [c.title]), body: tl("{0} paid {1}.", [l.household_name ?? l.payer_team_name ?? tl('Someone'), money(Number(l.amount_cents))]) });
 }
 
+/** Give back a whole card payment made through a Checkout Session. */
+export async function refundCheckout(checkoutId: string, key: string) {
+	if (paymentProvider() !== 'stripe' || !checkoutId.startsWith('cs_')) return;
+	const s = await stripe<{ payment_intent: string | null }>('GET', `/checkout/sessions/${checkoutId}`);
+	if (!s.payment_intent) throw new Error('No payment to refund');
+	await stripe('POST', '/refunds', { payment_intent: s.payment_intent, reason: 'requested_by_customer' }, { idempotencyKey: `refund-${key}` });
+}
+
+/**
+ * The team or organization that asked for a card payment gives it back: the money goes back to
+ * the card, the payee's share is taken back, and the line shows as refunded.
+ */
+export async function refundLine(user: SessionUser, lineId: string) {
+	const l = await lineRow(lineId);
+	const c = (await get<{ team_id: string | null; org_id: string | null }>('SELECT team_id, org_id FROM charges WHERE id = ?', l.charge_id))!;
+	if (!(await canManageCharge(user, c))) throw forbidden();
+	if (l.status === 'refunded') return chargeDto(user, l.charge_id);
+	if (l.status !== 'paid' || (l.method !== 'card' && l.method !== 'test')) throw badRequest('Only card payments can be refunded. Mark it due again instead.');
+	if (l.method === 'card') {
+		if (!l.checkout_id) throw badRequest('This payment can’t be found in Stripe');
+		await refundCheckout(l.checkout_id, `line-${lineId}`);
+	}
+	await markLineRefunded(lineId);
+	const to = l.household_id ? (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND player_id IS NULL', l.household_id)).map((r) => r.id) : [];
+	await notify(to, { kind: 'payment', title: tl('Refunded: {0}', [l.title]), body: tl('{0} is on its way back to your card.', [money(Number(l.charged_cents ?? l.amount_cents))]), path: '/payments' });
+	return chargeDto(user, l.charge_id);
+}
+
+/** Refunded (by us, or in Stripe): the line says so, and the payee's share comes back. */
+export async function markLineRefunded(lineId: string) {
+	const res = await run("UPDATE payments SET status = 'refunded' WHERE id = ? AND status = 'paid'", lineId);
+	if (res.changes) await (await import('./payouts.ts')).takeBackEarning('payment', lineId);
+}
+
 /** The payer came back from Stripe: confirm with Stripe directly (in case the webhook is late). */
 export async function confirmCheckout(sessionId: string) {
 	if (paymentProvider() !== 'stripe' || !/^cs_[\w]+$/.test(sessionId)) return null;
@@ -437,16 +497,40 @@ export async function confirmCheckout(sessionId: string) {
 	return s.payment_status;
 }
 
-/** Stripe webhook: checkout.session.completed marks the line paid. Verifies the Stripe-Signature header. */
+/**
+ * Stripe webhook, verified with the Stripe-Signature header. Our account's events are signed with
+ * STRIPE_WEBHOOK_SECRET; connected accounts' (account.updated) come from a second endpoint in the
+ * Stripe dashboard, signed with STRIPE_CONNECT_WEBHOOK_SECRET.
+ *  - checkout.session.completed marks the line or ticket order paid
+ *  - checkout.session.expired puts held seats back on sale
+ *  - account.updated keeps a payee's payout account current (payouts.ts)
+ *  - charge.refunded takes the payee's share back (payouts.ts)
+ */
 export async function stripeWebhook(raw: string, signature: string | null) {
-	const secret = env('STRIPE_WEBHOOK_SECRET');
-	if (!secret || !signature) throw forbidden('Webhook not configured');
+	const secrets = [env('STRIPE_WEBHOOK_SECRET'), env('STRIPE_CONNECT_WEBHOOK_SECRET')].filter(Boolean);
+	if (!secrets.length || !signature) throw forbidden('Webhook not configured');
 	const parts = Object.fromEntries(signature.split(',').map((kv) => kv.split('=') as [string, string]));
-	const expected = createHmac('sha256', secret).update(`${parts.t}.${raw}`).digest('hex');
-	const given = Buffer.from(parts.v1 ?? '', 'hex');
-	if (given.length !== 32 || !timingSafeEqual(given, Buffer.from(expected, 'hex')) || Math.abs(Date.now() / 1000 - Number(parts.t)) > 600) throw forbidden('Bad signature');
-	const event = JSON.parse(raw) as { type: string; data: { object: { id: string; client_reference_id?: string; payment_status?: string } } };
+	const signatures = signature.split(',').filter((kv) => kv.startsWith('v1=')).map((kv) => Buffer.from(kv.slice(3), 'hex'));
+	const fresh = Math.abs(Date.now() / 1000 - Number(parts.t)) <= 600;
+	const valid = secrets.some((secret) => {
+		const expected = Buffer.from(createHmac('sha256', secret).update(`${parts.t}.${raw}`).digest('hex'), 'hex');
+		return signatures.some((given) => given.length === 32 && timingSafeEqual(given, expected));
+	});
+	if (!valid || !fresh) throw forbidden('Bad signature');
+	const event = JSON.parse(raw) as { type: string; data: { object: Record<string, any> & { id: string; client_reference_id?: string; payment_status?: string } } };
 	const o = event.data.object;
+	if (event.type === 'account.updated') return (await import('./payouts.ts')).applyStripeAccount(o as any);
+	if (event.type === 'charge.refunded') {
+		await (await import('./payouts.ts')).chargeRefunded(o as any);
+		// Refunded in full (here or from the Stripe dashboard): the line or the tickets are void.
+		if (o.amount_refunded >= o.amount && o.payment_intent) {
+			const sessions = await stripe<{ data: { id: string; client_reference_id: string | null }[] }>('GET', `/checkout/sessions?payment_intent=${encodeURIComponent(o.payment_intent)}`);
+			const ref = sessions.data[0]?.client_reference_id;
+			if (ref?.startsWith('tko_')) await (await import('./tickets.ts')).markOrderRefunded(ref);
+			else if (ref) await markLineRefunded(ref);
+		}
+		return;
+	}
 	if (event.type === 'checkout.session.completed' && o.payment_status === 'paid' && o.client_reference_id) {
 		// Ticket orders (tko_…) are paid the same way; tickets.ts issues them.
 		if (o.client_reference_id.startsWith('tko_')) await (await import('./tickets.ts')).markOrderPaid(o.client_reference_id, 'card', o.id);

@@ -3,7 +3,7 @@
 Coaches, club directors and organization admins start an import at **/import** (web), or
 upload from **Me → Bring your data** in the iOS and Android apps. They upload anything they
 have (spreadsheets, exports from other apps, PDFs, photos of paper forms), review what we read
-out of it, and apply it. Anything we can't read waits for TeamLedger staff.
+out of it, and apply it. Anything we can't read waits for Somos Sports staff.
 
 ## What happens to an upload
 
@@ -14,7 +14,7 @@ out of it, and apply it. Anything we can't read waits for TeamLedger staff.
    out a roster, schedule or form. Before each call, the input is counted (that's free) and the
    worst-case cost is checked against the caps below. If a call would go over, the file waits
    for staff instead.
-3. **Everything else waits.** When the customer taps *Send to the TeamLedger team*, every file
+3. **Everything else waits.** When the customer taps *Send to the Somos Sports team*, every file
    not yet applied is queued and the addresses in `OPS_EMAILS` get an email.
 
 ## Linking imported families to accounts
@@ -80,9 +80,9 @@ A result is one of these JSON shapes:
 - Rows can be added (or warnings, as `"warnings": ["…"]`).
 
 Applying a roster:
-- **Families new to TeamLedger:** each family gets its own household with the kids in it, and
+- **Families new to Somos Sports:** each family gets its own household with the kids in it, and
   the guardian's email gets a sign-up link that joins that household.
-- **Families who already use TeamLedger:** they're emailed the team's family code instead.
+- **Families who already use Somos Sports:** they're emailed the team's family code instead.
 - **Birthdates:** required, because they decide what each player can do in the app.
 
 Applying a schedule adds the events quietly, then tells the team once.

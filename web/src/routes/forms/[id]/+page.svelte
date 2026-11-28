@@ -67,7 +67,7 @@
 	const who = $derived(todos.find((t) => t.playerId === player)?.playerName ?? status?.players.find((p) => p.playerId === player)?.name ?? '');
 </script>
 
-<svelte:head><title>{tr("{0} · TeamLedger", [form?.title ?? tr("Form")])}</title></svelte:head>
+<svelte:head><title>{tr("{0} · Somos Sports", [form?.title ?? tr("Form")])}</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:720px">
 	<a href="/today" class="back">{tr("← Today")}</a>

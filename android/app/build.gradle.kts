@@ -7,17 +7,17 @@ plugins {
 }
 
 // Push notifications use Firebase Cloud Messaging. Download google-services.json from the
-// Firebase console (Project settings → Your apps → Android, package app.teamledger.android)
+// Firebase console (Project settings → Your apps → Android, package com.siliwafer.somossports)
 // into this folder. Without it the app builds and runs, just without push.
 val hasFirebaseConfig = file("google-services.json").exists()
 if (hasFirebaseConfig) apply(plugin = "com.google.gms.google-services")
 
 android {
-    namespace = "app.teamledger.android"
+    namespace = "com.siliwafer.somossports"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.teamledger.android"
+        applicationId = "com.siliwafer.somossports"
         minSdk = 28
         targetSdk = 36
         versionCode = 1
@@ -25,7 +25,7 @@ android {
         // The Android emulator reaches the dev machine's localhost at 10.0.2.2.
         buildConfigField("String", "DEFAULT_SERVER_URL", "\"http://10.0.2.2:5173\"")
         // Real phones use the hosted development server on Railway.
-        buildConfigField("String", "DEVICE_SERVER_URL", "\"https://teamsledger.siliwafer.dev\"")
+        buildConfigField("String", "DEVICE_SERVER_URL", "\"https://somossports.siliwafer.dev\"")
     }
 
     buildTypes {

@@ -51,6 +51,16 @@
 			error = errorText(e);
 		}
 	}
+	async function refund(lineId: string, amount: number) {
+		if (!confirm(tr('Refund {0} to their card?', [money(amount)]))) return;
+		error = '';
+		try {
+			const c = await api.post<Charge>(`/payments/${lineId}/refund`, {});
+			charges = charges.map((x) => (x.id === c.id ? c : x));
+		} catch (err) {
+			error = errorText(err);
+		}
+	}
 	async function removeCharge(c: Charge) {
 		if (!confirm(tr("Delete “{0}”?", [c.title]))) return;
 		try {
@@ -115,13 +125,15 @@
 					<div class="line row wrap">
 						<span class="grow">{l.payer}{l.playerName ? ` · ${l.playerName}` : ''}</span>
 						<span class="bold">{money(l.amountCents)}</span>
-						<span class="badge {l.status === 'paid' ? 'brand' : l.status === 'due' ? 'accent' : ''}">{l.status === 'paid' ? (l.method === 'cash' ? tr("Paid (cash)") : tr("Paid")) : l.status === 'due' ? tr("Due") : tr("Waived")}</span>
+						<span class="badge {l.status === 'paid' ? 'brand' : l.status === 'due' ? 'accent' : ''}">{l.status === 'paid' ? (l.method === 'cash' ? tr("Paid (cash)") : tr("Paid")) : l.status === 'due' ? tr("Due") : l.status === 'refunded' ? tr("Refunded") : tr("Waived")}</span>
 						{#if l.canPay}<a class="btn small primary" href="/payments">{tr("Pay")}</a>{/if}
 						{#if c.canManage}
 							{#if l.status === 'due'}
 								<button class="small ghost" onclick={() => mark(l.id, 'paid')}>{tr("Mark paid")}</button>
 								<button class="small ghost" onclick={() => mark(l.id, 'waived')}>{tr("Waive")}</button>
-							{:else if l.method !== 'card'}
+							{:else if l.status === 'paid' && (l.method === 'card' || l.method === 'test')}
+								<button class="small ghost" onclick={() => refund(l.id, l.amountCents)}>{tr("Refund")}</button>
+							{:else if l.status !== 'refunded'}
 								<button class="small ghost" onclick={() => mark(l.id, 'due')}>{tr("Undo")}</button>
 							{/if}
 						{/if}

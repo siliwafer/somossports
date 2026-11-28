@@ -25,7 +25,7 @@ import {
 import { ApiError } from '../src/lib/server/errors.ts';
 
 process.env.NODE_ENV = 'test';
-const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.somossports.com`))!.id))!;
 const orgId = async () => (await get<{ id: string }>("SELECT id FROM organizations WHERE name = 'San Mateo Parks & Rec'"))!.id;
 const inDays = (d: number) => new Date(Date.now() + d * 86400_000).toISOString();
 const BASE = 'http://localhost';
@@ -224,7 +224,7 @@ test('free tickets, who can run sales, and closing', async () => {
 	assert.equal((await buyerOrder(null, o.orderId, o.token)).totalCents, 0);
 
 	// Scanners can see sales but not change them; outsiders see nothing.
-	await addOrgRole(admin, org, 'ana@demo.teamledger.app', 'scanner');
+	await addOrgRole(admin, org, 'ana@demo.somossports.com', 'scanner');
 	const ana = await as('ana');
 	assert.equal((await ticketEventDetail(ana, eventId)).canManage, false);
 	await assert.rejects(setPricing(ana, eventId, { tiers: [], sections: {} }), ApiError);

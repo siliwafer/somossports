@@ -1,0 +1,246 @@
+{
+ "name": "The Sports Hub",
+ "city": "Springville",
+ "about": null,
+ "slug": "the-sports-hub",
+ "leagues": [
+  {
+   "id": "l1",
+   "name": "Coed Futsal",
+   "sport": "soccer",
+   "season": "Winter 2026",
+   "registrationOpen": false,
+   "divisions": [
+    {
+     "id": "d1",
+     "name": "Wednesday",
+     "ageGroup": null,
+     "gender": "coed",
+     "format": "round_robin",
+     "teams": [
+      "Springville Strikers",
+      "Hobble Creek FC",
+      "Golazo",
+      "Net Results",
+      "Kick Assets",
+      "Utah Valley Ballers"
+     ],
+     "games": [
+      {
+       "round": 1,
+       "startsAt": "2026-11-18T19:00:00-07:00",
+       "locationName": "Futsal Court",
+       "home": "Golazo",
+       "away": "Net Results",
+       "homeScore": 4,
+       "awayScore": 2,
+       "status": "final"
+      },
+      {
+       "round": 1,
+       "startsAt": "2026-11-18T20:00:00-07:00",
+       "locationName": "Futsal Court",
+       "home": "Springville Strikers",
+       "away": "Kick Assets",
+       "homeScore": 3,
+       "awayScore": 3,
+       "status": "final"
+      },
+      {
+       "round": 1,
+       "startsAt": "2026-11-18T21:00:00-07:00",
+       "locationName": "Futsal Court",
+       "home": "Hobble Creek FC",
+       "away": "Utah Valley Ballers",
+       "homeScore": 5,
+       "awayScore": 1,
+       "status": "final"
+      },
+      {
+       "round": 2,
+       "startsAt": "2026-12-02T19:00:00-07:00",
+       "locationName": "Futsal Court",
+       "home": "Springville Strikers",
+       "away": "Golazo",
+       "homeScore": null,
+       "awayScore": null,
+       "status": "scheduled"
+      },
+      {
+       "round": 2,
+       "startsAt": "2026-12-02T20:00:00-07:00",
+       "locationName": "Futsal Court",
+       "home": "Net Results",
+       "away": "Hobble Creek FC",
+       "homeScore": null,
+       "awayScore": null,
+       "status": "scheduled"
+      },
+      {
+       "round": 2,
+       "startsAt": "2026-12-02T21:00:00-07:00",
+       "locationName": "Futsal Court",
+       "home": "Kick Assets",
+       "away": "Utah Valley Ballers",
+       "homeScore": null,
+       "awayScore": null,
+       "status": "scheduled"
+      },
+      {
+       "round": 3,
+       "startsAt": "2026-12-09T19:00:00-07:00",
+       "locationName": "Futsal Court",
+       "home": "Hobble Creek FC",
+       "away": "Golazo",
+       "homeScore": null,
+       "awayScore": null,
+       "status": "scheduled"
+      }
+     ],
+     "standings": [
+      {
+       "teamId": "Hobble Creek FC",
+       "teamName": "Hobble Creek FC",
+       "played": 1,
+       "w": 1,
+       "l": 0,
+       "t": 0,
+       "pf": 0,
+       "pa": 0,
+       "diff": 4,
+       "pts": 3
+      },
+      {
+       "teamId": "Golazo",
+       "teamName": "Golazo",
+       "played": 1,
+       "w": 1,
+       "l": 0,
+       "t": 0,
+       "pf": 0,
+       "pa": 0,
+       "diff": 2,
+       "pts": 3
+      },
+      {
+       "teamId": "Springville Strikers",
+       "teamName": "Springville Strikers",
+       "played": 1,
+       "w": 0,
+       "l": 0,
+       "t": 1,
+       "pf": 0,
+       "pa": 0,
+       "diff": 0,
+       "pts": 1
+      },
+      {
+       "teamId": "Kick Assets",
+       "teamName": "Kick Assets",
+       "played": 1,
+       "w": 0,
+       "l": 0,
+       "t": 1,
+       "pf": 0,
+       "pa": 0,
+       "diff": 0,
+       "pts": 1
+      },
+      {
+       "teamId": "Net Results",
+       "teamName": "Net Results",
+       "played": 1,
+       "w": 0,
+       "l": 1,
+       "t": 0,
+       "pf": 0,
+       "pa": 0,
+       "diff": -2,
+       "pts": 0
+      },
+      {
+       "teamId": "Utah Valley Ballers",
+       "teamName": "Utah Valley Ballers",
+       "played": 1,
+       "w": 0,
+       "l": 1,
+       "t": 0,
+       "pf": 0,
+       "pa": 0,
+       "diff": -4,
+       "pts": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "l2",
+   "name": "Women's 3v3 Turf",
+   "sport": "soccer",
+   "season": "Winter 2026",
+   "registrationOpen": true,
+   "divisions": [
+    {
+     "id": "d2",
+     "name": "Friday",
+     "ageGroup": null,
+     "gender": "girls",
+     "format": "round_robin",
+     "teams": [
+      "Turf Burn",
+      "Sole Sisters",
+      "The Nutmegs",
+      "Toe Pokes"
+     ],
+     "games": [
+      {
+       "round": 1,
+       "startsAt": "2026-12-04T19:00:00-07:00",
+       "locationName": "Turf Field",
+       "home": "Turf Burn",
+       "away": "Sole Sisters",
+       "homeScore": null,
+       "awayScore": null,
+       "status": "scheduled"
+      },
+      {
+       "round": 1,
+       "startsAt": "2026-12-04T19:45:00-07:00",
+       "locationName": "Turf Field",
+       "home": "The Nutmegs",
+       "away": "Toe Pokes",
+       "homeScore": null,
+       "awayScore": null,
+       "status": "scheduled"
+      }
+     ],
+     "standings": []
+    }
+   ]
+  },
+  {
+   "id": "l3",
+   "name": "Youth Futsal",
+   "sport": "soccer",
+   "season": "Winter 2026",
+   "registrationOpen": true,
+   "divisions": [
+    {
+     "id": "d3",
+     "name": "U12",
+     "ageGroup": "U12",
+     "gender": "coed",
+     "format": "round_robin",
+     "teams": [
+      "Mini Messis",
+      "Springville Rockets",
+      "Lightning"
+     ],
+     "games": [],
+     "standings": []
+    }
+   ]
+  }
+ ]
+}

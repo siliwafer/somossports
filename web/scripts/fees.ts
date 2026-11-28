@@ -1,5 +1,5 @@
 /**
- * Our processing fee: what TeamLedger adds to each payment on top of the
+ * Our processing fee: what Somos Sports adds to each payment on top of the
  * price a coach or organization sets (they never see it).
  *
  *   npm run fees                        show the default and every override

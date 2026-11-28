@@ -48,6 +48,16 @@
 			error = errorText(err);
 		}
 	}
+	async function refund(lineId: string, amount: number) {
+		if (!confirm(tr('Refund {0} to their card?', [money(amount)]))) return;
+		error = '';
+		try {
+			const c = await api.post<Charge>(`/payments/${lineId}/refund`, {});
+			fee = { ...fee, charge: c };
+		} catch (err) {
+			error = errorText(err);
+		}
+	}
 </script>
 
 {#if admin || active}
@@ -89,8 +99,9 @@
 						<button class="small ghost" onclick={() => mark(l.id, 'paid')}>{tr("Paid in cash")}</button>
 						<button class="small ghost" onclick={() => mark(l.id, 'waived')}>{tr("Waive")}</button>
 					{:else}
-						<span class="small {l.status === 'paid' ? 'ok' : 'muted'}">{l.status === 'paid' ? tr("Paid") : tr("Waived")}</span>
-						<button class="small ghost" onclick={() => mark(l.id, 'due')}>{tr("Undo")}</button>
+						<span class="small {l.status === 'paid' ? 'ok' : 'muted'}">{l.status === 'paid' ? tr("Paid") : l.status === 'refunded' ? tr("Refunded") : tr("Waived")}</span>
+						{#if l.status === 'paid' && (l.method === 'card' || l.method === 'test')}<button class="small ghost" onclick={() => refund(l.id, l.amountCents)}>{tr("Refund")}</button>
+						{:else if l.status !== 'refunded'}<button class="small ghost" onclick={() => mark(l.id, 'due')}>{tr("Undo")}</button>{/if}
 					{/if}
 				</div>
 			{/each}

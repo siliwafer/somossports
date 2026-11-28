@@ -11,7 +11,7 @@ import { findUserByEmail, type SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { teamStaffRole } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
-import { insertEvent } from './events.ts';
+import { insertEvent, subAudience, whenText } from './events.ts';
 import { sportId } from '../sports.ts';
 import { chargeRegistration, grossUp, feePercentFor, orgPlayerFee, syncTeamPlayerFees } from './payments.ts';
 import { eligibility } from './forms.ts';
@@ -201,7 +201,10 @@ export async function league(user: SessionUser, leagueId: string): Promise<Leagu
 		season: l.season,
 		registrationOpen: !!l.registration_open,
 		canManage: roles.some((r) => r === 'admin' || r === 'scheduler'),
-		divisions: await Promise.all(divs.map((d) => division(user, d.id)))
+		divisions: await Promise.all(divs.map((d) => division(user, d.id))),
+		forms: roles.includes('admin')
+			? (await (await import('./forms.ts')).leagueForms(user, l.id)).map((f) => ({ id: f.id, kind: f.kind, title: f.title, done: f.done, total: f.total }))
+			: undefined
 	};
 }
 
@@ -456,13 +459,23 @@ export async function putOnSchedules(matchId: string, byUserId: string | null) {
 		matchId
 	);
 	if (!m?.home_team_id || !m.away_team_id || !m.starts_at) return;
-	if (await get('SELECT 1 FROM events WHERE match_id = ?', matchId)) return;
 	const d = await divisionRow(m.division_id);
 	const names = new Map((await all<{ id: string; name: string }>('SELECT id, name FROM teams WHERE id IN (?, ?)', m.home_team_id, m.away_team_id)).map((t) => [t.id, t.name]));
+	// A corrected bracket result can change who plays: the team no longer in it loses the game
+	// (and hears so), and the one now in it gets it.
+	for (const gone of await all<{ id: string; team_id: string }>('SELECT id, team_id FROM events WHERE match_id = ? AND team_id NOT IN (?, ?)', matchId, m.home_team_id, m.away_team_id)) {
+		await run('DELETE FROM events WHERE id = ?', gone.id);
+		await notify(await teamAudience(gone.team_id), { kind: 'league', title: tl('{0}: result corrected', [d.name]), body: tl('Your next-round game came off the schedule after a score was corrected.') });
+	}
+	const have = new Set((await all<{ team_id: string }>('SELECT team_id FROM events WHERE match_id = ?', matchId)).map((e) => e.team_id));
 	for (const [teamId, other, homeAway] of [
 		[m.home_team_id, m.away_team_id, 'home'],
 		[m.away_team_id, m.home_team_id, 'away']
-	] as const)
+	] as const) {
+		if (have.has(teamId)) {
+			await run('UPDATE events SET opponent = ?, home_away = ? WHERE match_id = ? AND team_id = ?', names.get(other) ?? 'TBD', homeAway, matchId, teamId);
+			continue;
+		}
 		await insertEvent(
 			teamId,
 			{
@@ -479,6 +492,7 @@ export async function putOnSchedules(matchId: string, byUserId: string | null) {
 			byUserId,
 			{ matchId }
 		);
+	}
 }
 
 /** Record a result, move the winner on, and put their next game on the schedule. */
@@ -509,6 +523,8 @@ export async function recordScore(user: SessionUser, matchId: string, input: { h
 	const winner = home === away ? null : home > away ? m.home_team_id : m.away_team_id;
 	const ready = await finish(matchId, winner, home, away);
 	if (ready) await putOnSchedules(ready, user.id);
+	// A corrected result: the next game (already on schedules) follows the new winner.
+	else if (m.next_match_id) await putOnSchedules(m.next_match_id, user.id);
 	const names = await all<{ id: string; name: string }>('SELECT id, name FROM teams WHERE id IN (?, ?)', m.home_team_id, m.away_team_id);
 	const label = (t: string) => names.find((n) => n.id === t)?.name ?? '';
 	const body = `${label(m.home_team_id)} ${home}, ${label(m.away_team_id)} ${away}`;
@@ -517,19 +533,44 @@ export async function recordScore(user: SessionUser, matchId: string, input: { h
 }
 
 export async function updateMatch(user: SessionUser, matchId: string, input: { startsAt?: unknown; endsAt?: unknown; locationName?: unknown; address?: unknown }) {
-	const m = await get<{ division_id: string }>('SELECT division_id FROM matches WHERE id = ?', matchId);
+	const m = await get<{ division_id: string; starts_at: string | null; ends_at: string | null }>('SELECT division_id, starts_at, ends_at FROM matches WHERE id = ?', matchId);
 	if (!m) throw notFound('Game not found');
 	const d = await divisionRow(m.division_id);
 	await requireOrg(user, d.org_id);
 	const sets: [string, string | null][] = [];
-	if (typeof input.startsAt === 'string' && !Number.isNaN(Date.parse(input.startsAt))) sets.push(['starts_at', new Date(input.startsAt).toISOString()]);
-	if (typeof input.endsAt === 'string' && !Number.isNaN(Date.parse(input.endsAt))) sets.push(['ends_at', new Date(input.endsAt).toISOString()]);
+	const start = typeof input.startsAt === 'string' && !Number.isNaN(Date.parse(input.startsAt)) ? new Date(input.startsAt).toISOString() : null;
+	let end = typeof input.endsAt === 'string' && !Number.isNaN(Date.parse(input.endsAt)) ? new Date(input.endsAt).toISOString() : null;
+	// Moving only the start keeps the game the same length.
+	if (start && !end && m.starts_at && m.ends_at) end = new Date(Date.parse(start) + (Date.parse(m.ends_at) - Date.parse(m.starts_at))).toISOString();
+	if (start && end && Date.parse(end) <= Date.parse(start)) throw badRequest('The game has to end after it starts');
+	if (start) sets.push(['starts_at', start]);
+	if (end) sets.push(['ends_at', end]);
 	if (input.locationName !== undefined) sets.push(['location_name', clean(input.locationName) || null]);
 	if (input.address !== undefined) sets.push(['address', clean(input.address, 200) || null]);
 	for (const [col, v] of sets) {
 		await run(`UPDATE matches SET ${col} = ? WHERE id = ?`, v, matchId);
 		await run(`UPDATE events SET ${col} = ?, sequence = sequence + 1, updated_at = ? WHERE match_id = ?`, v, now(), matchId);
 	}
+	if (!sets.length) return division(user, d.id);
+	if (start) await run('UPDATE events SET arrive_at = ? WHERE match_id = ?', new Date(Date.parse(start) - 30 * 60_000).toISOString(), matchId);
+	// Both teams, anyone subbing, and the refs hear that the game moved.
+	const events = await all<{ id: string; team_id: string }>('SELECT id, team_id FROM events WHERE match_id = ?', matchId);
+	const who = new Set<string>();
+	for (const e of events) {
+		for (const u of await teamAudience(e.team_id)) who.add(u);
+		for (const u of await subAudience(e.id)) who.add(u);
+	}
+	for (const r of await all<{ ref_user_id: string }>("SELECT ref_user_id FROM ref_assignments WHERE match_id = ? AND status IN ('requested','accepted','assigned')", matchId)) who.add(r.ref_user_id);
+	const row = (await get<{ starts_at: string; location_name: string | null; home: string | null; away: string | null; tz: string | null }>(
+		'SELECT m.starts_at, m.location_name, h.name home, a.name away, h.timezone tz FROM matches m LEFT JOIN teams h ON h.id = m.home_team_id LEFT JOIN teams a ON a.id = m.away_team_id WHERE m.id = ?',
+		matchId
+	))!;
+	await notify([...who], {
+		kind: 'event_changed',
+		title: tl('Game moved: {0} vs. {1}', [row.home ?? '', row.away ?? '']),
+		body: tl('{0}', [whenText({ starts_at: row.starts_at, team_timezone: row.tz ?? undefined })]),
+		eventId: events[0]?.id
+	}, { except: user.id });
 	return division(user, d.id);
 }
 

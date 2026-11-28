@@ -8,7 +8,7 @@
 	import type { ImportFile, ImportProject } from '#lib/types.ts';
 
 	/**
-	 * TeamLedger staff: one customer's import. Download files, post back a result (JSON, see
+	 * Somos Sports staff: one customer's import. Download files, post back a result (JSON, see
 	 * docs/IMPORTS.md) for them to review, or apply it for them, and keep them posted. (Staff-only, English.)
 	 */
 	type OpsProject = ImportProject & { createdByEmail: string };
@@ -55,7 +55,7 @@
 		);
 </script>
 
-<svelte:head><title>Import · staff · TeamLedger</title></svelte:head>
+<svelte:head><title>Import · staff · Somos Sports</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:1100px">
 	<a href="/ops/imports" class="back">← Imports</a>

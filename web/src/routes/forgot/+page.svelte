@@ -23,7 +23,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Reset password · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Reset password · Somos Sports")}</title></svelte:head>
 
 <AuthFrame title={tr("Reset your password")} subtitle={sent ? '' : tr("Enter your email and we'll send you a link.")}>
 	{#if sent}

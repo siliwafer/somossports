@@ -45,7 +45,7 @@ export interface Stored {
 }
 
 const env = (k: string) => process.env[k]?.trim() || '';
-export const MEDIA_DIR = resolve(env('TEAMLEDGER_MEDIA_DIR') || join(process.env.TEAMLEDGER_PGLITE ? resolve(process.env.TEAMLEDGER_PGLITE, '..') : 'data', 'media'));
+export const MEDIA_DIR = resolve(env('SOMOSSPORTS_MEDIA_DIR') || join(process.env.SOMOSSPORTS_PGLITE ? resolve(process.env.SOMOSSPORTS_PGLITE, '..') : 'data', 'media'));
 
 let ffmpegChecked: boolean | null = null;
 export function hasFfmpeg() {
@@ -202,7 +202,7 @@ const cfHls = (uid: string) => `https://customer-${env('CLOUDFLARE_STREAM_CUSTOM
 
 async function cloudStart(streamId: string): Promise<LiveSession> {
 	const live = await cf<{ uid: string; rtmps: { url: string; streamKey: string }; webRTC?: { url: string } }>('POST', '/live_inputs', {
-		meta: { name: `teamledger ${streamId}` },
+		meta: { name: `somossports ${streamId}` },
 		recording: { mode: 'automatic', timeoutSeconds: 60 }
 	});
 	return { ref: live.uid, rtmpUrl: live.rtmps.url, streamKey: live.rtmps.streamKey, whipUrl: live.webRTC?.url ?? null, livePlaybackUrl: cfHls(live.uid) };

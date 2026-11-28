@@ -1,7 +1,7 @@
 /**
  * Reading simple uploads with Claude: a roster typed into a doc, a photo of a paper
  * roster, a PDF schedule, a scanned medical form to rebuild. Everything else waits for
- * TeamLedger staff.
+ * Somos Sports staff.
  *
  * Spending stays capped:
  *  - ANTHROPIC_API_KEY unset (or IMPORT_AI=off): never calls Claude.
@@ -75,7 +75,7 @@ export function aiInput(bytes: Buffer, name: string, type: string, text: string 
 	return { reason: 'not a kind of file we read automatically' };
 }
 
-const SYSTEM = `You help youth and adult sports teams move their records into TeamLedger. You get one file a coach, club or league uploaded: a spreadsheet, a document, a PDF or a photo.
+const SYSTEM = `You help youth and adult sports teams move their records into Somos Sports. You get one file a coach, club or league uploaded: a spreadsheet, a document, a PDF or a photo.
 
 Decide what it is:
 - "roster": a list of players (names, maybe birthdates, jersey numbers, positions, parent or guardian contacts).

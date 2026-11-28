@@ -14,7 +14,7 @@ import type { RosterRow } from '../src/lib/types.ts';
 process.env.NODE_ENV = 'test';
 delete process.env.ANTHROPIC_API_KEY;
 const ORIGIN = 'https://app.example';
-const as = async (who: string) => (await loadUser((await findUserByEmail(who.includes('@') ? who : `${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(who.includes('@') ? who : `${who}@demo.somossports.com`))!.id))!;
 const teamId = async (name: string) => (await get<{ id: string }>('SELECT id FROM teams WHERE name = ?', name))!.id;
 const row = (firstName: string, lastName: string, birthdate: string, guardianEmail: string | null, guardianName: string | null = null, jersey: string | null = null): RosterRow =>
 	({ firstName, lastName, birthdate, jersey, position: null, guardianName, guardianEmail, guardianPhone: null, notes: null }) as RosterRow;
@@ -44,7 +44,7 @@ test('only coaches, clubs and organizations import; parents don’t', async () =
 	assert.ok((await importScopes(dana)).some((s) => s.kind === 'team'));
 });
 
-test('a new parent signs up from the emailed link and their kids are already there', async () => {
+test('a new parent signs up from the emailed link; the kids arrive once they confirm that email, and nobody else can use it', async () => {
 	const before = outbox.length;
 	const { coach, tid, links } = await importRoster('coach.dana', 'Bayside Thunder U12G', [
 		row('Ivy', 'Newfam', '2014-04-04', 'kim.newfam@example.com', 'Kim Newfam', '9'),
@@ -62,7 +62,17 @@ test('a new parent signs up from the emailed link and their kids are already the
 	assert.equal(peek.teamName, 'Bayside Thunder U12G');
 	assert.ok(peek.players.every((p) => p.lastName === '' && p.birthdate === ''));
 
-	const kim = await signup({ name: 'Kim Newfam', email: 'kim.newfam@example.com', password: 'correct horse battery', inviteCode: code, acceptTerms: true }, ORIGIN);
+	// Someone else who got hold of the link can't use it, even after confirming their email.
+	const other = await signup({ name: 'Not Kim', email: 'someone.else@example.com', password: 'correct horse battery', inviteCode: code, acceptTerms: true }, ORIGIN);
+	await confirmEmail(await issueToken(other.id, 'verify_email', { email: other.email }));
+	await assert.rejects(acceptLink((await loadUser(other.id))!, code), /different email/);
+	assert.equal((await all('SELECT 1 FROM players WHERE household_id = ?', other.householdId)).length, 0);
+
+	// Kim signs up from it; the kids arrive once Kim confirms the address it was sent to.
+	let kim = await signup({ name: 'Kim Newfam', email: 'kim.newfam@example.com', password: 'correct horse battery', inviteCode: code, acceptTerms: true }, ORIGIN);
+	assert.equal((await all('SELECT 1 FROM players WHERE household_id = ?', kim.householdId)).length, 0, 'nothing until the email is confirmed');
+	await confirmEmail(await issueToken(kim.id, 'verify_email', { email: kim.email }));
+	kim = (await loadUser(kim.id))!;
 	const kids = await all<{ first_name: string }>('SELECT first_name FROM players WHERE household_id = ? ORDER BY first_name', kim.householdId);
 	assert.deepEqual(kids.map((k) => k.first_name), ['Ike', 'Ivy']);
 	const after = (await listLinks(coach, tid, ORIGIN)).links.find((l) => l.id === link.id)!;
@@ -86,10 +96,10 @@ test('a parent with an account confirms which kid is theirs, and the two become 
 	const ana = await as('ana');
 	const mia = (await get<{ id: string; birthdate: string }>("SELECT id, birthdate FROM players WHERE first_name = 'Mia' AND household_id = ?", ana.householdId))!;
 	const { coach, tid, links } = await importRoster('coach.dana', 'Bayside Sparks U9G', [
-		row('Mia', 'Rivera', mia.birthdate, 'ana@demo.teamledger.app', 'Ana Rivera', '4'),
-		row('Nico', 'Rivera', '2019-01-01', 'ana@demo.teamledger.app')
+		row('Mia', 'Rivera', mia.birthdate, 'ana@demo.somossports.com', 'Ana Rivera', '4'),
+		row('Nico', 'Rivera', '2019-01-01', 'ana@demo.somossports.com')
 	]);
-	const link = links.find((l) => l.guardianEmail === 'ana@demo.teamledger.app')!;
+	const link = links.find((l) => l.guardianEmail === 'ana@demo.somossports.com')!;
 	// Ana sees it under Needs you, and in-app.
 	const need = (await needsAnswer(ana)).needs.find((n) => n.kind === 'family_link')!;
 	assert.equal(need.href, `/link/${link.code}`);
@@ -137,6 +147,8 @@ test('coaches fix emails, resend, and see who still needs inviting', async () =>
 	// A corrected address goes back to "not sent yet".
 	const fixed = await updateLink(coach, pia.id, { guardianEmail: 'pia.typo@example.com' }, ORIGIN);
 	assert.equal(fixed.status, 'unsent');
+	assert.notEqual(fixed.code, pia.code, 'a new address gets a new link');
+	await assert.rejects(previewLink(null, pia.code), /isn’t valid|expired/, 'the one sent to the wrong address stops working');
 	// Parents can't see a team's families.
 	await assert.rejects(listLinks(await as('ana'), tid, ORIGIN), /Only coaches/);
 });
@@ -146,4 +158,20 @@ test('a family code typed into Join with an invite code links too', async () => 
 	const marco = await as('marco');
 	await acceptInvite(marco, links.find((l) => l.players[0]?.firstName === 'Quin')!.code);
 	assert.equal((await get<{ household_id: string }>("SELECT household_id FROM players WHERE first_name = 'Quin'"))!.household_id, marco.householdId);
+});
+
+test('dues charged after an import survive when a parent with kids links the family', async () => {
+	const { createTeamCharge } = await import('../src/lib/server/payments.ts');
+	const wei = await as('wei');
+	const { coach, tid, links } = await importRoster('coach.dana', 'Bayside Sparks U9G', [row('Lin', 'Chen', '2018-02-02', 'wei@demo.somossports.com', 'Wei Chen')], false);
+	const link = links.find((l) => l.players[0]?.firstName === 'Lin')!;
+	const lin = (await get<{ id: string; household_id: string }>("SELECT id, household_id FROM players WHERE first_name = 'Lin' AND last_name = 'Chen'"))!;
+	await createTeamCharge(coach, tid, { kind: 'dues', title: 'Winter dues', amountCents: 4000 });
+	const before = await all<{ id: string }>("SELECT p.id FROM payments p JOIN charges c ON c.id = p.charge_id WHERE c.title = 'Winter dues' AND p.household_id = ?", lin.household_id);
+	assert.equal(before.length, 1);
+	assert.ok((await all('SELECT 1 FROM players WHERE household_id = ?', wei.householdId)).length > 0, 'Wei already has kids, so the families merge');
+	await acceptLink(wei, link.code, { matches: {} });
+	const after = await get<{ household_id: string; status: string }>('SELECT household_id, status FROM payments WHERE id = ?', before[0].id);
+	assert.equal(after?.household_id, wei.householdId, 'the dues line moved to the family it now belongs to');
+	assert.equal(after?.status, 'due');
 });

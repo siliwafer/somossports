@@ -10,7 +10,7 @@ import { blockSeats, rowSeats, nextLabel, blockCorners, inPolygon } from '../src
 import { ApiError } from '../src/lib/server/errors.ts';
 
 process.env.NODE_ENV = 'test';
-const as = async (who: string) => (await loadUser((await findUserByEmail(who.includes('@') ? who : `${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(who.includes('@') ? who : `${who}@demo.somossports.com`))!.id))!;
 const orgId = async () => (await get<{ id: string }>("SELECT id FROM organizations WHERE name = 'San Mateo Parks & Rec'"))!.id;
 
 /** A tiny valid PNG of the given size (one gray pixel row repeated). */
@@ -146,9 +146,9 @@ test('venues: admins and ticketing staff build a seating chart; other staff only
 	assert.equal(s.seats.length, 0);
 
 	// A ticketing staffer can edit; a scanner and a scheduler only see it.
-	await addOrgRole(admin, org, 'coach.sam@demo.teamledger.app', 'ticketing');
-	await addOrgRole(admin, org, 'ana@demo.teamledger.app', 'scanner');
-	await assert.rejects(addOrgRole(admin, org, 'ana@demo.teamledger.app', 'owner'), ApiError);
+	await addOrgRole(admin, org, 'coach.sam@demo.somossports.com', 'ticketing');
+	await addOrgRole(admin, org, 'ana@demo.somossports.com', 'scanner');
+	await assert.rejects(addOrgRole(admin, org, 'ana@demo.somossports.com', 'owner'), ApiError);
 	const sam = await as('coach.sam');
 	const scanner = await as('ana');
 	v = await updateVenue(sam, v.id, { name: 'Central Park Field' });

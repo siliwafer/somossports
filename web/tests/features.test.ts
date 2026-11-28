@@ -13,7 +13,7 @@ import { today } from '../src/lib/server/today.ts';
 import { ApiError } from '../src/lib/server/errors.ts';
 
 process.env.NODE_ENV = 'test';
-const as = async (who: string) => (await loadUser((await findUserByEmail(who.includes('@') ? who : `${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(who.includes('@') ? who : `${who}@demo.somossports.com`))!.id))!;
 const teamId = async (name: string) => (await get<{ id: string }>('SELECT id FROM teams WHERE name = ?', name))!.id;
 const playerId = async (first: string, last: string) => (await get<{ id: string }>('SELECT id FROM players WHERE first_name = ? AND last_name = ?', first, last))!.id;
 
@@ -59,6 +59,28 @@ test('a rec center runs a seeded bracket: byes, events on both schedules, winner
 	assert.equal((await all('SELECT 1 FROM events WHERE match_id = ?', final.id)).length, 2, 'the final is now on both schedules');
 	assert.equal((await division(admin, div.id)).teams.find((t) => t.teamId === real.home.teamId)!.wins, 1);
 	assert.ok((await orgDetail(admin, org.id)).canManage);
+
+	// A team can't move or cancel its copy of a league game, only add notes.
+	const homeCoach = (await all<{ user_id: string }>("SELECT user_id FROM team_staff WHERE team_id = ? AND role = 'coach'", real.home.teamId))[0].user_id;
+	const coach = (await (await import('../src/lib/server/auth.ts')).loadUser(homeCoach))!;
+	const finalEv = (await get<{ id: string; starts_at: string }>('SELECT id, starts_at FROM events WHERE match_id = ? AND team_id = ?', final.id, real.home.teamId))!;
+	const { updateEvent, cancelEvent, deleteEvent } = await import('../src/lib/server/events.ts');
+	await assert.rejects(updateEvent(coach, finalEv.id, { startsAt: new Date(Date.parse(finalEv.starts_at) + 3600_000).toISOString() }), /league game/);
+	await assert.rejects(cancelEvent(coach, finalEv.id, null), /league game/);
+	await assert.rejects(deleteEvent(coach, finalEv.id), /league game/);
+	await updateEvent(coach, finalEv.id, { notes: 'Wear white' });
+
+	// The league moves it: both copies move and both teams hear.
+	const { updateMatch } = await import('../src/lib/server/orgs.ts');
+	const moved = new Date(Date.parse(finalEv.starts_at) + 86400_000).toISOString();
+	await updateMatch(admin, final.id, { startsAt: moved });
+	assert.deepEqual((await all<{ starts_at: string }>('SELECT starts_at FROM events WHERE match_id = ?', final.id)).map((e) => e.starts_at), [moved, moved]);
+	assert.ok(await get("SELECT 1 FROM notifications WHERE user_id = ? AND title LIKE 'Game moved%'", homeCoach));
+
+	// A corrected semifinal: the final follows the real winner.
+	await recordScore(admin, real.id, { homeScore: 40, awayScore: 47 });
+	const finalTeams = (await all<{ team_id: string }>('SELECT team_id FROM events WHERE match_id = ?', final.id)).map((e) => e.team_id);
+	assert.ok(finalTeams.includes(real.away.teamId!) && !finalTeams.includes(real.home.teamId!), 'the loser’s copy came off, the winner’s went on');
 });
 
 test('round robin: everyone plays everyone once', async () => {
@@ -97,18 +119,18 @@ test('refs: requested by a coach, accepted, and can see the game with rosters', 
 test('subs: a coach asks, another family offers, the team accepts, the game is on their schedule', async () => {
 	const dana = await as('coach.dana');
 	const sparks = await teamId('Bayside Sparks U9G');
-	const ev = (await listEvents(dana, { scope: 'team', scopeId: sparks })).find((e) => e.type === 'game' && !e.matchId && Date.parse(e.startsAt) < Date.now() + 7 * 86400_000)!;
+	const ev = (await listEvents(dana, { scope: 'team', scopeId: sparks })).find((e) => e.type === 'game' && !e.matchId && Date.parse(e.startsAt) < Date.now() + 8 * 86400_000)!; // weekly games: 8 days always includes the next one
 	const req = await createSubRequest(dana, ev.id, { spots: 1, note: 'Need one more' });
 	await assert.rejects(createSubRequest(await as('marco'), ev.id, {}), ApiError, 'parents cannot ask for subs');
 	// A parent with no kids on Sparks.
 	const pick = (await get<{ email: string }>(
-		`SELECT u.email FROM users u WHERE u.email LIKE '%.%@demo.teamledger.app' AND u.email NOT LIKE 'coach.%' AND u.player_id IS NULL
+		`SELECT u.email FROM users u WHERE u.email LIKE '%.%@demo.somossports.com' AND u.email NOT LIKE 'coach.%' AND u.player_id IS NULL
 		 AND EXISTS (SELECT 1 FROM players p WHERE p.household_id = u.household_id)
 		 AND NOT EXISTS (SELECT 1 FROM players p JOIN roster r ON r.player_id = p.id WHERE p.household_id = u.household_id AND r.team_id = ?) ORDER BY u.email LIMIT 1`,
 		sparks
 	))!.email;
 	const outsider = await as(pick);
-	const open = await openSubRequests(outsider);
+	const open = await openSubRequests(outsider, { days: 8 });
 	assert.ok(open.some((r) => r.id === req.id));
 	const kid = (await all<{ id: string }>('SELECT p.id FROM players p JOIN users u ON u.household_id = p.household_id WHERE u.email = ?', pick))[0].id;
 	await assert.rejects(offerSub(outsider, req.id, { playerIds: [await playerId('Mia', 'Rivera')] }), ApiError, 'only your own kids');
@@ -189,4 +211,33 @@ test('past games: newest first, with the final score, result and nothing from th
 	const w = games.find((g) => g.eventId === wonId)!;
 	assert.deepEqual([w.us, w.them, w.result], [3, 1, 'W']);
 	assert.equal(games.find((g) => g.eventId === (unscored as { id: string }).id)!.result, null);
+});
+
+test('a team can take back an accepted sub, and cancelling the request ends their access', async () => {
+	const { removeSub, cancelSubRequest } = await import('../src/lib/server/subs.ts');
+	const dana = await as('coach.dana');
+	const sparks = await teamId('Bayside Sparks U9G');
+	const games = (await listEvents(dana, { scope: 'team', scopeId: sparks })).filter((e) => e.type === 'game' && !e.matchId && Date.parse(e.startsAt) > Date.now());
+	const pick = (await get<{ email: string }>(
+		`SELECT u.email FROM users u WHERE u.email LIKE '%.%@demo.somossports.com' AND u.email NOT LIKE 'coach.%' AND u.player_id IS NULL
+		 AND EXISTS (SELECT 1 FROM players p WHERE p.household_id = u.household_id)
+		 AND NOT EXISTS (SELECT 1 FROM players p JOIN roster r ON r.player_id = p.id WHERE p.household_id = u.household_id AND r.team_id = ?) ORDER BY u.email DESC LIMIT 1`,
+		sparks
+	))!.email;
+	const family = await as(pick);
+	const kid = (await all<{ id: string }>('SELECT p.id FROM players p JOIN users u ON u.household_id = p.household_id WHERE u.email = ?', pick))[0].id;
+	const onTheirSchedule = async (eventId: string) => (await listEvents(family, { scope: 'all', from: new Date(Date.now() - 86400_000).toISOString() })).some((e) => e.id === eventId);
+
+	for (const [game, takeBack] of [[games[1], 'remove'], [games[2], 'cancel']] as const) {
+		const req = await createSubRequest(dana, game.id, { spots: 1 });
+		const offer = (await offerSub(family, req.id, { playerIds: [kid] })).offers[0];
+		await decideOffer(dana, offer.id, 'accept');
+		assert.ok(await onTheirSchedule(game.id));
+		if (takeBack === 'remove') {
+			await assert.rejects(removeSub(family, offer.id), ApiError, 'only the team’s coaches');
+			await removeSub(dana, offer.id);
+		} else await cancelSubRequest(dana, req.id);
+		assert.ok(!(await onTheirSchedule(game.id)), `${takeBack}: the game leaves their schedule`);
+		assert.ok(await get("SELECT 1 FROM notifications WHERE kind = 'sub_decision' AND body LIKE '%doesn''t need%' AND user_id IN (SELECT id FROM users WHERE email = ?)", pick));
+	}
 });

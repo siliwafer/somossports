@@ -1,8 +1,8 @@
-# TeamLedger API (v1)
+# Somos Sports API (v1)
 
 One REST API serves the web app, the iOS app and the Android app. JSON in and out, camelCase,
 timestamps in ISO 8601 UTC. Shapes are defined in [`web/src/lib/types.ts`](../web/src/lib/types.ts)
-and mirrored in `ios/TeamLedger/Core/Models.swift` and `android/.../data/Models.kt`.
+and mirrored in `ios/SomosSports/Core/Models.swift` and `android/.../data/Models.kt`.
 
 **Auth.** `POST /auth/login` or `/auth/signup` returns `{ token, user }`. Native apps send
 `Authorization: Bearer <token>` and `x-client: ios|android`; the web app gets an httpOnly cookie.

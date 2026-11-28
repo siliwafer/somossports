@@ -1,4 +1,4 @@
-# Testing TeamLedger on this Mac
+# Testing Somos Sports on this Mac
 
 Everything runs on this Mac: the web app, the iPhone app in a simulator and the Android app in
 an emulator, all talking to the same local server with demo data. Nothing is sent to real
@@ -16,8 +16,8 @@ The first run takes a few minutes (it builds both apps). It starts:
 |---|---|
 | Web app | http://localhost:5173 |
 | Test tools | http://localhost:5173/dev |
-| iPhone app | the "TeamLedger iPhone" simulator |
-| Android app | the "TeamLedger" emulator |
+| iPhone app | the "Somos Sports iPhone" simulator |
+| Android app | the "SomosSports" emulator |
 
 To start only some of them: `scripts/test-on-mac.sh web ios`.
 
@@ -25,7 +25,7 @@ To start only some of them: `scripts/test-on-mac.sh web ios`.
 
 http://localhost:5173/dev is for testing only (it doesn't exist on a deployed server):
 
-- **Demo accounts.** The password for all of them is `teamledger-demo`.
+- **Demo accounts.** The password for all of them is `somossports-demo`.
 - **Inbox.** Every email the app would have sent (confirm your email, reset password,
   parental consent), with a button to open its link. Restarting the server empties it.
 - **Push notifications.** Which phones are registered and every push sent. Pushes also
@@ -38,7 +38,7 @@ apps go back to the sign-in screen when you next switch to them.
 
 ## Demo accounts
 
-All end in `@demo.teamledger.app`:
+All end in `@demo.somossports.com`:
 
 | Sign in as | Who |
 |---|---|

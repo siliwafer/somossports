@@ -1,0 +1,822 @@
+{
+ "scrapedAt": "2026-11-27T20:49+00:00",
+ "facilities": [
+  {
+   "id": 10,
+   "name": "Sacramento",
+   "longName": "Let's Play Soccer, Sacramento",
+   "slug": "sacramento",
+   "city": "Sacramento",
+   "state": "CA",
+   "stateName": "California",
+   "address": "4670 Aldona Lane",
+   "zip": null,
+   "phone": "916-489-5000",
+   "text": "916-620-8380",
+   "email": "sacramento@letsplaysoccer.com",
+   "lat": 38.6501779,
+   "lng": -121.360153,
+   "hours": [
+    {
+     "day": "Monday",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Tuesday",
+     "open": "11:30 AM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Wednesday",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Thursday",
+     "open": "2 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Friday",
+     "open": "8 AM",
+     "close": "12 PM"
+    },
+    {
+     "day": "Friday",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Saturday",
+     "open": "7:30 AM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Sunday",
+     "open": "7:30 AM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/ISA-Indoor-Soccer-Arena-129828223740211/",
+    "https://www.instagram.com/isa2000_letsplay/",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "CA, Sacramento, 4670 Aldona Lane",
+   "divisions": 30,
+   "teams": 149,
+   "games": 605,
+   "comingSoon": false
+  },
+  {
+   "id": 1,
+   "name": "Centennial",
+   "longName": "Let's Play Soccer, Centennial",
+   "slug": "centennial",
+   "city": "Centennial",
+   "state": "CO",
+   "stateName": "Colorado",
+   "address": "7300 South Fraser Street",
+   "zip": null,
+   "phone": "303-617-3998",
+   "text": "720-953-6374",
+   "email": "centennial@letsplaysoccer.com",
+   "lat": 39.584492,
+   "lng": -104.8111459,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Weekends",
+     "open": "8 AM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/Arapahoe.Sports.Center/",
+    "https://www.instagram.com/arapahoe_sports_center",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "CO, Centennial, 7300 South Fraser Street",
+   "divisions": 49,
+   "teams": 318,
+   "games": 1235,
+   "comingSoon": false
+  },
+  {
+   "id": 6,
+   "name": "Colorado Springs",
+   "longName": "Let's Play Soccer, Colorado Springs",
+   "slug": "colorado-springs",
+   "city": "Colorado Springs",
+   "state": "CO",
+   "stateName": "Colorado",
+   "address": "2450 Canada Drive",
+   "zip": null,
+   "phone": "719-637-3695",
+   "text": "719-374-1952",
+   "email": "coloradosprings@letsplaysoccer.com",
+   "lat": 38.867441,
+   "lng": -104.700073,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Weekends",
+     "open": "4 PM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/LetsPlayCSSC/",
+    "https://www.instagram.com/colorado_springs_sports_center",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "CO, Colorado Springs, 2450 Canada Drive",
+   "divisions": 10,
+   "teams": 61,
+   "games": 257,
+   "comingSoon": false
+  },
+  {
+   "id": 9,
+   "name": "Northglenn",
+   "longName": "Let's Play Soccer, Northglenn",
+   "slug": "northglenn",
+   "city": "Northglenn",
+   "state": "CO",
+   "stateName": "Colorado",
+   "address": "2180 East 112th Street",
+   "zip": null,
+   "phone": "303-254-5425",
+   "text": "720-731-0129",
+   "email": "northglenn@letsplaysoccer.com",
+   "lat": 39.898797,
+   "lng": -104.961843,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Weekends",
+     "open": "8 AM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/profile.php?id=61558309125249",
+    "https://www.instagram.com/rockymountainsc",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "CO, Northglenn, 2180 East 112th Street",
+   "divisions": 32,
+   "teams": 194,
+   "games": 790,
+   "comingSoon": false
+  },
+  {
+   "id": 4,
+   "name": "Boise",
+   "longName": "Boise Indoor Soccer",
+   "slug": "boise",
+   "city": "Boise",
+   "state": "ID",
+   "stateName": "Idaho",
+   "address": "11448 W. President Drive",
+   "zip": null,
+   "phone": "208-321-7336",
+   "text": "208-793-8108",
+   "email": "boise@letsplaysoccer.com",
+   "lat": 43.611724,
+   "lng": -116.324607,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "3:30 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Saturday",
+     "open": "6 AM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Sunday",
+     "open": "8 AM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/Boise.Indoor/",
+    "https://www.facebook.com/TursiSoccerIdaho",
+    "https://www.instagram.com/boise_indoor",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "ID, Boise, 11448 W. President Drive",
+   "divisions": 71,
+   "teams": 403,
+   "games": 1858,
+   "comingSoon": false
+  },
+  {
+   "id": 18,
+   "name": "Wichita",
+   "longName": "Let's Play Soccer, Wichita",
+   "slug": "wichita",
+   "city": "Wichita",
+   "state": "KS",
+   "stateName": "Kansas",
+   "address": "9020 West Harry",
+   "zip": null,
+   "phone": "316-773-1500",
+   "text": "316-348-1594",
+   "email": "wichita@letsplaysoccer.com",
+   "lat": 37.665489,
+   "lng": -97.446594,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Weekends",
+     "open": "8 AM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/sportszoneindoorsoccer/",
+    "https://www.instagram.com/sportszoneKS",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "KS, Wichita, 9020 West Harry",
+   "divisions": 27,
+   "teams": 162,
+   "games": 668,
+   "comingSoon": false
+  },
+  {
+   "id": 23,
+   "name": "Grand Blanc",
+   "longName": "Let's Play Soccer, Grand Blanc",
+   "slug": "grand-blanc",
+   "city": "Grand Blanc",
+   "state": "MI",
+   "stateName": "Michigan",
+   "address": "3166 Tri Park Dr",
+   "zip": null,
+   "phone": "810-953-4100",
+   "text": "810-666-3206",
+   "email": "grandblanc@letsplaysoccer.com",
+   "lat": null,
+   "lng": null,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Saturday",
+     "open": "7 AM",
+     "close": "11 PM"
+    },
+    {
+     "day": "Sunday",
+     "open": "8 AM",
+     "close": "9 PM"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/GBSoccerZone/",
+    "https://www.instagram.com/GBSoccerZone",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "MI, Grand Blanc, 3166 Tri Park Dr",
+   "divisions": 20,
+   "teams": 95,
+   "games": 437,
+   "comingSoon": false
+  },
+  {
+   "id": 21,
+   "name": "Jenison",
+   "longName": "Let's Play Soccer, Jenison",
+   "slug": "jenison",
+   "city": "Jenison",
+   "state": "MI",
+   "stateName": "Michigan",
+   "address": "596 Baldwin St",
+   "zip": null,
+   "phone": "616-667-1919",
+   "text": "616-726-5238",
+   "email": "jenison@letsplaysoccer.com",
+   "lat": null,
+   "lng": null,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Weekends",
+     "open": "8 AM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/GRIndoorSoccer/",
+    "https://www.instagram.com/soccerzone_GR",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "MI, Jenison, 596 Baldwin St",
+   "divisions": 28,
+   "teams": 180,
+   "games": 765,
+   "comingSoon": false
+  },
+  {
+   "id": 24,
+   "name": "Lansing",
+   "longName": "Let's Play Soccer, Lansing",
+   "slug": "lansing",
+   "city": "Lansing",
+   "state": "MI",
+   "stateName": "Michigan",
+   "address": "4900 Contec Dr",
+   "zip": null,
+   "phone": "517-394-5425",
+   "text": "517-400-1307",
+   "email": "lansing@letsplaysoccer.com",
+   "lat": 42.68714,
+   "lng": -84.52963,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Weekends",
+     "open": "8 AM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/profile.php?id=61558249697233",
+    "https://www.instagram.com/lansingsz",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "MI, Lansing, 4900 Contec Dr",
+   "divisions": 41,
+   "teams": 214,
+   "games": 937,
+   "comingSoon": false
+  },
+  {
+   "id": 25,
+   "name": "Portage",
+   "longName": "Portage SoccerZone",
+   "slug": "portage",
+   "city": "Portage",
+   "state": "MI",
+   "stateName": "Michigan",
+   "address": "7187 S Sprinkle Rd",
+   "zip": null,
+   "phone": "269-329-0171",
+   "text": "269-823-7729",
+   "email": "portage@letsplaysoccer.com",
+   "lat": 42.2128029,
+   "lng": -85.54049739999999,
+   "hours": [
+    {
+     "day": "Monday",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Tuesday",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Wednesday",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Thursday",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Friday",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Saturday",
+     "open": "8 AM",
+     "close": "10 PM"
+    },
+    {
+     "day": "Sunday",
+     "open": "8 AM",
+     "close": "10 PM"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/profile.php?id=61558680366224",
+    "https://www.instagram.com/soccerzonekzoo",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "MI, Portage, 7187 S Sprinkle Rd",
+   "divisions": 35,
+   "teams": 178,
+   "games": 885,
+   "comingSoon": false
+  },
+  {
+   "id": 26,
+   "name": "Cincinnati",
+   "longName": null,
+   "slug": null,
+   "city": "Cincinnati",
+   "state": "OH",
+   "stateName": "Ohio",
+   "address": "530 Northland Blvd",
+   "zip": null,
+   "phone": null,
+   "text": null,
+   "email": null,
+   "lat": null,
+   "lng": null,
+   "hours": [],
+   "socials": [],
+   "label": "OH, Cincinnati, 530 Northland Blvd",
+   "divisions": 0,
+   "teams": 0,
+   "games": 0,
+   "comingSoon": true
+  },
+  {
+   "id": 20,
+   "name": "Mason",
+   "longName": "Let's Play Soccer, Mason",
+   "slug": "mason",
+   "city": "Mason",
+   "state": "OH",
+   "stateName": "Ohio",
+   "address": "846 Reading Road",
+   "zip": null,
+   "phone": "513-573-9898",
+   "text": "513-548-1092",
+   "email": "mason@letsplaysoccer.com",
+   "lat": 39.341819,
+   "lng": -84.331817,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "3 PM",
+     "close": "11 PM"
+    },
+    {
+     "day": "Saturday",
+     "open": "7 AM",
+     "close": "11 PM"
+    },
+    {
+     "day": "Sunday",
+     "open": "9 AM",
+     "close": "11 PM"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/Wall2WallSoccer/",
+    "https://www.instagram.com/wall2wall_soccer",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "OH, Mason, 846 Reading Road",
+   "divisions": 43,
+   "teams": 264,
+   "games": 1024,
+   "comingSoon": false
+  },
+  {
+   "id": 2,
+   "name": "ISA",
+   "longName": "Let's Play Soccer, ISA",
+   "slug": "oklahoma-city-isa",
+   "city": "Oklahoma City",
+   "state": "OK",
+   "stateName": "Oklahoma",
+   "address": "100 North McCormick",
+   "zip": null,
+   "phone": "405-942-1717",
+   "text": "405-267-2706",
+   "email": "isa@letsplaysoccer.com",
+   "lat": 35.467354,
+   "lng": -97.613641,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Saturday",
+     "open": "7 AM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Sunday",
+     "open": "12 PM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/okc.isa/",
+    "https://www.instagram.com/isa_okc",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "OK, ISA, 100 North McCormick",
+   "divisions": 56,
+   "teams": 306,
+   "games": 1414,
+   "comingSoon": false
+  },
+  {
+   "id": 29,
+   "name": "Live Oak",
+   "longName": "Let's Play Soccer, Live Oak",
+   "slug": "san-antonio",
+   "city": "Live Oak",
+   "state": "TX",
+   "stateName": "Texas",
+   "address": "8020 Pat Booker Road",
+   "zip": null,
+   "phone": "210-598-0131",
+   "text": "210-944-4622",
+   "email": "liveoak@letsplaysoccer.com",
+   "lat": null,
+   "lng": null,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Weekends",
+     "open": "8 AM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/SoccerZoneLiveOak",
+    "https://www.youtube.com/@letsplaysoccer"
+   ],
+   "label": "TX, Live Oak, 8020 Pat Booker Road",
+   "divisions": 13,
+   "teams": 85,
+   "games": 361,
+   "comingSoon": false
+  },
+  {
+   "id": 3,
+   "name": "Round Rock",
+   "longName": "Let's Play Soccer, Round Rock",
+   "slug": "round-rock",
+   "city": "Round Rock",
+   "state": "TX",
+   "stateName": "Texas",
+   "address": "1404 Royston Lane",
+   "zip": null,
+   "phone": "512-551-2015",
+   "text": "512-729-9006",
+   "email": "roundrock@letsplaysoccer.com",
+   "lat": 30.4582465,
+   "lng": -97.6516757,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "4 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Weekends",
+     "open": "8 AM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/Austin-Indoor-Soccer-442080169522085/",
+    "https://www.instagram.com/austin_indoorsoccer",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "TX, Round Rock, 1404 Royston Lane",
+   "divisions": 12,
+   "teams": 61,
+   "games": 265,
+   "comingSoon": false
+  },
+  {
+   "id": 15,
+   "name": "Stafford",
+   "longName": "Let's Play Soccer, Stafford",
+   "slug": "stafford",
+   "city": "Stafford",
+   "state": "TX",
+   "stateName": "Texas",
+   "address": "12950 Sugar Ridge Blvd",
+   "zip": null,
+   "phone": "281-564-7947",
+   "text": "281-699-5554",
+   "email": "stafford@letsplaysoccer.com",
+   "lat": 29.6351085,
+   "lng": -95.5596748,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "5 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Weekends",
+     "open": "7 AM",
+     "close": "Midnight"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/SouthwestIndoor",
+    "https://www.instagram.com/southwestindoor",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "TX, Stafford, 12950 Sugar Ridge Blvd",
+   "divisions": 8,
+   "teams": 41,
+   "games": 160,
+   "comingSoon": false
+  },
+  {
+   "id": 16,
+   "name": "Lindon",
+   "longName": "Let's Play Soccer, Lindon",
+   "slug": "lindon",
+   "city": "Lindon",
+   "state": "UT",
+   "stateName": "Utah",
+   "address": "110 South 2000 West",
+   "zip": null,
+   "phone": "801-796-7133",
+   "text": "801-516-0297",
+   "email": "lindon@letsplaysoccer.com",
+   "lat": 40.33635,
+   "lng": -111.759334,
+   "hours": [
+    {
+     "day": "Monday",
+     "open": "3 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Tuesday",
+     "open": "3 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Wednesday",
+     "open": "3 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Thursday",
+     "open": "3 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Friday",
+     "open": "3 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Saturday",
+     "open": "6 AM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Sunday",
+     "open": "9 AM",
+     "close": "4 PM"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/Timpanogos.Indoor/",
+    "https://www.instagram.com/timp_indoor",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "UT, Lindon, 110 South 2000 West",
+   "divisions": 64,
+   "teams": 371,
+   "games": 1685,
+   "comingSoon": false
+  },
+  {
+   "id": 8,
+   "name": "Ogden",
+   "longName": "Let's Play Soccer, Ogden",
+   "slug": "ogden",
+   "city": "Ogden",
+   "state": "UT",
+   "stateName": "Utah",
+   "address": "1036 S Century Drive",
+   "zip": null,
+   "phone": "801-394-5884",
+   "text": "801-516-0715",
+   "email": "ogden@letsplaysoccer.com",
+   "lat": 41.2465235,
+   "lng": -111.9884568,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "5 PM",
+     "close": "12:30 AM"
+    },
+    {
+     "day": "Saturday",
+     "open": "6 PM",
+     "close": "11 PM"
+    },
+    {
+     "day": "Sunday",
+     "open": "2 PM",
+     "close": "9 PM"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/profile.php?id=100095213449956",
+    "https://www.instagram.com/ogden_indoor",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "UT, Ogden, 1036 S Century Drive",
+   "divisions": 63,
+   "teams": 380,
+   "games": 1704,
+   "comingSoon": false
+  },
+  {
+   "id": 12,
+   "name": "West Jordan",
+   "longName": "Let's Play Soccer, West Jordan",
+   "slug": "murray",
+   "city": "West Jordan",
+   "state": "UT",
+   "stateName": "Utah",
+   "address": "1194 West 7800 South",
+   "zip": null,
+   "phone": "801-566-3245",
+   "text": "385-410-8820",
+   "email": "westjordan@letsplaysoccer.com",
+   "lat": 40.610698,
+   "lng": -111.952098,
+   "hours": [
+    {
+     "day": "Weekdays",
+     "open": "3 PM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Saturday",
+     "open": "6 AM",
+     "close": "Midnight"
+    },
+    {
+     "day": "Sunday",
+     "open": "8:30 AM",
+     "close": "9:30 PM"
+    }
+   ],
+   "socials": [
+    "https://www.facebook.com/GardnerVillage.Indoor/",
+    "https://www.instagram.com/gvindoorsoccer",
+    "https://www.youtube.com/channel/UCq_DDqBGoUI18ExGhx6ogNA/"
+   ],
+   "label": "UT, West Jordan, 1194 West 7800 South",
+   "divisions": 74,
+   "teams": 478,
+   "games": 2024,
+   "comingSoon": false
+  }
+ ]
+}

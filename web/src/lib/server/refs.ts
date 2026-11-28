@@ -4,6 +4,7 @@
  * can request a ref for their own games. A ref sees each game they're on:
  * when, where, both teams, coaches and rosters (names and jerseys).
  */
+import { teamZone } from './teams.ts';
 import { dateLocaleFor, type Locale } from '../i18n/core.ts';
 import { tl, joined } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
@@ -117,10 +118,13 @@ export async function placeRef(
 		now()
 	);
 	const game = (await gamesFor(refId, [aid]))[0];
+	const zone = await teamZone((await get<{ team_id: string }>(
+		'SELECT COALESCE((SELECT team_id FROM events WHERE id = ?), (SELECT home_team_id FROM matches WHERE id = ?)) team_id', eventId, matchId
+	))?.team_id);
 	await notify([refId], {
 		kind: status === 'assigned' ? 'ref_assignment' : 'ref_request',
 		title: status === 'assigned' ? tl('You’re reffing a game') : tl('Can you ref a game?'),
-		body: game ? joined([game.title, (l: Locale) => new Date(game.startsAt).toLocaleString(dateLocaleFor(l), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' })]) : tl('Open TeamLedger for details')
+		body: game ? joined([game.title, (l: Locale) => new Date(game.startsAt).toLocaleString(dateLocaleFor(l), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: zone, timeZoneName: 'short' })]) : tl('Open Somos Sports for details')
 	});
 	return game;
 }

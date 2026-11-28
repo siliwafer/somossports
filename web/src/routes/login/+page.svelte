@@ -26,21 +26,22 @@
 	}
 
 	function demo(who: string) {
-		email = `${who}@demo.teamledger.app`;
-		password = 'teamledger-demo';
+		email = `${who}@demo.somossports.com`;
+		password = 'somossports-demo';
 	}
 </script>
 
-<svelte:head><title>{tr("Sign in · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Sign in · Somos Sports")}</title></svelte:head>
 
-<AuthFrame title={tr("Welcome back")} subtitle={tr("Every kid, every team, every game, all in one place.")}>
+<AuthFrame title={tr("Welcome back")} subtitle={tr("Every player, every team, every game, all in one place.")}>
 	<form class="stack" onsubmit={submit}>
 		{#if error}<div class="error-box">{error}</div>{/if}
 		<label class="field">{tr("Email")} <input type="email" bind:value={email} autocomplete="email" required /></label>
 		<label class="field">{tr("Password")} <input type="password" bind:value={password} autocomplete="current-password" required /></label>
 		<a class="small" href="/forgot" style="align-self:flex-end; margin-top:-6px">{tr("Forgot password?")}</a>
 		<button class="primary" disabled={busy}>{busy ? tr("Signing in…") : tr("Sign in")}</button>
-		<p class="small muted">{tr("New here?")} <a href="/signup{page.url.search}">{tr("Create an account")}</a></p>
+		{#if page.data.signupsOpen}<p class="small muted">{tr("New here?")} <a href="/signup{page.url.search}">{tr("Create an account")}</a></p>
+		{:else}<p class="small muted">{tr("New accounts open soon.")}</p>{/if}
 	</form>
 	{#if dev}
 	<div class="demo">

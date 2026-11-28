@@ -1,5 +1,5 @@
 /**
- * Every sport TeamLedger knows by name. A team's `sport` is one of these ids,
+ * Every sport Somos Sports knows by name. A team's `sport` is one of these ids,
  * or any other lowercase name a coach typed (shown as typed, capitalised).
  * The iOS (Sports.swift) and Android (Sports.kt) apps carry the same list.
  *

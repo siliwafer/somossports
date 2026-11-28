@@ -22,7 +22,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("{0} · TeamLedger", [p.name])}</title></svelte:head>
+<svelte:head><title>{tr("{0} · Somos Sports", [p.name])}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:760px">
 	<a href="/me" class="back">{tr("← Me")}</a>

@@ -9,7 +9,7 @@
 	import ImportReview from '#lib/components/ImportReview.svelte';
 	import type { ImportFile, ImportKind, ImportProject } from '#lib/types.ts';
 
-	/** One import: upload, check what we read, apply it, or send the rest to TeamLedger. */
+	/** One import: upload, check what we read, apply it, or send the rest to Somos Sports. */
 	let project = $state<ImportProject | null>(null);
 	let error = $state('');
 	let uploading = $state<string[]>([]);
@@ -128,10 +128,10 @@
 
 	const kindLabel: Record<ImportKind, string> = { roster: tr("Roster"), schedule: tr("Schedule"), form: tr("Form"), contacts: tr("Contacts"), payments: tr("Payments"), other: tr("Other") };
 	const waiting = $derived(project?.files.filter((f) => f.status === 'received' || f.status === 'failed') ?? []);
-	const statusLabel = (s: ImportProject['status']) => ({ open: tr("In progress"), submitted: tr("With TeamLedger"), in_progress: tr("TeamLedger is working on it"), done: tr("Done") })[s];
+	const statusLabel = (s: ImportProject['status']) => ({ open: tr("In progress"), submitted: tr("With Somos Sports"), in_progress: tr("Somos Sports is working on it"), done: tr("Done") })[s];
 </script>
 
-<svelte:head><title>{tr("{0} · TeamLedger", [project?.title ?? tr("Bring your data")])}</title></svelte:head>
+<svelte:head><title>{tr("{0} · Somos Sports", [project?.title ?? tr("Bring your data")])}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:1100px">
 	<a href="/import" class="back">{tr("← Bring your data")}</a>
@@ -205,7 +205,7 @@
 								{#if f.status === 'reading'}<span class="badge">{tr("Reading…")}</span>
 								{:else if f.status === 'ready'}<button class="small primary" onclick={() => (open = open === f.id ? null : f.id)}>{open === f.id ? tr("Close") : tr("Review")}</button>
 								{:else if f.status === 'applied'}<span class="badge ok">{tr("Added")}</span>
-								{:else if f.status === 'queued'}<span class="badge brand">{tr("With TeamLedger")}</span>
+								{:else if f.status === 'queued'}<span class="badge brand">{tr("With Somos Sports")}</span>
 								{:else}<span class="badge">{tr("Waiting")}</span>{/if}
 								{#if f.url}<a class="icon ghost btn" href={f.url} aria-label={tr("Download")}><Icon name="download" size={16} /></a>{/if}
 								{#if f.status !== 'applied'}<button class="icon ghost" aria-label={tr("Remove")} onclick={() => remove(f)}><Icon name="x" size={16} /></button>{/if}
@@ -233,7 +233,7 @@
 				{#if waiting.length}
 					<p class="small">{tr("{0} files are waiting. Our team reads them and either puts them in for you or sends them back here to check.", [waiting.length])}</p>
 					<textarea rows="2" bind:value={sendNote} placeholder={tr("Anything we should know (optional)")}></textarea>
-					<button class="primary" style="align-self:flex-start" onclick={submit}>{tr("Send to the TeamLedger team")}</button>
+					<button class="primary" style="align-self:flex-start" onclick={submit}>{tr("Send to the Somos Sports team")}</button>
 				{:else if project.status === 'submitted' || project.status === 'in_progress'}
 					<p class="small">{tr("Our team has your files. You’ll get a notification when there’s something to check.")}</p>
 				{:else}
@@ -247,7 +247,7 @@
 			<h2>{tr("Messages")}</h2>
 			{#each project.messages as m (m.id)}
 				<div class="msg" class:staff={m.staff}>
-					<span class="small bold">{m.staff ? tr("TeamLedger team") : m.author}</span> <span class="tiny faint">{ago(m.createdAt)}</span>
+					<span class="small bold">{m.staff ? tr("Somos Sports team") : m.author}</span> <span class="tiny faint">{ago(m.createdAt)}</span>
 					<p>{m.body}</p>
 				</div>
 			{:else}

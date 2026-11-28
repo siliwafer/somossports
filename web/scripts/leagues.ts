@@ -34,18 +34,18 @@ export async function seedLeagues(opts: {
 }) {
 	const { signupDemo, password } = opts;
 	const reload = async (u: SessionUser) => (await loadUser(u.id))!;
-	const byEmail = async (e: string) => reload({ id: (await get<{ id: string }>('SELECT id FROM users WHERE email = ?', `${e}@demo.teamledger.app`))!.id } as SessionUser);
+	const byEmail = async (e: string) => reload({ id: (await get<{ id: string }>('SELECT id FROM users WHERE email = ?', `${e}@demo.somossports.com`))!.id } as SessionUser);
 	const team = async (name: string) => (await get<{ id: string }>('SELECT id FROM teams WHERE name = ?', name))!.id;
 
 	// --- Organization ---
-	const admin = await signupDemo({ name: 'Pat Morgan', email: 'rec.admin@demo.teamledger.app', password });
+	const admin = await signupDemo({ name: 'Pat Morgan', email: 'rec.admin@demo.somossports.com', password });
 	const org = await createOrg(admin, { name: 'San Mateo Parks & Rec', kind: 'rec_center', city: 'San Mateo', about: 'City youth and adult leagues at Central Park and the Recreation Center.' });
-	await addOrgRole(admin, org.id, 'director@demo.teamledger.app', 'scheduler');
+	await addOrgRole(admin, org.id, 'director@demo.somossports.com', 'scheduler');
 	await seedVenue(admin, org.id);
 
 	// --- Refs ---
-	const marcus = await signupDemo({ name: 'Marcus Bell', email: 'ref.marcus@demo.teamledger.app', password });
-	const olivia = await signupDemo({ name: 'Olivia Hart', email: 'ref.olivia@demo.teamledger.app', password });
+	const marcus = await signupDemo({ name: 'Marcus Bell', email: 'ref.marcus@demo.somossports.com', password });
+	const olivia = await signupDemo({ name: 'Olivia Hart', email: 'ref.olivia@demo.somossports.com', password });
 	await saveRefProfile(marcus, { sports: ['basketball', 'soccer'], city: 'San Mateo', bio: 'Certified since 2015. Youth basketball and soccer.' });
 	await saveRefProfile(olivia, { sports: ['soccer', 'volleyball', 'basketball'], city: 'Foster City', bio: 'Grade 8 soccer ref, volleyball line judge.' });
 	await saveRefProfile(await byEmail('coach.tony'), { sports: ['baseball', 'softball'], city: 'Belmont' });
@@ -140,7 +140,7 @@ export async function seedLeagues(opts: {
 		// A family offers and someone on the team accepts.
 		const fam = await get<{ email: string; player: string }>(
 			`SELECT u.email, p.id player FROM users u JOIN players p ON p.household_id = u.household_id
-			 WHERE u.email LIKE '%.%@demo.teamledger.app' AND u.email NOT LIKE 'coach.%' AND u.email NOT LIKE 'ref.%' AND u.email NOT LIKE 'rec.%'
+			 WHERE u.email LIKE '%.%@demo.somossports.com' AND u.email NOT LIKE 'coach.%' AND u.email NOT LIKE 'ref.%' AND u.email NOT LIKE 'rec.%'
 			 AND p.birthdate <= ? AND p.birthdate >= ?
 			 AND NOT EXISTS (SELECT 1 FROM roster r JOIN teams t ON t.id = r.team_id WHERE r.player_id = p.id AND t.name = 'Foster City Fury 14U')
 			 ORDER BY u.email LIMIT 1`,
@@ -199,9 +199,9 @@ export async function seedLeagues(opts: {
 	await addScout(dana, showcase.id, { name: 'Chris Alvarez', organization: 'Mustang SC ECNL', title: 'Director of coaching' });
 	await createEvent(dana, thunderId, { type: 'practice', title: 'Finishing session', startsAt: opts.at(3, 18), endsAt: opts.at(3, 19, 30), locationName: 'Bayside Park Field 3' });
 	// Private profiles: Mia's parents share hers with Thunder; Leo shares his with Hawks.
-	await updateProfile(anaU, mia, { school: 'Borel Middle School', gradDate: '2033-06', gpa: 3.9, phone: '650-555-0101', email: 'ana@demo.teamledger.app', sharedTeamIds: [thunderId] });
+	await updateProfile(anaU, mia, { school: 'Borel Middle School', gradDate: '2033-06', gpa: 3.9, phone: '650-555-0101', email: 'ana@demo.somossports.com', sharedTeamIds: [thunderId] });
 	const leo = await byEmail('leo');
-	await updateProfile(leo, leo.playerId!, { school: 'Hillsdale High School', gradDate: '2030-06', gpa: 3.72, email: 'leo@demo.teamledger.app', phone: '650-555-0144', sharedTeamIds: [await team('Harbor Hawks U14B')] });
+	await updateProfile(leo, leo.playerId!, { school: 'Hillsdale High School', gradDate: '2030-06', gpa: 3.72, email: 'leo@demo.somossports.com', phone: '650-555-0144', sharedTeamIds: [await team('Harbor Hawks U14B')] });
 
 	// Seeded activity shouldn't show up as unread (except the ref request waiting for Olivia).
 	await run("UPDATE notifications SET read_at = ? WHERE read_at IS NULL AND kind NOT IN ('ref_request')", now());

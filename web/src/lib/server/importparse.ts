@@ -1,7 +1,7 @@
 /**
  * Reading uploaded files without AI: spreadsheets (CSV, TSV, Excel) and calendars (.ics).
  * A spreadsheet becomes a roster or a schedule when its column headings say so; anything
- * else is left for Claude (if it's simple and within budget) or for TeamLedger staff.
+ * else is left for Claude (if it's simple and within budget) or for Somos Sports staff.
  */
 import ExcelJS from 'exceljs';
 import type { EventType, ImportKind, ImportProposal, RosterRow, ScheduleRow } from '../types.ts';

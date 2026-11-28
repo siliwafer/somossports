@@ -4,7 +4,7 @@
  * Apple Wallet: a signed .pkpass (a zip of pass.json, images, a manifest of
  * their SHA-1s, and a PKCS#7 signature of the manifest). Needs a Pass Type ID
  * certificate from the Apple Developer account:
- *   APPLE_PASS_TYPE_ID   e.g. pass.app.teamledger.tickets
+ *   APPLE_PASS_TYPE_ID   e.g. pass.com.siliwafer.somossports.tickets
  *   APPLE_TEAM_ID        the developer team id
  *   APPLE_PASS_CERT      the pass certificate, PEM (or base64 of the PEM)
  *   APPLE_PASS_KEY       its private key, PEM (or base64 of the PEM)
@@ -80,7 +80,7 @@ export interface PassTicket {
 
 // ---------- Apple Wallet ----------
 
-/** The pass icon and logo: TeamLedger's flag on the brand blue. */
+/** The pass icon and logo: Somos Sports's flag on the brand blue. */
 function passImages() {
 	const icon = (size: number) => {
 		const c = new Canvas(size, size, '#2546f0');
@@ -202,7 +202,7 @@ export function googlePayload(tickets: PassTicket[], origin: string) {
 			ticketType: localized(t.kind === 'parking' ? `${t.labels.parking} · ${t.tierName}` : t.tierName),
 			...(t.kind === 'parking' ? {} : { seatInfo: { section: localized(t.section), ...(t.row ? { row: localized(t.row) } : {}), ...(t.seat ? { seat: localized(t.seat) } : {}) } }),
 			barcode: { type: 'QR_CODE', value: t.qr, alternateText: t.itemId.slice(-8).toUpperCase() },
-			linksModuleData: { uris: [{ uri: origin, description: 'TeamLedger' }] }
+			linksModuleData: { uris: [{ uri: origin, description: 'Somos Sports' }] }
 		}))
 	};
 }

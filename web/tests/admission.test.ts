@@ -14,7 +14,7 @@ import { ApiError } from '../src/lib/server/errors.ts';
 
 process.env.NODE_ENV = 'test';
 const BASE = 'http://localhost';
-const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.somossports.com`))!.id))!;
 const inDays = (d: number) => new Date(Date.now() + d * 86400_000).toISOString();
 const code = (err: unknown) => (err as ApiError).code;
 
@@ -144,7 +144,7 @@ test('parking: several lots, each selling out on its own, with or without ticket
 });
 
 test('the scanner picks Entry or Parking; the wrong kind is refused', async () => {
-	await addOrgRole(admin, org, 'ana@demo.teamledger.app', 'scanner');
+	await addOrgRole(admin, org, 'ana@demo.somossports.com', 'scanner');
 	const scanner = await as('ana');
 	const placed = await buy([{ tierId: tiers['Overflow lot'], qty: 1 }]);
 	const order = await buyerOrder(null, placed.orderId, placed.token);

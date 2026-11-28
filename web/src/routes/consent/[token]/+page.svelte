@@ -32,7 +32,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Parental consent · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Parental consent · Somos Sports")}</title></svelte:head>
 
 <AuthFrame title={done ? tr("Login created") : tr("Parental consent")}>
 	<div class="stack">

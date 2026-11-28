@@ -363,3 +363,33 @@ export async function updatePreferences(
 	if (input.phone !== undefined) await run('UPDATE users SET phone = ? WHERE id = ?', input.phone ? clean(input.phone, 40) : null, user.id);
 }
 
+// ---------- Guardians: removing, leaving, cancelling invites ----------
+
+/** A guardian takes someone out of the family (a co-guardian added by mistake, or no longer welcome). */
+export async function removeGuardian(user: SessionUser, guardianId: string) {
+	if (!user.householdId || !isGuardian(user)) throw forbidden('Only guardians can do this');
+	if (guardianId === user.id) throw badRequest('To take yourself out, use Leave this family');
+	const g = await get<{ household_id: string | null; player_id: string | null; name: string }>('SELECT household_id, player_id, name FROM users WHERE id = ?', guardianId);
+	if (!g || g.household_id !== user.householdId || g.player_id) throw notFound('Guardian not found');
+	// They keep their login, in a family of their own with no kids.
+	await run('UPDATE users SET household_id = ? WHERE id = ?', await createHousehold(`${g.name.split(' ').slice(-1)[0]} family`), guardianId);
+	return getHousehold(user);
+}
+
+/** Leave this family (another guardian stays with the kids). */
+export async function leaveHousehold(user: SessionUser) {
+	if (!user.householdId || user.playerId) throw forbidden('Only guardians can do this');
+	const others = Number((await get<{ n: number }>('SELECT COUNT(*) n FROM users WHERE household_id = ? AND id != ? AND player_id IS NULL', user.householdId, user.id))!.n);
+	const kids = Number((await get<{ n: number }>('SELECT COUNT(*) n FROM players WHERE household_id = ?', user.householdId))!.n);
+	if (kids > 0 && others === 0) throw badRequest('You’re the only guardian. Invite another guardian before you leave, or remove the kids first.');
+	await run('UPDATE users SET household_id = ? WHERE id = ?', await createHousehold(`${user.name.split(' ').slice(-1)[0]} family`), user.id);
+	return { ok: true };
+}
+
+/** Unused co-guardian invite codes stop working (family links from coaches are left alone). */
+export async function cancelHouseholdInvites(user: SessionUser) {
+	if (!user.householdId || !isGuardian(user)) throw forbidden('Only guardians can do this');
+	await run("DELETE FROM invites WHERE household_id = ? AND kind = 'household' AND code NOT IN (SELECT code FROM family_links)", user.householdId);
+	return { ok: true };
+}
+

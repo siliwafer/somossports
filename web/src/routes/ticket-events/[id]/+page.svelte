@@ -124,8 +124,18 @@
 	}
 
 	async function status(s: TicketEventStatus) {
-		if (s === 'cancelled' && !confirm(tr('Cancel {0}? Buyers keep their tickets until you refund them in Stripe.', [ev.title]))) return;
+		if (s === 'cancelled' && !confirm(tr('Cancel {0}? Every buyer is emailed, and nothing is paid out to you for it. Then refund the orders here.', [ev.title]))) return;
 		await call(() => api.patch(`/ticket-events/${ev.id}`, { status: s }));
+	}
+
+	async function refund(o: TicketEventDetail['orders'][number]) {
+		if (!confirm(tr('Refund {0}? Their tickets stop working.', [o.buyerName]))) return;
+		await call(() => api.post(`/ticket-events/orders/${o.id}/refund`, {}));
+	}
+
+	async function refundAll() {
+		if (!confirm(tr('Refund every paid order for {0}?', [ev.title]))) return;
+		await call(() => api.post(`/ticket-events/${ev.id}/refund-all`, {}));
 	}
 
 	async function remove() {
@@ -142,7 +152,7 @@
 	const ORDER: Record<string, string> = { paid: 'Paid', pending: 'Paying now', refunded: 'Refunded' };
 </script>
 
-<svelte:head><title>{tr('{0} · TeamLedger', [ev.title])}</title></svelte:head>
+<svelte:head><title>{tr('{0} · Somos Sports', [ev.title])}</title></svelte:head>
 
 <div class="stack" style="gap:16px">
 	<a href="/orgs/{ev.orgId}" class="back">← {ev.orgName}</a>
@@ -264,7 +274,7 @@
 	{/if}
 
 	<section class="card pad stack">
-		<h2>{tr('Orders')}</h2>
+		<div class="row between wrap"><h2>{tr('Orders')}</h2>{#if ev.canManage && ev.status === 'cancelled' && ev.orders.some((o) => o.status === 'paid')}<button class="small danger" disabled={busy} onclick={refundAll}>{tr('Refund everyone')}</button>{/if}</div>
 		{#each ev.orders as o (o.id)}
 			<div class="row wrap order">
 				<span class="grow"><span class="bold">{o.buyerName}</span> <span class="small muted">{o.buyerEmail}</span></span>
@@ -272,6 +282,7 @@
 				<span class="bold">{money(o.priceCents)}</span>
 				<span class="badge {o.status === 'paid' ? 'ok' : ''}">{tr(ORDER[o.status] ?? o.status)}</span>
 				<span class="small muted">{dateTime(o.paidAt ?? o.createdAt)}</span>
+				{#if ev.canManage && o.status === 'paid'}<button class="small ghost" disabled={busy} onclick={() => refund(o)}>{tr('Refund')}</button>{/if}
 			</div>
 		{:else}
 			<p class="small muted">{tr('No orders yet.')}</p>

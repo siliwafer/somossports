@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tr, trv } from '#lib/i18n/index.svelte.ts';
+	import Payouts from '#lib/components/Payouts.svelte';
 	import { sport } from '#lib/sports.ts';
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -22,9 +23,20 @@
 			error = errorText(err);
 		}
 	}
+
+	async function removeRole(s: { userId: string; name: string; role: string }) {
+		if (!confirm(tr('Take {0} off as {1}?', [s.name, trv(s.role)]))) return;
+		error = '';
+		try {
+			await api.del(`/clubs/${c.id}/roles?userId=${encodeURIComponent(s.userId)}&role=${encodeURIComponent(s.role)}`);
+			refreshAll();
+		} catch (err) {
+			error = errorText(err);
+		}
+	}
 </script>
 
-<svelte:head><title>{tr("{0} · TeamLedger", [c.name])}</title></svelte:head>
+<svelte:head><title>{tr("{0} · Somos Sports", [c.name])}</title></svelte:head>
 
 <div class="stack" style="gap:18px">
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:8px">
@@ -54,10 +66,11 @@
 			</tbody>
 		</table>
 	</section>
+	<Payouts kind="club" id={c.id} />
 	<section class="card pad stack">
 		<h2>{tr("Club staff")}</h2>
 		{#each c.staff as s (s.userId + s.role)}
-			<div class="row"><span class="grow"><span class="bold">{s.name}</span> <span class="small muted">{s.email}</span></span><span class="badge brand">{trv(s.role)}</span></div>
+			<div class="row"><span class="grow"><span class="bold">{s.name}</span> <span class="small muted">{s.email}</span></span><span class="badge brand">{trv(s.role)}</span>{#if c.roles.includes('owner')}<button class="small ghost danger" onclick={() => removeRole(s)}>{tr('Remove')}</button>{/if}</div>
 		{/each}
 		{#if c.roles.includes('owner')}
 			{#if error}<div class="error-box">{error}</div>{/if}

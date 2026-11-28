@@ -100,7 +100,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Settings · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Settings · Somos Sports")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:640px">
 	<div class="page-head"><h1>{tr("Settings")}</h1>{#if saved}<span class="badge ok">{tr("Saved")}</span>{/if}</div>
@@ -159,7 +159,7 @@
 	{/if}
 	<section class="card pad stack">
 		<h2>{tr("Your data")}</h2>
-		<p class="small muted">{u.isGuardian ? tr("Download everything TeamLedger holds about you and your children, as a JSON file.") : tr("Download everything TeamLedger holds about you, as a JSON file.")}</p>
+		<p class="small muted">{u.isGuardian ? tr("Download everything Somos Sports holds about you and your children, as a JSON file.") : tr("Download everything Somos Sports holds about you, as a JSON file.")}</p>
 		<a class="btn" style="align-self:flex-start" href="/api/v1/me/export" download>{tr("Download my data")}</a>
 		{#if !deleting}
 			<button class="danger" style="align-self:flex-start" onclick={() => (deleting = true)}>{tr("Delete my account…")}</button>

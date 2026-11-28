@@ -248,7 +248,27 @@ export async function availableSubs(user: SessionUser, teamId: string): Promise<
 		user.id,
 		teamId
 	);
-	return rows.map((r) => ({ userId: r.user_id, name: r.name, playerId: r.player_id, age: ageOn(r.birthdate), sports: r.sports.split(','), positions: r.positions, city: r.city }));
+	// Kids (under 18) are listed only to coaches in their own club or league, with a last initial.
+	const near = async (playerId: string) =>
+		!!(await get(
+			`SELECT 1 FROM roster r JOIN teams pt ON pt.id = r.team_id JOIN teams me ON me.id = ?
+			 WHERE r.player_id = ? AND (
+			   (pt.club_id IS NOT NULL AND pt.club_id = me.club_id)
+			   OR EXISTS (SELECT 1 FROM division_teams a JOIN divisions da ON da.id = a.division_id JOIN leagues la ON la.id = da.league_id
+			              JOIN leagues lb ON lb.org_id = la.org_id JOIN divisions db ON db.league_id = lb.id JOIN division_teams b ON b.division_id = db.id
+			              WHERE a.team_id = pt.id AND b.team_id = me.id))`,
+			teamId,
+			playerId
+		));
+	const out: AvailableSub[] = [];
+	for (const r of rows) {
+		const age = ageOn(r.birthdate);
+		if (age < 18 && !(await near(r.player_id))) continue;
+		const [first, ...rest] = r.name.split(' ');
+		const name = age < 18 && rest.length ? `${first} ${rest.join(' ').charAt(0)}.` : r.name;
+		out.push({ userId: r.user_id, name, playerId: r.player_id, age, sports: r.sports.split(','), positions: r.positions, city: r.city });
+	}
+	return out;
 }
 
 /** A coach invites an available player to offer on their open sub request. */

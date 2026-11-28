@@ -75,7 +75,7 @@
 	const statusLabel = { yes: 'Going', no: "Can't go", maybe: 'Maybe' } as const;
 </script>
 
-<svelte:head><title>{tr("{0} · TeamLedger", [ev.displayTitle])}</title></svelte:head>
+<svelte:head><title>{tr("{0} · Somos Sports", [ev.displayTitle])}</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:760px">
 	<div class="row between">
@@ -110,13 +110,14 @@
 		{#if ev.canManage}
 			<div class="row wrap" style="border-top:1px solid var(--border); padding-top:12px">
 				<a class="btn small" href="/events/{ev.id}/edit">{tr("Edit")}</a>
+				{#if ev.matchId}<span class="small muted">{tr("League game: the league sets the time and place.")}</span>{/if}
 				{#if ev.status === 'scheduled'}
-					<button class="small" onclick={() => cancel(false)}>{tr("Cancel event")}</button>
+					{#if !ev.matchId}<button class="small" onclick={() => cancel(false)}>{tr("Cancel event")}</button>{/if}
 					<button class="small" onclick={() => cancel(true)}><Icon name="storm" size={16} /> {tr("Cancel for weather")}</button>
 				{:else}
 					<button class="small" onclick={restore}>{tr("Restore event")}</button>
 				{/if}
-				<button class="small danger" onclick={remove}>{tr("Delete")}</button>
+				{#if !ev.matchId}<button class="small danger" onclick={remove}>{tr("Delete")}</button>{/if}
 			</div>
 		{/if}
 	</div>

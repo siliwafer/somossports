@@ -44,7 +44,7 @@
 <div class="pub">
 	<header>
 		<div class="inner">
-			<a href="/" class="brand" aria-label="TeamLedger"><Logo /></a>
+			<a href="/" class="brand" aria-label="Somos Sports"><Logo /></a>
 			<span class="kicker">{order.orgName}</span>
 			<h1>{order.eventTitle}</h1>
 			<p>{when(order.startsAt)} · {order.venueName}{order.venueAddress ? `, ${order.venueAddress}` : ''}</p>

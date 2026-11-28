@@ -75,7 +75,7 @@
 	);
 </script>
 
-<svelte:head><title>{tr("Search the schedule · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Search the schedule · Somos Sports")}</title></svelte:head>
 
 <div class="stack" style="gap:20px">
 	<div class="page-head">

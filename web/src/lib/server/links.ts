@@ -59,6 +59,18 @@ const cleanEmail = (v: unknown) => {
 const names = (ps: { firstName: string }[]) => ps.map((p) => p.firstName).join(' & ');
 
 export const linkUrl = (origin: string, code: string) => `${origin}/link/${code}`;
+/** A family link works for 90 days from when it was last sent. */
+const linkExpiry = () => new Date(Date.now() + 90 * 86400_000).toISOString();
+
+/**
+ * Only the family it was meant for can use a link: a confirmed account with the email the coach
+ * entered. A link with no email (the coach shared it by hand) is for whoever they gave it to.
+ */
+function blocked(user: SessionUser, r: { guardian_email: string | null }): string | null {
+	if (!user.emailVerified) return t('Confirm your email first: open the link we emailed you, then come back to this page.');
+	if (r.guardian_email && r.guardian_email !== user.email.toLowerCase()) return t('This link was sent to a different email address. Ask the coach to send it to yours.');
+	return null;
+}
 
 // ---------- Made by a roster import ----------
 
@@ -69,7 +81,7 @@ export async function createFamilyLink(
 ) {
 	const code = inviteCode();
 	// The code is also a household invite, so the sign-up form joins the family's household.
-	await run("INSERT INTO invites (code, kind, household_id, created_by, expires_at, created_at) VALUES (?, 'household', ?, ?, NULL, ?)", code, input.householdId, user.id, now());
+	await run("INSERT INTO invites (code, kind, household_id, created_by, expires_at, created_at) VALUES (?, 'household', ?, ?, ?, ?)", code, input.householdId, user.id, linkExpiry(), now());
 	const linkId = id('lnk');
 	await run(
 		`INSERT INTO family_links (id, team_id, household_id, code, guardian_name, guardian_email, players, status, import_file_id, created_by, created_at, updated_at)
@@ -152,6 +164,15 @@ export async function updateLink(user: SessionUser, linkId: unknown, input: { gu
 	// A new address is someone new: they haven't been invited yet.
 	const status = email !== r.guardian_email && r.status !== 'unsent' ? 'unsent' : r.status;
 	await run('UPDATE family_links SET guardian_name = ?, guardian_email = ?, status = ?, updated_at = ? WHERE id = ?', name, email, status, now(), r.id);
+	// A new address gets a new link: the one sent to the wrong address stops working.
+	if (email !== r.guardian_email) {
+		const code = inviteCode();
+		await tx(async () => {
+			await run('DELETE FROM invites WHERE code = ?', r.code);
+			await run("INSERT INTO invites (code, kind, household_id, created_by, expires_at, created_at) VALUES (?, 'household', ?, ?, ?, ?)", code, r.household_id, user.id, linkExpiry(), now());
+			await run('UPDATE family_links SET code = ? WHERE id = ?', code, r.id);
+		});
+	}
 	return toLink((await get<LinkRow>('SELECT * FROM family_links WHERE id = ?', r.id))!, origin);
 }
 
@@ -160,6 +181,8 @@ const RESEND_GAP_MS = 10 * 60_000;
 async function deliver(from: SessionUser, r: LinkRow, origin: string) {
 	if (!r.guardian_email) return false;
 	if (!r.household_id) return false;
+	// Sending it (again) gives the family another 90 days.
+	await run('UPDATE invites SET expires_at = ? WHERE code = ?', linkExpiry(), r.code);
 	const kids = (await all<{ first_name: string }>('SELECT first_name FROM players WHERE household_id = ? ORDER BY birthdate', r.household_id)).map((k) => ({ firstName: k.first_name }));
 	const team = await teamName(r.team_id);
 	const url = linkUrl(origin, r.code);
@@ -168,15 +191,15 @@ async function deliver(from: SessionUser, r: LinkRow, origin: string) {
 		await sendEmail({
 			to: r.guardian_email,
 			subject: t('{0} added {1} to {2}', [from.name, names(kids), team]),
-			text: t('Confirm {0} is yours to see the team’s schedule, RSVP and chat in TeamLedger: {1}', [names(kids), url]),
+			text: t('Confirm {0} is yours to see the team’s schedule, RSVP and chat in Somos Sports: {1}', [names(kids), url]),
 			html: ''
 		});
 		await notify([account.id], { kind: 'family_link', title: tl('{0} added {1} to {2}', [from.name, names(kids), team]), body: tl('Confirm they’re yours to link them to your family'), path: `/link/${r.code}` });
 	} else {
 		await sendEmail({
 			to: r.guardian_email,
-			subject: t('{0} added {1} to {2} on TeamLedger', [from.name, names(kids), team]),
-			text: t('Create your login to see the schedule, RSVP and chat with the team. {0} will already be there: {1}\n\nAlready on TeamLedger with another email? Sign in with it from the same link.', [names(kids), url]),
+			subject: t('{0} added {1} to {2} on Somos Sports', [from.name, names(kids), team]),
+			text: t('Create your login to see the schedule, RSVP and chat with the team. {0} will already be there: {1}\n\nAlready on Somos Sports with another email? Sign in with it from the same link.', [names(kids), url]),
 			html: ''
 		});
 	}
@@ -220,6 +243,10 @@ async function linkByCode(code: unknown) {
 	const c = typeof code === 'string' ? code.trim().toUpperCase() : '';
 	const r = c && c.length < 20 ? await get<LinkRow>('SELECT * FROM family_links WHERE code = ?', c) : undefined;
 	if (!r) throw notFound('This link isn’t valid. Ask the coach for a new one.');
+	if (r.status !== 'linked') {
+		const inv = await get<{ expires_at: string | null }>('SELECT expires_at FROM invites WHERE code = ?', r.code);
+		if (!inv || (inv.expires_at && inv.expires_at < now())) throw notFound('This link has expired. Ask the coach to send it again.');
+	}
 	return r;
 }
 
@@ -255,6 +282,8 @@ export async function previewLink(user: SessionUser | null, code: unknown): Prom
 	const coach = r.created_by ? await get<{ name: string }>('SELECT name FROM users WHERE id = ?', r.created_by) : undefined;
 	const imported = r.status === 'linked' ? [] : await kidsIn(r.household_id);
 	const mine = user && user.householdId && user.householdId !== r.household_id ? await kidsIn(user.householdId) : [];
+	// Last names and birthdays only for the family it was sent to.
+	const why = user ? blocked(user, r) : t('Sign in or create your account first.');
 	return {
 		code: r.code,
 		teamId: r.team_id,
@@ -263,11 +292,28 @@ export async function previewLink(user: SessionUser | null, code: unknown): Prom
 		from: coach?.name ?? '',
 		status: r.status,
 		linkedToYou: !!user && r.linked_user_id === user.id,
-		players: imported.map((p) => (user ? { id: p.id, firstName: p.firstName, lastName: p.lastName, birthdate: p.birthdate } : { id: p.id, firstName: p.firstName, lastName: '', birthdate: '' })),
+		players: imported.map((p) => (user && !why ? { id: p.id, firstName: p.firstName, lastName: p.lastName, birthdate: p.birthdate } : { id: p.id, firstName: p.firstName, lastName: '', birthdate: '' })),
 		yours: mine.map((p) => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, birthdate: p.birthdate, color: p.color })),
 		suggested: suggest(imported, mine),
-		canLink: !!user && (isGuardian(user) || (!user.householdId && !user.playerId))
+		canLink: !!user && !why && (isGuardian(user) || (!user.householdId && !user.playerId)),
+		blockedReason: user ? why : null
 	};
+}
+
+/**
+ * Before the imported household goes, everything it owns moves to the family's real one: dues
+ * and fee lines (a coach may have charged the team after the import) and game-video markers.
+ * Where the family already owes the same unpaid line, the imported duplicate is dropped.
+ */
+async function moveHouseholdRecords(from: string, to: string) {
+	await run(
+		`DELETE FROM payments p WHERE p.household_id = ? AND p.status = 'due'
+		   AND EXISTS (SELECT 1 FROM payments x WHERE x.household_id = ? AND x.charge_id = p.charge_id AND x.player_id IS NOT DISTINCT FROM p.player_id)`,
+		from,
+		to
+	);
+	await run('UPDATE payments SET household_id = ? WHERE household_id = ?', to, from);
+	await run('UPDATE stream_markers SET household_id = ? WHERE household_id = ?', to, from);
 }
 
 /** Move what an imported placeholder player has onto the real one, then drop the placeholder. */
@@ -284,6 +330,9 @@ async function mergePlayer(from: string, to: string) {
 		['form_responses', 'form_id']
 	] as const)
 		await run(`UPDATE ${table} SET player_id = ? WHERE player_id = ? AND NOT EXISTS (SELECT 1 FROM ${table} x WHERE x.${key} = ${table}.${key} AND x.player_id = ?)`, to, from, to);
+	// Dues and fees for the imported copy now belong to the real kid (they'd otherwise lose their player).
+	await run('UPDATE payments SET player_id = ? WHERE player_id = ?', to, from);
+	await run('UPDATE stream_markers SET player_id = ? WHERE player_id = ?', to, from);
 	await run('DELETE FROM players WHERE id = ?', from);
 }
 
@@ -314,6 +363,8 @@ export async function acceptLink(user: SessionUser, code: unknown, input: { matc
 		throw badRequest('Someone already linked this family. If they’re yours, ask them to invite you to the household from Family.');
 	}
 	if (user.playerId && !isGuardian(user)) throw forbidden('Ask a parent or guardian to link your family');
+	const why = blocked(user, r);
+	if (why) throw forbidden(why);
 	const hid = r.household_id;
 	if (!hid) throw notFound('This family is no longer on the team');
 	const imported = await kidsIn(hid);
@@ -346,6 +397,7 @@ export async function acceptLink(user: SessionUser, code: unknown, input: { matc
 			}
 			await run('DELETE FROM invites WHERE household_id = ?', hid);
 			await run('UPDATE family_links SET household_id = ? WHERE household_id = ? AND id != ?', householdId, hid, r.id);
+			await moveHouseholdRecords(hid, householdId);
 			await run('DELETE FROM households WHERE id = ? AND NOT EXISTS (SELECT 1 FROM users WHERE household_id = ?) AND NOT EXISTS (SELECT 1 FROM players WHERE household_id = ?)', hid, hid, hid);
 		}
 		await markLinked(r, user, householdId, finalIds);
@@ -389,10 +441,20 @@ export async function pendingLinksFor(user: SessionUser) {
 	return out;
 }
 
-/** Signed up with the link's code: the sign-up already put them in the household. */
-export async function linkedBySignup(user: SessionUser, code: string) {
+/** Is this invite code a family link (rather than a co-guardian invite)? */
+export async function isFamilyLinkCode(code: string) {
+	return !!(await get('SELECT 1 FROM family_links WHERE code = ?', code.trim().toUpperCase()));
+}
+
+/**
+ * Signed up from a family link. Nothing is linked until they confirm their email (linkOnVerify),
+ * so a mistyped or forwarded link can't hand someone the kids. A link the coach shared by hand
+ * (no email on it) is claimed for this address now and links the same way.
+ */
+export async function claimLinkAtSignup(user: SessionUser, code: string) {
 	const r = await get<LinkRow>('SELECT * FROM family_links WHERE code = ?', code.trim().toUpperCase());
-	if (r && r.status !== 'linked' && r.household_id && r.household_id === user.householdId) await markLinked(r, user, r.household_id);
+	if (!r || r.status === 'linked' || r.guardian_email) return;
+	await run("UPDATE family_links SET guardian_email = ?, status = 'invited', updated_at = ? WHERE id = ? AND guardian_email IS NULL", user.email.toLowerCase(), now(), r.id);
 }
 
 /**

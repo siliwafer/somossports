@@ -45,6 +45,9 @@ export async function teamAudience(teamId: string): Promise<string[]> {
 	)).map((r) => r.id);
 }
 
+/** Routine updates: their push follows the "Schedule changes" setting. Cancellations and weather always push. */
+const ROUTINE = new Set<NotificationKind>(['event_created', 'event_changed', 'ride', 'live', 'score', 'video_ready', 'leave', 'trip']);
+
 interface Notice {
 	kind: NotificationKind;
 	/** A Msg (from tl()) is written in each recipient's language. */
@@ -61,14 +64,16 @@ interface Notice {
  * preferences) and queue a push to each of their devices.
  */
 export async function notify(userIds: string[], notice: Notice, opts: { except?: string } = {}) {
-	const prefColumn = notice.kind === 'chat' ? 'notify_chat' : notice.kind === 'rsvp_reminder' ? 'notify_reminders' : 'notify_changes';
 	const unique = [...new Set(userIds)].filter((u) => u !== opts.except);
 	if (!unique.length) return;
-	const wanting = (
-		await all<{ id: string }>(`SELECT id FROM users WHERE id IN (${inList(unique)}) AND ${prefColumn} = 1`, ...unique)
-	).map((r) => r.id);
-	// Cancellations and weather always go out: families must not miss them.
-	const recipients = notice.kind === 'event_cancelled' || notice.kind === 'weather' ? unique : wanting;
+	// Settings only decide pushes for routine updates. The in-app list always gets every notice, and
+	// anything that needs someone (a safety report, a payment, a request, a form) always pushes too.
+	const prefColumn = notice.kind === 'chat' ? 'notify_chat' : notice.kind === 'rsvp_reminder' ? 'notify_reminders' : ROUTINE.has(notice.kind) ? 'notify_changes' : null;
+	const pushTo = new Set(
+		prefColumn ? (await all<{ id: string }>(`SELECT id FROM users WHERE id IN (${inList(unique)}) AND ${prefColumn} = 1`, ...unique)).map((r) => r.id) : unique
+	);
+	// Chat is the one kind whose setting also keeps it out entirely (the chat list shows unread counts).
+	const recipients = notice.kind === 'chat' ? unique.filter((u) => pushTo.has(u)) : unique;
 	const ts = now();
 	const translated = typeof notice.title !== 'string' || typeof notice.body !== 'string';
 	// Every language, so the feed can follow a reader who switches later.
@@ -94,6 +99,7 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 				ts
 			);
 		}
+		if (!pushTo.has(userId)) continue;
 		for (const device of await all<{ token: string; platform: string; environment: string }>(
 			'SELECT token, platform, environment FROM devices WHERE user_id = ?',
 			userId

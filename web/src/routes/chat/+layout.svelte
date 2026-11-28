@@ -67,7 +67,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Chat · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Chat · Somos Sports")}</title></svelte:head>
 
 {#snippet room(c: Channel)}
 	<a href="/chat/{c.id}" class="item" class:on={openId === c.id} class:unread={c.unread > 0}>

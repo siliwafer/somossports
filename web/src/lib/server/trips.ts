@@ -8,7 +8,7 @@
 import { tl, t, t as tt } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
-import { badRequest, forbidden, notFound } from './errors.ts';
+import { ApiError, badRequest, forbidden, notFound } from './errors.ts';
 import { canManageSchedule, requireScheduleManager, requireTeamAccess } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
 import { requireEvent, titleText } from './events.ts';
@@ -295,7 +295,7 @@ type EvRow = { id: string; starts_at: string; arrive_at: string | null; ends_at:
 /** Flights, hotel and games in time order, with drive time from the hotel and when to leave for each game. */
 async function itinerary(t: TripRow, events: EvRow[]): Promise<ItineraryItem[]> {
 	let hotel = t.hotel_lat != null && t.hotel_lng != null ? { lat: Number(t.hotel_lat), lng: Number(t.hotel_lng) } : null;
-	if (!hotel && t.hotel_address && !t.hotel_geocoded_at && process.env.NODE_ENV !== 'test' && !process.env.TEAMLEDGER_NO_GEOCODE) {
+	if (!hotel && t.hotel_address && !t.hotel_geocoded_at && process.env.NODE_ENV !== 'test' && !process.env.SOMOSSPORTS_NO_GEOCODE) {
 		hotel = await geocode(t.hotel_address);
 		await run('UPDATE trips SET hotel_lat = ?, hotel_lng = ?, hotel_geocoded_at = ? WHERE id = ?', hotel?.lat ?? null, hotel?.lng ?? null, now(), t.id);
 	}
@@ -344,6 +344,10 @@ export async function setCheck(user: SessionUser, tripId: string, body: { itemId
 export async function chargeTrip(user: SessionUser, tripId: string, body: { title?: unknown; amountCents?: unknown; split?: unknown; dueAt?: unknown; note?: unknown }) {
 	const t = await requireTrip(user, tripId);
 	await requireScheduleManager(user, t.team_id);
+	// Once per trip: a second tap (or a retry) must not bill every family again. Deleting the
+	// charge from Payments frees the trip to be charged afresh.
+	const existing = await get<{ charge_id: string | null }>('SELECT charge_id FROM trips WHERE id = ?', tripId);
+	if (existing?.charge_id && (await get('SELECT 1 FROM charges WHERE id = ?', existing.charge_id))) throw new ApiError(409, 'conflict', 'Families were already asked to pay for this trip');
 	const dto = await tripDto(user, t);
 	const charge = await createTeamCharge(user, t.team_id, {
 		kind: body.split ? 'expense' : 'dues',

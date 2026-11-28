@@ -7,7 +7,7 @@
 	const STATUS: Record<string, string> = { paid: 'Paid', pending: 'Paying now', refunded: 'Refunded' };
 </script>
 
-<svelte:head><title>{tr('Tickets · TeamLedger')}</title></svelte:head>
+<svelte:head><title>{tr('Tickets · Somos Sports')}</title></svelte:head>
 
 <div class="stack" style="gap:18px">
 	<div class="page-head"><h1>{tr('Tickets')}</h1></div>

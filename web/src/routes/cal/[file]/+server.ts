@@ -15,7 +15,7 @@ export const GET: RequestHandler = async ({ params }) => {
 	return new Response(feed.ics, {
 		headers: {
 			'content-type': 'text/calendar; charset=utf-8',
-			'content-disposition': `inline; filename="teamledger.ics"`,
+			'content-disposition': `inline; filename="somossports.ics"`,
 			'cache-control': 'private, max-age=300'
 		}
 	});

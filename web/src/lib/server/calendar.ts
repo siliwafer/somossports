@@ -54,11 +54,11 @@ export async function listFeeds(user: SessionUser, origin: string) {
 }
 
 async function defaultName(user: SessionUser, scope: FeedScope, scopeId: string | null) {
-	if (scope === 'player') return `${(await get<{ first_name: string }>('SELECT first_name FROM players WHERE id = ?', scopeId!))?.first_name ?? t('Player')} – TeamLedger`;
-	if (scope === 'team') return `${(await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', scopeId!))?.name ?? t('Team')} – TeamLedger`;
-	if (scope === 'mine') return t("{0}'s days – TeamLedger", [user.name.split(' ')[0]]);
+	if (scope === 'player') return `${(await get<{ first_name: string }>('SELECT first_name FROM players WHERE id = ?', scopeId!))?.first_name ?? t('Player')} – Somos Sports`;
+	if (scope === 'team') return `${(await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', scopeId!))?.name ?? t('Team')} – Somos Sports`;
+	if (scope === 'mine') return t("{0}'s days – Somos Sports", [user.name.split(' ')[0]]);
 	const h = user.householdId ? await get<{ name: string }>('SELECT name FROM households WHERE id = ?', user.householdId) : null;
-	return `${h?.name ?? t('Family')} – TeamLedger`;
+	return `${h?.name ?? t('Family')} – Somos Sports`;
 }
 
 export async function createFeed(
@@ -189,11 +189,11 @@ export function buildIcs(name: string, events: TeamEvent[], alarmMinutes: number
 	const lines = [
 		'BEGIN:VCALENDAR',
 		'VERSION:2.0',
-		'PRODID:-//TeamLedger//Family Schedule//EN',
+		'PRODID:-//Somos Sports//Family Schedule//EN',
 		'CALSCALE:GREGORIAN',
 		'METHOD:PUBLISH',
 		`X-WR-CALNAME:${esc(name)}`,
-		'X-WR-CALDESC:Games\\, practices and events from TeamLedger',
+		'X-WR-CALDESC:Games\\, practices and events from Somos Sports',
 		'REFRESH-INTERVAL;VALUE=DURATION:PT1H',
 		'X-PUBLISHED-TTL:PT1H'
 	];

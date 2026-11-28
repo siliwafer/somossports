@@ -109,14 +109,14 @@
 						: tr('No email');
 </script>
 
-<svelte:head><title>{tr("Families · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Families · Somos Sports")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:860px">
 	<div class="page-head">
 		<div>
 			<a class="small muted" href="/teams/{teamId}">‹ {teamName || tr("Team")}</a>
 			<h1>{tr("Imported families")}</h1>
-			<p class="muted">{tr("Imported players are on the team already. Each family gets a link: new parents sign up with it and their kids are waiting; parents who already use TeamLedger confirm which kids are theirs.")}</p>
+			<p class="muted">{tr("Imported players are on the team already. Each family gets a link: new parents sign up with it and their kids are waiting; parents who already use Somos Sports confirm which kids are theirs.")}</p>
 		</div>
 		{#if unsent}<button class="primary" disabled={busy === 'all'} onclick={sendAll}>{busy === 'all' ? tr("Sending…") : unsent === 1 ? tr("Invite 1 family") : tr("Invite {0} families", [unsent])}</button>{/if}
 	</div>

@@ -12,7 +12,7 @@ import { ApiError } from '../src/lib/server/errors.ts';
 
 process.env.NODE_ENV = 'test';
 const BASE = 'http://localhost';
-const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.somossports.com`))!.id))!;
 const orgId = async () => (await get<{ id: string }>("SELECT id FROM organizations WHERE name = 'San Mateo Parks & Rec'"))!.id;
 const inDays = (d: number) => new Date(Date.now() + d * 86400_000).toISOString();
 const square: [number, number][] = [[0.1, 0.1], [0.4, 0.1], [0.4, 0.4], [0.1, 0.4]];
@@ -46,7 +46,7 @@ before(async () => {
 	eventId = ev.id;
 	code = ev.code;
 	admin = await as('rec.admin');
-	await addOrgRole(admin, await orgId(), 'ana@demo.teamledger.app', 'scanner');
+	await addOrgRole(admin, await orgId(), 'ana@demo.somossports.com', 'scanner');
 	scanner = await as('ana');
 });
 after(async () => {

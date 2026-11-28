@@ -1,6 +1,6 @@
-name: TeamLedger
+name: SomosSports
 options:
-  bundleIdPrefix: app.teamledger
+  bundleIdPrefix: com.siliwafer
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
@@ -12,37 +12,37 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEVELOPMENT_TEAM: 383VYQFVTT
 targets:
-  TeamLedger:
+  SomosSports:
     type: application
     platform: iOS
     sources:
-      - path: TeamLedger
+      - path: SomosSports
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: app.teamledger.ios
-        PRODUCT_NAME: TeamLedger
+        PRODUCT_BUNDLE_IDENTIFIER: com.siliwafer.somossports
+        PRODUCT_NAME: SomosSports
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: TeamLedger
+        INFOPLIST_KEY_CFBundleDisplayName: Somos Sports
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Instant sync writes your family's games and practices into a TeamLedger calendar on this iPhone and keeps them up to date."
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Instant sync writes your family's games and practices into a Somos Sports calendar on this iPhone and keeps them up to date."
         INFOPLIST_KEY_UIBackgroundModes: remote-notification
         INFOPLIST_KEY_NSCameraUsageDescription: "Stream your kid's game live to the team, record it so families who can't be there can watch, and scan tickets at the gate."
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Include the sound of the game in your live stream."
         INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Save game clips you download to your Photos."
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Work out the drive to your next game, so we can tell you when to leave."
-        INFOPLIST_FILE: TeamLedger/Resources/Info.plist
-        CODE_SIGN_ENTITLEMENTS: TeamLedger/Resources/TeamLedger.entitlements
+        INFOPLIST_FILE: SomosSports/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: SomosSports/Resources/SomosSports.entitlements
 schemes:
-  TeamLedger:
+  SomosSports:
     build:
       targets:
-        TeamLedger: all
+        SomosSports: all
     run:
       config: Debug

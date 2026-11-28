@@ -41,6 +41,7 @@ export interface EventRow {
 	updated_at: string;
 	team_name: string;
 	team_color: string;
+	team_timezone?: string;
 	sport: string;
 	match_id?: string | null;
 	trip_id?: string | null;
@@ -49,7 +50,7 @@ export interface EventRow {
 	geocoded_at?: string | null;
 }
 
-const EVENT_SELECT = `SELECT e.*, t.name team_name, t.color team_color, t.sport
+const EVENT_SELECT = `SELECT e.*, t.name team_name, t.color team_color, t.timezone team_timezone, t.sport
 	FROM events e JOIN teams t ON t.id = e.team_id`;
 
 export type ListScope = 'all' | 'household' | 'player' | 'team' | 'mine';
@@ -222,7 +223,7 @@ export async function listEvents(user: SessionUser, opts: ListOptions = {}): Pro
 		? await all<EventRow & { player_id: string }>(
 				`${EVENT_SELECT.replace('SELECT e.*', 'SELECT e.*, o.player_id')}
 				 JOIN sub_requests sr ON sr.event_id = e.id JOIN sub_offers o ON o.request_id = sr.id
-				 WHERE o.status = 'accepted' AND o.player_id IN (${inList(mineIds)}) AND e.ends_at >= ? AND e.starts_at <= ?`,
+				 WHERE o.status = 'accepted' AND sr.status <> 'cancelled' AND o.player_id IN (${inList(mineIds)}) AND e.ends_at >= ? AND e.starts_at <= ?`,
 				...mineIds,
 				from,
 				to
@@ -344,6 +345,16 @@ export async function requireEvent(user: SessionUser, eventId: string) {
 	return e;
 }
 
+/** Families of players subbing in this game: they hear about changes and cancellations too. */
+export async function subAudience(eventId: string): Promise<string[]> {
+	return (await all<{ id: string }>(
+		`SELECT DISTINCT u.id FROM sub_offers o JOIN sub_requests r ON r.id = o.request_id JOIN players p ON p.id = o.player_id
+		 JOIN users u ON u.household_id = p.household_id OR u.player_id = p.id
+		 WHERE r.event_id = ? AND o.status = 'accepted' AND r.status <> 'cancelled'`,
+		eventId
+	)).map((r) => r.id);
+}
+
 /** Players of yours accepted as subs for this event. */
 export async function subPlayersOn(user: SessionUser, eventId: string): Promise<PlayerLite[]> {
 	const mine = await myPlayerIds(user);
@@ -351,7 +362,7 @@ export async function subPlayersOn(user: SessionUser, eventId: string): Promise<
 	return all<PlayerLite>(
 		`SELECT p.id, p.first_name, p.color, p.household_id FROM sub_offers o JOIN sub_requests r ON r.id = o.request_id
 		 JOIN players p ON p.id = o.player_id
-		 WHERE r.event_id = ? AND o.status = 'accepted' AND o.player_id IN (${inList(mine)})`,
+		 WHERE r.event_id = ? AND o.status = 'accepted' AND r.status <> 'cancelled' AND o.player_id IN (${inList(mine)})`,
 		eventId,
 		...mine
 	);
@@ -506,6 +517,17 @@ export async function insertEvent(teamId: string, input: EventInput, byUserId: s
 export async function updateEvent(user: SessionUser, eventId: string, input: Partial<EventInput>) {
 	const before = await requireEvent(user, eventId);
 	await requireScheduleManager(user, before.team_id);
+	// A league game belongs to the league: its time, place and opponent change for both teams at once
+	// (the organization moves it). A team can still add notes and an arrival time.
+	if (before.match_id) {
+		const current: Record<string, string | null> = { type: before.type, opponent: before.opponent, homeAway: before.home_away, startsAt: before.starts_at, endsAt: before.ends_at, locationName: before.location_name, address: before.address };
+		const changed = Object.keys(current).filter((k) => {
+			if (!(k in input)) return false;
+			const v = (input as Record<string, string | null>)[k] ?? null;
+			return k === 'startsAt' || k === 'endsAt' ? (v ? Date.parse(v) : null) !== (current[k] ? Date.parse(current[k]!) : null) : (v || null) !== (current[k] || null);
+		});
+		if (changed.length) throw forbidden('This is a league game. Ask the league to move it; you can still change the notes and arrival time.');
+	}
 	validate({ ...input, startsAt: input.startsAt ?? before.starts_at, endsAt: input.endsAt ?? before.ends_at }, true);
 
 	const map: Record<string, string> = {
@@ -540,7 +562,7 @@ export async function updateEvent(user: SessionUser, eventId: string, input: Par
 	const changes = describeChanges(before, after);
 	if (changes) {
 		await notify(
-			await teamAudience(after.team_id),
+			[...(await teamAudience(after.team_id)), ...(await subAudience(after.id))],
 			{ kind: 'event_changed', title: tl("Changed: {0}", [titleText(after)]), body: changes, eventId },
 			{ except: user.id }
 		);
@@ -551,6 +573,8 @@ export async function updateEvent(user: SessionUser, eventId: string, input: Par
 export async function cancelEvent(user: SessionUser, eventId: string, reason: string | null, weather = false) {
 	const e = await requireEvent(user, eventId);
 	await requireScheduleManager(user, e.team_id);
+	// Weather can still call off a league game at a team's own field; anything else is the league's to cancel.
+	if (e.match_id && !weather) throw forbidden('This is a league game. Ask the league to cancel or move it.');
 	if (reason != null && (typeof reason !== 'string' || reason.length > 300)) throw badRequest('reason must be up to 300 characters');
 	await run(
 		`UPDATE events SET status = 'cancelled', cancel_reason = ?, sequence = sequence + 1, updated_at = ? WHERE id = ?`,
@@ -559,7 +583,7 @@ export async function cancelEvent(user: SessionUser, eventId: string, reason: st
 		eventId
 	);
 	await notify(
-		await teamAudience(e.team_id),
+		[...(await teamAudience(e.team_id)), ...(await subAudience(eventId))],
 		{
 			kind: weather ? 'weather' : 'event_cancelled',
 			title: weather ? tl('Weather cancellation: {0}', [titleText(e)]) : tl('Cancelled: {0}', [titleText(e)]),
@@ -580,7 +604,7 @@ export async function restoreEvent(user: SessionUser, eventId: string) {
 		eventId
 	);
 	await notify(
-		await teamAudience(e.team_id),
+		[...(await teamAudience(e.team_id)), ...(await subAudience(eventId))],
 		{ kind: 'event_changed', title: tl("Back on: {0}", [titleText({ ...e, status: 'scheduled' })]), body: tl('{0}', [whenText(e)]), eventId },
 		{ except: user.id }
 	);
@@ -590,23 +614,25 @@ export async function restoreEvent(user: SessionUser, eventId: string) {
 export async function deleteEvent(user: SessionUser, eventId: string) {
 	const e = await requireEvent(user, eventId);
 	await requireScheduleManager(user, e.team_id);
+	if (e.match_id) throw forbidden('This is a league game. Ask the league to cancel or move it.');
 	await run('DELETE FROM events WHERE id = ?', eventId);
 }
 
 /** When an event starts, written for someone reading in `locale` (Pacific time: server text has no viewer timezone). */
-function whenIn(e: Pick<EventRow, 'starts_at'>, locale: Locale) {
+/** In the team's own time zone (named, e.g. EST), so families elsewhere still read it right. */
+function whenIn(e: Pick<EventRow, 'starts_at' | 'team_timezone'>, locale: Locale) {
 	return new Date(e.starts_at).toLocaleString(dateLocaleFor(locale), {
 		weekday: 'short',
 		month: 'short',
 		day: 'numeric',
 		hour: 'numeric',
 		minute: '2-digit',
-		timeZone: 'America/Los_Angeles',
+		timeZone: e.team_timezone || 'America/Los_Angeles',
 		timeZoneName: 'short'
 	});
 }
 /** For notifications: rendered in each recipient's language. */
-export const whenText = (e: Pick<EventRow, 'starts_at'>) => (l: Locale) => whenIn(e, l);
+export const whenText = (e: Pick<EventRow, 'starts_at' | 'team_timezone'>) => (l: Locale) => whenIn(e, l);
 export const titleText = (e: Parameters<typeof displayTitle>[0], who: string[] = []) => (l: Locale) => withLocale(l, () => displayTitle(e, who));
 
 function describeChanges(a: EventRow, b: EventRow): Msg | null {

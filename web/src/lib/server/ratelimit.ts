@@ -28,7 +28,7 @@ export const LIMITS = {
 
 /** Counts one hit; throws 429 when the key is over its limit. */
 export async function limit(key: string, l: Limit) {
-	if (process.env.TEAMLEDGER_DISABLE_RATE_LIMITS === '1') return;
+	if (process.env.SOMOSSPORTS_DISABLE_RATE_LIMITS === '1') return;
 	const nowMs = Date.now();
 	const windowStart = Math.floor(nowMs / (l.window * 1000)) * l.window * 1000;
 	const row = await get<{ count: number }>(

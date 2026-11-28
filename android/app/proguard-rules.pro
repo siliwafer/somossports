@@ -1,4 +1,4 @@
 # kotlinx.serialization
 -keepattributes *Annotation*, InnerClasses
--keep,includedescriptorclasses class app.teamledger.android.**$$serializer { *; }
--keepclassmembers class app.teamledger.android.** { *** Companion; }
+-keep,includedescriptorclasses class com.siliwafer.somossports.**$$serializer { *; }
+-keepclassmembers class com.siliwafer.somossports.** { *** Companion; }

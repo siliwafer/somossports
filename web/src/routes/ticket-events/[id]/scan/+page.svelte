@@ -155,7 +155,7 @@
 			<button class="small" onclick={stop}>{tr('Stop camera')}</button>
 		{:else}
 			<button class="primary" onclick={start}>{tr('Scan with the camera')}</button>
-			{#if camera === 'unsupported'}<p class="small muted">{tr('This browser can’t read QR codes. Use the TeamLedger app, or type the code under the QR code.')}</p>{/if}
+			{#if camera === 'unsupported'}<p class="small muted">{tr('This browser can’t read QR codes. Use the Somos Sports app, or type the code under the QR code.')}</p>{/if}
 			{#if camera === 'denied'}<p class="small muted">{tr('Allow the camera for this site to scan, or type the code under the QR code.')}</p>{/if}
 		{/if}
 		<form class="row" onsubmit={(e) => (e.preventDefault(), scan(typed).then(() => (typed = '')))}>

@@ -73,12 +73,12 @@
 	}
 </script>
 
-<svelte:head><title>{tr("TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Somos Sports")}</title></svelte:head>
 
 {#if data.user && !standalone}
 	<div class="shell">
 		<aside class="sidebar">
-			<a class="brand" href="/"><Logo size={30} /></a>
+			<a class="brand" href="/"><Logo size={38} /></a>
 			{#if orgs.length}
 				<label class="mode">
 					<span>{tr("Viewing as")}</span>

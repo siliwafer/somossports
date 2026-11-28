@@ -1,0 +1,6 @@
+/* Chinese system prompts. Being here also makes iOS offer a per-app Language choice in Settings. */
+"NSCalendarsFullAccessUsageDescription" = "即时同步会把你家的比赛和训练写入此 iPhone 上的 Somos Sports 日历并保持更新。";
+"NSCameraUsageDescription" = "向球队直播孩子的比赛，并录像给无法到场的家庭观看。";
+"NSMicrophoneUsageDescription" = "在直播中加入比赛现场的声音。";
+"NSPhotoLibraryAddUsageDescription" = "把你下载的比赛片段保存到“照片”。";
+"NSLocationWhenInUseUsageDescription" = "计算到下一场比赛的车程，提醒你何时出发。";

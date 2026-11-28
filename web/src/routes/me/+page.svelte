@@ -56,7 +56,9 @@
 				sport: form.sport === 'other' ? otherSport : form.sport,
 				ageGroup: form.ageGroup || null,
 				clubId: form.clubId || null,
-				city: form.city || null
+				city: form.city || null,
+				// Times in imported schedules and notifications are read in the team's zone.
+				timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
 			});
 			goto(`/teams/${t.id}`, { refreshAll: true });
 		} catch (err) {
@@ -65,7 +67,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Me · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Me · Somos Sports")}</title></svelte:head>
 
 <div class="me">
 	<header class="page-head">

@@ -67,7 +67,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Link your family · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Link your family · Somos Sports")}</title></svelte:head>
 
 {#snippet body()}
 	<div class="stack">
@@ -89,7 +89,7 @@
 			<a class="btn btn-primary" href="/signup?invite={code}">{tr("Create your account")}</a>
 			<a class="btn" href="/login?next=/link/{code}">{tr("I already have an account")}</a>
 		{:else if !preview.canLink}
-			<p>{tr("Ask a parent or guardian to open this link and link the family.")}</p>
+			<p>{preview.blockedReason ?? tr("Ask a parent or guardian to open this link and link the family.")}</p>
 		{:else if !preview.yours.length}
 			<p class="muted">{tr("These players will be added to your family:")}</p>
 			<ul class="list">

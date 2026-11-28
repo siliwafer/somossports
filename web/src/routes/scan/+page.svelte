@@ -5,7 +5,7 @@
 	let { data } = $props();
 </script>
 
-<svelte:head><title>{tr('Scan tickets · TeamLedger')}</title></svelte:head>
+<svelte:head><title>{tr('Scan tickets · Somos Sports')}</title></svelte:head>
 
 <div class="stack" style="gap:16px">
 	<div class="page-head"><h1>{tr('Scan tickets')}</h1></div>

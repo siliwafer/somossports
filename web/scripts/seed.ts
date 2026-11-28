@@ -22,7 +22,7 @@ import { createEvent, setRsvp, offerRide, joinRide } from '../src/lib/server/eve
 import { createDirect, sendMessage, listChannels } from '../src/lib/server/chat.ts';
 import { createFeed } from '../src/lib/server/calendar.ts';
 
-export const DEMO_PASSWORD = 'teamledger-demo';
+export const DEMO_PASSWORD = 'somossports-demo';
 const ORIGIN = 'http://localhost:5173';
 
 async function wipe(target: ':memory:' | 'default' | 'in-place') {
@@ -44,7 +44,7 @@ async function wipe(target: ':memory:' | 'default' | 'in-place') {
 		return resetDb('default');
 	}
 	await closeDb();
-	rmSync(process.env.TEAMLEDGER_PGLITE ?? resolve('data/pglite'), { recursive: true, force: true });
+	rmSync(process.env.SOMOSSPORTS_PGLITE ?? resolve('data/pglite'), { recursive: true, force: true });
 	return resetDb('default');
 }
 
@@ -64,27 +64,27 @@ export async function seed(target: ':memory:' | 'default' | 'in-place' = 'defaul
 	};
 
 	// --- People ---
-	const ana = await signupDemo({ name: 'Ana Rivera', email: 'ana@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Rivera family' });
+	const ana = await signupDemo({ name: 'Ana Rivera', email: 'ana@demo.somossports.com', password: DEMO_PASSWORD, householdName: 'Rivera family' });
 	const invite = await createHouseholdInvite(ana);
-	const marco = await signupDemo({ name: 'Marco Rivera', email: 'marco@demo.teamledger.app', password: DEMO_PASSWORD, inviteCode: invite.code });
+	const marco = await signupDemo({ name: 'Marco Rivera', email: 'marco@demo.somossports.com', password: DEMO_PASSWORD, inviteCode: invite.code });
 
 	const mia = await addPlayer(ana, { firstName: 'Mia', lastName: 'Rivera', birthdate: yearsAgo(11, 2, 3), color: '#e11d48' });
 	const leo = await addPlayer(ana, { firstName: 'Leo', lastName: 'Rivera', birthdate: yearsAgo(14, 6, 21), color: '#2563eb' });
 	const sofia = await addPlayer(marco, { firstName: 'Sofia', lastName: 'Rivera', birthdate: yearsAgo(8, 9, 9), color: '#16a34a' });
-	await createPlayerLogin(ana, leo.id, { email: 'leo@demo.teamledger.app', password: DEMO_PASSWORD }, ORIGIN);
+	await createPlayerLogin(ana, leo.id, { email: 'leo@demo.somossports.com', password: DEMO_PASSWORD }, ORIGIN);
 
-	const dana = await signupDemo({ name: 'Dana Brooks', email: 'coach.dana@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Brooks family' });
-	const sam = await signupDemo({ name: 'Sam Patel', email: 'coach.sam@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Patel family' });
-	const jordan = await signupDemo({ name: 'Jordan Lee', email: 'director@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Lee family' });
+	const dana = await signupDemo({ name: 'Dana Brooks', email: 'coach.dana@demo.somossports.com', password: DEMO_PASSWORD, householdName: 'Brooks family' });
+	const sam = await signupDemo({ name: 'Sam Patel', email: 'coach.sam@demo.somossports.com', password: DEMO_PASSWORD, householdName: 'Patel family' });
+	const jordan = await signupDemo({ name: 'Jordan Lee', email: 'director@demo.somossports.com', password: DEMO_PASSWORD, householdName: 'Lee family' });
 
-	const wei = await signupDemo({ name: 'Wei Chen', email: 'wei@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Chen family' });
+	const wei = await signupDemo({ name: 'Wei Chen', email: 'wei@demo.somossports.com', password: DEMO_PASSWORD, householdName: 'Chen family' });
 	const ava = await addPlayer(wei, { firstName: 'Ava', lastName: 'Chen', birthdate: yearsAgo(11, 5, 30) });
-	const ngozi = await signupDemo({ name: 'Ngozi Okafor', email: 'ngozi@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Okafor family' });
+	const ngozi = await signupDemo({ name: 'Ngozi Okafor', email: 'ngozi@demo.somossports.com', password: DEMO_PASSWORD, householdName: 'Okafor family' });
 	const jayden = await addPlayer(ngozi, { firstName: 'Jayden', lastName: 'Okafor', birthdate: yearsAgo(14, 1, 12) });
 
 	// --- Club and teams ---
 	const club = await createClub(jordan, 'Bayside Youth Sports');
-	await addClubRole(jordan, club.id, 'director@demo.teamledger.app', 'director');
+	await addClubRole(jordan, club.id, 'director@demo.somossports.com', 'director');
 
 	const thunder = await createTeam(jordan, { name: 'Bayside Thunder U12G', sport: 'soccer', season: 'Fall 2026', ageGroup: 'U12', color: '#0f766e', clubId: club.id });
 	const sparks = await createTeam(jordan, { name: 'Bayside Sparks U9G', sport: 'soccer', season: 'Fall 2026', ageGroup: 'U9', color: '#c2410c', clubId: club.id });
@@ -111,8 +111,8 @@ export async function seed(target: ':memory:' | 'default' | 'in-place' = 'defaul
 	await updateTeam(jordan, thunder.id, { listed: true, recruiting: true, level: 'club', gender: 'girls', city: 'San Mateo', about: 'Competitive U12 girls side. Tryouts in spring; mid-season spots when they open.' });
 	await updateTeam(jordan, sparks.id, { listed: true, recruiting: true, level: 'rec', gender: 'girls', city: 'San Mateo', about: 'Rec soccer for first-timers. Everyone plays, no tryouts.' });
 	await updateTeam(sam, hawks.id, { listed: true, recruiting: false, level: 'rec', gender: 'boys', city: 'Belmont', about: 'Rec league basketball, Saturday games. Full for this season.' });
-	const riley = await signupDemo({ name: 'Riley Nguyen', email: 'coach.riley@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Nguyen family' });
-	const priya = await signupDemo({ name: 'Priya Shah', email: 'coach.priya@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Shah family' });
+	const riley = await signupDemo({ name: 'Riley Nguyen', email: 'coach.riley@demo.somossports.com', password: DEMO_PASSWORD, householdName: 'Nguyen family' });
+	const priya = await signupDemo({ name: 'Priya Shah', email: 'coach.priya@demo.somossports.com', password: DEMO_PASSWORD, householdName: 'Shah family' });
 	const others: [SessionUser, Parameters<typeof createTeam>[1]][] = [
 		[riley, { name: 'Bayside Barracudas', sport: 'swimming', season: 'Year-round', ageGroup: '8–14', color: '#0369a1', listed: true, level: 'club', gender: 'coed', city: 'San Mateo', about: 'Year-round swim club. Practices at the Bayside Aquatic Center, meets most months.' }],
 		[riley, { name: 'Coastside Track & Field', sport: 'track', season: 'Spring 2027', ageGroup: '10–14', color: '#b91c1c', listed: true, level: 'club', gender: 'coed', city: 'Half Moon Bay', about: 'Sprints, distance, jumps and throws. Beginners welcome.' }],
@@ -124,7 +124,7 @@ export async function seed(target: ':memory:' | 'default' | 'in-place' = 'defaul
 	const listedTeams = [];
 	for (const [coach, input] of others) listedTeams.push(await createTeam(await reload(coach), input));
 	// A family new to the area has asked to join Thunder, so Coach Dana has a request to answer.
-	const kim = await signupDemo({ name: 'Grace Kim', email: 'grace@demo.teamledger.app', password: DEMO_PASSWORD, householdName: 'Kim family' });
+	const kim = await signupDemo({ name: 'Grace Kim', email: 'grace@demo.somossports.com', password: DEMO_PASSWORD, householdName: 'Kim family' });
 	const lily = await addPlayer(kim, { firstName: 'Lily', lastName: 'Kim', birthdate: yearsAgo(11, 8, 2) });
 	await requestToJoin(await reload(kim), thunder.id, { playerIds: [lily.id], message: 'Lily played two years of rec and wants to try a club team. We just moved to San Mateo.' });
 
@@ -170,7 +170,7 @@ export async function seed(target: ':memory:' | 'default' | 'in-place' = 'defaul
 	const anaU = await reload(ana);
 	const marcoU = await reload(marco);
 	const weiU = await reload(wei);
-	const leoRow = (await listUserByEmail('leo@demo.teamledger.app'))!;
+	const leoRow = (await listUserByEmail('leo@demo.somossports.com'))!;
 	await run('UPDATE users SET email_verified_at = ? WHERE id = ?', now(), leoRow.id);
 	const leoU = (await loadUser(leoRow.id))!;
 	const first = (who: string) => events.filter((e) => e.who === who);
@@ -224,7 +224,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	console.log(process.env.DATABASE_URL ? 'Seeded the DATABASE_URL database' : 'Seeded data/pglite', `in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 	console.log(`Demo accounts (password "${DEMO_PASSWORD}"):`);
 	for (const e of ['ana', 'marco', 'leo', 'coach.dana', 'coach.sam', 'coach.riley', 'coach.priya', 'director', 'wei', 'ngozi', 'grace'])
-		console.log(`  ${e}@demo.teamledger.app`);
+		console.log(`  ${e}@demo.somossports.com`);
 	for (const e of community.coaches) console.log(`  ${e}`);
 	console.log(`Plus ${community.households} more households (${community.accounts} parent logins, ${community.kids} kids) on ${community.teams} teams, e.g.:`);
 	for (const e of community.sampleParents) console.log(`  ${e}`);

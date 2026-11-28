@@ -16,7 +16,7 @@ import { getTeam, updateTeam } from '../src/lib/server/teams.ts';
 
 process.env.NODE_ENV = 'test';
 const ORIGIN = 'https://app.example';
-const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(`${who}@demo.somossports.com`))!.id))!;
 const byEmail = async (email: string) => (await loadUser((await findUserByEmail(email))!.id))!;
 const playerId = async (name: string) => (await get<{ id: string }>('SELECT id FROM players WHERE first_name = ?', name))!.id;
 /** The link in the newest email to this address. */
@@ -49,7 +49,7 @@ test('event titles use the sport\'s own words', () => {
 	assert.equal(displayTitle({ ...base, type: 'game', sport: 'quidditch' }, ['Mia']), 'Mia – Quidditch game');
 });
 
-test('family calendar merges every kid and flags overlaps', async () => {
+test('family calendar merges every player and flags overlaps', async () => {
 	const events = await listEvents(await as('ana'), { scope: 'household' });
 	const kids = new Set(events.flatMap((e) => e.players.map((p) => p.firstName)));
 	assert.deepEqual([...kids].sort(), ['Leo', 'Mia', 'Sofia']);
@@ -257,7 +257,7 @@ test('rate limits trip after the allowed number of attempts', async () => {
 
 test('data export includes the household and children', async () => {
 	const data = await exportData(await as('ana'));
-	assert.equal((data.account as { email: string }).email, 'ana@demo.teamledger.app');
+	assert.equal((data.account as { email: string }).email, 'ana@demo.somossports.com');
 	assert.ok(data.players.length >= 3);
 	assert.ok(data.rsvps.length > 0);
 	assert.ok(!JSON.stringify(data).includes('scrypt$'), 'no password hashes');
@@ -272,7 +272,7 @@ test('deleting the last guardian removes the household and its children', async 
 	// A guardian with a co-parent leaves the household intact.
 	const marco = await as('marco');
 	const before = (await getHousehold(await as('ana'))).players.length;
-	await deleteAccount(marco, 'teamledger-demo');
+	await deleteAccount(marco, 'somossports-demo');
 	assert.equal((await getHousehold(await as('ana'))).players.length, before);
 });
 

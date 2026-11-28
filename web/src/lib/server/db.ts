@@ -112,10 +112,10 @@ const txStore = new AsyncLocalStorage<Queryable>();
 function selectDriver(): Promise<Driver> {
 	const url = process.env.DATABASE_URL;
 	if (url) return postgresDriver(url);
-	if (process.env.NODE_ENV === 'production' && !process.env.TEAMLEDGER_ALLOW_EMBEDDED_DB) {
+	if (process.env.NODE_ENV === 'production' && !process.env.SOMOSSPORTS_ALLOW_EMBEDDED_DB) {
 		throw new Error('DATABASE_URL is not set. Production needs a real Postgres database.');
 	}
-	const dir = process.env.TEAMLEDGER_PGLITE ?? resolve('data/pglite');
+	const dir = process.env.SOMOSSPORTS_PGLITE ?? resolve('data/pglite');
 	return pgliteDriver(dir === ':memory:' ? null : dir);
 }
 
@@ -139,7 +139,7 @@ export async function dbKind() {
 /** For tests and the seed script: start over with a fresh database. */
 export async function resetDb(target: ':memory:' | string = ':memory:') {
 	await closeDb();
-	if (target === ':memory:' && !process.env.DATABASE_URL) process.env.TEAMLEDGER_PGLITE = ':memory:';
+	if (target === ':memory:' && !process.env.DATABASE_URL) process.env.SOMOSSPORTS_PGLITE = ':memory:';
 	return driver();
 }
 

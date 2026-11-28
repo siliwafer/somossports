@@ -117,7 +117,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Find a team · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Find a team · Somos Sports")}</title></svelte:head>
 
 <div class="stack" style="gap:16px; max-width:900px">
 	<a href="/me" class="back">{tr("← Me")}</a>
@@ -217,7 +217,7 @@
 							<div class="row small"><span class="bold">{k.firstName}</span><span class="accent-text">{tr("Waiting for the coach")}</span><button class="small ghost" onclick={() => withdraw(t, k.id)}>{tr("Withdraw")}</button></div>
 						{/each}
 						{#if !user.isGuardian}
-							<p class="small muted">{tr("A parent or guardian can ask for you to join from their TeamLedger account.")}</p>
+							<p class="small muted">{tr("A parent or guardian can ask for you to join from their Somos Sports account.")}</p>
 						{:else if !t.recruiting}
 							<p class="small muted">{tr("This team isn't taking new players right now.")}</p>
 						{:else if !kids.length}
@@ -235,7 +235,7 @@
 								</div>
 								<textarea bind:value={note} rows="2" placeholder={tr("Note to the coach (optional): experience, position, questions…")}></textarea>
 								<div class="row"><button class="primary" disabled={!chosen.length || sending} onclick={() => ask(t)}>{tr("Ask to join")}</button></div>
-								<p class="small muted">{tr("The coach sees your child's name and age and your note. If they accept, the schedule and team chat appear in TeamLedger.")}</p>
+								<p class="small muted">{tr("The coach sees your child's name and age and your note. If they accept, the schedule and team chat appear in Somos Sports.")}</p>
 							</div>
 						{/if}
 					</div>

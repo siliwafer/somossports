@@ -148,7 +148,7 @@ export class Pdf {
 		}
 		objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
 		objs[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((p) => `${p} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
-		const info = add(`<< /Producer (TeamLedger) /Title (${esc(winAnsi(meta.title ?? 'TeamLedger'))}) >>`);
+		const info = add(`<< /Producer (Somos Sports) /Title (${esc(winAnsi(meta.title ?? 'Somos Sports'))}) >>`);
 
 		const parts: Buffer[] = [Buffer.from('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', 'latin1')];
 		let offset = parts[0].length;

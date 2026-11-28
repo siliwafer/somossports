@@ -37,13 +37,13 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Welcome · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Welcome · Somos Sports")}</title></svelte:head>
 
 <div class="wrap">
 	<Logo size={30} />
 	{#if !saved}
 		<h1>{tr("What brings you here?")}</h1>
-		<p class="muted">{tr("Pick all that fit. TeamLedger puts what you need first, and you can change this anytime in Settings.")}</p>
+		<p class="muted">{tr("Pick all that fit. Somos Sports puts what you need first, and you can change this anytime in Settings.")}</p>
 		{#if error}<div class="error-box">{error}</div>{/if}
 		<div class="choices">
 			{#each CHOICES as c (c.id)}

@@ -136,7 +136,7 @@
 <div class="pub">
 	<header>
 		<div class="inner">
-			<a href="/" class="brand" aria-label="TeamLedger"><Logo /></a>
+			<a href="/" class="brand" aria-label="Somos Sports"><Logo /></a>
 			<span class="kicker">{ev.orgName}</span>
 			<h1>{ev.title}</h1>
 			<p>{when(ev.startsAt)} · {ev.venueName}{ev.venueAddress ? `, ${ev.venueAddress}` : ''}</p>

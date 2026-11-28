@@ -6,7 +6,7 @@
             android:name=".push.DevPushReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="app.teamledger.DEV_PUSH" />
+                <action android:name="com.siliwafer.somossports.DEV_PUSH" />
             </intent-filter>
         </receiver>
     </application>

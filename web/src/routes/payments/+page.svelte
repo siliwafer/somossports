@@ -45,7 +45,7 @@
 	const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 </script>
 
-<svelte:head><title>{tr("Payments · TeamLedger")}</title></svelte:head>
+<svelte:head><title>{tr("Payments · Somos Sports")}</title></svelte:head>
 
 <div class="stack" style="gap:18px; max-width:760px">
 	<a href="/me" class="back">{tr("← Me")}</a>

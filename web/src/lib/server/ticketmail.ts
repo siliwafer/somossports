@@ -60,10 +60,29 @@ export interface OrderTickets {
 	venueName: string;
 	venueAddress: string | null;
 	startsAt: string;
+	/** Where the event happens (its time zone), for every printed time. */
+	timeZone: string;
 	tickets: (PassTicket & { priceCents: number })[];
 }
 
 /** An order's issued tickets, with everything a pass, PDF or email needs, in the buyer's language. */
+/**
+ * The time zone an event happens in: its game's home team's, else the most common one among the
+ * organization's league teams, else Pacific. (Venues don't carry one of their own yet.)
+ */
+export async function eventTimeZone(eventId: string) {
+	const r = await get<{ tz: string | null }>(
+		`SELECT COALESCE(
+		   (SELECT t.timezone FROM ticket_events e JOIN matches m ON m.id = e.match_id JOIN teams t ON t.id = m.home_team_id WHERE e.id = ?),
+		   (SELECT t.timezone FROM ticket_events e JOIN leagues l ON l.org_id = e.org_id JOIN divisions d ON d.league_id = l.id JOIN division_teams dt ON dt.division_id = d.id JOIN teams t ON t.id = dt.team_id
+		    WHERE e.id = ? GROUP BY t.timezone ORDER BY COUNT(*) DESC LIMIT 1)
+		 ) tz`,
+		eventId,
+		eventId
+	);
+	return r?.tz || 'America/Los_Angeles';
+}
+
 export async function orderTickets(orderId: string): Promise<OrderTickets | null> {
 	const o = await get<{ id: string; status: string; buyer_name: string; buyer_email: string; charged_cents: number; locale: string | null; event_id: string; code: string; title: string; starts_at: string; doors_at: string | null; org_name: string; venue_name: string; venue_address: string | null }>(
 		`SELECT o.id, o.status, o.buyer_name, o.buyer_email, o.charged_cents, o.locale, e.id event_id, e.code, e.title, e.starts_at, e.doors_at, g.name org_name, v.name venue_name, v.address venue_address
@@ -130,6 +149,7 @@ export async function orderTickets(orderId: string): Promise<OrderTickets | null
 			venueName: o.venue_name,
 			venueAddress: o.venue_address,
 			startsAt: o.starts_at,
+			timeZone: await eventTimeZone(o.event_id),
 			tickets
 		};
 	});
@@ -157,7 +177,7 @@ export async function ticketsPdf(o: OrderTickets) {
 	const locale = o.locale === 'zh' ? 'en' : o.locale;
 	return withLocale(locale, () => {
 		const pdf = new Pdf();
-		const when = (iso: string) => new Date(iso).toLocaleString(dateLocaleFor(locale), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+		const when = (iso: string) => new Date(iso).toLocaleString(dateLocaleFor(locale), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: o.timeZone, timeZoneName: 'short' });
 		const grey: [number, number, number] = [107, 114, 128];
 		const L = 54;
 		const W = 504;
@@ -223,7 +243,7 @@ export async function ticketsEmail(o: OrderTickets, base: string): Promise<Email
 	const links = ticketLinks(o, base);
 	const pdf = await ticketsPdf(o);
 	return withLocale(o.locale, () => {
-		const when = new Date(o.startsAt).toLocaleString(dateLocaleFor(o.locale), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+		const when = new Date(o.startsAt).toLocaleString(dateLocaleFor(o.locale), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: o.timeZone, timeZoneName: 'short' });
 		const google = googleWalletUrl(o.tickets, base);
 		const seatLine = (tk: OrderTickets['tickets'][number]) =>
 			tk.kind === 'parking' ? t('Parking · {0}', [tk.section]) : tk.row && tk.seat ? t('{0} · Row {1}, seat {2}', [tk.section, tk.row, tk.seat]) : t('{0} · General admission', [tk.section]);
@@ -257,7 +277,7 @@ ${apple ? `<a href="${esc(apple)}" style="display:inline-block;margin-top:12px;b
 			.join('');
 		const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#f5f5f4;font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#1c1917">
 <div style="max-width:560px;margin:0 auto;padding:28px 16px">
-<div style="font-weight:700;font-size:18px;margin-bottom:18px">TeamLedger</div>
+<div style="font-weight:700;font-size:18px;margin-bottom:18px">Somos Sports</div>
 <p style="margin:0 0 6px;font-size:16px">${esc(t('Hi {0},', [o.buyerName]))}</p>
 <p style="margin:0 0 18px;line-height:1.5">${esc(t('Here are your tickets. Show the QR code on each one at the gate.'))}</p>
 ${cards}

@@ -47,6 +47,7 @@
 		asked[userId] = true;
 	}
 	const decide = (offerId: string, action: 'accept' | 'decline') => run(() => api.post(`/subs/offers/${offerId}`, { action }));
+	const removeSub = (offerId: string, name: string) => confirm(tr('Take {0} off as a sub? Their family is told and the game leaves their schedule.', [name])) && run(() => api.post(`/subs/offers/${offerId}`, { action: 'remove' }));
 	const cancelReq = (id: string) => confirm(tr("Stop looking for subs?")) && run(() => api.del(`/subs/${id}`));
 	async function openRefs() {
 		pickingRef = !pickingRef;
@@ -99,6 +100,7 @@
 							<button class="small" onclick={() => decide(o.id, 'decline')}>{tr("Decline")}</button>
 						{:else}
 							<span class="badge {o.status === 'accepted' ? 'ok' : ''}">{trv(o.status)}</span>
+							{#if o.status === 'accepted' && r.canDecide}<button class="small ghost" onclick={() => removeSub(o.id, o.playerName)}>{tr('Remove')}</button>{/if}
 						{/if}
 					</div>
 				{:else}

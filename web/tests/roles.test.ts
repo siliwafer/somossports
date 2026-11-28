@@ -11,14 +11,14 @@ import { myRoles, saveRoles, addSelfAsPlayer, needsAnswer, orgToday, orgSchedule
 import { createTeamCharge, myPayments, startCheckout, markLine, setDivisionFee, sendPaymentReminders } from '../src/lib/server/payments.ts';
 import { addStat, setScore, gameSheet, deleteStat, setScorekeeper, teamStats, standings } from '../src/lib/server/scores.ts';
 import { createForm, formTodos, submitForm, formStatus, setEligibility, remindForm } from '../src/lib/server/forms.ts';
-import { listChannels, sendMessage, createDirect, deleteMessage, reportMessage, listReports } from '../src/lib/server/chat.ts';
+import { listChannels, sendMessage, createDirect, deleteMessage, reportMessage, listReports, resolveReport } from '../src/lib/server/chat.ts';
 import { setPublic, publicOrg } from '../src/lib/server/publicpages.ts';
 import { driveTime } from '../src/lib/server/travel.ts';
 import { today } from '../src/lib/server/today.ts';
 import { ApiError } from '../src/lib/server/errors.ts';
 
 process.env.NODE_ENV = 'test';
-const as = async (who: string) => (await loadUser((await findUserByEmail(who.includes('@') ? who : `${who}@demo.teamledger.app`))!.id))!;
+const as = async (who: string) => (await loadUser((await findUserByEmail(who.includes('@') ? who : `${who}@demo.somossports.com`))!.id))!;
 const teamId = async (name: string) => (await get<{ id: string }>('SELECT id FROM teams WHERE name = ?', name))!.id;
 const orgId = async () => (await get<{ id: string }>("SELECT id FROM organizations WHERE name = 'San Mateo Parks & Rec'"))!.id;
 const soon = (days: number, hour = 10) => {
@@ -309,7 +309,7 @@ test('fees: payers are charged the price plus our fee and card processing; coach
 	assert.equal((await myPayments(ana)).paid.find((l) => l.id === mine.id)!.amountCents, 8500);
 	assert.ok(other);
 
-	// A team override (set by TeamLedger, not the coach): no fee from us, card processing only.
+	// A team override (set by Somos Sports, not the coach): no fee from us, card processing only.
 	await run('UPDATE teams SET fee_percent = 0 WHERE id = ?', thunder);
 	const c2 = await createTeamCharge(dana, thunder, { kind: 'dues', title: 'No-fee dues', amountCents: 8500 });
 	assert.equal((await myPayments(ana)).due.find((l) => l.chargeId === c2.id)!.amountCents, 8785);
@@ -325,4 +325,31 @@ test('fees: payers are charged the price plus our fee and card processing; coach
 	assert.equal((await division(admin, div.id)).feeCents, 20000);
 	assert.equal((await division(dana, div.id)).feeCents, grossUp(20000, 2).charged);
 	await run('UPDATE organizations SET fee_percent = NULL WHERE id = ?', org);
+});
+
+test('reports never go to the person reported; with nobody else, Somos Sports staff review them', async () => {
+	const sam = await as('coach.sam');
+	const ana = await as('ana');
+	const hawks = (await get<{ id: string }>("SELECT id FROM teams WHERE name = 'Harbor Hawks U14B'"))!.id;
+	const team = (await get<{ id: string }>("SELECT id FROM channels WHERE team_id = ? AND kind = 'team'", hawks))!;
+	const prev = process.env.OPS_EMAILS;
+	process.env.OPS_EMAILS = 'ngozi@demo.somossports.com';
+	try {
+		const msg = await sendMessage(sam, team.id, 'Something a report is about');
+		await reportMessage(ana, msg.id, 'Not okay');
+		assert.ok(!(await listReports(sam)).some((r) => r.messageId === msg.id), 'the coach who wrote it can’t see or close it');
+		await assert.rejects(resolveReport(sam, (await listReports(await as('ngozi'))).find((r) => r.messageId === msg.id)!.id), /not found/i);
+		// Someone else hears about it (the team's league admins here), never the coach who wrote it.
+		const told = await all<{ user_id: string }>("SELECT user_id FROM notifications WHERE kind = 'safety' AND body LIKE '%Not okay%'");
+		assert.ok(told.length > 0 && told.every((n) => n.user_id !== sam.id));
+
+		// Adults talking privately: the report still reaches someone.
+		const dm = await createDirect(sam, [ana.id]);
+		const m2 = await sendMessage(sam, dm.id, 'A private message a report is about');
+		await reportMessage(ana, m2.id, 'Not okay either');
+		assert.ok((await listReports(await as('ngozi'))).some((r) => r.messageId === m2.id));
+		assert.ok(!(await listReports(sam)).some((r) => r.messageId === m2.id));
+	} finally {
+		process.env.OPS_EMAILS = prev;
+	}
 });

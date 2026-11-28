@@ -1,0 +1,43 @@
+<!doctype html>
+<!--
+	OpenGraph image for preview.letsplaysoccer.somossports.com (1200x630).
+	Render: sites/_og/render.sh letsplaysoccer  →  sites/letsplaysoccer/og-image.png
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,600;0,700;0,800;1,800&family=Inter:wght@500;600&display=block" rel="stylesheet">
+<style>
+	:root { --royal: #082595; --navy: #061a5c; --red: #e3262f; }
+	* { box-sizing: border-box; margin: 0; }
+	html, body { width: 1200px; height: 630px; overflow: hidden; background: var(--navy); }
+	.card { position: relative; width: 1200px; height: 630px; font-family: 'Poppins', sans-serif; color: #fff; overflow: hidden; }
+	.photo { position: absolute; inset: 0; background: var(--navy) url('../letsplaysoccer/img/hero-2.jpg') no-repeat 330px 58% / 1300px auto; -webkit-mask-image: linear-gradient(90deg, transparent 330px, #000 640px); mask-image: linear-gradient(90deg, transparent 330px, #000 640px); }
+	.shade { position: absolute; inset: 0; background: linear-gradient(100deg, rgba(6, 26, 92, .97) 0%, rgba(8, 37, 149, .88) 44%, rgba(8, 37, 149, .2) 78%, rgba(8, 37, 149, .05)); }
+	.glow { position: absolute; left: -120px; bottom: -220px; width: 620px; height: 620px; border-radius: 50%; background: radial-gradient(circle, rgba(227, 38, 47, .35), transparent 65%); }
+	.body { position: absolute; left: 76px; top: 0; bottom: 92px; width: 700px; display: flex; flex-direction: column; justify-content: center; }
+	.logo { width: 128px; margin-bottom: 26px; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .35)); }
+	h1 { font: italic 800 128px/.9 'Poppins'; letter-spacing: -.045em; }
+	h1 span { color: var(--red); }
+	.sub { margin-top: 22px; font: 700 24px/1 'Poppins'; letter-spacing: .2em; text-transform: uppercase; color: #ffd5d7; }
+	.where { margin-top: 14px; font: 600 23px/1.3 'Inter'; color: rgba(255, 255, 255, .85); }
+	.foot { position: absolute; left: 76px; bottom: 46px; width: 560px; padding-top: 22px; border-top: 1px solid rgba(255, 255, 255, .18); display: flex; align-items: center; gap: 12px; font: 600 18px/1 'Inter'; color: rgba(255, 255, 255, .7); }
+	.foot img { width: 30px; height: 30px; }
+	.foot strong { color: #fff; font: italic 800 20px/1 'Poppins'; letter-spacing: -.01em; }
+</style>
+</head>
+<body>
+<div class="card">
+	<div class="photo"></div>
+	<div class="shade"></div>
+	<div class="glow"></div>
+	<div class="body">
+		<img class="logo" src="../letsplaysoccer/img/logo.png" alt="">
+		<h1>Let's <span>play.</span></h1>
+		<div class="sub">Indoor soccer leagues</div>
+		<div class="where">19 facilities in 9 states · Adults &amp; youth</div>
+	</div>
+	<div class="foot"><img src="somos-mark.svg" alt="">Schedules, standings &amp; registration on <strong>Somos Sports</strong></div>
+</div>
+</body>
+</html>

@@ -15,6 +15,8 @@ import {
 	type ClubRole
 } from './policy.ts';
 import { postSystemMessage } from './chat.ts';
+import { notify } from './notify.ts';
+import { tl } from './locale.ts';
 import type { Listing, Team, TeamSummary } from '../types.ts';
 import { GENDERS, LEVELS, sportId } from '../sports.ts';
 import { syncTeamPlayerFees } from './payments.ts';
@@ -91,11 +93,11 @@ export async function listTeams(user: SessionUser): Promise<TeamSummary[]> {
 	return Promise.all(rows.map((t) => summary(user, t, mine)));
 }
 
-async function currentInvite(teamId: string, kind: 'team_family' | 'team_staff') {
-	return (
-		(await get<{ code: string }>('SELECT code FROM invites WHERE team_id = ? AND kind = ? ORDER BY created_at DESC LIMIT 1', teamId, kind))
-			?.code ?? null
-	);
+async function currentInvite(user: SessionUser, teamId: string, kind: 'team_family' | 'team_staff') {
+	const inv = await get<{ code: string; expires_at: string | null }>('SELECT code, expires_at FROM invites WHERE team_id = ? AND kind = ? ORDER BY created_at DESC LIMIT 1', teamId, kind);
+	// A coach code lasts 14 days, so an old one passed around can't make anyone a coach later.
+	if (kind === 'team_staff' && (!inv || (inv.expires_at && inv.expires_at < now()))) return createInvite(user, teamId, kind, 'coach');
+	return inv?.code ?? null;
 }
 
 export async function getTeam(user: SessionUser, teamId: string): Promise<Team> {
@@ -137,8 +139,8 @@ export async function getTeam(user: SessionUser, teamId: string): Promise<Team> 
 				teamId
 			)
 		).map((s) => ({ userId: s.user_id, name: s.name, role: s.role })),
-		familyInviteCode: manage ? await currentInvite(teamId, 'team_family') : null,
-		staffInviteCode: manage ? await currentInvite(teamId, 'team_staff') : null,
+		familyInviteCode: manage ? await currentInvite(user, teamId, 'team_family') : null,
+		staffInviteCode: manage ? await currentInvite(user, teamId, 'team_staff') : null,
 		families: manage ? await familyCounts(teamId) : null
 	};
 }
@@ -152,15 +154,36 @@ async function familyCounts(teamId: string) {
 async function createInvite(user: SessionUser, teamId: string, kind: 'team_family' | 'team_staff', role: string | null = null) {
 	const code = inviteCode();
 	await run(
-		'INSERT INTO invites (code, kind, team_id, role, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+		'INSERT INTO invites (code, kind, team_id, role, created_by, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
 		code,
 		kind,
 		teamId,
 		role,
 		user.id,
+		kind === 'team_staff' ? new Date(Date.now() + 14 * 86400_000).toISOString() : null,
 		now()
 	);
 	return code;
+}
+
+/** A real IANA zone (America/New_York), or undefined. */
+export function validZone(z: unknown): string | undefined {
+	if (typeof z !== 'string' || !z || z.length > 64) return undefined;
+	try {
+		new Intl.DateTimeFormat('en-US', { timeZone: z });
+		return z;
+	} catch {
+		return undefined;
+	}
+}
+
+async function teamZoneOfClub(clubId: string) {
+	return (await get<{ timezone: string }>('SELECT timezone FROM teams WHERE club_id = ? ORDER BY created_at LIMIT 1', clubId))?.timezone;
+}
+
+/** A team's time zone. */
+export async function teamZone(teamId: string | null | undefined) {
+	return (teamId && (await get<{ timezone: string }>('SELECT timezone FROM teams WHERE id = ?', teamId))?.timezone) || 'America/Los_Angeles';
 }
 
 export async function createTeam(
@@ -186,7 +209,8 @@ export async function createTeam(
 			clean(input.season, 40),
 			input.ageGroup ? clean(input.ageGroup, 40) : null,
 			input.color ?? TEAM_COLORS[count % TEAM_COLORS.length],
-			input.timezone ?? 'America/Los_Angeles',
+			// The creator's own zone (apps and the web send it); a club's other teams'; Pacific last.
+			validZone(input.timezone) ?? (input.clubId ? await teamZoneOfClub(input.clubId) : undefined) ?? 'America/Los_Angeles',
 			now()
 		);
 		await run('INSERT INTO team_staff (team_id, user_id, role) VALUES (?, ?, ?)', teamId, user.id, input.role ?? 'coach');
@@ -218,7 +242,7 @@ async function applyListing(teamId: string, input: Partial<Listing>) {
 export async function updateTeam(
 	user: SessionUser,
 	teamId: string,
-	input: { name?: string; sport?: string; season?: string; ageGroup?: string | null; color?: string; archived?: boolean } & Partial<Listing>
+	input: { name?: string; sport?: string; season?: string; ageGroup?: string | null; color?: string; archived?: boolean; timezone?: string } & Partial<Listing>
 ) {
 	if (!(await canManageRoster(user, teamId))) throw forbidden();
 	if (input.color !== undefined && !/^#[0-9a-f]{6}$/i.test(input.color)) throw badRequest('color must be #rrggbb');
@@ -231,6 +255,11 @@ export async function updateTeam(
 		}
 		if (input.sport !== undefined) await run('UPDATE teams SET sport = ? WHERE id = ?', sportId(clean(input.sport, 40)), teamId);
 		if (input.archived !== undefined) await run('UPDATE teams SET archived = ? WHERE id = ?', input.archived ? 1 : 0, teamId);
+		if (input.timezone !== undefined) {
+			const zone = validZone(input.timezone);
+			if (!zone) throw badRequest('Choose a time zone from the list');
+			await run('UPDATE teams SET timezone = ? WHERE id = ?', zone, teamId);
+		}
 		await applyListing(teamId, input);
 	});
 	return getTeam(user, teamId);
@@ -286,11 +315,21 @@ export async function findInvite(code: string) {
 export async function previewInvite(code: string) {
 	const inv = await findInvite(code);
 	if (inv.kind === 'household') {
+		// A coach's family link: name the team, not the placeholder household.
+		const link = await get<{ name: string }>('SELECT t.name FROM family_links l JOIN teams t ON t.id = l.team_id WHERE l.code = ?', inv.code);
+		if (link) return { kind: 'family_link', name: link.name };
 		const h = (await get<{ name: string }>('SELECT name FROM households WHERE id = ?', inv.household_id!))!;
 		return { kind: inv.kind, name: h.name };
 	}
 	const t = (await get<{ name: string; sport: string; season: string }>('SELECT name, sport, season FROM teams WHERE id = ?', inv.team_id!))!;
 	return { kind: inv.kind, name: t.name, sport: t.sport, season: t.season, teamId: inv.team_id };
+}
+
+/** A co-guardian invite is used once; the family's other guardians hear who joined. */
+export async function guardianJoined(user: SessionUser, code: string, householdId: string) {
+	await run("DELETE FROM invites WHERE code = ? AND kind = 'household'", code);
+	const others = (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND id != ? AND player_id IS NULL', householdId, user.id)).map((r) => r.id);
+	await notify(others, { kind: 'safety', title: tl('{0} joined your family', [user.name]), body: tl('They can see and act for your kids. If you don’t know them, remove them under Family.'), path: '/family' });
 }
 
 /**
@@ -342,6 +381,7 @@ export async function acceptInvite(user: SessionUser, code: string, playerIds: s
 	} else {
 		await run('UPDATE users SET household_id = ? WHERE id = ?', inv.household_id!, user.id);
 	}
+	await guardianJoined(user, inv.code, inv.household_id!);
 	return { householdId: inv.household_id };
 }
 
@@ -415,6 +455,16 @@ export async function clubOverview(user: SessionUser, clubId: string) {
 			)
 		).map((s) => ({ userId: s.user_id, name: s.name, email: s.email, role: s.role }))
 	};
+}
+
+/** The owner takes a role away (a club always keeps at least one owner). */
+export async function removeClubRole(user: SessionUser, clubId: string, userId: string, role: unknown) {
+	if (!(await clubRoles(user.id, clubId)).includes('owner')) throw forbidden('Only the club owner can change club roles');
+	if (typeof role !== 'string') throw badRequest('Unknown role');
+	if (role === 'owner' && Number((await get<{ n: number }>("SELECT COUNT(*) n FROM club_roles WHERE club_id = ? AND role = 'owner' AND user_id != ?", clubId, userId))!.n) === 0)
+		throw badRequest('A club needs at least one owner. Make someone else an owner first.');
+	await run('DELETE FROM club_roles WHERE club_id = ? AND user_id = ? AND role = ?', clubId, userId, role);
+	return clubOverview(user, clubId);
 }
 
 export async function addClubRole(user: SessionUser, clubId: string, email: string, role: ClubRole) {

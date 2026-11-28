@@ -21,13 +21,21 @@ import {
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { sendEmail, verifyEmail as verifyEmailTemplate, resetPassword as resetTemplate, passwordChanged } from './email.ts';
 import { createHousehold } from './households.ts';
-import { acceptInvite, findInvite } from './teams.ts';
-import { linkedBySignup, linkOnVerify } from './links.ts';
+import { acceptInvite, findInvite, guardianJoined } from './teams.ts';
+import { claimLinkAtSignup, isFamilyLinkCode, linkOnVerify } from './links.ts';
+
+/**
+ * Public sign-up can be switched off (SOMOSSPORTS_SIGNUPS_CLOSED=1) while production isn't ready
+ * for new users. Existing accounts still sign in, and guardians can still create their kids' logins.
+ */
+// TEAMLEDGER_SIGNUPS_CLOSED is the pre-rename name, still set on production.
+export const signupsOpen = () => !(process.env.SOMOSSPORTS_SIGNUPS_CLOSED || process.env.TEAMLEDGER_SIGNUPS_CLOSED);
 
 export async function signup(
 	input: { name: string; email: string; password: string; householdName?: string; inviteCode?: string; acceptTerms?: boolean },
 	origin: string
 ) {
+	if (!signupsOpen()) throw forbidden("We're not taking new accounts yet. Sign-ups open soon.");
 	const name = typeof input.name === 'string' ? input.name.trim().slice(0, 100) : '';
 	if (!name) throw badRequest('Name is required');
 	if (!validEmail(input.email)) throw badRequest('A valid email is required');
@@ -37,9 +45,11 @@ export async function signup(
 	const invite = input.inviteCode ? await findInvite(input.inviteCode) : null;
 	const userId = id('usr');
 	const passwordHash = await hashPassword(input.password);
+	// A family link joins the kids' household only once the email is confirmed (links.ts).
+	const familyLink = invite?.kind === 'household' && (await isFamilyLinkCode(invite.code));
 	await tx(async () => {
 		const householdId =
-			invite?.kind === 'household'
+			invite?.kind === 'household' && !familyLink
 				? invite.household_id!
 				: await createHousehold(input.householdName?.trim() || `${name.split(' ').slice(-1)[0]} family`);
 		await run(
@@ -55,8 +65,8 @@ export async function signup(
 	const user = (await loadUser(userId))!;
 	// Staff invites can be redeemed at signup; family invites need players first.
 	if (invite?.kind === 'team_staff') await acceptInvite(user, input.inviteCode!);
-	// A family a coach imported: signing up with its link joined the kids' household.
-	if (invite?.kind === 'household') await linkedBySignup(user, invite.code);
+	if (familyLink) await claimLinkAtSignup(user, invite!.code);
+	else if (invite?.kind === 'household') await guardianJoined(user, invite.code, invite.household_id!);
 	await sendVerification(user, origin).catch((err) => console.error('[signup] verification email failed', err));
 	return user;
 }

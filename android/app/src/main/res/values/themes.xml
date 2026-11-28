@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.TeamLedger" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Theme.SomosSports" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/paper</item>
         <item name="android:windowSplashScreenBackground">@color/paper</item>
     </style>
