@@ -93,6 +93,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             body("name" to name, "email" to email.trim(), "password" to password, "householdName" to householdName, "inviteCode" to inviteCode),
         )
         finishAuth(res)
+        // A team's family code: carry on to picking which kids join (once they're added).
+        val code = inviteCode.trim().uppercase()
+        if (code.isNotEmpty() && runCatching { api.get<kotlinx.serialization.json.JsonObject>("/invites/$code")["kind"]?.toString()?.trim('"') }.getOrNull() == "team_family") pendingRoute = "join/$code"
     }
 
     private suspend fun finishAuth(res: AuthResponse) {
@@ -217,6 +220,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun signOutLocally() {
+        com.siliwafer.somossports.push.LeaveAlarm.cancelAll(getApplication())
         token = null
         user = null
         household = null

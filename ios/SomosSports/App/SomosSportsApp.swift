@@ -62,6 +62,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        // A cancelled or moved game: its "time to leave" alert must not fire.
+        if let kind = userInfo["kind"] as? String, kind == "event_cancelled" || kind == "event_changed" || kind == "weather", let id = userInfo["eventId"] as? String { LeaveAlerts.cancel(eventId: id) }
         guard let model else { return .noData }
         await InstantSync.shared.sync(using: model.api)
         await model.refreshBadges()
@@ -69,7 +71,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+        let info = notification.request.content.userInfo
+        if let kind = info["kind"] as? String, kind == "event_cancelled" || kind == "event_changed" || kind == "weather", let id = info["eventId"] as? String { LeaveAlerts.cancel(eventId: id) }
+        return [.banner, .sound, .list]
     }
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

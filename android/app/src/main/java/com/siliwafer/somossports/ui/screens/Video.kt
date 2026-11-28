@@ -352,7 +352,7 @@ fun ProfileScreen(vm: AppViewModel, userId: String, onBack: () -> Unit) {
                                 Text(if (post.visibility == "public") tr("Share with family only") else tr("Make public"))
                             }
                             TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/posts/${post.id}") }; load() } }) { Text(tr("Remove")) }
-                        }
+                        } else if (post.canRemove) TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/posts/${post.id}") }.onFailure { error = it.userMessage() }; load() } }) { Text(tr("Take down")) }
                     }
                 }
             }

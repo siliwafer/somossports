@@ -424,6 +424,8 @@ export async function eventDetail(user: SessionUser, eventId: string): Promise<E
 	const counts = { yes: 0, no: 0, maybe: 0, none: 0 };
 	for (const r of rsvps) counts[r.status ?? 'none']++;
 
+	// Guests (a ref, a scout, another team's sub) see the game, not who's coming or the carpools with kids in them.
+	if (!(await teamAccess(user, e.team_id))) return { ...base, rsvps: [], counts: { yes: 0, no: 0, maybe: 0, none: 0 }, rides: [], canDrive: false };
 	return { ...base, rsvps, counts, rides: await ridesFor(user, eventId), canDrive: canDrive(user) };
 }
 
@@ -732,6 +734,7 @@ export async function offerRide(
 ) {
 	const e = await requireEvent(user, eventId);
 	if (!canDrive(user)) throw forbidden('Only adults can offer rides');
+	if (!(await teamAccess(user, e.team_id))) throw forbidden('Only the team’s families and coaches can offer rides');
 	if (input.note != null && (typeof input.note !== 'string' || input.note.length > 300)) throw badRequest('note must be up to 300 characters');
 	if (!['to', 'from', 'both'].includes(input.direction)) throw badRequest('direction must be to, from or both');
 	const seats = Math.floor(Number(input.seats));
@@ -774,6 +777,7 @@ export async function joinRide(user: SessionUser, rideId: string, playerId: stri
 	const ride = await get<{ event_id: string; driver_id: string }>('SELECT event_id, driver_id FROM rides WHERE id = ?', rideId);
 	if (!ride) throw notFound('Ride not found');
 	const e = await requireEvent(user, ride.event_id);
+	if (!(await teamAccess(user, e.team_id))) throw forbidden('Only the team’s families can join a ride');
 	await addPassenger(user, rideId, playerId, e.team_id);
 	const p = (await playerRow(playerId))!;
 	await notify([ride.driver_id], {
@@ -841,3 +845,29 @@ export async function searchEvents(user: SessionUser, query: unknown): Promise<{
 		past: hits.filter((e) => e.endsAt < nowIso).reverse().slice(0, 50)
 	};
 }
+
+/**
+ * Hourly: a day or so before each game or practice, remind families who haven't said whether
+ * their kid is coming (once per kid per event). "RSVP reminders" in Settings decides the push.
+ */
+export async function sendRsvpReminders() {
+	const from = new Date(Date.now() + 12 * 3600_000).toISOString();
+	const to = new Date(Date.now() + 36 * 3600_000).toISOString();
+	const due = await all<{ event_id: string; player_id: string; first_name: string; household_id: string; starts_at: string; team_timezone: string; title: string | null; type: EventRow['type']; opponent: string | null; home_away: EventRow['home_away']; sport: string; team_name: string; status: EventRow['status'] }>(
+		`SELECT e.id event_id, p.id player_id, p.first_name, p.household_id, e.starts_at, t.timezone team_timezone, e.title, e.type, e.opponent, e.home_away, t.sport, t.name team_name, e.status
+		 FROM events e JOIN teams t ON t.id = e.team_id JOIN roster r ON r.team_id = e.team_id JOIN players p ON p.id = r.player_id
+		 WHERE e.status = 'scheduled' AND e.starts_at BETWEEN ? AND ? AND t.archived = 0
+		   AND NOT EXISTS (SELECT 1 FROM rsvps v WHERE v.event_id = e.id AND v.player_id = p.id)
+		   AND NOT EXISTS (SELECT 1 FROM rsvp_reminders m WHERE m.event_id = e.id AND m.player_id = p.id)`,
+		from,
+		to
+	);
+	for (const d of due) {
+		await run('INSERT INTO rsvp_reminders (event_id, player_id, sent_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', d.event_id, d.player_id, now());
+		// Guardians, and the player's own login from 13 (they can answer for themselves).
+		const to = (await all<{ id: string; player_id: string | null }>('SELECT id, player_id FROM users WHERE household_id = ? AND (player_id IS NULL OR player_id = ?)', d.household_id, d.player_id)).map((u) => u.id);
+		await notify(to, { kind: 'rsvp_reminder', title: tl('Is {0} going?', [d.first_name]), body: joined([titleText(d), whenText(d)]), eventId: d.event_id });
+	}
+	return due.length;
+}
+

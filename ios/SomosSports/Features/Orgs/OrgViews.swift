@@ -94,6 +94,7 @@ struct OrgDetailView: View {
     @State private var scoring: LeagueMatch?
     @State private var moving: LeagueMatch?
     @State private var refFor: (LeagueMatch, String)?
+    @State private var addingStaff = false
     @State private var error: String?
     @State private var rulesFor: Division?
     @State private var agentsFor: Division?
@@ -120,6 +121,19 @@ struct OrgDetailView: View {
                     if o.canManage { ActionRow(title: tr("New league"), symbol: "plus") { newLeague = true } }
                 }
                 .listRowBackground(Theme.card)
+
+                if o.canManage {
+                    Section {
+                        ForEach(o.staff, id: \.self) { s in
+                            LabeledContent(s.name) { Text(trv(s.role)).font(.barlow(.caption)) }
+                                .swipeActions { if o.isAdmin == true { Button(tr("Remove"), role: .destructive) { act { try await model.api.send("DELETE", "/orgs/\(o.id)/staff?userId=\(s.userId)&role=\(s.role)") } } } }
+                        }
+                        if o.isAdmin == true { ActionRow(title: tr("Add staff"), symbol: "person.badge.plus") { addingStaff = true } }
+                    } header: { SectionHeading(tr("Staff")) } footer: {
+                        if o.isAdmin == true { Text(tr("Swipe to remove someone. An organization always keeps at least one admin.")).font(.barlow(.footnote)) }
+                    }
+                    .listRowBackground(Theme.card)
+                }
 
                 if o.isAdmin == true {
                     Section {
@@ -186,6 +200,7 @@ struct OrgDetailView: View {
         .sheet(item: $moving, onDismiss: { Task { await load() } }) { MoveGameForm(match: $0) }
         .sheet(item: $rulesFor, onDismiss: { Task { await load() } }) { DivisionRulesForm(division: $0, admin: org?.isAdmin == true) }
         .sheet(item: $agentsFor, onDismiss: { Task { await load() } }) { FreeAgentsSheet(division: $0) }
+        .sheet(isPresented: $addingStaff, onDismiss: { Task { await load() } }) { AddOrgStaffForm(orgId: orgId) }
         .sheet(isPresented: Binding(get: { refFor != nil }, set: { if !$0 { refFor = nil } }), onDismiss: { Task { await load() } }) {
             if let (m, sport) = refFor { AssignRefForm(match: m, refs: refs.filter { $0.sports.contains(sport) && !m.refs.map(\.userId).contains($0.userId) }) }
         }
@@ -376,7 +391,7 @@ private struct ScheduleDivisionForm: View {
     var body: some View {
         FormShell(title: division.format == "single_elim" ? tr("Make the bracket") : tr("Make the schedule"), action: tr("Create"), save: {
             try await model.api.send("POST", "/divisions/\(division.id)/schedule", body: [
-                "firstGameAt": .date(first), "gameMinutes": .int(minutes), "daysBetweenRounds": .int(days), "locationName": .opt(venue), "address": .opt(address)
+                "firstGameAt": .date(first), "timeZone": .string(TimeZone.current.identifier), "gameMinutes": .int(minutes), "daysBetweenRounds": .int(days), "locationName": .opt(venue), "address": .opt(address)
             ] as JSONBody)
         }) {
             DatePicker(tr("First game"), selection: $first)
@@ -423,6 +438,41 @@ private struct ScoreForm: View {
     }
 }
 
+/// An org admin adds someone (who already has an account) to the staff.
+private struct AddOrgStaffForm: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let orgId: String
+    @State private var email = ""
+    @State private var role = "scheduler"
+    @State private var error: String?
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField(tr("Their email"), text: $email).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                Picker(tr("Role"), selection: $role) {
+                    ForEach(["admin", "scheduler", "ref_coordinator", "ticketing", "scanner"], id: \.self) { Text(trv($0)).tag($0) }
+                }
+                ErrorBanner(message: error)
+            }
+            .navigationTitle(tr("Add staff"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Cancel")) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Add")) { add() }.disabled(email.isEmpty) }
+            }
+        }
+    }
+    private func add() {
+        Task {
+            do {
+                let _: OrgDetail = try await model.api.send("POST", "/orgs/\(orgId)/staff", body: ["email": .string(email), "role": .string(role)] as JSONBody)
+                dismiss()
+            } catch { self.error = error.userMessage }
+        }
+    }
+}
+
 private struct AssignRefForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -432,6 +482,18 @@ private struct AssignRefForm: View {
     var body: some View {
         NavigationStack {
             List {
+                if !match.refs.isEmpty {
+                    Section(tr("On this game")) {
+                        ForEach(match.refs, id: \.userId) { r in
+                            HStack {
+                                Text(r.name).font(.barlow(.body, .semibold))
+                                Text(r.status == "requested" ? tr("Asked") : tr("Confirmed")).font(.barlow(.caption)).foregroundStyle(.secondary)
+                                Spacer()
+                                if let aid = r.id { Button(tr("Remove"), role: .destructive) { remove(aid) }.buttonStyle(.bordered) }
+                            }
+                        }
+                    }
+                }
                 ForEach(refs) { r in
                     HStack {
                         VStack(alignment: .leading) {
@@ -451,6 +513,14 @@ private struct AssignRefForm: View {
             .navigationTitle(tr("Refs: {0} vs. {1}", match.label(match.home), match.label(match.away)))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Close")) { dismiss() } } }
+        }
+    }
+    private func remove(_ assignmentId: String) {
+        Task {
+            do {
+                try await model.api.send("DELETE", "/refs/assignments/\(assignmentId)")
+                dismiss()
+            } catch { self.error = error.userMessage }
         }
     }
     private func place(_ r: RefProfile, _ mode: String) {

@@ -22,6 +22,8 @@ class PushService : FirebaseMessagingService() {
     /** Runs on a background thread, for data messages, whether or not the app is open. */
     override fun onMessageReceived(message: RemoteMessage) {
         val data = message.data
+        // A cancelled or moved game: its "time to leave" alarm must not fire.
+        if (data["kind"] in setOf("event_cancelled", "event_changed", "weather")) data["eventId"]?.let { LeaveAlarm.cancel(applicationContext, it) }
         Push.show(applicationContext, data)
         // A schedule change: bring the phone calendar up to date (FCM allows ~20 s here).
         if (data["kind"] != "chat") {

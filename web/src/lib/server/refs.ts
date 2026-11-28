@@ -70,7 +70,8 @@ async function canPlaceRefs(user: SessionUser, target: { matchId?: string | null
 		);
 		if (!org) throw notFound('Game not found');
 		const roles = await orgRoles(user.id, org.org_id);
-		return roles.length ? org.org_id : false;
+		// Gate and ticketing staff don't place refs.
+		return roles.some((r) => r === 'admin' || r === 'scheduler' || r === 'ref_coordinator') ? org.org_id : false;
 	}
 	const e = await get<{ team_id: string; match_id: string | null }>('SELECT team_id, match_id FROM events WHERE id = ?', target.eventId ?? '');
 	if (!e) throw notFound('Event not found');

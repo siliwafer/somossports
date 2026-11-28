@@ -140,7 +140,8 @@ export async function setScore(user: SessionUser, eventId: string, input: { us?:
 	);
 	const after = (await scoreRow(eventId))!;
 	if (!before) await notify(await teamAudience(e.team_id), { kind: 'score', title: tl("{0} is playing", [e.team_name]), body: e.opponent ? tl('Follow the live score against {0}.', [e.opponent]) : tl('Follow the live score.'), eventId }, { except: user.id });
-	if (after.status === 'final' && before?.status !== 'final') await goFinal(user, e, after);
+	// A new final, or a final corrected afterwards (a league game re-checks agreement with the other team).
+	if (after.status === 'final' && (before?.status !== 'final' || Number(before.us) !== Number(after.us) || Number(before.them) !== Number(after.them))) await goFinal(user, e, after);
 	return gameSheet(user, eventId);
 }
 
@@ -196,30 +197,37 @@ export async function setScorekeeper(user: SessionUser, eventId: string, userId:
 }
 
 async function goFinal(user: SessionUser, e: EventRow, s: ScoreRow) {
-	// A league game: put the result on the bracket from this side's point of view.
+	// A league game: one team's final is a report, not the official result. It becomes official
+	// when both teams report the same score; otherwise the league confirms it. The other team's
+	// own scorebook is never touched.
 	if (e.match_id) {
-		const m = await get<{ home_team_id: string | null; away_team_id: string | null; status: string; division_id: string; format: string }>(
-			'SELECT m.home_team_id, m.away_team_id, m.status, m.division_id, d.format FROM matches m JOIN divisions d ON d.id = m.division_id WHERE m.id = ?',
+		const m = await get<{ home_team_id: string | null; away_team_id: string | null; status: string; division_id: string; format: string; org_id: string; division_name: string }>(
+			`SELECT m.home_team_id, m.away_team_id, m.status, m.division_id, d.format, l.org_id, d.name division_name
+			 FROM matches m JOIN divisions d ON d.id = m.division_id JOIN leagues l ON l.id = d.league_id WHERE m.id = ?`,
 			e.match_id
 		);
-		if (m && m.status !== 'final' && m.home_team_id && m.away_team_id && !(m.format === 'single_elim' && s.us === s.them)) {
+		if (m && m.status !== 'final' && m.home_team_id && m.away_team_id) {
 			const weAreHome = m.home_team_id === e.team_id;
 			const [home, away] = weAreHome ? [s.us, s.them] : [s.them, s.us];
-			const winner = home === away ? null : home > away ? m.home_team_id : m.away_team_id;
-			const next = await finish(e.match_id, winner, Number(home), Number(away));
-			if (next) await putOnSchedules(next, user.id);
-			// The other team's copy of this game shows the same final score.
-			const other = await get<{ id: string }>('SELECT id FROM events WHERE match_id = ? AND team_id != ?', e.match_id, e.team_id);
-			if (other)
-				await run(
-					`INSERT INTO game_scores (event_id, us, them, status, updated_by, updated_at) VALUES (?, ?, ?, 'final', ?, ?)
-					 ON CONFLICT (event_id) DO UPDATE SET us = excluded.us, them = excluded.them, status = 'final', updated_at = excluded.updated_at`,
-					other.id,
-					s.them,
-					s.us,
-					user.id,
-					now()
-				);
+			const other = await get<{ us: number; them: number }>(
+				"SELECT s.us, s.them FROM events x JOIN game_scores s ON s.event_id = x.id WHERE x.match_id = ? AND x.team_id != ? AND s.status = 'final'",
+				e.match_id,
+				e.team_id
+			);
+			const agreed = other && Number(other.us) === Number(s.them) && Number(other.them) === Number(s.us);
+			if (agreed && !(m.format === 'single_elim' && home === away)) {
+				const winner = home === away ? null : home > away ? m.home_team_id : m.away_team_id;
+				const next = await finish(e.match_id, winner, Number(home), Number(away));
+				if (next) await putOnSchedules(next, user.id);
+			} else {
+				const names = new Map((await all<{ id: string; name: string }>('SELECT id, name FROM teams WHERE id IN (?, ?)', m.home_team_id, m.away_team_id)).map((r) => [r.id, r.name]));
+				await notify((await all<{ user_id: string }>("SELECT DISTINCT user_id FROM org_roles WHERE org_id = ? AND role IN ('admin','scheduler')", m.org_id)).map((r) => r.user_id), {
+					kind: 'league',
+					title: other ? tl('{0}: the teams reported different scores', [m.division_name]) : tl('{0}: a score to confirm', [m.division_name]),
+					body: tl('{0} reported {1} {2}, {3} {4}. Enter the final on the league page to make it official.', [e.team_name, names.get(m.home_team_id) ?? '', home, names.get(m.away_team_id) ?? '', away]),
+					path: `/orgs/${m.org_id}`
+				});
+			}
 		}
 	}
 	const result = s.us > s.them ? tl('Win') : s.us < s.them ? tl('Loss') : tl('Tie');

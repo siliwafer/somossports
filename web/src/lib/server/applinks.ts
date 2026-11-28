@@ -10,7 +10,7 @@
  *   ANDROID_CERT_SHA256   signing certificate fingerprints, comma-separated ("AB:CD:…"),
  *                         from Play Console → App integrity → App signing (and upload key)
  */
-export const APP_PATHS = ['/join/', '/events/', '/teams/', '/link/', '/forms/', '/chat/', '/import/', '/payments', '/discover', '/today', '/me'];
+export const APP_PATHS = ['/join/', '/events/', '/teams/', '/link/', '/forms/', '/chat/', '/import/', '/payments', '/discover', '/today', '/me', '/orgs/'];
 
 const bundleId = () => process.env.IOS_BUNDLE_ID || 'com.siliwafer.somossports';
 const appId = () => `${process.env.APPLE_TEAM_ID || '383VYQFVTT'}.${bundleId()}`;

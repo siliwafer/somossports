@@ -46,6 +46,8 @@
 				{#if post.mine}
 					<button class="small" onclick={() => run(() => api.patch(`/posts/${post.id}`, { visibility: post.visibility === 'public' ? 'family' : 'public' }))}>{(post.visibility === 'public' ? tr("Share with family only") : tr("Make public"))}</button>
 					<button class="small ghost danger" onclick={() => confirm(tr("Remove this post?")) && run(() => api.del(`/posts/${post.id}`))}>{tr("Remove")}</button>
+				{:else if post.canRemove}
+					<button class="small ghost danger" onclick={() => confirm(tr("Take this clip down? It's from your team's video.")) && run(() => api.del(`/posts/${post.id}`))}>{tr("Take down")}</button>
 				{/if}
 			</div>
 		</article>

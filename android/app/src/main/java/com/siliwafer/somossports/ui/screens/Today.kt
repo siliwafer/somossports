@@ -81,7 +81,12 @@ fun TodayScreen(
     var hideSetup by remember { mutableStateOf(prefs.getBoolean("hideSetup", false)) }
     suspend fun load() {
         val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
-        try { today = vm.api.get<TodayResponse>("/today?from=$start&to=${start.plusSeconds(86400)}").also { vm.needs = it.needs }; error = null } catch (e: Exception) { error = e.userMessage() }
+        // Midnight to midnight on the calendar (a daylight-saving day is 23 or 25 hours).
+        val end = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
+        try {
+            today = vm.api.get<TodayResponse>("/today?from=$start&to=$end").also { vm.needs = it.needs }; error = null
+            today?.let { t -> LeaveAlarm.reconcile(context, t.events.map { Triple(it.id, it.status != "scheduled", it.startsAt) }) }
+        } catch (e: Exception) { error = e.userMessage() }
     }
     LaunchedEffect(Unit) { while (true) { load(); delay(30_000) } }
 
@@ -92,7 +97,7 @@ fun TodayScreen(
         for (e in events.filter { it.status == "scheduled" && Instant.parse(it.startsAt).isAfter(Instant.now()) }) {
             val d = runCatching { vm.api.get<DriveTime?>("/events/${e.id}/drive$q") }.getOrNull()
             drives[e.id] = d
-            if (d != null) LeaveAlarm.schedule(context, d, e.displayTitle)
+            if (d != null) LeaveAlarm.schedule(context, d, e.displayTitle, e.startsAt)
         }
         locating = false
     }
@@ -108,7 +113,8 @@ fun TodayScreen(
             "report" -> onChat("reports")
             "family_link" -> onRoute("link/" + n.id.removePrefix("link:"))
             "families" -> onRoute("families/" + n.id.removePrefix("families:"))
-            else -> onMe()
+            // Join requests, registrations, free agents and the rest open their own page.
+            else -> routeForPath(n.href)?.let(onRoute) ?: onMe()
         }
     }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { today?.let { driveTimes(it.events) } }

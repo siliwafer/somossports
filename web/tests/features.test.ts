@@ -181,6 +181,8 @@ test('game video: go-live window and who can tag what', async () => {
 	await run("UPDATE clips SET status = 'ready', file_url = '/media/clips/x.mp4', playback_url = '/media/clips/x.mp4' WHERE id = ?", clip.id);
 	await assert.rejects(createPost(await as('leo'), { clipId: clip.id, visibility: 'public' }), ApiError, 'Leo is not on this team');
 	await createPost(wei, { clipId: clip.id, caption: 'Family only', visibility: 'family' });
+	await assert.rejects(createPost(wei, { clipId: clip.id, visibility: 'public' }), /keeps its clips to families/, 'public clips are off until the coach allows them');
+	await run('UPDATE teams SET public_clips = 1 WHERE id = (SELECT e.team_id FROM streams s JOIN events e ON e.id = s.event_id WHERE s.id = ?)', 'str_test');
 	await createPost(wei, { clipId: clip.id, caption: 'For everyone', visibility: 'public' });
 	assert.equal((await profile(wei, wei.id)).posts.length, 2);
 	assert.deepEqual((await profile(ana, wei.id)).posts.map((p) => p.caption), ['For everyone'], 'others only see public posts');

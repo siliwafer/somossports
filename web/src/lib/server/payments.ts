@@ -54,12 +54,13 @@ interface LineRow {
 	method: string | null;
 	paid_at: string | null;
 	due_at: string | null;
+	due_zone?: string | null;
 	from_name: string;
 	checkout_id: string | null;
 }
 
 const LINE_SELECT = `SELECT p.*, c.kind, c.title, c.due_at, h.name household_name, pt.name payer_team_name, pl.first_name player_first,
-	COALESCE(t.name, o.name, '') from_name
+	COALESCE(t.name, o.name, '') from_name, COALESCE(t.timezone, pt.timezone) due_zone
 	FROM payments p JOIN charges c ON c.id = p.charge_id
 	LEFT JOIN households h ON h.id = p.household_id LEFT JOIN teams pt ON pt.id = p.payer_team_id
 	LEFT JOIN players pl ON pl.id = p.player_id LEFT JOIN teams t ON t.id = c.team_id LEFT JOIN organizations o ON o.id = c.org_id`;
@@ -289,12 +290,12 @@ export async function createTeamCharge(user: SessionUser, teamId: string, input:
 			}
 		}
 	});
-	const team = (await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', teamId))!;
+	const team = (await get<{ name: string; timezone: string }>('SELECT name, timezone FROM teams WHERE id = ?', teamId))!;
 	// Each family hears what they'll be charged.
 	const owed = await all<{ household_id: string; total: number }>('SELECT household_id, SUM(charged_cents)::int total FROM payments WHERE charge_id = ? GROUP BY household_id', chargeId);
 	for (const o of owed) {
 		const guardians = (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND player_id IS NULL', o.household_id)).map((r) => r.id);
-		await notify(guardians, { kind: 'payment', title: tl('{0}: {1}', [team.name, title]), body: due ? tl('{0}, due {1}.', [money(Number(o.total)), dayIn(due)]) : tl('{0}.', [money(Number(o.total))]) }, { except: user.id });
+		await notify(guardians, { kind: 'payment', title: tl('{0}: {1}', [team.name, title]), body: due ? tl('{0}, due {1}.', [money(Number(o.total)), dayIn(due, team.timezone)]) : tl('{0}.', [money(Number(o.total))]) }, { except: user.id });
 	}
 	return chargeDto(user, chargeId);
 }
@@ -302,7 +303,8 @@ export async function createTeamCharge(user: SessionUser, teamId: string, input:
 export const money = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 /** A date in each recipient's language, for notifications. */
-const dayIn = (iso: string) => (l: Locale) => new Date(iso).toLocaleDateString(dateLocaleFor(l), { month: 'short', day: 'numeric' });
+/** A due date as the team reads it: in its own time zone, not the server's. */
+const dayIn = (iso: string, timeZone?: string | null) => (l: Locale) => new Date(iso).toLocaleDateString(dateLocaleFor(l), { month: 'short', day: 'numeric', timeZone: timeZone || 'America/Los_Angeles' });
 
 /** League fee: when the organizer accepts a team into a division that has a fee, the team owes it. */
 export async function chargeRegistration(divisionId: string, teamId: string) {
@@ -330,6 +332,17 @@ export async function chargeRegistration(divisionId: string, teamId: string) {
 	await notify(staff, { kind: 'payment', title: tl("{0}: registration fee", [d.league_name]), body: tl("{0} for {1}. Pay it from Me → Payments.", [money(charged), d.name]) });
 }
 
+/**
+ * A team left the division (withdrew or was declined): nothing was paid on an unpaid fee, so it
+ * goes away. A paid one stays as a record; returns how many, so the league can refund them.
+ */
+export async function dropRegistration(divisionId: string, teamId: string): Promise<number> {
+	const charge = await get<{ id: string }>("SELECT id FROM charges WHERE division_id = ? AND kind = 'registration'", divisionId);
+	if (!charge) return 0;
+	await run("DELETE FROM payments WHERE charge_id = ? AND payer_team_id = ? AND status = 'due'", charge.id, teamId);
+	return Number((await get<{ n: number }>("SELECT COUNT(*)::int n FROM payments WHERE charge_id = ? AND payer_team_id = ? AND status = 'paid'", charge.id, teamId))!.n);
+}
+
 /** Registration fees for a division (organizer view). */
 export async function divisionCharges(user: SessionUser, divisionId: string): Promise<Charge[]> {
 	const ids = await all<{ id: string; org_id: string }>('SELECT id, org_id FROM charges WHERE division_id = ?', divisionId);
@@ -340,8 +353,11 @@ export async function divisionCharges(user: SessionUser, divisionId: string): Pr
 
 export async function getCharge(user: SessionUser, chargeId: string) {
 	const c = await chargeDto(user, chargeId);
-	if (!c.canManage && !c.lines.some((l) => l.canPay || l.householdId === user.householdId)) throw notFound('Charge not found');
-	return c;
+	if (c.canManage) return c;
+	// A family sees its own lines, never who else has or hasn't paid.
+	const mine = c.lines.filter((l) => l.canPay || (!!user.householdId && l.householdId === user.householdId));
+	if (!mine.length) throw notFound('Charge not found');
+	return { ...c, lines: mine, totals: { dueCents: 0, paidCents: 0, lines: mine.length, paidLines: mine.filter((l) => l.status === 'paid').length } };
 }
 
 async function lineRow(lineId: string) {
@@ -554,7 +570,7 @@ export async function sendPaymentReminders() {
 			? (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND player_id IS NULL', l.household_id)).map((r) => r.id)
 			: (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', l.payer_team_id)).map((r) => r.user_id);
 		const overdue = Date.parse(l.due_at!) < Date.now();
-		await notify(to, { kind: 'payment', title: overdue ? tl('Overdue: {0}', [l.title]) : tl('Due soon: {0}', [l.title]), body: tl("{0} to {1}{2}, due {3}.", [money(await chargedCents(l)), l.from_name, l.player_first ? tl(' for {0}', [l.player_first]) : '', dayIn(l.due_at!)]) });
+		await notify(to, { kind: 'payment', title: overdue ? tl('Overdue: {0}', [l.title]) : tl('Due soon: {0}', [l.title]), body: tl("{0} to {1}{2}, due {3}.", [money(await chargedCents(l)), l.from_name, l.player_first ? tl(' for {0}', [l.player_first]) : '', dayIn(l.due_at!, l.due_zone)]) });
 		await run('UPDATE payments SET reminded_at = ? WHERE id = ?', now(), l.id);
 	}
 }

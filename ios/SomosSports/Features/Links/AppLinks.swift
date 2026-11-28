@@ -3,7 +3,7 @@ import SwiftUI
 /// A page of the app, from a link (in chat, a notification, or a push): /events/ID, /teams/ID,
 /// /forms/ID?player=P, /payments, /chat/ID, /discover, /today, /me. Anything else opens in the browser.
 enum AppLink: Hashable, Identifiable {
-    case event(String), team(String), form(String, player: String?), payments, chat(String), discover, today, me, importProject(String), familyLink(String), families(String)
+    case event(String), team(String), form(String, player: String?), payments, chat(String), discover, today, me, importProject(String), familyLink(String), families(String), org(String), reports
 
     var id: Self { self }
 
@@ -27,7 +27,9 @@ enum AppLink: Hashable, Identifiable {
         case ("teams", 3) where parts[2] == "families": self = .families(parts[1])
         case ("link", 2): self = .familyLink(parts[1])
         case ("forms", 2): self = .form(parts[1], player: query("player"))
+        case ("chat", 2) where parts[1] == "reports": self = .reports
         case ("chat", 2): self = .chat(parts[1])
+        case ("orgs", 2): self = .org(parts[1])
         case ("import", 2): self = .importProject(parts[1])
         case ("payments", _): self = .payments
         case ("discover", _): self = .discover
@@ -48,6 +50,8 @@ enum AppLink: Hashable, Identifiable {
         case .importProject(let id): ImportDetailView(importId: id)
         case .familyLink(let code): FamilyLinkView(code: code).paper()
         case .families(let id): FamiliesView(teamId: id).paper()
+        case .org(let id): OrgDetailView(orgId: id).paper()
+        case .reports: ReportsView().paper()
         case .chat, .today, .me: EmptyView()
         }
     }

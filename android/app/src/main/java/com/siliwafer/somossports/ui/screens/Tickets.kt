@@ -549,13 +549,10 @@ fun BuyTicketsScreen(vm: AppViewModel, code: String, onBack: () -> Unit) {
     suspend fun afterCheckout() {
         val p = placed ?: return
         val path = "/public/ticket-orders/${p.orderId}?token=${URLEncoder.encode(p.token, "UTF-8")}"
-        repeat(5) {
-            val o = runCatching { vm.api.get<TicketOrder>(path) }.getOrNull()
-            if (o != null && o.status == "paid") { seats = emptySet(); ga.clear(); qty.clear(); done = o; placed = null; load(); return }
-            if (o != null && o.status != "pending") return@repeat
-            delay(1500)
-        }
-        runCatching { vm.api.call("DELETE", path) }
+        // The server asks Stripe directly, so a slow webhook can't make a paid order look unpaid.
+        val o = runCatching { vm.api.send<TicketOrder>("POST", path, body()) }.getOrNull()
+        val c = if (o?.status == "pending") runCatching { vm.api.send<TicketOrder>("DELETE", path) }.getOrNull() else null
+        (c ?: o)?.takeIf { it.status == "paid" }?.let { seats = emptySet(); ga.clear(); qty.clear(); done = it; placed = null; load(); return }
         placed = null
         load()
     }

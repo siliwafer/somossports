@@ -327,6 +327,8 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit, 
     }
     val open: (Attachment) -> Unit = { a -> if (a.kind == "photo") viewing = a else vm.downloadAttachment(ctx, a) }
 
+    var loadingOlder by remember { mutableStateOf(false) }
+    var noOlder by remember { mutableStateOf(false) }
     suspend fun markRead() { messages.lastOrNull()?.let { runCatching { vm.api.call("POST", "/channels/$channelId/read", body("seq" to it.seq)) } } }
     fun save() = LocalCache.saveMessages(channelId, messages)
 
@@ -361,6 +363,19 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit, 
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             channel?.let { c -> item(key = "intro") { RoomIntro(c) } }
+            // Only the latest 100 load at first; older ones on request.
+            if (!noOlder && messages.size >= 100) item(key = "older") {
+                TextButton(enabled = !loadingOlder, onClick = {
+                    scope.launch {
+                        loadingOlder = true
+                        runCatching { vm.api.get<List<Message>>("/channels/$channelId/messages?before=${messages.first().seq}&limit=50") }.onSuccess { list ->
+                            if (list.size < 50) noOlder = true
+                            messages = list.filter { m -> messages.none { it.id == m.id } } + messages
+                        }
+                        loadingOlder = false
+                    }
+                }) { Text(if (loadingOlder) tr("Loading earlier messages…") else tr("Show earlier messages")) }
+            }
             itemsIndexed(messages, key = { _, m -> m.id }) { i, m ->
                 val prev = messages.getOrNull(i - 1)
                 if (prev == null || dayKey(prev.createdAt) != dayKey(m.createdAt)) DayDivider(m.createdAt)

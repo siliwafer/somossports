@@ -149,11 +149,12 @@ fun EventExtras(vm: AppViewModel, e: EventDetail, onVideo: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(r.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 Text("${trv(r.role)} · ${if (r.status == "requested") tr("Asked") else tr("Confirmed")}", style = MaterialTheme.typography.labelMedium)
-                if (e.canManage) TextButton(onClick = { act { vm.api.call("DELETE", "/refs/assignments/${r.id}") } }) { Text("×") }
+                if (e.canManage && e.matchId == null) TextButton(onClick = { act { vm.api.call("DELETE", "/refs/assignments/${r.id}") } }) { Text("×") }
             }
         }
         if (refs.isEmpty()) Text(tr("No refs on this game yet."), style = MaterialTheme.typography.bodySmall)
-        if (e.canManage && upcoming) OutlinedButton(onClick = { scope.launch { available = runCatching { vm.api.get<List<RefProfile>>("/refs?sport=${e.sport}") }.getOrDefault(emptyList()) } }) { Text(tr("Request a ref")) }
+        if (e.matchId != null) Text(tr("The league assigns refs for this game."), style = MaterialTheme.typography.bodySmall)
+        else if (e.canManage && upcoming) OutlinedButton(onClick = { scope.launch { available = runCatching { vm.api.get<List<RefProfile>>("/refs?sport=${e.sport}") }.getOrDefault(emptyList()) } }) { Text(tr("Request a ref")) }
     }
     if (asking) AskSubsDialog(vm, e.id) { asking = false; scope.launch { load() } }
     available?.let { list ->
@@ -421,6 +422,26 @@ fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit, onVenue
             val o = org ?: return@Column
             Text(listOfNotNull(o.city, o.about).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             if (o.canManage) OutlinedButton(onClick = { dialog = "league" }) { Text(tr("New league")) }
+            if (o.canManage) {
+                SectionLabel(tr("Staff"))
+                o.staff.forEach { s ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(s.name, Modifier.weight(1f))
+                        Text(trv(s.role), style = MaterialTheme.typography.labelMedium)
+                        if (o.isAdmin) TextButton(onClick = { act { vm.api.call("DELETE", "/orgs/${o.id}/staff?userId=${s.userId}&role=${s.role}") } }) { Text(tr("Remove")) }
+                    }
+                }
+                if (o.isAdmin) {
+                    var staffEmail by remember { mutableStateOf("") }
+                    var staffRole by remember { mutableStateOf("scheduler") }
+                    OutlinedTextField(staffEmail, { staffEmail = it }, Modifier.fillMaxWidth(), label = { Text(tr("Their email")) }, singleLine = true)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("admin", "scheduler", "ref_coordinator", "ticketing", "scanner").forEach { r -> FilterChip(staffRole == r, { staffRole = r }, label = { Text(trv(r)) }) }
+                    }
+                    Button(onClick = { act { vm.api.call("POST", "/orgs/${o.id}/staff", body("email" to staffEmail, "role" to staffRole)); staffEmail = "" } }, enabled = staffEmail.isNotBlank()) { Text(tr("Add staff")) }
+                    Text(tr("An organization always keeps at least one admin."), style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (o.isAdmin) {
                 SectionLabel(tr("Public league page"))
                 Text(tr("Schedules, brackets and standings for your website. Team names only: no players or addresses."), style = MaterialTheme.typography.bodySmall)
@@ -459,7 +480,7 @@ fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit, onVenue
         "schedule" -> FormDialog(tr("Make the schedule"), listOf(tr("First game (YYYY-MM-DD HH:MM)"), tr("Game length (min)"), tr("Days between rounds"), tr("Venue"), tr("Address")), defaults = listOf("", "60", "7", "", ""), onDismiss = { dialog = null }) { v, _ ->
             val first = runCatching { LocalDateTime.parse(v[0].replace(' ', 'T')).atZone(ZoneId.systemDefault()).toInstant().toString() }.getOrNull()
             if (first == null) error = tr("Use a date like 2026-12-05 10:00") else act {
-                vm.api.call("POST", "/divisions/${(target as Division).id}/schedule", body("firstGameAt" to first, "gameMinutes" to (v[1].toIntOrNull() ?: 60), "daysBetweenRounds" to (v[2].toIntOrNull() ?: 7), "locationName" to v[3], "address" to v[4])); dialog = null
+                vm.api.call("POST", "/divisions/${(target as Division).id}/schedule", body("firstGameAt" to first, "timeZone" to java.util.TimeZone.getDefault().id, "gameMinutes" to (v[1].toIntOrNull() ?: 60), "daysBetweenRounds" to (v[2].toIntOrNull() ?: 7), "locationName" to v[3], "address" to v[4])); dialog = null
             }
         }
         "move" -> (target as? LeagueMatch)?.let { m ->
@@ -527,6 +548,12 @@ private fun DivisionCard(vm: AppViewModel, l: League, d: Division, refs: List<Re
                                         if (l.canManage) TextButton(onClick = { onScore(m) }) { Text(tr("Score")) }
                                         if (l.canManage && m.status != "final" && m.startsAt != null) TextButton(onClick = { onMove(m) }) { Text(tr("Move")) }
                                         TextButton(onClick = { refFor = if (refFor == m.id) null else m.id }) { Text(tr("Refs")) }
+                                    }
+                                    if (refFor == m.id) m.refs.forEach { x ->
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("${x.name} · ${if (x.status == "requested") tr("Asked") else tr("Confirmed")}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                                            x.id?.let { aid -> TextButton(onClick = { act { vm.api.call("DELETE", "/refs/assignments/$aid") } }) { Text(tr("Remove")) } }
+                                        }
                                     }
                                     if (refFor == m.id) refs.filter { l.sport in it.sports && m.refs.none { x -> x.userId == it.userId } }.forEach { r ->
                                         Row(verticalAlignment = Alignment.CenterVertically) {

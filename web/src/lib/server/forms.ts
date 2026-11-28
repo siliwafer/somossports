@@ -13,7 +13,7 @@ import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { ageOn, canManageSchedule, canRsvpFor, guardianIdsForPlayer, isGuardian, myPlayerIds, requireTeamAccess, tierForAge, userTier } from './policy.ts';
-import { sendMessage } from './chat.ts';
+import { postStaffNotice, sendMessage } from './chat.ts';
 import { orgRoles } from './orgs.ts';
 import { notify, teamAudience } from './notify.ts';
 import type { Eligibility, Form, FormField, FormResponse, FormStatus, FormTodo } from '../types.ts';
@@ -28,6 +28,7 @@ interface FormRow {
 	body: string | null;
 	fields: string;
 	created_at: string;
+	archived_at: string | null;
 	from_name: string;
 }
 
@@ -115,7 +116,7 @@ export async function createForm(user: SessionUser, scope: { teamId?: string; le
 		orgId = l.org_id;
 		// One waiver (or medical form) per league: a second tap opens the one already there, without telling every family again.
 		if (kind !== 'custom') {
-			const existing = await get<{ id: string }>('SELECT id FROM forms WHERE league_id = ? AND kind = ? ORDER BY created_at LIMIT 1', scope.leagueId, kind);
+			const existing = await get<{ id: string }>('SELECT id FROM forms WHERE league_id = ? AND kind = ? AND archived_at IS NULL ORDER BY created_at LIMIT 1', scope.leagueId, kind);
 			if (existing) return getForm(user, existing.id);
 		}
 	} else throw badRequest('A form belongs to a team or a league');
@@ -150,14 +151,16 @@ export async function deleteForm(user: SessionUser, formId: string) {
 	const f = await get<FormRow>(`${FORM_SELECT} WHERE f.id = ?`, formId);
 	if (!f) throw notFound('Form not found');
 	if (!(await canManageForm(user, f))) throw forbidden();
-	await run('DELETE FROM forms WHERE id = ?', formId);
+	// Signed forms are records: once anyone has answered, the form is archived rather than deleted.
+	if (await get('SELECT 1 FROM form_responses WHERE form_id = ?', formId)) await run('UPDATE forms SET archived_at = ? WHERE id = ?', new Date().toISOString(), formId);
+	else await run('DELETE FROM forms WHERE id = ?', formId);
 }
 
 /** Forms on a team (its own, and its leagues'). */
 async function formRowsForTeam(teamId: string) {
 	return all<FormRow>(
-		`${FORM_SELECT} WHERE f.team_id = ?
-		 OR f.league_id IN (SELECT d.league_id FROM division_teams dt JOIN divisions d ON d.id = dt.division_id WHERE dt.team_id = ? AND dt.status = 'accepted')
+		`${FORM_SELECT} WHERE f.archived_at IS NULL AND (f.team_id = ?
+		 OR f.league_id IN (SELECT d.league_id FROM division_teams dt JOIN divisions d ON d.id = dt.division_id WHERE dt.team_id = ? AND dt.status = 'accepted'))
 		 ORDER BY f.created_at`,
 		teamId,
 		teamId
@@ -170,7 +173,7 @@ export async function teamForms(user: SessionUser, teamId: string): Promise<Form
 }
 
 export async function leagueForms(user: SessionUser, leagueId: string): Promise<Form[]> {
-	return Promise.all((await all<FormRow>(`${FORM_SELECT} WHERE f.league_id = ? ORDER BY f.created_at`, leagueId)).map((f) => toForm(user, f)));
+	return Promise.all((await all<FormRow>(`${FORM_SELECT} WHERE f.league_id = ? AND f.archived_at IS NULL ORDER BY f.created_at`, leagueId)).map((f) => toForm(user, f)));
 }
 
 /** Guardians, and adult players for themselves. Teens with their own login see forms but don't sign them. */
@@ -215,6 +218,7 @@ export async function getForm(user: SessionUser, formId: string) {
 export async function submitForm(user: SessionUser, formId: string, input: { playerId?: unknown; answers?: unknown; signedName?: unknown }) {
 	const f = await get<FormRow>(`${FORM_SELECT} WHERE f.id = ?`, formId);
 	if (!f) throw notFound('Form not found');
+	if (f.archived_at) throw badRequest('This form was removed by the team. Nothing more to sign here.');
 	const playerId = typeof input.playerId === 'string' ? input.playerId : '';
 	if (!(await canRsvpFor(user, playerId)) || !(await playersFor(f)).some((p) => p.id === playerId)) throw forbidden('You can only fill this in for your own player');
 	// Waivers and medical forms are signed by a parent or guardian, or by an adult player for themself.
@@ -231,15 +235,17 @@ export async function submitForm(user: SessionUser, formId: string, input: { pla
 	const signed = typeof input.signedName === 'string' ? input.signedName.trim().slice(0, 100) : '';
 	if (signed.length < 2) throw badRequest('Type your full name to sign');
 	await run(
-		`INSERT INTO form_responses (id, form_id, player_id, answers, signed_name, signed_by, signed_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-		 ON CONFLICT (form_id, player_id) DO UPDATE SET answers = excluded.answers, signed_name = excluded.signed_name, signed_by = excluded.signed_by, signed_at = excluded.signed_at`,
+		`INSERT INTO form_responses (id, form_id, player_id, answers, signed_name, signed_by, signed_at, player_name)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT TRIM(first_name || ' ' || COALESCE(last_name, '')) FROM players WHERE id = ?))
+		 ON CONFLICT (form_id, player_id) DO UPDATE SET answers = excluded.answers, signed_name = excluded.signed_name, signed_by = excluded.signed_by, signed_at = excluded.signed_at, player_name = excluded.player_name`,
 		id('frs'),
 		formId,
 		playerId,
 		JSON.stringify(answers),
 		signed,
 		user.id,
-		now()
+		now(),
+		playerId
 	);
 	return toForm(user, f);
 }
@@ -281,7 +287,14 @@ export async function remindForm(user: SessionUser, formId: string, input: { cha
 			(await get<{ id: string }>("SELECT id FROM channels WHERE team_id = ? AND kind = 'parents'", f.team_id)) ??
 			(await get<{ id: string }>("SELECT id FROM channels WHERE team_id = ? AND kind = 'team'", f.team_id));
 		if (room) {
-			await sendMessage(user, room.id, t('Reminder: please fill in and sign “{0}” for {1}. {2}', [t(f.title), waiting.map((p) => p.first_name).join(', '), `${origin}/forms/${f.id}`]));
+			const text = t('Reminder: please fill in and sign “{0}” for {1}. {2}', [t(f.title), waiting.map((p) => p.first_name).join(', '), `${origin}/forms/${f.id}`]);
+			// Club directors and schedulers aren't in the team's rooms: post it as a staff notice instead of failing
+			// after families were already reminded (a retry would remind them twice).
+			try {
+				await sendMessage(user, room.id, text);
+			} catch {
+				await postStaffNotice(room.id, user.name, text);
+			}
 			posted = true;
 		}
 	}
@@ -318,7 +331,7 @@ export async function formStatus(user: SessionUser, formId: string): Promise<For
 export async function playerMedical(user: SessionUser, teamId: string, playerId: string) {
 	if (!(await canManageSchedule(user, teamId)) && !(await canRsvpFor(user, playerId))) throw forbidden();
 	return all<{ title: string; answers: string; signed_at: string }>(
-		`SELECT f.title, r.answers, r.signed_at FROM form_responses r JOIN forms f ON f.id = r.form_id WHERE r.player_id = ? AND f.kind = 'medical' AND (f.team_id = ? OR f.team_id IS NULL)`,
+		`SELECT f.title, r.answers, r.signed_at FROM form_responses r JOIN forms f ON f.id = r.form_id WHERE r.player_id = ? AND f.kind = 'medical' AND f.archived_at IS NULL AND (f.team_id = ? OR f.team_id IS NULL)`,
 		playerId,
 		teamId
 	);

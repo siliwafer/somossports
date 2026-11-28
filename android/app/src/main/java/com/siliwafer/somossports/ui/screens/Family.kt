@@ -27,6 +27,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.LaunchedEffect
+import com.siliwafer.somossports.ui.trv
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -62,6 +64,9 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
     var error by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
     var loginFor by remember { mutableStateOf<Player?>(null) }
+    var editing by remember { mutableStateOf<Player?>(null) }
+    var removing by remember { mutableStateOf<Player?>(null) }
+    var activityFor by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val guardian = vm.user?.isGuardian == true
@@ -90,6 +95,13 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
                         }
                         Text(p.teams.joinToString(" · ") { it.name }.ifEmpty { tr("Not on a team yet") }, style = MaterialTheme.typography.bodySmall)
                         TextButton(onClick = { onProfile(p.id) }) { Text(tr("🔒 Private details: contact, school, GPA, photo")) }
+                        if (guardian && (vm.user?.playerId == null || vm.user?.playerId == p.id)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { editing = p }) { Text(tr("Edit name or birthday")) }
+                                if (p.hasLogin && p.tier == "teen") TextButton(onClick = { activityFor = if (activityFor == p.id) null else p.id }) { Text(if (activityFor == p.id) tr("Hide activity") else tr("View activity")) }
+                            }
+                            if (activityFor == p.id) TeenActivityList(vm, p.id)
+                        }
                         if (guardian) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 swatches.forEach { s ->
@@ -110,6 +122,7 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
                                     OutlinedButton(onClick = { loginFor = p }) { Text(tr("Give {0} a login", p.firstName)) }
                                 }
                             }
+                            if (vm.user?.playerId == null) TextButton(onClick = { removing = p }) { Text(tr("Remove {0} from household", p.firstName), color = MaterialTheme.colorScheme.error) }
                         }
                     }
                 }
@@ -142,6 +155,32 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
         }
     }
 
+    editing?.let { p ->
+        var first by remember(p.id) { mutableStateOf(p.firstName) }
+        var last by remember(p.id) { mutableStateOf(p.lastName) }
+        var birthday by remember(p.id) { mutableStateOf(p.birthdate) }
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text(tr("Name and birthday")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(first, { first = it }, label = { Text(tr("First name")) }, singleLine = true)
+                    OutlinedTextField(last, { last = it }, label = { Text(tr("Last name")) }, singleLine = true)
+                    OutlinedTextField(birthday, { birthday = it }, label = { Text(tr("Birthday (YYYY-MM-DD)")) }, singleLine = true)
+                }
+            },
+            confirmButton = { TextButton(enabled = first.isNotBlank(), onClick = { act { vm.api.call("PATCH", "/household/players/${p.id}", body("firstName" to first.trim(), "lastName" to last.trim(), "birthdate" to birthday.trim())); editing = null } }) { Text(tr("Save")) } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(tr("Cancel")) } },
+        )
+    }
+    removing?.let { p ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            text = { Text(tr("Remove {0}? Their RSVPs and team spots are removed too.", p.firstName)) },
+            confirmButton = { TextButton(onClick = { act { vm.api.call("DELETE", "/household/players/${p.id}") }; removing = null }) { Text(tr("Remove"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(tr("Cancel")) } },
+        )
+    }
     if (adding) {
         var first by remember { mutableStateOf("") }
         var birthday by remember { mutableStateOf("") }
@@ -187,5 +226,25 @@ fun FamilyScreen(vm: AppViewModel, onBack: () -> Unit, onProfile: (String) -> Un
             },
             dismissButton = { TextButton(onClick = { loginFor = null }) { Text(tr("Cancel")) } },
         )
+    }
+}
+
+@kotlinx.serialization.Serializable private data class ActivityRsvp(val eventId: String, val status: String, val label: String)
+@kotlinx.serialization.Serializable private data class ActivityMessage(val id: String, val body: String, val channelName: String)
+@kotlinx.serialization.Serializable private data class TeenActivity(val rsvps: List<ActivityRsvp> = emptyList(), val messages: List<ActivityMessage> = emptyList())
+
+/** What a teen with their own login has been doing: recent answers and messages, for their guardians. */
+@Composable
+private fun TeenActivityList(vm: AppViewModel, playerId: String) {
+    var a by remember(playerId) { mutableStateOf<TeenActivity?>(null) }
+    LaunchedEffect(playerId) { a = runCatching { vm.api.get<TeenActivity>("/household/players/$playerId/activity") }.getOrNull() }
+    val x = a ?: return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(tr("Recent RSVPs"), style = MaterialTheme.typography.labelMedium)
+        x.rsvps.forEach { Text("${it.label} · ${trv(it.status)}", style = MaterialTheme.typography.bodySmall) }
+        if (x.rsvps.isEmpty()) Text(tr("None yet"), style = MaterialTheme.typography.bodySmall)
+        Text(tr("Recent messages"), style = MaterialTheme.typography.labelMedium)
+        x.messages.forEach { Text("${it.channelName.ifEmpty { tr("Direct message") }}: ${it.body}", style = MaterialTheme.typography.bodySmall) }
+        if (x.messages.isEmpty()) Text(tr("None yet"), style = MaterialTheme.typography.bodySmall)
     }
 }

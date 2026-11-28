@@ -254,9 +254,9 @@ private fun RideCard(vm: AppViewModel, ride: Ride, e: EventDetail, onUpdate: (Ev
 
 /** Create (eventId == null) or edit an event. Coaches, managers and club schedulers only. */
 @Composable
-fun EventFormScreen(vm: AppViewModel, eventId: String?, onBack: () -> Unit) {
+fun EventFormScreen(vm: AppViewModel, eventId: String?, onBack: () -> Unit, presetTeam: String? = null) {
     val teams = vm.teams.filter { it.canManage }
-    var teamId by remember { mutableStateOf(teams.firstOrNull()?.id ?: "") }
+    var teamId by remember { mutableStateOf(presetTeam?.takeIf { p -> teams.any { it.id == p } } ?: teams.firstOrNull()?.id ?: "") }
     var type by remember { mutableStateOf("practice") }
     var title by remember { mutableStateOf("") }
     var opponent by remember { mutableStateOf("") }

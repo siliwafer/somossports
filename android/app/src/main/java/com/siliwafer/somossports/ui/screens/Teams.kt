@@ -164,7 +164,7 @@ fun JoinScreen(vm: AppViewModel, code: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEvent: (String) -> Unit, onForm: (String) -> Unit = {}, onTrip: (String?) -> Unit = {}, onFamilies: (String) -> Unit = {}) {
+fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEvent: (String) -> Unit, onForm: (String) -> Unit = {}, onTrip: (String?) -> Unit = {}, onFamilies: (String) -> Unit = {}, onAddEvent: (String) -> Unit = {}) {
     var team by remember { mutableStateOf<Team?>(null) }
     var events by remember { mutableStateOf<List<TeamEvent>>(emptyList()) }
     var requests by remember { mutableStateOf<List<JoinRequest>>(emptyList()) }
@@ -243,7 +243,12 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                         Column(Modifier.weight(1f)) {
                             Text(tr("Family invite code"), style = MaterialTheme.typography.labelMedium)
                             Text(code, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.headlineSmall)
-                            t.staffInviteCode?.let { Text(tr("Coach code: {0}", it), style = MaterialTheme.typography.bodySmall) }
+                            t.staffInviteCode?.let { code ->
+                                Text(if (t.staffInviteRole == "manager") tr("Manager code: {0}", code) else tr("Coach code: {0}", code), style = MaterialTheme.typography.bodySmall)
+                                TextButton(onClick = { scope.launch { runCatching { vm.api.send<Team>("POST", "/teams/${t.id}/invites", body("kind" to "staff", "role" to if (t.staffInviteRole == "manager") "coach" else "manager")) }.onSuccess { team = it }.onFailure { error = it.userMessage() } } }) {
+                                    Text(if (t.staffInviteRole == "manager") tr("Make it a coach code") else tr("Make it a manager code"))
+                                }
+                            }
                         }
                         IconButton(onClick = {
                             val send = Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -262,6 +267,7 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                 )
             }
             SectionLabel(tr("Upcoming"))
+            if (t.canManage) TextButton(onClick = { onAddEvent(t.id) }) { Text(tr("+ Add event")) }
             // Anything not over yet; finished games are under Past games.
             events.filter { java.time.Instant.parse(it.endsAt).isAfter(java.time.Instant.now()) }.take(10).forEach { e ->
                 ListItem(modifier = Modifier.clickable { onEvent(e.id) },
@@ -270,11 +276,33 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
             PastGames(vm, t.id, onEvent)
             SectionLabel(tr("Roster ({0})", t.roster.size))
             t.roster.forEach { r ->
+                var menu by remember(r.playerId) { mutableStateOf(false) }
+                val coach = t.familyInviteCode != null
                 ListItem(
+                    modifier = if (coach || r.playerId in t.myPlayerIds) Modifier.clickable { menu = true } else Modifier,
                     leadingContent = { Text(r.jersey?.let { "#$it" } ?: "  ", fontWeight = FontWeight.Bold) },
                     headlineContent = { Text("${r.firstName} ${r.lastName}") },
                     supportingContent = { Text(if (r.guardians.isEmpty() && t.families != null) tr("Family not linked yet") else r.guardians.joinToString { it.name }) },
                 )
+                if (menu) {
+                    var jersey by remember(r.playerId) { mutableStateOf(r.jersey.orEmpty()) }
+                    var sure by remember(r.playerId) { mutableStateOf(false) }
+                    AlertDialog(
+                        onDismissRequest = { menu = false },
+                        title = { Text("${r.firstName} ${r.lastName}") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (coach) OutlinedTextField(jersey, { jersey = it.take(10) }, label = { Text(tr("Jersey number")) }, singleLine = true)
+                                TextButton(onClick = {
+                                    if (!sure) sure = true
+                                    else scope.launch { runCatching { vm.api.call("DELETE", "/teams/${t.id}/roster/${r.playerId}") }.onSuccess { menu = false; load(); vm.refreshMe() }.onFailure { error = it.userMessage() } }
+                                }) { Text(if (sure) tr("Take {0} off this team?", r.firstName) else if (coach) tr("Remove from team") else tr("Leave team"), color = MaterialTheme.colorScheme.error) }
+                            }
+                        },
+                        confirmButton = { if (coach) TextButton(onClick = { scope.launch { runCatching { vm.api.send<Team>("PATCH", "/teams/${t.id}/roster/${r.playerId}", body("jersey" to jersey.trim())) }.onSuccess { team = it; menu = false }.onFailure { error = it.userMessage() } } }) { Text(tr("Save")) } },
+                        dismissButton = { TextButton(onClick = { menu = false }) { Text(tr("Close")) } },
+                    )
+                }
             }
             SectionLabel(tr("Staff"))
             t.staff.forEach { s ->
@@ -305,6 +333,7 @@ private fun ListingDialog(vm: AppViewModel, team: Team, onDone: (Team?) -> Unit)
     var city by remember { mutableStateOf(team.city ?: "") }
     var about by remember { mutableStateOf(team.about ?: "") }
     var timezone by remember { mutableStateOf(team.timezone) }
+    var publicClips by remember { mutableStateOf(team.publicClips) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     AlertDialog(
@@ -314,6 +343,8 @@ private fun ListingDialog(vm: AppViewModel, team: Team, onDone: (Team?) -> Unit)
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(tr("List publicly"), Modifier.weight(1f)); Switch(listed, { listed = it }) }
                 Row(verticalAlignment = Alignment.CenterVertically) { Text(tr("Taking new players"), Modifier.weight(1f)); Switch(recruiting, { recruiting = it }, enabled = listed) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text(tr("Let families post game clips publicly"), Modifier.weight(1f)); Switch(publicClips, { publicClips = it }) }
+                Text(tr("Clips show other families’ kids. When this is off, clips are shared with families only. You’re told when one goes public and can take it down."), style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { LEVELS.forEach { (id, label) -> FilterChip(level == id, { level = id }, label = { Text(label) }) } }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { GENDERS.forEach { (id, label) -> FilterChip(gender == id, { gender = id }, label = { Text(label) }) } }
                 OutlinedTextField(city, { city = it }, label = { Text(tr("Town or city")) })
@@ -333,7 +364,7 @@ private fun ListingDialog(vm: AppViewModel, team: Team, onDone: (Team?) -> Unit)
             TextButton(onClick = {
                 scope.launch {
                     try {
-                        val t = vm.api.send<Team>("PATCH", "/teams/${team.id}", body("listed" to listed, "recruiting" to recruiting, "level" to level, "gender" to gender, "city" to city, "about" to about, "timezone" to timezone))
+                        val t = vm.api.send<Team>("PATCH", "/teams/${team.id}", body("listed" to listed, "recruiting" to recruiting, "level" to level, "gender" to gender, "city" to city, "about" to about, "timezone" to timezone, "publicClips" to publicClips))
                         onDone(t)
                     } catch (e: Exception) { error = e.userMessage() }
                 }

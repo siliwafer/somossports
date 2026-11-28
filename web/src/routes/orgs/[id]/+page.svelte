@@ -220,7 +220,7 @@
 						{/if}
 					{/if}
 					{#if scheduling?.divisionId === d.id}
-						<form class="stack sched" onsubmit={(e) => (e.preventDefault(), run(async () => (await api.post(`/divisions/${d.id}/schedule`, { ...scheduling, firstGameAt: fromLocalInput(scheduling!.firstGameAt) }), (scheduling = null))))}>
+						<form class="stack sched" onsubmit={(e) => (e.preventDefault(), run(async () => (await api.post(`/divisions/${d.id}/schedule`, { ...scheduling, firstGameAt: fromLocalInput(scheduling!.firstGameAt), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }), (scheduling = null))))}>
 							<div class="grid-2">
 								<label class="field">{tr("First game")} <input type="datetime-local" bind:value={scheduling.firstGameAt} required /></label>
 								<label class="field">{tr("Game length (min)")} <input type="number" min="15" bind:value={scheduling.gameMinutes} /></label>
@@ -246,7 +246,11 @@
 												</div>
 											{/each}
 											{#if m.startsAt && m.home.teamId && m.away.teamId}<span class="small muted">{dateTime(m.startsAt)}{m.locationName ? ` · ${m.locationName}` : ''}</span>{/if}
-											{#if m.refs.length}<span class="small"><Icon name="whistle" size={12} /> {m.refs.map((x) => `${x.name}${x.status === 'requested' ? ' (asked)' : ''}`).join(', ')}</span>{/if}
+											{#each m.refs as x (x.id)}
+												<div class="row small"><Icon name="whistle" size={12} /><span class="grow">{x.name}{x.status === 'requested' ? ` ${tr("(asked)")}` : ''}</span>
+													{#if canRefs}<button class="small ghost" onclick={() => confirm(tr("Take {0} off this game?", [x.name])) && run(() => api.del(`/refs/assignments/${x.id}`))}>{tr("Remove")}</button>{/if}
+												</div>
+											{/each}
 											{#if m.home.teamId && m.away.teamId && (l.canManage || canRefs)}
 												<div class="row wrap">
 													{#if l.canManage}<button class="small ghost" onclick={() => (scoring = { id: m.id, home: String(m.home.score ?? ''), away: String(m.away.score ?? '') })}>{tr("Score")}</button>{/if}
@@ -297,7 +301,11 @@
 	{#if o.canManage}
 		<section class="card pad stack">
 			<h2>{tr("Staff")}</h2>
-			{#each o.staff as s (s.userId + s.role)}<div class="row"><span class="grow">{s.name}</span><span class="badge brand">{tr(ROLE[s.role] ?? s.role)}</span></div>{/each}
+			{#each o.staff as s (s.userId + s.role)}
+				<div class="row"><span class="grow">{s.name}</span><span class="badge brand">{tr(ROLE[s.role] ?? s.role)}</span>
+					{#if o.roles.includes('admin')}<button class="small ghost" onclick={() => confirm(tr("Remove {0} as {1}?", [s.name, tr(ROLE[s.role] ?? s.role)])) && run(() => api.del(`/orgs/${o.id}/staff?userId=${encodeURIComponent(s.userId)}&role=${encodeURIComponent(s.role)}`))}>{tr("Remove")}</button>{/if}
+				</div>
+			{/each}
 			{#if o.roles.includes('admin')}
 				<form class="row wrap" onsubmit={(e) => (e.preventDefault(), run(async () => (await api.post(`/orgs/${o.id}/staff`, { email: staffEmail, role: staffRole }), (staffEmail = ''))))}>
 					<input bind:value={staffEmail} type="email" placeholder={tr("Their email")} style="max-width:240px" />

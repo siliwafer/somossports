@@ -92,6 +92,10 @@ import kotlinx.serialization.Serializable
     val staff: List<StaffEntry>,
     val familyInviteCode: String? = null,
     val staffInviteCode: String? = null,
+    /** Whether the staff code makes coaches or team managers. */
+    val staffInviteRole: String? = null,
+    /** Whether families may post clips of this team's games publicly. */
+    val publicClips: Boolean = false,
     /** Families an import brought in (coaches only): how many have linked an account. */
     val families: com.siliwafer.somossports.ui.screens.TeamFamilies? = null,
     val myPlayerIds: List<String> = emptyList(),
@@ -359,7 +363,7 @@ import kotlinx.serialization.Serializable
     val canGoLive: Boolean, val goLiveReason: String? = null, val canTag: Boolean, val streamingAvailable: Boolean, val provider: String? = null,
     val streams: List<GameStream>, val players: List<VideoPlayerRef>,
 )
-@Serializable data class ProfilePost(val id: String, val userId: String, val userName: String, val caption: String? = null, val visibility: String, val clip: Clip, val eventTitle: String, val createdAt: String, val mine: Boolean)
+@Serializable data class ProfilePost(val id: String, val userId: String, val userName: String, val caption: String? = null, val visibility: String, val clip: Clip, val eventTitle: String, val createdAt: String, val mine: Boolean, val canRemove: Boolean = false)
 @Serializable data class Profile(val userId: String, val name: String, val householdName: String? = null, val isRef: Boolean, val posts: List<ProfilePost>)
 
 // ---------- Organizations ----------
@@ -367,7 +371,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class OrgSummary(val id: String, val name: String, val kind: String, val city: String? = null, val about: String? = null, val roles: List<String>, val leagueCount: Int)
 @Serializable data class DivisionTeam(val teamId: String, val name: String, val color: String, val status: String, val seed: Int? = null, val wins: Int, val losses: Int, val ties: Int, val mine: Boolean, val ineligible: Int = 0, val fee: String? = null)
 @Serializable data class MatchSide(val teamId: String? = null, val name: String? = null, val color: String? = null, val score: Int? = null)
-@Serializable data class MatchRef(val userId: String, val name: String, val role: String, val status: String)
+@Serializable data class MatchRef(val id: String? = null, val userId: String, val name: String, val role: String, val status: String)
 @Serializable data class LeagueMatch(
     val id: String, val divisionId: String, val round: Int, val slot: Int, val roundName: String, val home: MatchSide, val away: MatchSide,
     val startsAt: String? = null, val endsAt: String? = null, val locationName: String? = null, val address: String? = null,

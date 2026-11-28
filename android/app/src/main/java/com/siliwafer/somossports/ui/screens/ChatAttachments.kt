@@ -160,7 +160,8 @@ fun routeForPath(path: String): String? {
         "teams" -> parts.getOrNull(1)?.let { if (parts.getOrNull(2) == "families") "families/$it" else "team/$it" }
         "link" -> parts.getOrNull(1)?.let { "link/$it" }
         "forms" -> parts.getOrNull(1)?.let { "form/$it?player=${u.getQueryParameter("player").orEmpty()}" }
-        "chat" -> parts.getOrNull(1)?.let { "chat/$it" }
+        "chat" -> parts.getOrNull(1)?.let { if (it == "reports") "reports" else "chat/$it" }
+        "orgs" -> parts.getOrNull(1)?.let { "org/$it" }
         "import" -> parts.getOrNull(1)?.let { "import/$it" }
         "payments" -> "payments"
         "discover" -> "discover"

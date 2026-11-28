@@ -273,6 +273,8 @@ func shortAge(_ date: Date) -> String {
 }
 
 struct ConversationView: View {
+    @State private var loadingOlder = false
+    @State private var noOlder = false
     @Environment(AppModel.self) private var model
     let channel: Channel
     @State private var messages: [Message]
@@ -332,6 +334,11 @@ struct ConversationView: View {
                 LazyVStack(spacing: 6) {
                     RoomIntro(channel: channel, who: subtitle)
                         .padding(.bottom, 8)
+                    // Only the latest 100 load at first; older ones on request.
+                    if !noOlder && messages.count >= 100 {
+                        Button(loadingOlder ? tr("Loading earlier messages…") : tr("Show earlier messages")) { Task { await older() } }
+                            .font(.barlow(.footnote, .semibold)).disabled(loadingOlder)
+                    }
                     if let notice = channel.notice {
                         Label(notice, systemImage: "checkmark.shield")
                             .font(.barlow(.footnote)).foregroundStyle(.secondary)
@@ -459,6 +466,15 @@ struct ConversationView: View {
             // Offline: the saved messages stay on screen.
             if messages.isEmpty { self.error = error.userMessage }
         }
+    }
+
+    private func older() async {
+        guard let first = messages.first else { return }
+        loadingOlder = true
+        defer { loadingOlder = false }
+        guard let list: [Message] = try? await model.api.get("/channels/\(channel.id)/messages?before=\(first.seq)&limit=50") else { return }
+        if list.count < 50 { noOlder = true }
+        messages.insert(contentsOf: list.filter { m in !messages.contains { $0.id == m.id } }, at: 0)
     }
 
     private func poll() async {

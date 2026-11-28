@@ -42,7 +42,8 @@ async function canSeeFamilySide(user: SessionUser, playerId: string) {
 
 /** Staff of a team this player shared with. */
 async function sharedWithMe(user: SessionUser, playerId: string) {
-	const teams = await all<{ team_id: string }>('SELECT team_id FROM profile_shares WHERE player_id = ?', playerId);
+	// Only while the player is still on that team.
+	const teams = await all<{ team_id: string }>('SELECT s.team_id FROM profile_shares s JOIN roster r ON r.team_id = s.team_id AND r.player_id = s.player_id WHERE s.player_id = ?', playerId);
 	for (const t of teams) if (await canManageRoster(user, t.team_id)) return true;
 	return false;
 }

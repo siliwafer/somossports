@@ -405,40 +405,59 @@ export async function createPost(user: SessionUser, input: { clipId?: unknown; c
 	if (!(await teamAccess(user, c.team_id))) throw forbidden('You can post clips from your own teams');
 	if (c.status !== 'ready') throw badRequest('This clip isn’t ready yet');
 	const visibility = input.visibility === 'public' ? 'public' : 'family';
-	if (visibility === 'public' && userTier(user) !== 'adult') throw forbidden('Only adults can post publicly. Share it with your family instead.');
+	if (visibility === 'public') await mayPostPublicly(user, c.team_id);
 	const pid = id('pst');
 	await run('INSERT INTO profile_posts (id, user_id, clip_id, caption, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?)', pid, user.id, clipId, clean(input.caption, 300) || null, visibility, now());
+	if (visibility === 'public') await tellStaffPublic(user, c.team_id);
 	return (await postsWhere(user, 'p.id = ?', [pid]))[0];
 }
 
 export async function updatePost(user: SessionUser, postId: string, input: { caption?: unknown; visibility?: unknown }) {
-	const p = await get<{ user_id: string }>('SELECT user_id FROM profile_posts WHERE id = ?', postId);
+	const p = await get<{ user_id: string; visibility: string; team_id: string }>('SELECT p.user_id, p.visibility, c.team_id FROM profile_posts p JOIN clips c ON c.id = p.clip_id WHERE p.id = ?', postId);
 	if (!p || p.user_id !== user.id) throw notFound('Post not found');
-	if (input.visibility === 'public' && userTier(user) !== 'adult') throw forbidden('Only adults can post publicly');
+	if (input.visibility === 'public' && p.visibility !== 'public') await mayPostPublicly(user, p.team_id);
 	if (input.visibility === 'public' || input.visibility === 'family') await run('UPDATE profile_posts SET visibility = ? WHERE id = ?', input.visibility, postId);
+	if (input.visibility === 'public' && p.visibility !== 'public') await tellStaffPublic(user, p.team_id);
 	if (input.caption !== undefined) await run('UPDATE profile_posts SET caption = ? WHERE id = ?', clean(input.caption, 300) || null, postId);
 	return (await postsWhere(user, 'p.id = ?', [postId]))[0];
 }
 
+/** The poster takes it down, or the team's coaches do (it's their players on camera). */
 export async function deletePost(user: SessionUser, postId: string) {
-	const res = await run('DELETE FROM profile_posts WHERE id = ? AND user_id = ?', postId, user.id);
-	if (!res.changes) throw notFound('Post not found');
+	const p = await get<{ user_id: string; team_id: string }>('SELECT p.user_id, c.team_id FROM profile_posts p JOIN clips c ON c.id = p.clip_id WHERE p.id = ?', postId);
+	if (!p || (p.user_id !== user.id && !(await canManageSchedule(user, p.team_id)))) throw notFound('Post not found');
+	await run('DELETE FROM profile_posts WHERE id = ?', postId);
+}
+
+/** Public posts show other families' kids: only adults, and only once the team allows it. */
+async function mayPostPublicly(user: SessionUser, teamId: string) {
+	if (userTier(user) !== 'adult') throw forbidden('Only adults can post publicly. Share it with your family instead.');
+	if (!(await get('SELECT 1 FROM teams WHERE id = ? AND public_clips = 1', teamId)))
+		throw forbidden('This team keeps its clips to families. A coach can turn on public clips in the team’s settings.');
+}
+
+async function tellStaffPublic(user: SessionUser, teamId: string) {
+	const team = await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', teamId);
+	const staff = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', teamId)).map((r) => r.user_id);
+	await notify(staff, { kind: 'safety', title: tl('{0}: a clip went public', [team?.name ?? '']), body: tl('{0} posted a clip from your team’s video publicly. You can take it down from their profile.', [user.name]), path: `/u/${user.id}` }, { except: user.id });
 }
 
 async function postsWhere(viewer: SessionUser | null, where: string, args: string[]): Promise<ProfilePost[]> {
 	const rows = await all<{
 		id: string; user_id: string; user_name: string; household_id: string | null; caption: string | null; visibility: 'family' | 'public'; created_at: string;
 		clip_id: string; stream_id: string; event_id: string; start_seconds: number; end_seconds: number; title: string | null; status: Clip['status']; playback_url: string | null; creator: string | null; clip_created: string;
-		e_type: string; e_title: string | null; opponent: string | null; home_away: 'home' | 'away' | 'neutral' | null; sport: string; team_name: string; e_status: 'scheduled' | 'cancelled';
+		e_type: string; e_title: string | null; opponent: string | null; home_away: 'home' | 'away' | 'neutral' | null; sport: string; team_name: string; e_status: 'scheduled' | 'cancelled'; team_id: string;
 	}>(
 		`SELECT p.id, p.user_id, u.name user_name, u.household_id, p.caption, p.visibility, p.created_at,
 		   c.id clip_id, c.stream_id, s.event_id, c.start_seconds, c.end_seconds, c.title, c.status, c.playback_url, cu.name creator, c.created_at clip_created,
-		   e.type e_type, e.title e_title, e.opponent, e.home_away, t.sport, t.name team_name, e.status e_status
+		   e.type e_type, e.title e_title, e.opponent, e.home_away, t.sport, t.name team_name, e.status e_status, t.id team_id
 		 FROM profile_posts p JOIN users u ON u.id = p.user_id JOIN clips c ON c.id = p.clip_id JOIN streams s ON s.id = c.stream_id
 		 JOIN events e ON e.id = s.event_id JOIN teams t ON t.id = e.team_id LEFT JOIN users cu ON cu.id = c.created_by
 		 WHERE ${where} ORDER BY p.created_at DESC LIMIT 100`,
 		...args
 	);
+	// Coaches can take down a post made from their team's video.
+	const coached = new Set(viewer ? (await all<{ team_id: string }>('SELECT team_id FROM team_staff WHERE user_id = ?', viewer.id)).map((r) => r.team_id) : []);
 	return rows
 		.filter((r) => r.visibility === 'public' || (!!viewer && (r.user_id === viewer.id || (!!viewer.householdId && r.household_id === viewer.householdId))))
 		.map((r) => ({
@@ -449,6 +468,7 @@ async function postsWhere(viewer: SessionUser | null, where: string, args: strin
 			visibility: r.visibility,
 			createdAt: r.created_at,
 			mine: r.user_id === viewer?.id,
+			canRemove: r.user_id === viewer?.id || coached.has(r.team_id),
 			eventTitle: displayTitle({ type: r.e_type as never, title: r.e_title, opponent: r.opponent, home_away: r.home_away, sport: r.sport, team_name: r.team_name, status: r.e_status }, []),
 			clip: clipDto({ id: r.clip_id, stream_id: r.stream_id, event_id: r.event_id, start_seconds: r.start_seconds, end_seconds: r.end_seconds, title: r.title, status: r.status, playback_url: r.playback_url, creator: r.creator, created_at: r.clip_created })
 		}));

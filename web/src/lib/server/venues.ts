@@ -168,6 +168,8 @@ export async function updateVenue(user: SessionUser, venueId: string, input: { n
 export async function deleteVenue(user: SessionUser, venueId: string) {
 	const v = await venueRow(venueId);
 	await access(user, v.org_id, true);
+	// Ticket history keeps a venue: say so plainly instead of failing.
+	if (await get('SELECT 1 FROM ticket_events WHERE venue_id = ?', venueId)) throw badRequest('This venue has ticketed events. Delete or keep those events first; a venue with sold tickets stays for the records.');
 	await run('DELETE FROM venues WHERE id = ?', venueId);
 }
 
@@ -292,7 +294,11 @@ export async function updateSection(user: SessionUser, sectionId: string, input:
 			if (input.kind !== 'ga' && input.kind !== 'reserved') throw badRequest('kind must be reserved or ga');
 			kind = input.kind;
 			// Turning reserved seating into general admission drops its seats.
-			if (kind === 'ga') await run('DELETE FROM venue_seats WHERE section_id = ?', sectionId);
+			if (kind === 'ga') {
+				if (await get("SELECT 1 FROM ticket_items WHERE section_id = ? AND seat_id IS NOT NULL AND status IN ('held','sold','refunded')", sectionId)) throw badRequest('Seats in this section have tickets, so it can’t become general admission.');
+				await run('UPDATE ticket_items SET seat_id = NULL WHERE section_id = ? AND seat_id IS NOT NULL', sectionId);
+				await run('DELETE FROM venue_seats WHERE section_id = ?', sectionId);
+			}
 			await run('UPDATE venue_sections SET kind = ?, capacity = ? WHERE id = ?', kind, kind === 'ga' ? capacity(input.capacity) : null, sectionId);
 		} else if (input.capacity !== undefined && kind === 'ga') {
 			await run('UPDATE venue_sections SET capacity = ? WHERE id = ?', capacity(input.capacity), sectionId);
@@ -306,6 +312,8 @@ export async function updateSection(user: SessionUser, sectionId: string, input:
 export async function deleteSection(user: SessionUser, sectionId: string) {
 	const s = await sectionRow(sectionId);
 	await access(user, s.org_id, true);
+	if (await get("SELECT 1 FROM ticket_items WHERE section_id = ? AND status IN ('held','sold','refunded')", sectionId)) throw badRequest('Tickets were sold in this section, so it stays for the records. Stop selling it from the event’s prices instead.');
+	await run('DELETE FROM ticket_items WHERE section_id = ?', sectionId);
 	await run('DELETE FROM venue_sections WHERE id = ?', sectionId);
 	await touch(s.venue_id);
 	return venueDetail(user, s.venue_id);
@@ -345,6 +353,9 @@ export async function setSeats(user: SessionUser, sectionId: string, input: unkn
 		const existing = await all<{ id: string; row_label: string; seat_label: string }>('SELECT id, row_label, seat_label FROM venue_seats WHERE section_id = ?', sectionId);
 		const byKey = new Map(existing.map((e) => [`${e.row_label}\u0000${e.seat_label}`, e.id]));
 		const gone = existing.filter((e) => !seen.has(`${e.row_label}\u0000${e.seat_label}`)).map((e) => e.id);
+		// A seat someone has a ticket for can't be removed from the chart.
+		if (gone.length && (await get(`SELECT 1 FROM ticket_items WHERE seat_id IN (${inList(gone)}) AND status IN ('held','sold','refunded')`, ...gone))) throw badRequest('Some of the seats you removed have tickets. Keep them in the chart.');
+		if (gone.length) await run(`UPDATE ticket_items SET seat_id = NULL WHERE seat_id IN (${inList(gone)})`, ...gone);
 		for (let i = 0; i < gone.length; i += 500) {
 			const chunk = gone.slice(i, i + 500);
 			await run(`DELETE FROM venue_seats WHERE id IN (${inList(chunk)})`, ...chunk);

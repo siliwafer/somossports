@@ -61,7 +61,7 @@ export async function importScopes(user: SessionUser): Promise<ImportScope[]> {
 	);
 	for (const tm of teams) out.push({ kind: 'team', id: tm.id, name: tm.name, teams: [tm], leagues: [] });
 	const clubs = await all<{ id: string; name: string }>(
-		`SELECT DISTINCT c.id, c.name FROM club_roles r JOIN clubs c ON c.id = r.club_id WHERE r.user_id = ? AND r.role IN ('owner','director','registrar') ORDER BY c.name`,
+		`SELECT DISTINCT c.id, c.name FROM club_roles r JOIN clubs c ON c.id = r.club_id WHERE r.user_id = ? AND r.role IN ('owner','director') ORDER BY c.name`,
 		user.id
 	);
 	for (const c of clubs) {
@@ -81,7 +81,7 @@ export async function importScopes(user: SessionUser): Promise<ImportScope[]> {
 
 async function canRunScope(user: SessionUser, kind: string, scopeId: string) {
 	if (kind === 'team') return !!(await get("SELECT 1 FROM team_staff WHERE user_id = ? AND team_id = ? AND role = 'coach'", user.id, scopeId));
-	if (kind === 'club') return (await clubRoles(user.id, scopeId)).some((r) => ['owner', 'director', 'registrar'].includes(r));
+	if (kind === 'club') return (await clubRoles(user.id, scopeId)).some((r) => ['owner', 'director'].includes(r));
 	if (kind === 'org') return (await orgRoles(user.id, scopeId)).includes('admin');
 	return false;
 }
@@ -108,7 +108,8 @@ async function importRow(importId: unknown) {
 /** The import, if this person may see it: whoever runs its team/club/org, or staff. */
 async function requireImport(user: SessionUser, importId: unknown) {
 	const r = await importRow(importId);
-	if (isOps(user) || r.created_by === user.id || (await canRunScope(user, r.scope_kind, r.scope_id))) return r;
+	// Whoever runs the team, club or organization now (not whoever started it, who may have left), or staff.
+	if (isOps(user) || (await canRunScope(user, r.scope_kind, r.scope_id))) return r;
 	throw notFound('Import not found');
 }
 
@@ -222,7 +223,7 @@ async function summaries(rows: ImportRow[], withEmail = false): Promise<ImportSu
 /** Imports for everything this person runs, newest first. */
 export async function listImports(user: SessionUser): Promise<ImportSummary[]> {
 	const scopes = await importScopes(user);
-	const rows = await all<ImportRow>('SELECT * FROM imports WHERE created_by = ? ORDER BY updated_at DESC', user.id);
+	const rows: ImportRow[] = [];
 	for (const s of scopes) {
 		for (const r of await all<ImportRow>('SELECT * FROM imports WHERE scope_kind = ? AND scope_id = ? ORDER BY updated_at DESC', s.kind, s.id))
 			if (!rows.some((x) => x.id === r.id)) rows.push(r);

@@ -21,7 +21,7 @@ import { KID_COLORS } from './households.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { canManageRoster, isGuardian } from './policy.ts';
 import { notify } from './notify.ts';
-import { t, tl } from './locale.ts';
+import { localeOf, t, tl, withLocale } from './locale.ts';
 import { sendEmail } from './email.ts';
 import type { FamilyLink, FamilyLinkPreview, LinkStatus } from '../types.ts';
 import { syncTeamPlayerFees } from './payments.ts';
@@ -188,12 +188,14 @@ async function deliver(from: SessionUser, r: LinkRow, origin: string) {
 	const url = linkUrl(origin, r.code);
 	const account = await get<{ id: string; email_verified_at: string | null }>('SELECT id, email_verified_at FROM users WHERE lower(email) = ?', r.guardian_email);
 	if (account) {
-		await sendEmail({
-			to: r.guardian_email,
+		// In the parent's language, not the coach's.
+		const lang = await localeOf(account.id);
+		await sendEmail(withLocale(lang, () => ({
+			to: r.guardian_email!,
 			subject: t('{0} added {1} to {2}', [from.name, names(kids), team]),
 			text: t('Confirm {0} is yours to see the team’s schedule, RSVP and chat in Somos Sports: {1}', [names(kids), url]),
 			html: ''
-		});
+		})));
 		await notify([account.id], { kind: 'family_link', title: tl('{0} added {1} to {2}', [from.name, names(kids), team]), body: tl('Confirm they’re yours to link them to your family'), path: `/link/${r.code}` });
 	} else {
 		await sendEmail({

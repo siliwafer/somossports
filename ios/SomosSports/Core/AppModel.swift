@@ -90,6 +90,9 @@ final class AppModel {
         ]
         let res: AuthResponse = try await APIClient(baseURL: serverURL, token: nil).send("POST", "/auth/signup", body: body)
         try await finishAuth(res)
+        // A team's family code: carry on to picking which kids join (once they're added).
+        let code = inviteCode.trimmingCharacters(in: .whitespaces).uppercased()
+        if !code.isEmpty, let preview: InvitePreviewKind = try? await api.get("/invites/\(code)"), preview.kind == "team_family" { pendingJoinCode = code }
     }
 
     private func finishAuth(_ res: AuthResponse) async throws {
@@ -206,6 +209,7 @@ final class AppModel {
     }
 
     private func signOutLocally() {
+        Task { await LeaveAlerts.cancelAll() }
         token = nil
         user = nil
         household = nil
@@ -287,3 +291,5 @@ nonisolated enum Keychain {
         SecItemDelete(query as CFDictionary)
     }
 }
+
+nonisolated struct InvitePreviewKind: Decodable, Sendable { let kind: String }

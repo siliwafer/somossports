@@ -134,7 +134,8 @@ private struct AskForMoneyView: View {
         Task {
             do {
                 var body: JSONBody = ["kind": .string(kind), "title": .string(title), "amountCents": .int(amountCents), "note": .opt(note)]
-                if hasDue { body["dueAt"] = .date(due) }
+                // Due by the end of the chosen day, not the time of day it was picked.
+                if hasDue { body["dueAt"] = .date(Calendar.current.date(bySettingHour: 23, minute: 59, second: 0, of: due) ?? due) }
                 try await model.api.send("POST", "/teams/\(teamId)/charges", body: body)
                 done()
                 dismiss()

@@ -135,6 +135,10 @@ nonisolated struct Team: Codable, Sendable, Hashable, Identifiable {
     let staff: [StaffEntry]
     let familyInviteCode: String?
     let staffInviteCode: String?
+    /// Whether the staff code makes coaches or team managers.
+    var staffInviteRole: String? = nil
+    /// Whether families may post clips of this team's games publicly.
+    var publicClips: Bool? = nil
     /// Families an import brought in (coaches only): how many have linked an account.
     let families: TeamFamilies?
     // Public listing. Optional so an older server still decodes.
@@ -637,6 +641,8 @@ nonisolated struct ProfilePost: Codable, Sendable, Hashable, Identifiable {
     let eventTitle: String
     let createdAt: Date
     let mine: Bool
+    /// The poster, or a coach of the team whose video it's from.
+    var canRemove: Bool? = nil
 }
 
 nonisolated struct Profile: Codable, Sendable, Hashable {
@@ -677,7 +683,7 @@ nonisolated struct DivisionTeam: Codable, Sendable, Hashable, Identifiable {
 nonisolated struct MatchSide: Codable, Sendable, Hashable { let teamId: String?; let name: String?; let color: String?; let score: Int? }
 
 nonisolated struct LeagueMatch: Codable, Sendable, Hashable, Identifiable {
-    struct MatchRef: Codable, Sendable, Hashable { let userId: String; let name: String; let role: String; let status: String }
+    struct MatchRef: Codable, Sendable, Hashable { var id: String? = nil; let userId: String; let name: String; let role: String; let status: String }
     let id: String
     let divisionId: String
     let round: Int

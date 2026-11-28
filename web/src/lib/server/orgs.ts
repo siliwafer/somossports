@@ -13,7 +13,8 @@ import { teamStaffRole } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
 import { insertEvent, subAudience, whenText } from './events.ts';
 import { sportId } from '../sports.ts';
-import { chargeRegistration, grossUp, feePercentFor, orgPlayerFee, syncTeamPlayerFees } from './payments.ts';
+import { teamZone, validZone } from './teams.ts';
+import { chargeRegistration, dropRegistration, grossUp, feePercentFor, orgPlayerFee, syncTeamPlayerFees } from './payments.ts';
 import { eligibility } from './forms.ts';
 import { standings } from './scores.ts';
 import { canScan, canTicket, venueSummaries } from './venues.ts';
@@ -144,6 +145,18 @@ export async function addOrgRole(user: SessionUser, orgId: string, email: unknow
 	return orgDetail(user, orgId);
 }
 
+/** Take a role away from someone on the org's staff. The last admin can't be removed. */
+export async function removeOrgRole(user: SessionUser, orgId: string, userId: string, role: unknown) {
+	await requireOrg(user, orgId, ['admin']);
+	if (!STAFF_ROLES.includes(role as OrgRole)) throw badRequest('role must be admin, scheduler, ref_coordinator, ticketing or scanner');
+	if (role === 'admin') {
+		const admins = await all<{ user_id: string }>("SELECT user_id FROM org_roles WHERE org_id = ? AND role = 'admin'", orgId);
+		if (admins.length <= 1 && admins[0]?.user_id === userId) throw badRequest('Add another admin first: an organization needs at least one');
+	}
+	await run('DELETE FROM org_roles WHERE org_id = ? AND user_id = ? AND role = ?', orgId, userId, role as string);
+	return orgDetail(user, orgId);
+}
+
 // ---------- Leagues and divisions ----------
 
 export async function createLeague(user: SessionUser, orgId: string, input: { name?: unknown; sport?: unknown; season?: unknown }) {
@@ -229,8 +242,8 @@ export async function division(user: SessionUser, divisionId: string): Promise<D
 	const rounds = Math.max(0, ...matchRows.map((m) => m.round));
 	const ids = matchRows.map((m) => m.id);
 	const refs = ids.length
-		? await all<{ match_id: string; user_id: string; name: string; role: string; status: string }>(
-				`SELECT a.match_id, a.ref_user_id user_id, u.name, a.role, a.status FROM ref_assignments a JOIN users u ON u.id = a.ref_user_id
+		? await all<{ id: string; match_id: string; user_id: string; name: string; role: string; status: string }>(
+				`SELECT a.id, a.match_id, a.ref_user_id user_id, u.name, a.role, a.status FROM ref_assignments a JOIN users u ON u.id = a.ref_user_id
 				 WHERE a.match_id IN (${inList(ids)}) AND a.status IN ('requested','accepted','assigned')`,
 				...ids
 			)
@@ -303,7 +316,7 @@ export async function division(user: SessionUser, divisionId: string): Promise<D
 			address: m.address,
 			status: m.status,
 			winnerTeamId: m.winner_team_id,
-			refs: refs.filter((r) => r.match_id === m.id).map((r) => ({ userId: r.user_id, name: r.name, role: r.role, status: r.status }))
+			refs: refs.filter((r) => r.match_id === m.id).map((r) => ({ id: r.id, userId: r.user_id, name: r.name, role: r.role, status: r.status }))
 		}))
 	};
 }
@@ -343,19 +356,38 @@ export async function withdrawTeam(user: SessionUser, divisionId: string, teamId
 	if (!isOrg && !(await teamStaffRole(user.id, teamId))) throw forbidden();
 	if (await get('SELECT 1 FROM matches WHERE division_id = ?', divisionId)) throw badRequest('This division has already been scheduled');
 	await run('DELETE FROM division_teams WHERE division_id = ? AND team_id = ?', divisionId, teamId);
+	await leftDivision(d, teamId);
 	return division(user, divisionId);
+}
+
+/** A team is out of a division: its unpaid fee goes, and the league hears about any paid one to refund. */
+async function leftDivision(d: { id: string; name: string; league_name: string; org_id: string }, teamId: string) {
+	const paid = await dropRegistration(d.id, teamId);
+	if (!paid) return;
+	const team = await get<{ name: string }>('SELECT name FROM teams WHERE id = ?', teamId);
+	await notify(await orgAdmins(d.org_id), { kind: 'payment', title: tl('{0}: refund a registration fee', [d.league_name]), body: tl('{0} paid for {1} and is no longer in it. Refund them from the division’s fees.', [team?.name ?? '', d.name]), path: `/orgs/${d.org_id}` });
 }
 
 export async function decideRegistration(user: SessionUser, divisionId: string, teamId: string, action: unknown) {
 	if (action !== 'accept' && action !== 'decline') throw badRequest('action must be accept or decline');
 	const d = await divisionRow(divisionId);
 	await requireOrg(user, d.org_id);
+	if (action === 'accept') {
+		const cur = await get<{ status: string }>('SELECT status FROM division_teams WHERE division_id = ? AND team_id = ?', divisionId, teamId);
+		if (cur?.status !== 'accepted') {
+			if (await get('SELECT 1 FROM matches WHERE division_id = ?', divisionId)) throw badRequest('This division has already been scheduled');
+			if (d.max_teams) {
+				const n = Number((await get<{ n: number }>("SELECT COUNT(*)::int n FROM division_teams WHERE division_id = ? AND status = 'accepted'", divisionId))!.n);
+				if (n >= d.max_teams) throw badRequest('This division is full');
+			}
+		}
+	}
 	const res = await run('UPDATE division_teams SET status = ? WHERE division_id = ? AND team_id = ?', action === 'accept' ? 'accepted' : 'declined', divisionId, teamId);
 	if (!res.changes) throw notFound('That team has not registered');
 	if (action === 'accept') {
 		await chargeRegistration(divisionId, teamId);
 		await syncTeamPlayerFees(teamId);
-	}
+	} else await leftDivision(d, teamId);
 	const staff = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', teamId)).map((s) => s.user_id);
 	await notify(staff, { kind: 'league', title: d.league_name, body: action === 'accept' ? tl("You're in {0}. The schedule follows once the division is set.", [d.name]) : tl("{0} couldn't take your team.", [d.name]) });
 	return division(user, divisionId);
@@ -369,6 +401,18 @@ interface ScheduleInput {
 	daysBetweenRounds?: unknown;
 	locationName?: unknown;
 	address?: unknown;
+	/** The IANA zone the first game time was picked in. */
+	timeZone?: unknown;
+}
+
+/** How far ahead of UTC a zone's clock is at an instant, in ms. */
+function zoneOffset(zone: string, at: number) {
+	const p = Object.fromEntries(
+		new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+			.formatToParts(new Date(at))
+			.map((x) => [x.type, x.value])
+	);
+	return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(at / 1000) * 1000;
 }
 
 /**
@@ -393,8 +437,11 @@ export async function scheduleDivision(user: SessionUser, divisionId: string, in
 	const ids = teams.map((t) => t.team_id);
 	await tx(async () => {
 		for (const [i, t] of ids.entries()) await run('UPDATE division_teams SET seed = ? WHERE division_id = ? AND team_id = ?', i + 1, divisionId, t);
+		// Rounds land on the same local clock time, across daylight-saving changes, in the teams' zone.
+		const zone = validZone(input.timeZone) ?? (await teamZone(ids[0]));
 		const at = (round: number, slot: number) => {
-			const start = first + (round - 1) * dayGap * 86_400_000 + slot * (gameMs + 15 * 60_000);
+			const day = first + (round - 1) * dayGap * 86_400_000;
+			const start = day + (zoneOffset(zone, first) - zoneOffset(zone, day)) + slot * (gameMs + 15 * 60_000);
 			return { startsAt: new Date(start).toISOString(), endsAt: new Date(start + gameMs).toISOString() };
 		};
 		const insert = async (round: number, slot: number, home: string | null, away: string | null) => {
@@ -525,6 +572,19 @@ export async function recordScore(user: SessionUser, matchId: string, input: { h
 	if (ready) await putOnSchedules(ready, user.id);
 	// A corrected result: the next game (already on schedules) follows the new winner.
 	else if (m.next_match_id) await putOnSchedules(m.next_match_id, user.id);
+	// The official result is what both teams' records show.
+	for (const ev of await all<{ id: string; team_id: string }>('SELECT id, team_id FROM events WHERE match_id = ?', matchId)) {
+		const [us, them] = ev.team_id === m.home_team_id ? [home, away] : [away, home];
+		await run(
+			`INSERT INTO game_scores (event_id, us, them, status, updated_by, updated_at) VALUES (?, ?, ?, 'final', ?, ?)
+			 ON CONFLICT (event_id) DO UPDATE SET us = excluded.us, them = excluded.them, status = 'final', updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+			ev.id,
+			us,
+			them,
+			user.id,
+			now()
+		);
+	}
 	const names = await all<{ id: string; name: string }>('SELECT id, name FROM teams WHERE id IN (?, ?)', m.home_team_id, m.away_team_id);
 	const label = (t: string) => names.find((n) => n.id === t)?.name ?? '';
 	const body = `${label(m.home_team_id)} ${home}, ${label(m.away_team_id)} ${away}`;

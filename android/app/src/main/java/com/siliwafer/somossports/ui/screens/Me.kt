@@ -99,6 +99,7 @@ fun MeScreen(
             "report" -> onRoute("reports")
             "family_link" -> onRoute("link/" + n.id.removePrefix("link:"))
             "families" -> onRoute("families/" + n.id.removePrefix("families:"))
+            else -> routeForPath(n.href)?.let(onRoute)
         }
     }
     var askingCode by remember { mutableStateOf(false) }
@@ -197,9 +198,12 @@ fun MeScreen(
                 CardStack {
                     vm.clubs.forEachIndexed { i, c ->
                         if (i > 0) CardDivider()
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        // Club pages (teams, roles, payouts) are on the web for now: tap to open it there.
+                        val ctx = androidx.compose.ui.platform.LocalContext.current
+                        Row(Modifier.fillMaxWidth().clickable { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(vm.server.trimEnd('/') + "/club/" + c.id))) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             IconTile("club", size = 40.dp)
-                            Column { Text(c.name, fontWeight = FontWeight.SemiBold, color = Tl.text); Text(c.roles.joinToString { trv(it) }, style = MaterialTheme.typography.bodySmall, color = Tl.muted) }
+                            Column(Modifier.weight(1f)) { Text(c.name, fontWeight = FontWeight.SemiBold, color = Tl.text); Text(c.roles.joinToString { trv(it) }, style = MaterialTheme.typography.bodySmall, color = Tl.muted) }
+                            Text(tr("Manage on the web") + " ↗", style = MaterialTheme.typography.bodySmall, color = Tl.muted)
                         }
                     }
                 }

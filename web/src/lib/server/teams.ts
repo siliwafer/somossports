@@ -23,6 +23,7 @@ import { syncTeamPlayerFees } from './payments.ts';
 
 interface TeamRow {
 	id: string;
+	public_clips?: number;
 	club_id: string | null;
 	club_name: string | null;
 	name: string;
@@ -124,6 +125,7 @@ export async function getTeam(user: SessionUser, teamId: string): Promise<Team> 
 		gender: t.gender,
 		city: t.city,
 		about: t.about,
+		publicClips: !!t.public_clips,
 		roster: roster.map((r) => ({
 			playerId: r.player_id,
 			firstName: r.first_name,
@@ -141,6 +143,7 @@ export async function getTeam(user: SessionUser, teamId: string): Promise<Team> 
 		).map((s) => ({ userId: s.user_id, name: s.name, role: s.role })),
 		familyInviteCode: manage ? await currentInvite(user, teamId, 'team_family') : null,
 		staffInviteCode: manage ? await currentInvite(user, teamId, 'team_staff') : null,
+		staffInviteRole: manage ? ((await get<{ role: string | null }>("SELECT role FROM invites WHERE team_id = ? AND kind = 'team_staff' ORDER BY created_at DESC LIMIT 1", teamId))?.role === 'manager' ? 'manager' : 'coach') : null,
 		families: manage ? await familyCounts(teamId) : null
 	};
 }
@@ -242,7 +245,7 @@ async function applyListing(teamId: string, input: Partial<Listing>) {
 export async function updateTeam(
 	user: SessionUser,
 	teamId: string,
-	input: { name?: string; sport?: string; season?: string; ageGroup?: string | null; color?: string; archived?: boolean; timezone?: string } & Partial<Listing>
+	input: { name?: string; sport?: string; season?: string; ageGroup?: string | null; color?: string; archived?: boolean; timezone?: string; publicClips?: boolean } & Partial<Listing>
 ) {
 	if (!(await canManageRoster(user, teamId))) throw forbidden();
 	if (input.color !== undefined && !/^#[0-9a-f]{6}$/i.test(input.color)) throw badRequest('color must be #rrggbb');
@@ -255,6 +258,7 @@ export async function updateTeam(
 		}
 		if (input.sport !== undefined) await run('UPDATE teams SET sport = ? WHERE id = ?', sportId(clean(input.sport, 40)), teamId);
 		if (input.archived !== undefined) await run('UPDATE teams SET archived = ? WHERE id = ?', input.archived ? 1 : 0, teamId);
+		if (input.publicClips !== undefined) await run('UPDATE teams SET public_clips = ? WHERE id = ?', input.publicClips ? 1 : 0, teamId);
 		if (input.timezone !== undefined) {
 			const zone = validZone(input.timezone);
 			if (!zone) throw badRequest('Choose a time zone from the list');
@@ -265,11 +269,12 @@ export async function updateTeam(
 	return getTeam(user, teamId);
 }
 
-export async function rotateInvite(user: SessionUser, teamId: string, kind: 'family' | 'staff') {
+/** A new family or staff code (the old one stops working). A staff code makes coaches, or team managers. */
+export async function rotateInvite(user: SessionUser, teamId: string, kind: 'family' | 'staff', role: 'coach' | 'manager' = 'coach') {
 	if (!(await canManageRoster(user, teamId))) throw forbidden();
 	const k = kind === 'staff' ? 'team_staff' : 'team_family';
 	await run('DELETE FROM invites WHERE team_id = ? AND kind = ?', teamId, k);
-	await createInvite(user, teamId, k, kind === 'staff' ? 'coach' : null);
+	await createInvite(user, teamId, k, kind === 'staff' ? role : null);
 	return getTeam(user, teamId);
 }
 
@@ -286,6 +291,11 @@ export async function removeFromRoster(user: SessionUser, teamId: string, player
 	const isFamily = (await myPlayerIds(user)).includes(playerId) && isGuardian(user);
 	if (!(await canManageRoster(user, teamId)) && !isFamily) throw forbidden();
 	await run('DELETE FROM roster WHERE team_id = ? AND player_id = ?', teamId, playerId);
+	// Off the team: no more shared private details, carpool seats or answers for its coming games.
+	await run('DELETE FROM profile_shares WHERE team_id = ? AND player_id = ?', teamId, playerId);
+	const future = "SELECT id FROM events WHERE team_id = ? AND starts_at > ?";
+	await run(`DELETE FROM ride_passengers WHERE player_id = ? AND ride_id IN (SELECT id FROM rides WHERE event_id IN (${future}))`, playerId, teamId, now());
+	await run(`DELETE FROM rsvps WHERE player_id = ? AND event_id IN (${future})`, playerId, teamId, now());
 }
 
 export async function removeStaff(user: SessionUser, teamId: string, staffUserId: string) {

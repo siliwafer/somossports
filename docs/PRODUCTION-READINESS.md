@@ -6,7 +6,13 @@ _Reviewed 2026-11-27 by ten parallel agents. Five read each feature group end to
 
 ## Fix status (2026-11-28)
 
-All 3 blockers and all 19 high findings are fixed, plus two medium ones that the same changes covered (payment records no longer deleted with a household; card-paid lines can't be overwritten). Fixed findings are marked **✅ Fixed** below. Each fix has a server test (`npm test`: 113 pass), and the web, iOS and Android changes build. Two database migrations come with them (23: payment records survive household deletion, and a `refunded` payment status), and they run on the next deploy.
+Every finding is now addressed. All 3 blockers, all 19 highs, all 36 mediums and all 11 lows are fixed, except two that are only partly fixed: native club screens on iOS and Android, and making custom forms on mobile. Both are marked below. Each fix has a server test (`npm test`: 124 pass), and the web, iOS and Android changes build.
+
+The fixes come with four database migrations, which run on the next deploy:
+- **23:** payment records survive household deletion, and payments get a `refunded` status. This one is already on dev.
+- **24:** RSVP reminders.
+- **25:** signed forms are kept when a form or player is deleted.
+- **26:** a team setting for public clips.
 
 What changed for people, in short:
 - **Families:** a coach's family link works only for the confirmed account with the email it was sent to. A co-guardian invite works once, and the family is told who joined. Guardians can remove a co-guardian, leave a family and cancel invites. Teens no longer sign waivers or medical forms; a parent does.
@@ -14,6 +20,32 @@ What changed for people, in short:
 - **Money:** coaches, leagues and ticketing staff can refund card payments and ticket orders; refunds void tickets at the gate and take back the payee's share. Cancelling a ticketed event emails buyers and holds the payout. A line can't be paid twice, a trip can't be charged twice, typed amounts like "1,200" are read correctly in the apps, ticket emails show the venue's local time, and ticket checkout no longer trips Stripe's 30-minute minimum.
 - **Safety:** a report never goes to the person reported; with nobody else to review it, Somos Sports staff (OPS_EMAILS) see it and are emailed. Notification settings now only silence routine pushes: safety reports, payments, requests and forms always arrive. Kids available to sub are shown only to coaches in their club or league, with a last initial.
 - **Leagues:** a corrected bracket score moves the next-round game to the real winner. Each league lists its forms with how many have signed, and a second tap no longer makes a duplicate waiver.
+
+Medium and low fixes, in short:
+- **Families:** parents can correct a kid's name or birthday on every platform. An adult sibling with their own login manages only themself. "Download my data" covers everything stored about the family. Account and family-link emails are sent in the reader's language. A team code entered at sign-up joins the team in the apps.
+- **Teams and schedule:**
+  - Guests no longer see RSVPs or carpools.
+  - Removing a player clears their future rides, RSVPs and shared details.
+  - Managers can be invited with a manager code.
+  - Jersey edits and roster removal work in the apps.
+  - Directors and schedulers get "+ Event".
+  - RSVP reminders are actually sent, a day ahead.
+  - Leave alarms are cancelled when an event is cancelled or moved.
+- **Chat:** a coach who leaves a team can't keep messaging its teens. Every platform loads older messages, and web catches up after a reconnect. Pushes and system messages are translated.
+- **Money and ticketing:**
+  - Families see only their own line on a charge.
+  - Due dates appear in the team's time zone.
+  - Signed waivers are archived, never deleted.
+  - The apps confirm an order with Stripe before letting seats go.
+  - One buyer can hold at most two unpaid checkouts per event.
+  - Deleting a venue, section or seat with tickets gives a clear message.
+- **Leagues:**
+  - One team's final is a report. It becomes official when both teams agree, or when the league enters it, and the league's score updates both teams' records.
+  - Scanners and ticketing staff no longer see free agents or place refs.
+  - Leaving a division drops an unpaid fee, and acceptance respects the cap and the schedule.
+  - Weekly rounds keep their local time across daylight saving.
+  - The league can remove refs and staff on every platform, but never the last admin.
+  - Public game clips are off until a coach turns them on; coaches are told when one goes public and can take it down.
 
 Not yet verified on devices: the new app screens were built but not clicked through on iOS or Android.
 
@@ -220,7 +252,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Keep financial rows when a household is deleted: make the FK SET NULL or RESTRICT, and snapshot the payer's name on the payment. Optionally block deletion, or warn, while card payments are still waiting for payout.
 - **Checked:** accounts.ts:213-215 deletes the household for the last guardian, and payments cascade (schema.ts:606). Partly refuted: card earnings are stored in payout_transfers when the payment comes in (payouts.ts:137-148), and source_id has no FK, so the team still gets paid out. What is lost is the coach's ledger history, the record needed to refund, and the who-owes lines. That is real but less severe, and it only happens on a deliberate account deletion.
 
-### Private details stay visible to a team's coaches after the player leaves that team
+### Private details stay visible to a team's coaches after the player leaves that team — ✅ Fixed
 *Accounts, families and privacy · Player private profiles · server, web, ios, android*
 
 - **What happens:** A family shares a 15-year-old's phone, email, school, GPA and photo with Team A, then leaves or is removed from Team A. Team A's coaches, and club owners and directors, can still load GET /api/v1/players/<id>/profile indefinitely. The family sees no sign of this share. It is only cleared if they happen to save their profile again with sharedTeamIds.
@@ -228,7 +260,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** In sharedWithMe, also require a current roster row for (player, team). Delete profile_shares when a player is removed from a roster, or from a team when it is archived or deleted.
 - **Checked:** sharedWithMe (profiles.ts:44-48) checks only profile_shares plus canManageRoster, not roster membership. The only profile_shares DELETE is in setShares (profiles.ts:159). The family's team list joins on current, non-archived roster teams (profiles.ts:63-70), so a stale share is invisible to them. It is cleared only when they save shares again.
 
-### A sibling who turns 18 silently becomes a full guardian over younger siblings
+### A sibling who turns 18 silently becomes a full guardian over younger siblings — ✅ Fixed
 *Accounts, families and privacy · Age tiers (child/teen/adult) · server, web, ios, android*
 
 - **What happens:** A family has an 18-year-old and a 15-year-old, both with their own logins. On the older child's birthday they gain the guardian menu: they can open 'View recent activity' on the 15-year-old and read the sibling's team-chat messages, remove the sibling's login, or delete the sibling's player profile.
@@ -236,7 +268,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Separate 'adult player' from 'guardian'. An 18+ player login should manage only themselves unless a guardian explicitly promotes them. At minimum, exclude teenActivity, removePlayer and login management of other players.
 - **Checked:** isGuardian (policy.ts:66-69) is true for any player login whose tier is adult. requireGuardianOf (households.ts:101-106) checks only the household and isGuardian. That gates removePlayer, login management and teenActivity (which returns the sibling's sent messages, households.ts:322-355), plus createHouseholdInvite. This is documented as intended ('An adult (18+) player counts as one too'), but the sibling privacy impact is real.
 
-### A kid's name or birthdate can't be corrected on any platform, even though the birthdate decides the COPPA tier
+### A kid's name or birthdate can't be corrected on any platform, even though the birthdate decides the COPPA tier — ✅ Fixed
 *Accounts, families and privacy · Household players · web, ios, android*
 
 - **What happens:** A parent enters 2012 instead of 2016, or a coach's import has a typo. The 10-year-old is treated as a teen, so they can get a login without the COPPA consent flow, plus chat and RSVPs. The only fix is to remove the player, which also removes their team spots and RSVPs, and re-add them.
@@ -244,7 +276,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Add name and birthday editing to the player screen on web, iOS and Android. The server already guards the 13+ to under-13 change when a login exists.
 - **Checked:** The server PATCH supports firstName, lastName and birthdate (households.ts:150-160) and guards the case where a correction moves a kid under 13. Clients only ever send color: web family/+page.svelte:42 (setColor), iOS FamilyView.swift:92/207, Android Family.kt:98. No other web route edits names or birthdates.
 
-### Android has no way to view a teen's activity or remove a player
+### Android has no way to view a teen's activity or remove a player — ✅ Fixed
 *Accounts, families and privacy · Family screen (Android) · android*
 
 - **What happens:** An Android parent of a 14-year-old reads 'You can see their activity' but finds no button for it. They also can't remove a child added by mistake.
@@ -252,7 +284,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Add 'View recent activity' for teen logins and 'Remove from household' (with a confirm dialog) to Android Family.kt, matching iOS.
 - **Checked:** Android Family.kt has PATCH color (98), DELETE and POST login (104/108/176) and POST add (148). It has no /activity call and no DELETE /household/players/{id}, and no other Android file calls them. iOS FamilyView.swift:116 and :191 and web +page.svelte:43/57 have both. The Android copy at Family.kt:163 promises 'You can see their activity'.
 
-### The 'Download my data' export leaves out much of what is stored about children and about player logins
+### The 'Download my data' export leaves out much of what is stored about children and about player logins — ✅ Fixed
 *Accounts, families and privacy · Data export · server, web, ios, android*
 
 - **What happens:** A parent requests their child's data and gets a file without the child's medical form answers, school, GPA, photo or recruiting-link history. An 18-year-old player login exporting their own data gets account rows only.
@@ -260,7 +292,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Include the player-scoped tables for every player the user may act for (myPlayerIds, which also covers a player's own login), and add payments, form responses, profiles, share links and sub or free-agent rows.
 - **Checked:** exportData (accounts.ts:150-195) has no player_profiles, form_responses, payments or ticket orders. For a player login, guardian is false (line 156), so players, teams and rsvps come back empty and only account-level rows are exported. The doc comment claims it covers COPPA and GDPR access requests.
 
-### Club registrars can start imports but can never apply a roster, schedule or form
+### Club registrars can start imports but can never apply a roster, schedule or form — ✅ Fixed
 *Accounts, families and privacy · Data imports (club scope) · server, web, ios, android*
 
 - **What happens:** A club registrar opens 'Bring your data', uploads a roster spreadsheet, reviews it and taps Apply. They get 'Only coaches can add players to this team'. Ops staff applying the same file get the same error.
@@ -268,7 +300,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Either drop registrar from importScopes and canRunScope, or let registrars apply roster imports for club teams (and schedule or forms if intended). Make the permission checks consistent.
 - **Checked:** canRunScope and the scope listing include 'registrar' (imports.ts:67, :89). applyRoster requires canManageRoster, which allows only team staff or club owner/director (policy.ts:149-153). Schedules and forms require canManageSchedule, which allows staff plus owner, director or scheduler (policy.ts:112-119, 139-141; forms.ts:110). Ops staff apply as the creator (imports.ts:466), so their apply fails the same way.
 
-### Whoever created an import keeps access to its files (rosters with minors' birthdates and guardian contacts) after being removed from the team or club
+### Whoever created an import keeps access to its files (rosters with minors' birthdates and guardian contacts) after being removed from the team or club — ✅ Fixed
 *Accounts, families and privacy · Data imports · server, web, ios, android*
 
 - **What happens:** A coach imports a roster with kids' birthdates and parents' emails and phones, then is removed from the team. They can still open the import from Me, download the original spreadsheet, and read the ops conversation.
@@ -276,7 +308,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Require canRunScope (or ops) for every import access, and treat created_by only as the person to notify.
 - **Checked:** requireImport (imports.ts:112-115) allows r.created_by === user.id with no check that the creator still runs the scope. canRunScope would correctly fail for a removed coach, but the created_by shortcut bypasses it.
 
-### Account emails (verify, reset, COPPA consent notice, share links) are English-only, and family-link emails are written in the coach's language
+### Account emails (verify, reset, COPPA consent notice, share links) are English-only, and family-link emails are written in the coach's language — ✅ Fixed
 *Accounts, families and privacy · Language / locale · server*
 
 - **What happens:** A Spanish-speaking parent with the app set to es gets the COPPA consent notice for their 10-year-old in English. A Spanish-speaking coach importing a roster sends Spanish invites to English-speaking families, and the reverse.
@@ -284,7 +316,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Pass the recipient's locale (localeOf(userId), or the request locale at sign-up) into the email templates and translate them through the catalog. For family links, use the linked account's locale when there is one.
 - **Checked:** The email.ts templates (verifyEmail, resetPassword, passwordChanged, consentRequest) are hard-coded English. deliver (links.ts:170-180) uses t(), which is the request's locale (locale.ts:14), that is, the coach's. localeOf exists (locale.ts:17) and is used only by notify.ts. Push notifications are localized per recipient; emails are not.
 
-### Roster imports and co-guardian invites tell people to 'create your login', but sign-up is refused, even with an invite code
+### Roster imports and co-guardian invites tell people to 'create your login', but sign-up is refused, even with an invite code — ✅ Fixed
 *Accounts, families and privacy · Sign-up while sign-ups are closed · server, web, ios, android*
 
 - **What happens:** With sign-ups closed in production, a coach imports a roster and families get 'Create your login… your kids will already be there'. The link leads to 'We're not taking new accounts yet'. Co-guardian invites dead-end the same way.
@@ -292,7 +324,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Allow sign-up when a valid household, family-link or team invite code is supplied, or suppress or alter the invite emails while sign-ups are closed.
 - **Checked:** accounts.ts:38 throws forbidden before inviteCode is read, whenever SOMOSSPORTS_SIGNUPS_CLOSED or TEAMLEDGER_SIGNUPS_CLOSED is set. The comment says the latter is 'still set on production'. I cannot verify the live environment from code. When it is set, family-link emails ('Create your login', links.ts:180) and co-guardian signup links dead-end.
 
-### Leave alarms keep firing after the event is cancelled or moved
+### Leave alarms keep firing after the event is cancelled or moved — ✅ Fixed
 *Teams, schedule and travel · Leave alarms / drive times · ios, android*
 
 - **What happens:** A parent taps 'When to leave' at 8am for a 5pm practice. At noon the coach cancels for weather, or moves it to 7pm. At 4:25pm the phone still says 'Leave in 5 minutes'.
@@ -300,7 +332,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** When a cancel or change push arrives, and on every Today/schedule refresh, cancel any leave alarm whose event is now cancelled or has a different leaveAt, then reschedule. Clear all leave alarms on sign-out.
 - **Checked:** LeaveAlarm.kt:24-34 schedules an AlarmManager broadcast. There is no cancel() anywhere, and LeaveReceiver shows the notification without checking whether the event is still on. schedule() returns early for past or long-drive times without cancelling an existing alarm. The only scheduling call is Today.kt:95. On iOS, LeaveAlerts.swift:52 removes the pending request only when re-scheduling the same id. Nothing removes alarms when an event is cancelled or changed, on sync, or on sign-out.
 
-### Refs and other guests see the team's RSVP list and carpool, and can offer rides to the kids
+### Refs and other guests see the team's RSVP list and carpool, and can offer rides to the kids — ✅ Fixed
 *Teams, schedule and travel · Event detail / carpools · server*
 
 - **What happens:** A league assigner requests an adult ref they've never met for a U10 game. Before even accepting, the ref can open the event and see which named children are riding with which parent, plus ride notes (often pickup spots). They can also offer a ride, and the team gets a push that a stranger is driving.
@@ -308,7 +340,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** In eventDetail, return rsvps/rides only when teamAccess is set (staff or family). Give guests a reduced view, and require teamAccess in offerRide and joinRide.
 - **Checked:** requireEvent (events.ts:339-344) lets in anyone guestAccess returns. guestAccess (361-371) includes refs whose status is merely 'requested'. eventDetail returns RSVPs for every rostered player: first name, last initial and status (387-411). It also returns ridesFor (672-700), with driver names, ride notes and each child passenger's first name. offerRide (702-731) only needs requireEvent and canDrive, then notifies the whole team audience '{name} is driving'. Severity stays medium because non-staff see only last initials.
 
-### Club directors and schedulers have no '+ Event' on the Schedule tab anywhere, and no way at all to add an event on Android
+### Club directors and schedulers have no '+ Event' on the Schedule tab anywhere, and no way at all to add an event on Android — ✅ Fixed
 *Teams, schedule and travel · Schedule / event creation for club staff · web, ios, android*
 
 - **What happens:** A club scheduler on Android, who is in no team's team_staff, can't add a practice. On web or iOS the Schedule tab shows no '+', so they have to know to open each team page.
@@ -316,7 +348,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Gate the Schedule '+' on teams.some(canManage) on all platforms, and add 'Add event' to the Android team screen when t.canManage.
 - **Checked:** policy.ts:115-118 gives owner, director and scheduler 'club' access, and canManageSchedule allows club access (139-142). The Schedule '+' is gated on access === 'staff' on all three platforms: web +page.svelte:21/92, ScheduleView.swift:39, Schedule.kt:101/134. Web teams/[id]/+page.svelte:102 and iOS TeamsView.swift:314 show Add event when canManage is true (canManageSchedule, teams.ts:77). On Android the only navigate('event-new') is from ScheduleScreen (Root.kt:165), so a club-only user has no way to add an event there. EventFormScreen itself would accept canManage teams.
 
-### Editing jersey numbers and removing a player (including a parent taking their own kid off a team) exist only on web
+### Editing jersey numbers and removing a player (including a parent taking their own kid off a team) exist only on web — ✅ Fixed
 *Teams, schedule and travel · Roster tools · ios, android*
 
 - **What happens:** A coach at the field on a phone can't set jersey numbers before a game or remove a player who quit. A parent whose child left the team can't leave it from the app and keeps getting schedule and chat notifications.
@@ -324,7 +356,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Add jersey/position edit and 'Remove from team' for canManageRoster, and 'Leave team' for the player's guardian, on iOS and Android.
 - **Checked:** /teams/:id/roster/:playerId is called only from web teams/[id]/+page.svelte:76 (PATCH jersey) and :85 (DELETE). Grepping ios/SomosSports and the Android sources finds no /roster/ calls. iOS and Android only display jersey numbers (e.g. TeamsView.swift:453).
 
-### Club creation, club overview and club role management are missing on iOS and Android
+### Club creation, club overview and club role management are missing on iOS and Android — ✅ Partly fixed: club rows in the apps open the club's web page ("Manage on the web"); native club screens are still to do
 *Teams, schedule and travel · Clubs · ios, android*
 
 - **What happens:** A club owner on a phone can't create the club, see the club dashboard (teams, totals, staff) or add a director or scheduler. They have to use the website.
@@ -332,7 +364,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Port the club overview and role assignment screens to iOS and Android, or say in the apps that it's web-only.
 - **Checked:** A grep for '/clubs' in ios/SomosSports and android/app/src/main/java returns nothing. Club creation, the club overview and role management exist only on web.
 
-### The 'RSVP reminders' setting is shown but no reminder is ever sent
+### The 'RSVP reminders' setting is shown but no reminder is ever sent — ✅ Fixed
 *Teams, schedule and travel · RSVPs · server, web, ios, android*
 
 - **What happens:** A coach relies on 'reminders' to chase families who haven't replied. Families with the toggle on are never reminded, so the yes/no counts stay low.
@@ -340,7 +372,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Add an hourly job that reminds guardians or teens without an RSVP for events in the next 24-48h (once per event), or remove the toggle.
 - **Checked:** 'rsvp_reminder' appears only in the type (notify.ts:15), the preference mapping (notify.ts:64) and a web notification icon. No server code sends that kind; the notice kinds found in the server include form_reminder and payment but no RSVP reminder. hooks.server.ts schedules only payment, org-fee, payout, stream and purge jobs. The settings toggle (settings/+page.svelte:141) has no effect.
 
-### A club director or scheduler gets an error from 'Remind who hasn't signed' (chat post on by default) after the reminders were already sent, so retrying spams families
+### A club director or scheduler gets an error from 'Remind who hasn't signed' (chat post on by default) after the reminders were already sent, so retrying spams families — ✅ Fixed
 *Chat, notifications and Needs you · Form reminders · server, web, ios, android*
 
 - **What happens:** A club director opens a team's waiver form and taps 'Remind who hasn't signed', leaving 'Also post in the parents chat' checked. They see the error 'Conversation not found'. Every unsigned family has already been notified. The director retries and families get duplicate reminders, and nothing is ever posted in chat.
@@ -348,7 +380,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Post the chat reminder as a system or staff message without the membership check (or only offer the chat option to channel members), do it before or inside the same unit as notifications, and return a partial result instead of throwing.
 - **Checked:** canManageForm -> canManageSchedule, which allows teamAccess 'club' (policy.ts:139-141). remindForm sends all notifications (forms.ts:255-264) and only then calls sendMessage (271). sendMessage -> requireChannel, and teamChannelMembers (chat.ts:202-218) is staff, guardians and player logins only, so a club director gets 404 'Conversation not found' after notifying everyone. Web defaults alsoChat=true (forms/[id]/+page.svelte:45). iOS PaymentsViews.swift:184 and Android Money.kt:165 also send chat. A retry re-notifies everyone. Rated medium because only the club-role path is affected, not team staff.
 
-### A coach removed from a team keeps private conversations with that team's teens and can keep messaging them
+### A coach removed from a team keeps private conversations with that team's teens and can keep messaging them — ✅ Fixed
 *Chat, notifications and Needs you · Private messages / minors safeguarding · server*
 
 - **What happens:** A club removes a coach over a safeguarding concern. The coach still has the private conversation with a 15-year-old player (with guardians copied), can keep sending messages and attachments, and it keeps notifying the teen.
@@ -356,7 +388,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** In sendMessage (and createDirect reuse), require that each non-guardian member is still a contact of the sender. Otherwise make the channel read-only with a notice. Optionally add a system message when someone leaves the team.
 - **Checked:** contacts() is checked only in createDirect (chat.ts:541-545). For a direct channel, channelMemberIds reads channel_members (245). canPost (264-268) only checks canMessage and announcements. sendMessage re-adds guardian copies but never re-checks a shared team. teams.ts:266 deletes team_staff without touching channel_members. Mitigated because guardians stay copied, so medium is right.
 
-### Older messages are unreachable on every platform: clients load only the latest 100 and none ever pages back
+### Older messages are unreachable on every platform: clients load only the latest 100 and none ever pages back — ✅ Fixed
 *Chat, notifications and Needs you · Chat history · web, ios, android*
 
 - **What happens:** In an active team chat with 300 messages, a parent scrolls up to find the field address the coach posted two weeks ago. The view stops at message 100 and there is no way to load earlier ones. The info screen lists links and files, but not ordinary text.
@@ -364,7 +396,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Add load-older on scroll to top on all three platforms, using `before=<oldest seq>`.
 - **Checked:** The API supports before (messages/+server.ts:5-11). Web chat/[id]/+page.ts loads ?limit=100 only, and the page has no paging. iOS ChatViews.swift:455 uses ?limit=100, and 466 uses only after=. Android Chat.kt:336/347 is the same. No 'before=' appears in any client.
 
-### Messages that arrive while the web EventSource reconnects are never fetched
+### Messages that arrive while the web EventSource reconnects are never fetched — ✅ Fixed
 *Chat, notifications and Needs you · SSE live updates (web) · web, server*
 
 - **What happens:** A coach leaves the chat tab open, the laptop sleeps or Wi-Fi drops for a minute, and EventSource reconnects on its own. Messages posted during the gap never appear, while new ones do, so the thread reads out of order with holes until a reload. The chat list unread count may also be cleared by markRead on the next message.
@@ -372,7 +404,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Send `id: <seq>` on each event and support Last-Event-ID on the server. Or, on the client, call `/messages?after=<last seq>` on every EventSource 'open' after the first.
 - **Checked:** stream/+server.ts writes only 'event: message' with no id: and does no replay. chat/[id]/+page.svelte:71-83 listens only for 'message' and has no open or error handler that backfills with after=. Messages sent during a reconnect gap are missed until a reload, and markRead on the next message advances past them.
 
-### On iOS and Android, tapping join-request, team-registration and free-agent items in Needs you never opens the team or league page
+### On iOS and Android, tapping join-request, team-registration and free-agent items in Needs you never opens the team or league page — ✅ Fixed
 *Chat, notifications and Needs you · Needs you (mobile) · ios, android*
 
 - **What happens:** A coach sees '2 families want to join' in Needs you on Android, taps Open from the Me tab, and nothing happens. From Today it lands on Me, with no path to the team's pending requests. A league admin with '3 teams want in' also lands on Me.
@@ -380,7 +412,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Route by `n.href` through AppLink(path:) and routeForPath (which already handle /teams/ID), add /orgs/ID support, and send 'report' straight to the Reported messages screen.
 - **Checked:** roles.ts sets href /teams/{id} for join_request and /orgs/{id} for registration and free_agent. iOS TodayView.swift has no case for those kinds, so they fall to default 'Open in Me' (507-508), and 'report' only switches to the Chat tab (505-506). Android Today.kt uses else -> onMe(). Android Me.kt NeedsSheet's when has no else, so unmatched kinds only dismiss the sheet.
 
-### Android truncates dollar amounts to cents, so $19.99 becomes $19.98
+### Android truncates dollar amounts to cents, so $19.99 becomes $19.98 — ✅ Fixed
 *Payments, forms and ticketing · Dues and league fees on Android · android*
 
 - **What happens:** A coach on Android asks for $19.99 dues. Every family is charged on a $19.98 price, and the team is short one cent per player. Division fees and trip costs entered on Android are off the same way.
@@ -388,7 +420,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Use Math.round(it * 100) (or BigDecimal) at these three call sites, ideally through one shared cents() helper.
 - **Checked:** Money.kt:286 and Extras.kt:631 use (it*100).toInt(), and Travel.kt:456 uses .toLong(). Extras.kt:703 uses Math.round, which shows the inconsistency. Since 19.99*100 = 1998.999..., the result truncates to 1998. The error is real but only a cent per line, so medium rather than high.
 
-### GET /charges/:id shows every family's line (names, children's first names, paid/due) to any family on the charge
+### GET /charges/:id shows every family's line (names, children's first names, paid/due) to any family on the charge — ✅ Fixed
 *Payments, forms and ticketing · Charge detail API · server*
 
 - **What happens:** A parent calls /api/v1/charges/<id> for their team's dues (the id is in /teams/:id/charges) and gets the list of which other families and children have or haven't paid.
@@ -404,7 +436,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Refuse changes to lines with method card or test (point to the refund flow instead), and allow 'paid' and 'waived' only from 'due'.
 - **Checked:** markLine (payments.ts:353-361) never checks the current status or method. 'due' clears a card-paid line so it can be paid again, while its payout_transfer stays. 'paid' rewrites the method to 'cash', after which deleteCharge's card check (payments.ts:368) no longer blocks deletion. The guard lives only in the clients. This needs a coach or manager on a stale client or a direct API call, so medium.
 
-### The apps cancel an order still pending about 7.5s after checkout closes, which can release seats the buyer has paid for
+### The apps cancel an order still pending about 7.5s after checkout closes, which can release seats the buyer has paid for — ✅ Fixed
 *Payments, forms and ticketing · Ticket purchase on iOS and Android · ios, android*
 
 - **What happens:** A buyer pays (3-D Secure, or a slow webhook) and closes the Safari sheet before the success page confirms, or on Android switches back to the app to check something while the browser checkout is still open. The app cancels the order, the seats go back on sale, and on a busy event someone else takes them. The buyer is charged but gets no seats until staff refund them by hand.
@@ -412,7 +444,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Don't DELETE on a timer. Leave the hold to expire with the Stripe session, or cancel only on an explicit Cancel, or after confirming with Stripe that the session is still open (call confirmOrder with the session id).
 - **Checked:** iOS (TicketViews.swift:718-731) and Android (Tickets.kt:540-551, triggered by ON_RESUME at :556) poll GET 5 times, 1.5 s apart, without a session id, so confirmOrder never asks Stripe. Then they send DELETE. cancelOrder ignores a failed expire (tickets.ts:828) and releases the seats. A late webhook then hits markOrderPaid, which re-sells only seats nobody else took and asks for a manual refund (tickets.ts:678-696). On Android, mid-checkout resumes mostly just expire an unpaid session. The charged-but-no-seats case needs a slow webhook.
 
-### Every org role, including scanners, can see all buyers' names, emails and order totals
+### Every org role, including scanners, can see all buyers' names, emails and order totals — ✅ Fixed
 *Payments, forms and ticketing · Ticket sales staff view · server, web, ios, android*
 
 - **What happens:** A volunteer added as a scanner for one game opens the event and gets every buyer's email address.
@@ -420,7 +452,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Return orders and buyer emails only when canTicket(roles). Scanners need only counts and the scan log.
 - **Checked:** ticketEventDetail calls staff(user, org, false), which accepts any org role (tickets.ts:68-71, 242). It returns up to 500 orders with buyerName and buyerEmail (tickets.ts:249-265). Separate canScan and canTicket flags exist, but they don't restrict this data.
 
-### Deleting a form, a player or the last guardian's account permanently erases signed waivers and paid-dues records
+### Deleting a form, a player or the last guardian's account permanently erases signed waivers and paid-dues records — ✅ Fixed
 *Payments, forms and ticketing · Forms, payment records and account deletion · server, web, ios, android*
 
 - **What happens:** A manager deletes a waiver form by mistake, and every family's signature is gone with no undo. Or a parent deletes their account mid-season, and the team's record of their paid dues and signed medical form vanishes from the coach's totals.
@@ -428,7 +460,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Soft-delete or archive forms with responses, and require confirmation. Keep payments and form_responses when a household or player is removed, using SET NULL with snapshot names instead of CASCADE.
 - **Checked:** Partly overstated. deleteForm removes the row (forms.ts:144-149) and form_responses cascade (schema.ts:664). removePlayer cascades form_responses (schema.ts:665), but payments.player_id is ON DELETE SET NULL (schema.ts:608), so removing a player does not delete payment lines. Last-guardian deleteAccount deletes the household (accounts.ts:215), which cascades payments (schema.ts:606), card-paid lines included. deleteCharge blocks only card lines (payments.ts:368). Some of this deletion may be intended privacy behaviour.
 
-### Due dates in payment notifications are formatted in UTC, so US families see the day after the due date
+### Due dates in payment notifications are formatted in UTC, so US families see the day after the due date — ✅ Fixed
 *Payments, forms and ticketing · Payment notifications and reminders · server, ios*
 
 - **What happens:** A coach sets dues due Dec 1. Every family's notification says 'due Dec 2', and the reminder says 'Overdue' early on Dec 2 UTC while US families still see Dec 1.
@@ -436,7 +468,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Store due dates as a date-only value, or format with the team's timezone (the teams.timezone column already exists). Have iOS send end of the chosen local day, like the other clients.
 - **Checked:** day and dayIn (payments.ts:302-304) call toLocaleDateString with no timeZone, and no TZ is set. Web (TeamExtras.svelte:38) and Android (Money.kt:288) send 23:59 local, which is the next day in UTC for US zones. These dates feed the creation notice (payments.ts:296) and reminders (payments.ts:491). I did not verify the iOS time-of-day difference in detail.
 
-### Deleting a venue, section or seat with any ticket history fails with a generic 500 error
+### Deleting a venue, section or seat with any ticket history fails with a generic 500 error — ✅ Fixed
 *Payments, forms and ticketing · Venues and seating charts · server, web, ios, android*
 
 - **What happens:** After one sale (or even an abandoned checkout), staff redraw a section and drop a row, or delete an old venue. They get 'Something went wrong' with no explanation.
@@ -444,7 +476,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Check for ticket_items and ticket_events first and return a clear 400 ('Seats in this section have tickets; ...'), and ignore released or expired items, or archive instead of deleting.
 - **Checked:** ticket_events.venue_id and ticket_items.section_id/seat_id are ON DELETE RESTRICT (schema.ts:1026, 1092-1093), and no later migration changes them. deleteVenue (venues.ts:168-172), deleteSection (venues.ts:306-311) and the setSeats 'gone' delete (venues.ts:347-351) have no pre-check. The api wrapper maps only 23505 (api.ts:43-46), so a 23503 becomes a 500 'Something went wrong'. Released items still reference seats. Even a draft event blocks deleting its venue.
 
-### Either team's coach can set the official league result alone and overwrite the other team's score
+### Either team's coach can set the official league result alone and overwrite the other team's score — ✅ Fixed
 *Leagues, refs, subbing and media · League scores / bracket · server, web, ios, android*
 
 - **What happens:** Verified in the in-memory DB with a round robin of AA vs BB. BB's coach is live-scoring 3-2. AA's coach sets 9-0 final on AA's event. The match becomes final 9-0 with AA as winner, BB's score row is overwritten to 0-9 final, and standings show AA with 3 points. BB cannot dispute it from the app; only org staff can re-enter it via /matches/:id/score. That fixes matches but not either team's game_scores, so the team records in teamStats and pastGames stay wrong.
@@ -452,7 +484,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Don't write the match result from a team-side final. Record it as a 'reported' result that org staff confirm, or require both teams' finals to agree. Never overwrite the other team's game_scores. When org staff record a score, sync it to both teams' game_scores.
 - **Checked:** scores.ts:51-56 canKeep lets team staff, a scorekeeper or a ref keep score. goFinal (:198-223) calls finish() and then upserts the other team's game_scores row with status='final' (ON CONFLICT DO UPDATE). There is no agreement step, and the m.status !== 'final' guard means whoever finalizes first wins. Org staff can correct the result via recordScore (orgs.ts:497), which mitigates it, but that path never touches game_scores, so team records stay wrong. It looks like an intentional 'home reports' design but has no dispute path. Medium, not high.
 
-### Ticket scanners and ticketing staff see minors in free-agent lists and can assign or remove league refs
+### Ticket scanners and ticketing staff see minors in free-agent lists and can assign or remove league refs — ✅ Fixed
 *Leagues, refs, subbing and media · Organizations / org roles · server, web, ios, android*
 
 - **What happens:** An org adds a gate volunteer as 'scanner' to check tickets. In org mode Today they see '3 players need a team' with each kid's full name, age and the parent's note. Via the API they can also assign or cancel refs on any league game.
@@ -460,7 +492,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Restrict free-agent data and orgToday's registration, free-agent and unpaid sections to admin and scheduler. Limit canPlaceRefs to admin, scheduler and ref_coordinator.
 - **Checked:** requireOrgMember (roles.ts:432-437) accepts any org role. orgToday returns waiting free agents through toFa (name, age, note), and divisionFreeAgents (:335) checks only that the caller has some role. canPlaceRefs (refs.ts:71-72) returns the org for any role, and removeRef (:140-145) uses it too, so scanner and ticketing staff can assign or cancel refs.
 
-### Registration fees stay due after a team withdraws or is declined; acceptance ignores the team cap and whether the division is already scheduled
+### Registration fees stay due after a team withdraws or is declined; acceptance ignores the team cap and whether the division is already scheduled — ✅ Fixed
 *Leagues, refs, subbing and media · Division registration fees · server*
 
 - **What happens:** A coach's team is accepted into a $300 division, then the coach withdraws before the schedule is made. The coach still sees a $300 registration fee 'Pay it from Me → Payments', and the org's unpaid total includes it. Separately, max_teams=8 with 10 pending: the org can accept all 10.
@@ -468,7 +500,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** On withdraw or decline, void or waive any unpaid registration line for that team, and surface paid ones for a refund. In decideRegistration, reject 'accept' once the division is scheduled or when accepted count >= max_teams.
 - **Checked:** withdrawTeam (orgs.ts:337-344) deletes only the division_teams row. decideRegistration (:346-359) neither voids the charge on decline nor checks matches or max_teams on accept. chargeRegistration (payments.ts:307-330) creates a 'due' line that orgUnpaid counts. An organizer can waive a line by hand (payments.ts:352-358), which softens it, but nothing does it automatically.
 
-### The weekly schedule generator shifts games an hour across a daylight-saving change
+### The weekly schedule generator shifts games an hour across a daylight-saving change — ✅ Fixed
 *Leagues, refs, subbing and media · League scheduling · server*
 
 - **What happens:** A fall round robin starts Sat Oct 31 2026 at 9:00 PDT with 7 days between rounds. Every game from Nov 7 on (after DST ends Nov 1) lands at 8:00 PST on every family's calendar and every ref's assignment. Spring leagues shift the other way.
@@ -476,7 +508,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Compute each round in the league or team time zone (add calendar days to the local date and time, then convert to UTC). The client could send the time zone, or the org or venue could store one.
 - **Checked:** orgs.ts:393-395 computes each start as first + round*dayGap*86_400_000 ms in UTC, with no time-zone handling. Rounds after a DST change shift by an hour of local time.
 
-### Coaches are offered 'Request a ref' on league games but the server always refuses; the org can't remove a ref from a league game
+### Coaches are offered 'Request a ref' on league games but the server always refuses; the org can't remove a ref from a league game — ✅ Fixed
 *Leagues, refs, subbing and media · Refs · server, web, ios, android*
 
 - **What happens:** A coach opens their league game, taps Request a ref, picks one, and gets an error. The org asked a ref who declined or no-showed and wants to replace or remove them. There is no remove action, so the old ref stays listed until they decline.
@@ -484,7 +516,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Hide 'Request a ref' on match-linked events for non-org users, or show a 'refs are assigned by the league' note. Include the assignment id in Match.refs and add a remove action on the org pages for all three platforms.
 - **Checked:** EventExtras.svelte:56, EventExtras.swift:107,194-196 and Extras.kt:151,164 show 'Request a ref' when canManage and send matchId. canPlaceRefs (refs.ts:64-73) requires an org role for matches, so a coach gets 403. A coach's remove (DELETE /refs/assignments) on a league game fails the same way. The match DTO refs (orgs.ts:303) carry no assignment id, so the org UI has no way to remove a ref.
 
-### Org staff management is web-only, and staff can never be removed
+### Org staff management is web-only, and staff can never be removed — ✅ Fixed
 *Leagues, refs, subbing and media · Org staff · web, ios, android, server*
 
 - **What happens:** An org admin on iPhone or Android can't add a scheduler or scanner. On any platform, a departed admin, scheduler or scanner keeps access forever: org Today, free agents, refs, score entry and ticketing.
@@ -492,7 +524,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Add a remove-staff endpoint (guarding the last admin) and staff add/remove screens on iOS and Android.
 - **Checked:** grep finds no '/staff' call in ios/SomosSports or android/app/src/main/java. The staff route is POST-only, and there is no DELETE FROM org_roles in web/src/lib/server. addOrgRole (orgs.ts:137-145) only inserts, so staff can't be removed on any platform.
 
-### Any adult on the team can post a clip of other families' kids publicly, with no coach or family control
+### Any adult on the team can post a clip of other families' kids publicly, with no coach or family control — ✅ Fixed
 *Leagues, refs, subbing and media · Clips and highlights · server, web, ios, android*
 
 - **What happens:** One parent cuts a 3-minute clip of the U10 game and posts it publicly to their profile. Other families' children are now on a public page, and no one else on the team is told or asked.
@@ -502,7 +534,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 
 ## Low (11)
 
-### On iOS and Android, a team invite code entered at sign-up is silently ignored
+### On iOS and Android, a team invite code entered at sign-up is silently ignored — ✅ Fixed
 *Accounts, families and privacy · Sign-up with an invite code (mobile) · ios, android*
 
 - **What happens:** A parent types their coach's team code into 'Invite code (optional)' while signing up on a phone. The account is created but they are not taken to join the team and nothing says the code wasn't used.
@@ -510,7 +542,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** After sign-up, if the code previews as team_family, open the Join flow with it (iOS pendingJoinCode, Android pendingRoute "join/CODE").
 - **Checked:** The server redeems only team_staff and household invites at signup (accounts.ts:64-67). Web goes on to /join/<code> for team_family (signup/+page.svelte:27). iOS LoginView.swift:198-206 just dismisses after model.signup, and Android AppViewModel.kt:90-95 just calls finishAuth. Neither carries a team code forward or says it was unused.
 
-### A player removed from the roster stays booked in carpool seats
+### A player removed from the roster stays booked in carpool seats — ✅ Fixed
 *Teams, schedule and travel · Carpools / roster removal · server*
 
 - **What happens:** A kid leaves the team. For future games, their name still shows in another parent's car and blocks a seat that only the driver can clear.
@@ -518,7 +550,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** When a player is removed, delete their ride_passengers (and RSVPs) for that team's future events.
 - **Checked:** removeFromRoster (teams.ts:256-260) deletes only the roster row. ridesFor (events.ts:672-700) lists ride_passengers with no roster check, and seatsLeft counts them. leaveRide (events.ts:762-769) calls requireEvent first, which fails for a family that no longer has team access. The driver can still remove the passenger. Rare and low impact.
 
-### Web Today uses the server's time zone for 'today' on first load, and web and Android treat a DST day as 24 hours
+### Web Today uses the server's time zone for 'today' on first load, and web and Android treat a DST day as 24 hours — ✅ Fixed
 *Teams, schedule and travel · Today screen · web, android*
 
 - **What happens:** A Pacific user opening /today from a notification at 9am sees events from yesterday 4pm to today 4pm. This evening's practice is missing until the page reloads 30s later. On the fall-back DST day, Android's Today misses events in the last hour of the day.
@@ -526,7 +558,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Compute the day range only in the browser (skip it in SSR, or let the server fall back when from/to are missing). Use calendar-day arithmetic, not +24h, on web and Android.
 - **Checked:** The web half is mostly refuted. today/+page.ts is a universal load, which SvelteKit runs again in the browser during hydration. The browser-computed from/to gives a different URL, so the server-rendered response is not reused and the data is refetched right away in local time. The wrong window shows only briefly before hydration, not for 30 seconds. The Android half is real: Today.kt:83 uses start.plusSeconds(86400), so on the fall-back day the last hour is dropped (and on spring-forward day an hour of tomorrow is included). Minor.
 
-### There is no way to invite a team manager: every staff invite makes the person a coach
+### There is no way to invite a team manager: every staff invite makes the person a coach — ✅ Fixed
 *Teams, schedule and travel · Staff invites · server, web, ios, android*
 
 - **What happens:** A coach invites the team parent who handles logistics as a manager. They join and show as 'coach' in the staff list, the team chat announcement and roster PDF headers.
@@ -534,7 +566,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Let rotateInvite and createInvite take role coach or manager and show both codes, or add a role change on the staff list.
 - **Checked:** createTeam (teams.ts:201) and rotateInvite (teams.ts:243) always create staff invites with role 'coach'. The invites API takes only kind (invites/+server.ts). acceptInvite posts 'joined as coach'. 'manager' can only be set by the person who creates the team (teams.ts:168/176). It is a label difference only, since both roles get the same permissions.
 
-### Payout notification paths (/orgs/ID, /club/ID) are not handled by AppLink, routeForPath or the universal-link list, so tapping does nothing useful
+### Payout notification paths (/orgs/ID, /club/ID) are not handled by AppLink, routeForPath or the universal-link list, so tapping does nothing useful — ✅ Fixed
 *Chat, notifications and Needs you · Push / in-app links · ios, android, server*
 
 - **What happens:** A club owner gets 'Payout sent' or 'Payout returned' on the phone. Tapping it just opens the app wherever it was, not the club's payouts. A moderator tapping 'A message was reported' isn't taken to Reported messages.
@@ -542,7 +574,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Add org and club cases (and a /chat/reports path) to AppLink, routeForPath and APP_PATHS, and give safety notices `path: '/chat/reports'`.
 - **Checked:** payouts.ts:78 PAGE uses /orgs/ and /club/, used at 193 and 343. APP_PATHS (applinks.ts:13) lacks both. iOS AppLink.init(path:) returns nil by default, and Android routeForPath returns null for else. reportMessage's notify has no path or channelId (chat.ts:708-712).
 
-### Android 'Mark handled' hides the report even when the server call fails
+### Android 'Mark handled' hides the report even when the server call fails — ✅ Fixed
 *Chat, notifications and Needs you · Message reports (Android) · android*
 
 - **What happens:** A moderator is offline or the request fails. The report disappears from the list as if handled, comes back on the next open, and the moderator may assume it was dealt with.
@@ -550,7 +582,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Remove the row only in onSuccess and show error on failure, as iOS and web do.
 - **Checked:** Money.kt:582: runCatching { DELETE } is followed by an unconditional filter that removes the row. iOS ChatViews.swift:675 removes the row only after a successful send and shows an error otherwise.
 
-### Chat push titles, attachment previews, the guardian-copy system message and report notices are English-only
+### Chat push titles, attachment previews, the guardian-copy system message and report notices are English-only — ✅ Fixed
 *Chat, notifications and Needs you · Chat notifications / system messages · server*
 
 - **What happens:** A Spanish-speaking parent gets a push titled 'Coach Sam · Thunder Team chat' with body '📷 Photo'. When a teen is DMed, the guardian sees 'Ana is copied on this conversation because it includes a player under 18.' in English.
@@ -558,7 +590,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Use tl() for the room name and previews in chat notices, store the system message as a translatable key (or translate it at read time), and translate the 'private conversation' argument.
 - **Checked:** sendMessage (chat.ts:640-641) builds the label from the raw c.name and preview literals with no t or tl, so notify uses locale 'en'. createDirect (567) stores a hard-coded English system body, and web renders m.body as-is (chat/[id]/+page.svelte:154). The string is not in any i18n file. reportMessage passes the English literal 'a private conversation' as a tl argument (711).
 
-### A single IP can keep hundreds of seats held without paying
+### A single IP can keep hundreds of seats held without paying — ✅ Fixed
 *Payments, forms and ticketing · Ticket holds · server*
 
 - **What happens:** A scalper or prankster places 30 guest orders for 10 to 50 seats each and never pays, so a small venue shows sold out for most of every half hour.
@@ -566,7 +598,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Cap concurrent pending orders per IP, email or user (for example 2), and count held seats per buyer against max_per_order.
 - **Checked:** The only limit is tickets:<ip> at 30 per 15 min (orders/+server.ts:11, ratelimit.ts:26). max_per_order goes up to 50 (tickets.ts:236), holds last 30 min, and guests need only a name and email. There is no per-email or per-user cap on pending orders.
 
-### Custom forms can only be made on web, and 'date' questions show as free text on iOS and Android
+### Custom forms can only be made on web, and 'date' questions show as free text on iOS and Android — ✅ Partly fixed: date questions use a date picker on iOS and Android; making custom forms stays on web
 *Payments, forms and ticketing · Forms on mobile · ios, android, web*
 
 - **What happens:** A coach on a phone can't create the 'Uniform size / Birth certificate date' form they made on web, and parents on mobile type dates in any format.
@@ -574,7 +606,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** Add custom-form creation, and a DatePicker for 'date' fields, on iOS and Android.
 - **Checked:** The custom-form parity gap is real: web has '+ Custom' (TeamExtras.svelte:63-72, 145), while iOS and Android offer only Waiver and Medical (Money.kt:248-249). The 'date' half is moot today. Web custom creates only type:'text' fields (TeamExtras.svelte:70), and the built-in templates use no date field (forms.ts:85-89), so no client can produce a date question.
 
-### Signing up again resets a placed free agent to 'waiting'; a withdrawn sign-up can still be placed on a roster
+### Signing up again resets a placed free agent to 'waiting'; a withdrawn sign-up can still be placed on a roster — ✅ Fixed
 *Leagues, refs, subbing and media · Free agents · server*
 
 - **What happens:** (1) A family already placed on Team A taps sign-up again, from another device or by double-submitting later. The org now sees them as needing a team while the kid is still on Team A's roster, and may place them on Team B too. (2) A parent withdraws while the organizer's list is still open. The organizer taps Place and the kid is added to a team roster and charged player fees anyway.
@@ -582,7 +614,7 @@ Not yet verified on devices: the new app screens were built but not clicked thro
 - **Fix:** In signUpFreeAgent, only reset rows that are 'withdrawn'; for 'placed', return a clear error. In placeFreeAgent, require status = 'waiting'.
 - **Checked:** roles.ts:309-312 upsert resets status to 'waiting' and team_id to NULL even for 'placed' rows. placeFreeAgent (:340-350) never checks f.status. Both need either a repeat sign-up or a stale organizer list, so it's rarer than claimed, but the code allows both.
 
-### Ref and sub notifications show game times in Pacific or UTC, not the team's time zone
+### Ref and sub notifications show game times in Pacific or UTC, not the team's time zone — ✅ Fixed
 *Leagues, refs, subbing and media · Refs / subs notifications · server*
 
 - **What happens:** A Denver league asks a ref to work a 7pm MT game, and the push says '6:00 PM'. A coach invites a sub for a Friday 6pm PT game, and the push says 'Sat'.

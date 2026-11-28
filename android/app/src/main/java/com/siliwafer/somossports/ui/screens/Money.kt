@@ -102,6 +102,7 @@ fun LineRow(l: PaymentLine, trailing: @Composable () -> Unit) {
 @Composable
 fun FormFillScreen(vm: AppViewModel, formId: String, initialPlayer: String?, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val ctx = LocalContext.current
     var form by remember { mutableStateOf<TLForm?>(null) }
     var todos by remember { mutableStateOf<List<FormTodo>>(emptyList()) }
     var status by remember { mutableStateOf<FormStatus?>(null) }
@@ -135,6 +136,15 @@ fun FormFillScreen(vm: AppViewModel, formId: String, initialPlayer: String?, onB
                         Text(fld.label + if (fld.required) " *" else "", Modifier.weight(1f))
                         FilterChip(answers[fld.id] == "yes", { answers[fld.id] = "yes" }, label = { Text(tr("Yes")) })
                         FilterChip(answers[fld.id] == "no", { answers[fld.id] = "no" }, label = { Text(tr("No")) })
+                    } else if (fld.type == "date") {
+                        // Stored as YYYY-MM-DD, like the web's date field.
+                        val picked = answers[fld.id]?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+                        OutlinedButton(onClick = {
+                            val d = picked ?: java.time.LocalDate.now()
+                            android.app.DatePickerDialog(ctx, { _, y, m, day -> answers[fld.id] = java.time.LocalDate.of(y, m + 1, day).toString() }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+                        }, Modifier.fillMaxWidth()) {
+                            Text(fld.label + (if (fld.required) " *" else "") + (picked?.let { ": " + it.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)) } ?: ""))
+                        }
                     } else OutlinedTextField(answers[fld.id] ?: "", { answers[fld.id] = it }, Modifier.fillMaxWidth(), label = { Text(fld.label + if (fld.required) " *" else "") }, singleLine = fld.type != "longtext", minLines = if (fld.type == "longtext") 2 else 1)
                 }
                 OutlinedTextField(signed, { signed = it }, Modifier.fillMaxWidth(), label = { Text(tr("Type your full name to sign")) }, singleLine = true)
@@ -585,7 +595,7 @@ fun ReportsScreen(vm: AppViewModel, onBack: () -> Unit) {
                         Text(tr("{0} · reported by {1}", r.channelName, r.reporterName), style = MaterialTheme.typography.bodySmall)
                         Text("${r.senderName ?: tr("Someone")}: ${r.body}")
                         Text(tr("Why: {0}", r.reason), fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/reports/${r.id}") }; reports = reports?.filter { it.id != r.id } } }) { Text(tr("Mark handled")) }
+                        TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/reports/${r.id}") }.onSuccess { reports = reports?.filter { it.id != r.id } }.onFailure { error = it.userMessage() } } }) { Text(tr("Mark handled")) }
                     }
                 }
             }

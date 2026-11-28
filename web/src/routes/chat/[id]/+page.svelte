@@ -65,23 +65,53 @@
 		const id = channelId;
 		untrack(() => {
 			messages = initial;
+			noOlder = initial.length < 100;
 			toBottom();
 			markRead();
 		});
 		const source = new EventSource(`/api/v1/channels/${id}/stream`);
-		source.addEventListener('message', (e) => {
-			const m: Message = JSON.parse((e as MessageEvent).data);
+		const take = (m: Message) => {
 			if (messages.some((x) => x.id === m.id)) {
 				// An update to one we have (e.g. its sender removed it).
 				messages = messages.map((x) => (x.id === m.id ? m : x));
 			} else {
-				messages = [...messages, m];
+				messages = [...messages, m].sort((a, b) => a.seq - b.seq);
 				toBottom();
 				markRead();
 			}
+		};
+		source.addEventListener('message', (e) => take(JSON.parse((e as MessageEvent).data)));
+		// After a dropped connection (sleep, network change), fetch what arrived while it was down.
+		let opened = false;
+		source.addEventListener('open', () => {
+			if (opened) {
+				const last = messages.at(-1)?.seq ?? 0;
+				api.get<Message[]>(`/channels/${id}/messages?after=${last}&limit=200`).then((list) => list.forEach(take)).catch(() => {});
+			}
+			opened = true;
 		});
 		return () => source.close();
 	});
+
+	/** Older messages, when scrolled to the top (keeping your place). */
+	let loadingOlder = $state(false);
+	let noOlder = $state(false);
+	async function older() {
+		if (loadingOlder || noOlder || !messages.length || !scroller) return;
+		loadingOlder = true;
+		const before = scroller.scrollHeight;
+		try {
+			const list = await api.get<Message[]>(`/channels/${ch.id}/messages?before=${messages[0].seq}&limit=50`);
+			if (list.length < 50) noOlder = true;
+			messages = [...list.filter((m) => !messages.some((x) => x.id === m.id)), ...messages];
+			await tick();
+			scroller.scrollTop += scroller.scrollHeight - before;
+		} catch {
+			// Try again on the next scroll.
+		} finally {
+			loadingOlder = false;
+		}
+	}
 
 	async function send(e: SubmitEvent) {
 		e.preventDefault();
@@ -145,7 +175,8 @@
 		</div>
 		<button class="icon ghost info-btn" aria-label={tr("Chat info")} aria-expanded={showInfo} onclick={() => (showInfo = !showInfo)}><Icon name="info" size={20} /></button>
 	</header>
-	<div class="msgs" bind:this={scroller}>
+	<div class="msgs" bind:this={scroller} onscroll={() => scroller && scroller.scrollTop < 80 && older()}>
+		{#if loadingOlder}<div class="day tiny faint">{tr('Loading earlier messages…')}</div>{/if}
 		{#each messages as m, i (m.id)}
 			{#if i === 0 || dayKey(messages[i - 1].createdAt) !== dayKey(m.createdAt)}
 				<div class="day tiny faint">{dayLabel(m.createdAt)}</div>

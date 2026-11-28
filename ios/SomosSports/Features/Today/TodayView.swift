@@ -372,6 +372,7 @@ private struct PersonalToday: View {
         let f = ISO8601.withFraction
         do {
             today = try await model.api.get("/today?from=\(f.string(from: start))&to=\(f.string(from: end))")
+            if let t = today { await LeaveAlerts.reconcile(t.events.map(\.event)) }
             rsvps = [:]
             model.needs = today?.needs ?? []
             error = nil
@@ -388,7 +389,7 @@ private struct PersonalToday: View {
             for te in events where te.event.startsAt > .now && !te.event.isCancelled {
                 let d: DriveTime? = try? await model.api.get("/events/\(te.id)/drive\(q)")
                 drives[te.id] = .some(d)
-                if let d { await LeaveAlerts.schedule(d, title: te.event.displayTitle) }
+                if let d { await LeaveAlerts.schedule(d, title: te.event.displayTitle, startsAt: te.event.startsAt) }
             }
             locating = false
         }
@@ -503,9 +504,14 @@ struct NeedsSheet: View {
             case "families":
                 NavigationLink(tr("Invite families")) { FamiliesView(teamId: String(n.id.dropFirst("families:".count))).paper() }.font(.barlow(.subheadline, .bold))
             case "report":
-                Button(tr("Review in Chat")) { model.selectedTab = .chat }.font(.barlow(.subheadline, .bold))
+                NavigationLink(tr("Review")) { ReportsView().paper() }.font(.barlow(.subheadline, .bold))
             default:
-                Button(tr("Open in Me")) { model.selectedTab = .me }.font(.barlow(.subheadline, .bold))
+                // Join requests, registrations, free agents and the rest open their own page.
+                if let link = AppLink(path: n.href), !link.isTab {
+                    NavigationLink(tr("Open")) { link.destination }.font(.barlow(.subheadline, .bold))
+                } else {
+                    Button(tr("Open in Me")) { model.selectedTab = .me }.font(.barlow(.subheadline, .bold))
+                }
             }
         }
         .padding(.vertical, 4)

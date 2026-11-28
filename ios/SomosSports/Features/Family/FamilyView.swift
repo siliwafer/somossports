@@ -109,6 +109,9 @@ struct PlayerDetailView: View {
     @State private var activity: TeenActivity?
     @State private var error: String?
     @State private var confirmRemove = false
+    @State private var editFirst = ""
+    @State private var editLast = ""
+    @State private var editBirthday = Date.now
 
     private var player: Player? { model.household?.players.first { $0.id == playerId } }
     private let swatches = ["#e11d48", "#2563eb", "#16a34a", "#d97706", "#7c3aed", "#0891b2", "#db2777", "#4d7c0f"]
@@ -119,6 +122,24 @@ struct PlayerDetailView: View {
                 Section {
                     PlayerRow(player: p)
                     LabeledContent(tr("Account"), value: tierText(p.tier))
+                }
+                if model.user?.isGuardian == true && (model.user?.playerId == nil || model.user?.playerId == p.id) {
+                    // The birthday decides what their login can do, so it can be corrected here.
+                    Section(tr("Name and birthday")) {
+                        TextField(tr("First name"), text: $editFirst)
+                        TextField(tr("Last name"), text: $editLast)
+                        DatePicker(tr("Birthday"), selection: $editBirthday, in: ...Date.now, displayedComponents: .date)
+                        Button(tr("Save")) {
+                            let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+                            Task { await update(["firstName": .string(editFirst), "lastName": .string(editLast), "birthdate": .string(f.string(from: editBirthday))]) }
+                        }
+                        .disabled(editFirst.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    .onAppear {
+                        editFirst = p.firstName; editLast = p.lastName
+                        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX")
+                        if let d = f.date(from: p.birthdate) { editBirthday = d }
+                    }
                 }
                 if model.user?.isGuardian == true {
                     Section(tr("Calendar colour")) {

@@ -1240,5 +1240,40 @@ ALTER TABLE payments ADD CONSTRAINT payments_household_id_fkey FOREIGN KEY (hous
 ALTER TABLE payments DROP CONSTRAINT IF EXISTS payments_status_check;
 ALTER TABLE payments ADD CONSTRAINT payments_status_check CHECK (status IN ('due','paid','waived','refunded'))
 `
+	},
+	{
+		version: 24,
+		name: 'rsvp_reminders',
+		sql: /* sql */ `
+-- One reminder per player per event, for families who haven't answered a day ahead.
+CREATE TABLE rsvp_reminders (
+  event_id   TEXT NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  player_id  TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+  sent_at    TEXT NOT NULL,
+  PRIMARY KEY (event_id, player_id)
+)
+`
+	},
+	{
+		version: 25,
+		name: 'keep_signed_forms',
+		sql: /* sql */ `
+-- Signed waivers are records: deleting a form with answers archives it, and deleting a player
+-- keeps their signed forms under the name they were signed for.
+ALTER TABLE forms ADD COLUMN archived_at TEXT;
+ALTER TABLE form_responses ADD COLUMN player_name TEXT;
+UPDATE form_responses SET player_name = (SELECT TRIM(p.first_name || ' ' || COALESCE(p.last_name, '')) FROM players p WHERE p.id = form_responses.player_id);
+ALTER TABLE form_responses ALTER COLUMN player_id DROP NOT NULL;
+ALTER TABLE form_responses DROP CONSTRAINT IF EXISTS form_responses_player_id_fkey;
+ALTER TABLE form_responses ADD CONSTRAINT form_responses_player_id_fkey FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE SET NULL
+`
+	},
+	{
+		version: 26,
+		name: 'public_clips_setting',
+		sql: /* sql */ `
+-- Clips of a team's games show other families' kids: posting one publicly is off until the coach turns it on.
+ALTER TABLE teams ADD COLUMN public_clips INTEGER NOT NULL DEFAULT 0
+`
 	}
 ];

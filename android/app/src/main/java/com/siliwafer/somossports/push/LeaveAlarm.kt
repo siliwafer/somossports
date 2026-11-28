@@ -21,7 +21,32 @@ import kotlin.coroutines.resume
  * drive time from the server, and a notification 5 minutes before it's time to leave.
  */
 object LeaveAlarm {
-    fun schedule(context: Context, d: DriveTime, title: String) {
+    private fun prefs(context: Context) = context.getSharedPreferences("leave_alarms", Context.MODE_PRIVATE)
+
+    private fun intent(context: Context, eventId: String) =
+        PendingIntent.getBroadcast(context, eventId.hashCode(), Intent(context, LeaveReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    /** A game was cancelled or changed: its alarm goes until drive times are worked out again. */
+    fun cancel(context: Context, eventId: String) {
+        context.getSystemService(AlarmManager::class.java).cancel(intent(context, eventId))
+        prefs(context).edit().remove(eventId).apply()
+    }
+
+    /** Clears alarms whose event was cancelled or moved (its start differs from when the alarm was set). */
+    fun reconcile(context: Context, events: List<Triple<String, Boolean, String>>) {
+        val set = prefs(context).all
+        for ((id, cancelled, startsAt) in events) {
+            val was = set[id] as? String ?: continue
+            if (cancelled || was != startsAt) cancel(context, id)
+        }
+    }
+
+    /** Signing out: nobody's alarms stay behind. */
+    fun cancelAll(context: Context) {
+        prefs(context).all.keys.forEach { cancel(context, it) }
+    }
+
+    fun schedule(context: Context, d: DriveTime, title: String, startsAt: String? = null) {
         val at = Instant.parse(d.leaveAt).minusSeconds(5 * 60).toEpochMilli()
         if (at <= System.currentTimeMillis() || d.minutes > com.siliwafer.somossports.data.LONG_DRIVE_MINUTES) return
         val intent = Intent(context, LeaveReceiver::class.java)
@@ -31,6 +56,7 @@ object LeaveAlarm {
         val pi = PendingIntent.getBroadcast(context, d.eventId.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         // Inexact is fine (a minute or two), and needs no exact-alarm permission.
         context.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+        if (startsAt != null) prefs(context).edit().putString(d.eventId, startsAt).apply()
     }
 
     /** The device's last known or current location, or null without permission. */

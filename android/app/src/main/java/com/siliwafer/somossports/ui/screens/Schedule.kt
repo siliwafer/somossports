@@ -131,7 +131,8 @@ fun ScheduleScreen(vm: AppViewModel, onOpen: (String) -> Unit, onNew: () -> Unit
         com.siliwafer.somossports.ui.components.PageHeader(tr("Schedule"), vm.household?.name?.let { familyName(if (it.endsWith(" family")) it else "$it family") }, Modifier.padding(bottom = 10.dp)) {
             com.siliwafer.somossports.ui.components.HeaderButton("search", tr("Search the schedule"), onClick = onSearch)
             com.siliwafer.somossports.ui.components.HeaderButton("bell", tr("Notifications"), badge = vm.unreadNotifications, onClick = onNotifications)
-            if (staffTeams.isNotEmpty()) com.siliwafer.somossports.ui.components.HeaderButton("plus", tr("New event"), filled = true, onClick = onNew)
+            // Coaches and managers, and club directors and schedulers.
+            if (vm.teams.any { it.canManage }) com.siliwafer.somossports.ui.components.HeaderButton("plus", tr("New event"), filled = true, onClick = onNew)
         }
         if (events.isNotEmpty()) {
             val overlaps = (shown.count { it.conflicts.isNotEmpty() } + 1) / 2

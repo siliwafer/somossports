@@ -76,7 +76,8 @@ private struct PersonalSchedule: View {
                         PageHeader(tr("Schedule"), kicker: model.household.map { familyName($0.name.hasSuffix(" family") ? $0.name : "\($0.name) family") }) {
                             HeaderButton(symbol: "magnifyingglass", label: tr("Search the schedule")) { path.append(ScheduleSearchRoute()) }
                             HeaderButton(symbol: "bell", label: tr("Notifications"), badge: model.unreadNotifications) { showNotifications = true }
-                            if !staffTeams.isEmpty {
+                            // Coaches and managers, and club directors and schedulers.
+                            if model.teams.contains(where: \.canManage) {
                                 HeaderButton(symbol: "plus", label: tr("New event"), filled: true) { showNewEvent = true }
                             }
                         }

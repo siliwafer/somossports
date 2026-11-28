@@ -19,10 +19,10 @@
 	let error = $state('');
 	let copied = $state('');
 
-	async function rotate(kind: 'family' | 'staff') {
+	async function rotate(kind: 'family' | 'staff', role: 'coach' | 'manager' = 'coach') {
 		if (!confirm(tr("Make a new code? The old one will stop working."))) return;
 		try {
-			await api.post<Team>(`/teams/${t.id}/invites`, { kind });
+			await api.post<Team>(`/teams/${t.id}/invites`, { kind, role });
 			refreshAll();
 		} catch (e) {
 			error = errorText(e);
@@ -36,13 +36,13 @@
 		setTimeout(() => (copied = ''), 1500);
 	}
 
-	let listing = $state({ listed: false, recruiting: true, level: 'rec', gender: 'coed', city: '', about: '', timezone: 'America/Los_Angeles' });
+	let listing = $state({ listed: false, recruiting: true, level: 'rec', gender: 'coed', city: '', about: '', timezone: 'America/Los_Angeles', publicClips: false });
 	/** Where the team plays: imported schedules and notification times are read in this zone. */
 	const ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'Pacific/Honolulu', 'America/Puerto_Rico', 'America/Toronto', 'America/Vancouver', 'America/Mexico_City', 'Europe/London', 'Europe/Madrid', 'Asia/Shanghai'];
 	const zoneLabel = (z: string) => `${z.split('/').pop()!.replaceAll('_', ' ')} (${new Intl.DateTimeFormat('en-US', { timeZone: z, timeZoneName: 'short' }).formatToParts().find((p) => p.type === 'timeZoneName')?.value ?? ''})`;
 	let editingListing = $state(false);
 	$effect(() => {
-		listing = { listed: t.listed, recruiting: t.recruiting, level: t.level, gender: t.gender ?? 'coed', city: t.city ?? '', about: t.about ?? '', timezone: t.timezone };
+		listing = { listed: t.listed, recruiting: t.recruiting, level: t.level, gender: t.gender ?? 'coed', city: t.city ?? '', about: t.about ?? '', timezone: t.timezone, publicClips: !!t.publicClips };
 	});
 
 	async function removeStaff(s: { userId: string; name: string }) {
@@ -167,6 +167,8 @@
 				<form class="stack" onsubmit={saveListing}>
 					<label class="row small"><input type="checkbox" bind:checked={listing.listed} style="width:auto" /> {tr("List publicly")}</label>
 					<label class="row small"><input type="checkbox" bind:checked={listing.recruiting} disabled={!listing.listed} style="width:auto" /> {tr("Taking new players")}</label>
+					<label class="row small"><input type="checkbox" bind:checked={listing.publicClips} style="width:auto" /> {tr("Let families post game clips publicly")}</label>
+					<p class="small muted">{tr("Clips show other families’ kids. When this is off, clips are shared with families only. You’re told when one goes public and can take it down.")}</p>
 					<div class="grid-2">
 						<label class="field">{tr("Level")} <select bind:value={listing.level}>{#each LEVELS as l (l.id)}<option value={l.id}>{tr(l.label)}</option>{/each}</select></label>
 						<label class="field">{tr("Who plays")} <select bind:value={listing.gender}>{#each GENDERS as g (g.id)}<option value={g.id}>{tr(g.label)}</option>{/each}</select></label>
@@ -192,9 +194,10 @@
 				</div>
 				{#if t.staffInviteCode}
 					<div class="code">
-						<span class="section-title">{tr("Assistant coaches")}</span>
+						<span class="section-title">{t.staffInviteRole === 'manager' ? tr("Team managers") : tr("Assistant coaches")}</span>
 						<span class="big">{t.staffInviteCode}</span>
-						<div class="row"><button class="small" onclick={() => copy(t.staffInviteCode!)}>{copied === t.staffInviteCode ? tr("Copied!") : tr("Share link")}</button><button class="small ghost" onclick={() => rotate('staff')}>{tr("New code")}</button></div>
+						<div class="row wrap"><button class="small" onclick={() => copy(t.staffInviteCode!)}>{copied === t.staffInviteCode ? tr("Copied!") : tr("Share link")}</button><button class="small ghost" onclick={() => rotate('staff', t.staffInviteRole === 'manager' ? 'manager' : 'coach')}>{tr("New code")}</button><button class="small ghost" onclick={() => rotate('staff', t.staffInviteRole === 'manager' ? 'coach' : 'manager')}>{t.staffInviteRole === 'manager' ? tr("Make it a coach code") : tr("Make it a manager code")}</button></div>
+						<span class="tiny faint">{tr("Works for 14 days.")}</span>
 					</div>
 				{/if}
 			</div>

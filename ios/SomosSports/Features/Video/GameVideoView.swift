@@ -349,12 +349,7 @@ struct ProfileView: View {
                                 Button(tr("Save"), systemImage: "square.and.arrow.down") {
                                     Task { do { sharing = try await model.downloadClip(post.clip) } catch { self.error = error.userMessage } }
                                 }
-                                if post.mine {
-                                    Button(post.visibility == "public" ? tr("Family only") : tr("Make public")) {
-                                        act { try await model.api.send("PATCH", "/posts/\(post.id)", body: ["visibility": .string(post.visibility == "public" ? "family" : "public")] as JSONBody) }
-                                    }
-                                    Button(tr("Remove"), role: .destructive) { act { try await model.api.send("DELETE", "/posts/\(post.id)") } }
-                                }
+                                postActions(post)
                             }
                             .buttonStyle(.bordered).font(.barlow(.caption, .bold))
                         }
@@ -373,6 +368,23 @@ struct ProfileView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .sheet(item: Binding(get: { sharing.map(IdentifiedURL.init) }, set: { sharing = $0?.url })) { ShareSheet(items: [$0.url]) }
+    }
+
+    /// The poster changes who sees it or removes it; a coach of the team can take it down.
+    @ViewBuilder private func postActions(_ post: ProfilePost) -> some View {
+        if post.mine {
+            Button(post.visibility == "public" ? tr("Family only") : tr("Make public")) { toggleVisibility(post) }
+            Button(tr("Remove"), role: .destructive) { remove(post) }
+        } else if post.canRemove == true {
+            Button(tr("Take down"), role: .destructive) { remove(post) }
+        }
+    }
+    private func toggleVisibility(_ post: ProfilePost) {
+        let to = post.visibility == "public" ? "family" : "public"
+        act { try await model.api.send("PATCH", "/posts/\(post.id)", body: ["visibility": .string(to)] as JSONBody) }
+    }
+    private func remove(_ post: ProfilePost) {
+        act { try await model.api.send("DELETE", "/posts/\(post.id)") }
     }
 
     private func load() async {

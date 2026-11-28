@@ -735,15 +735,13 @@ struct BuyTicketsView: View {
     private func afterCheckout() async {
         guard let p = placed else { return }
         let path = "/public/ticket-orders/\(p.orderId)?token=\(p.token.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")"
-        for _ in 0..<5 {
-            if let o: TicketOrder = try? await model.api.get(path), o.status != "pending" || p.status == "paid" {
-                if o.status == "paid" { seats = []; ga = [:]; qty = [:]; done = o; placed = nil; await load(); return }
-                break
-            }
-            try? await Task.sleep(for: .seconds(1.5))
+        // The server asks Stripe directly, so a slow webhook can't make a paid order look unpaid.
+        let o: TicketOrder? = try? await model.api.send("POST", path, body: [String: String]())
+        if let o, o.status == "paid" { seats = []; ga = [:]; qty = [:]; done = o; placed = nil; await load(); return }
+        // Still unpaid: the buyer closed checkout. The server checks Stripe again before letting the seats go.
+        if o?.status == "pending", let c: TicketOrder = try? await model.api.send("DELETE", path), c.status == "paid" {
+            seats = []; ga = [:]; qty = [:]; done = c; placed = nil; await load(); return
         }
-        // Still pending: the buyer closed checkout without paying.
-        let _: TicketOrder? = try? await model.api.send("DELETE", path)
         placed = nil
         await load()
     }

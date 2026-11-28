@@ -20,6 +20,16 @@
 	let login = $state({ email: '', password: '', parentalConsent: false });
 	let activity = $state<{ id: string; data: any } | null>(null);
 	let detailsFor = $state<string | null>(null);
+	/** Correcting a kid's name or birthday (the birthday decides what their login can do). */
+	let editing = $state<{ id: string; firstName: string; lastName: string; birthdate: string } | null>(null);
+	const saveEdit = (e: SubmitEvent) => {
+		e.preventDefault();
+		const x = editing!;
+		run(async () => {
+			await api.patch(`/household/players/${x.id}`, { firstName: x.firstName, lastName: x.lastName, birthdate: x.birthdate });
+			editing = null;
+		});
+	};
 
 	async function run(fn: () => Promise<unknown>) {
 		error = '';
@@ -114,8 +124,17 @@
 							<button class="small" onclick={() => (loginFor = loginFor === p.id ? null : p.id)}>{tr("Give {0} a login", [p.firstName])}</button>
 						{/if}
 						<button class="small" onclick={() => (detailsFor = detailsFor === p.id ? null : p.id)}>{detailsFor === p.id ? tr("Hide private details") : tr("Private details")}</button>
+						<button class="small" onclick={() => (editing = editing?.id === p.id ? null : { id: p.id, firstName: p.firstName, lastName: p.lastName, birthdate: p.birthdate })}>{tr("Edit name or birthday")}</button>
 						<button class="small ghost danger" onclick={() => removePlayer(p)}>{tr("Remove")}</button>
 					</div>
+				{/if}
+				{#if editing?.id === p.id}
+					<form class="row wrap sub" onsubmit={saveEdit}>
+						<label class="field">{tr("First name")} <input bind:value={editing.firstName} required /></label>
+						<label class="field">{tr("Last name")} <input bind:value={editing.lastName} /></label>
+						<label class="field">{tr("Birthday")} <input type="date" bind:value={editing.birthdate} required /></label>
+						<button class="primary small">{tr("Save")}</button>
+					</form>
 				{/if}
 				{#if detailsFor === p.id}<div class="sub"><PlayerProfile playerId={p.id} color={p.color} /></div>{/if}
 				{#if loginFor === p.id}

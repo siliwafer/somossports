@@ -105,11 +105,13 @@ struct EventExtrasSections: View {
                         Spacer()
                         Kicker(r.status == "requested" ? tr("Asked") : tr("Confirmed"), color: r.status == "requested" ? Theme.maybe : Theme.going, size: 11)
                     }
-                    .swipeActions { if event.canManage { Button(tr("Remove"), role: .destructive) { act { try await model.api.send("DELETE", "/refs/assignments/\(r.id)") } } } }
+                    .swipeActions { if event.canManage && event.matchId == nil { Button(tr("Remove"), role: .destructive) { act { try await model.api.send("DELETE", "/refs/assignments/\(r.id)") } } } }
                     .listRowBackground(Theme.card)
                 }
                 if refs.isEmpty { Text(tr("No refs on this game yet.")).font(.barlow(.callout)).foregroundStyle(.secondary).listRowBackground(Theme.card) }
-                if event.canManage && upcoming {
+                if event.matchId != nil {
+                    Text(tr("The league assigns refs for this game.")).font(.barlow(.caption)).foregroundStyle(.secondary).listRowBackground(Theme.card)
+                } else if event.canManage && upcoming {
                     Button(tr("Request a ref"), systemImage: "person.badge.plus") { pickingRef = true }.listRowBackground(Theme.card)
                 }
             } header: { SectionHeading(tr("Refs")) }

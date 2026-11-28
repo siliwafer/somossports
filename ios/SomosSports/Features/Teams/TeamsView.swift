@@ -197,6 +197,7 @@ struct ListingEditView: View {
     @State private var city = ""
     @State private var about = ""
     @State private var timezone = "America/Los_Angeles"
+    @State private var publicClips = false
     @State private var error: String?
     @State private var busy = false
     /// Where the team plays: imported schedules and notification times are read in this zone.
@@ -209,6 +210,11 @@ struct ListingEditView: View {
                 Toggle(tr("Taking new players"), isOn: $recruiting).disabled(!listed)
             } footer: {
                 Text(tr("Families see the team's name, sport, ages, level, town, coaches and the note below. Never the roster."))
+            }
+            Section {
+                Toggle(tr("Let families post game clips publicly"), isOn: $publicClips)
+            } footer: {
+                Text(tr("Clips show other families’ kids. When this is off, clips are shared with families only. You’re told when one goes public and can take it down."))
             }
             Section(tr("Details")) {
                 Picker(tr("Level"), selection: $level) { ForEach(TeamLevel.allCases, id: \.self) { Text($0.label).tag($0) } }
@@ -241,6 +247,7 @@ struct ListingEditView: View {
             city = team.city ?? ""
             about = team.about ?? ""
             timezone = team.timezone
+            publicClips = team.publicClips ?? false
         }
     }
 
@@ -251,7 +258,7 @@ struct ListingEditView: View {
             let body: JSONBody = [
                 "listed": .bool(listed), "recruiting": .bool(recruiting), "level": .string(level.rawValue),
                 "gender": .string(gender.rawValue), "city": .opt(city), "about": .opt(about),
-                "timezone": .string(timezone)
+                "timezone": .string(timezone), "publicClips": .bool(publicClips)
             ]
             let t: Team = try await model.api.send("PATCH", "/teams/\(team.id)", body: body)
             onSave(t)
@@ -300,6 +307,9 @@ struct JoinRequestRow: View {
 struct TeamDetailView: View {
     @Environment(AppModel.self) private var model
     let teamId: String
+    @State private var removingPlayer: RosterEntry?
+    @State private var jerseyFor: RosterEntry?
+    @State private var jerseyText = ""
     @State private var team: Team?
     @State private var events: [TeamEvent] = []
     /// Coming up: anything not over yet. Finished games are under Past games.
@@ -386,8 +396,15 @@ struct TeamDetailView: View {
                             LabeledContent {
                                 Text(staff).font(.barlow(.body, .bold)).monospaced().textSelection(.enabled)
                             } label: {
-                                Text(tr("Coach code")).font(.barlow(.body))
+                                Text(t.staffInviteRole == "manager" ? tr("Manager code") : tr("Coach code")).font(.barlow(.body))
                             }
+                            .listRowBackground(Theme.card)
+                            Button(t.staffInviteRole == "manager" ? tr("Make it a coach code") : tr("Make it a manager code")) {
+                                Task {
+                                    do { team = try await model.api.send("POST", "/teams/\(t.id)/invites", body: ["kind": "staff", "role": t.staffInviteRole == "manager" ? "coach" : "manager"]) } catch { self.error = error.userMessage }
+                                }
+                            }
+                            .font(.barlow(.subheadline))
                             .listRowBackground(Theme.card)
                         }
                         if let fam = t.families {
@@ -476,6 +493,13 @@ struct TeamDetailView: View {
                             }
                         }
                         .listRowBackground(Theme.card)
+                        .swipeActions {
+                            // Coaches take a player off; a family can take their own kid off the team.
+                            if t.familyInviteCode != nil || t.myPlayerIds.contains(r.playerId) {
+                                Button(t.familyInviteCode != nil ? tr("Remove") : tr("Leave team"), role: .destructive) { removingPlayer = r }
+                            }
+                            if t.familyInviteCode != nil { Button(tr("Jersey")) { jerseyFor = r; jerseyText = r.jersey ?? "" }.tint(Theme.pitch) }
+                        }
                     }
                 } header: { SectionHeading(tr("Roster"), count: t.roster.count) }
                 Section {
@@ -500,6 +524,26 @@ struct TeamDetailView: View {
         }
         .listSectionSpacing(20)
         .navigationTitle(team?.name ?? tr("Team"))
+        .confirmationDialog(tr("Take {0} off this team?", removingPlayer?.firstName ?? ""), isPresented: Binding(get: { removingPlayer != nil }, set: { if !$0 { removingPlayer = nil } }), titleVisibility: .visible) {
+            Button(tr("Remove"), role: .destructive) {
+                if let r = removingPlayer {
+                    Task {
+                        do { try await model.api.send("DELETE", "/teams/\(teamId)/roster/\(r.playerId)"); await load(); try? await model.refreshMe() } catch { self.error = error.userMessage }
+                    }
+                }
+            }
+        }
+        .alert(tr("Jersey number"), isPresented: Binding(get: { jerseyFor != nil }, set: { if !$0 { jerseyFor = nil } })) {
+            TextField("#", text: $jerseyText).keyboardType(.numbersAndPunctuation)
+            Button(tr("Save")) {
+                if let r = jerseyFor {
+                    Task {
+                        do { team = try await model.api.send("PATCH", "/teams/\(teamId)/roster/\(r.playerId)", body: ["jersey": jerseyText.trimmingCharacters(in: .whitespaces)]) } catch { self.error = error.userMessage }
+                    }
+                }
+            }
+            Button(tr("Cancel"), role: .cancel) {}
+        }
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }

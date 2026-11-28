@@ -265,9 +265,10 @@ export async function ticketEventDetail(user: SessionUser, eventId: string): Pro
 		tiers: p.tiers.map(tierDto),
 		sectionTiers: p.sectionTiers,
 		seatTiers: p.seatTiers,
-		sales: sales.map((s) => ({ tierId: s.tier_id, name: s.tier_name, sold: Number(s.sold), priceCents: Number(s.cents) })),
-		grossCents: sales.reduce((a, s) => a + Number(s.cents), 0),
-		orders: orders.map((o) => ({ id: o.id, buyerName: o.buyer_name, buyerEmail: o.buyer_email, status: o.status, count: Number(o.n), priceCents: Number(o.price_cents), createdAt: o.created_at, paidAt: o.paid_at })),
+		// Scanners get counts and the gate; buyers' names, emails and the money are for admins and ticketing staff.
+		sales: canTicket(roles) ? sales.map((s) => ({ tierId: s.tier_id, name: s.tier_name, sold: Number(s.sold), priceCents: Number(s.cents) })) : [],
+		grossCents: canTicket(roles) ? sales.reduce((a, s) => a + Number(s.cents), 0) : 0,
+		orders: (canTicket(roles) ? orders : []).map((o) => ({ id: o.id, buyerName: o.buyer_name, buyerEmail: o.buyer_email, status: o.status, count: Number(o.n), priceCents: Number(o.price_cents), createdAt: o.created_at, paidAt: o.paid_at })),
 		canManage: canTicket(roles),
 		canScan: canScan(roles),
 		checkedIn: Number((await get<{ n: number }>("SELECT COUNT(*) n FROM ticket_items WHERE ticket_event_id = ? AND status = 'sold' AND kind = 'admission' AND checked_in_at IS NOT NULL", e.id))!.n),
@@ -536,6 +537,14 @@ export async function placeOrder(
 	const holdUntil = new Date(Date.now() + HOLD_MINUTES * 60_000).toISOString();
 
 	await releaseExpired(e.id);
+	// One buyer can't sit on a section: at most two unpaid checkouts per event for an email or account.
+	const open = await get<{ n: number }>(
+		"SELECT COUNT(*)::int n FROM ticket_orders WHERE ticket_event_id = ? AND status = 'pending' AND (LOWER(buyer_email) = LOWER(?) OR (buyer_user_id IS NOT NULL AND buyer_user_id = ?))",
+		e.id,
+		email,
+		user?.id ?? ''
+	);
+	if ((open?.n ?? 0) >= 2) throw badRequest('You already have tickets waiting at checkout for this event. Finish paying for those, or try again in half an hour when they’re let go.');
 	const items = await tx(async () => {
 		const p = await pricing(e.id);
 		const tierById = new Map(p.tiers.map((t) => [t.id, t]));
@@ -883,18 +892,32 @@ export async function resendTickets(user: SessionUser | null, orderId: string, k
 /** Back from Stripe: confirm with Stripe directly in case the webhook is late. */
 export async function confirmOrder(user: SessionUser | null, orderId: string, token: string | null, sessionId: string | null) {
 	const o = await requireBuyer(user, orderId, token);
-	if (o.status !== 'paid' && paymentProvider() === 'stripe' && sessionId && /^cs_[\w]+$/.test(sessionId) && sessionId === o.checkout_id) {
-		const s = await stripe<{ payment_status: string }>('GET', `/checkout/sessions/${sessionId}`);
-		if (s.payment_status === 'paid') await markOrderPaid(orderId, 'card', sessionId);
-	}
+	// The apps come back without the session id; the order already knows it.
+	if (sessionId && sessionId !== o.checkout_id) return orderDto(orderId);
+	if (o.status === 'pending') await settleWithStripe(orderId, o.checkout_id);
 	return orderDto(orderId);
+}
+
+/** Ask Stripe whether a pending order's checkout was paid, so a slow webhook never loses a paid order. */
+async function settleWithStripe(orderId: string, checkoutId: string | null): Promise<boolean> {
+	if (paymentProvider() !== 'stripe' || !checkoutId || !/^cs_[\w]+$/.test(checkoutId)) return false;
+	const s = await stripe<{ payment_status: string }>('GET', `/checkout/sessions/${checkoutId}`).catch(() => null);
+	if (s?.payment_status !== 'paid') return false;
+	await markOrderPaid(orderId, 'card', checkoutId);
+	return true;
 }
 
 /** The buyer cancelled at checkout: let the seats go now rather than in half an hour. */
 export async function cancelOrder(user: SessionUser | null, orderId: string, token: string | null) {
 	const o = await requireBuyer(user, orderId, token);
 	if (o.status === 'pending') {
-		if (o.checkout_id && paymentProvider() === 'stripe') await stripe('POST', `/checkout/sessions/${o.checkout_id}/expire`).catch(() => {});
+		// Never let paid seats go: check first, close the checkout, then check again in case it was paid meanwhile.
+		if (await settleWithStripe(orderId, o.checkout_id)) return orderDto(orderId);
+		if (o.checkout_id && paymentProvider() === 'stripe') {
+			const closed = await stripe('POST', `/checkout/sessions/${o.checkout_id}/expire`).then(() => true, () => false);
+			if (!closed && (await settleWithStripe(orderId, o.checkout_id))) return orderDto(orderId);
+			if (!closed) return orderDto(orderId); // Stripe is unreachable: the half-hour hold expiry cleans up.
+		}
 		await releaseOrder(orderId);
 	}
 	return orderDto(orderId);

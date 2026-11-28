@@ -129,10 +129,10 @@
 	<section class="card pad stack">
 		<div class="row between wrap">
 			<h2><Icon name="whistle" size={20} /> {tr("Refs")}</h2>
-			{#if ev.canManage && upcoming}<button class="small" onclick={openRefs}>{pickingRef ? tr("Close") : tr("Request a ref")}</button>{/if}
+			{#if ev.canManage && upcoming && !ev.matchId}<button class="small" onclick={openRefs}>{pickingRef ? tr("Close") : tr("Request a ref")}</button>{:else if ev.matchId}<span class="small muted">{tr("The league assigns refs for this game.")}</span>{/if}
 		</div>
 		{#each refs as r (r.id)}
-			<div class="row"><span class="grow bold">{r.name}</span><span class="small muted">{trv(r.role)}</span><span class="badge {r.status === 'requested' ? 'warn' : 'ok'}">{r.status === 'requested' ? tr('Asked') : tr('Confirmed')}</span>{#if ev.canManage}<button class="small ghost" onclick={() => removeRef(r.id)}>×</button>{/if}</div>
+			<div class="row"><span class="grow bold">{r.name}</span><span class="small muted">{trv(r.role)}</span><span class="badge {r.status === 'requested' ? 'warn' : 'ok'}">{r.status === 'requested' ? tr('Asked') : tr('Confirmed')}</span>{#if ev.canManage && !ev.matchId}<button class="small ghost" onclick={() => removeRef(r.id)}>×</button>{/if}</div>
 		{:else}
 			<p class="small muted">{tr("No refs on this game yet.")}</p>
 		{/each}

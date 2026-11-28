@@ -1,3 +1,4 @@
+import { localeOf, withLocale } from './locale.ts';
 import { all, get, run, now, id, tx, inviteCode } from './db.ts';
 import {
 	hashPassword,
@@ -102,6 +103,8 @@ async function requireGuardianOf(user: SessionUser, playerId: string) {
 	const p = await get<PlayerRow>('SELECT * FROM players WHERE id = ?', playerId);
 	if (!p || p.household_id !== user.householdId) throw notFound('Player not found');
 	if (!isGuardian(user)) throw forbidden('Only guardians can manage players');
+	// An adult sibling with their own login manages only themself, not the younger kids.
+	if (user.playerId && user.playerId !== playerId) throw forbidden('Only a parent or guardian can manage other players');
 	return p;
 }
 
@@ -114,7 +117,7 @@ function validBirthdate(s: unknown) {
 const clean = (s: string, max = 100) => s.trim().slice(0, max);
 
 export async function addPlayer(user: SessionUser, input: { firstName: string; lastName?: string; birthdate: string; color?: string }) {
-	if (!user.householdId || !isGuardian(user)) throw forbidden('Only guardians can add players');
+	if (!user.householdId || !isGuardian(user) || user.playerId) throw forbidden('Only guardians can add players');
 	if (!input.firstName?.trim()) throw badRequest('firstName is required');
 	if (!validBirthdate(input.birthdate)) throw badRequest('birthdate must be a past date, YYYY-MM-DD');
 	if (input.color !== undefined && !/^#[0-9a-f]{6}$/i.test(input.color)) throw badRequest('color must be #rrggbb');
@@ -204,7 +207,7 @@ export async function createPlayerLogin(
 		const pending: PendingLogin = { playerId, email: normalizeEmail(input.email), passwordHash };
 		const token = await issueToken(user.id, 'consent', pending);
 		await sendEmail(
-			consentRequest(user.email, user.name, p.first_name, pending.email, `${origin}/consent/${token}`, `${origin}/privacy#children`)
+			withLocale(await localeOf(user.id), () => consentRequest(user.email, user.name, p.first_name, pending.email, `${origin}/consent/${token}`, `${origin}/privacy#children`))
 		);
 		return playerDto(playerId);
 	}
@@ -266,7 +269,7 @@ export async function confirmConsent(token: string, origin: string) {
 		);
 	});
 	const revoke = await issueToken(guardian.id, 'consent_revoke', { playerId: p.id });
-	await sendEmail(consentConfirmed(guardian.email, guardian.name, p.first_name, `${origin}/consent/revoke/${revoke}`));
+	await sendEmail(withLocale(await localeOf(guardian.id), () => consentConfirmed(guardian.email, guardian.name, p.first_name, `${origin}/consent/revoke/${revoke}`)));
 	return { childName: p.first_name };
 }
 
@@ -303,7 +306,7 @@ export async function removePlayerLogin(user: SessionUser, playerId: string) {
 }
 
 export async function createHouseholdInvite(user: SessionUser) {
-	if (!user.householdId || !isGuardian(user)) throw forbidden('Only guardians can invite');
+	if (!user.householdId || !isGuardian(user) || user.playerId) throw forbidden('Only guardians can invite');
 	if (!user.emailVerified) throw forbidden('Confirm your email address before inviting another guardian');
 	const code = inviteCode();
 	await run(
@@ -367,7 +370,7 @@ export async function updatePreferences(
 
 /** A guardian takes someone out of the family (a co-guardian added by mistake, or no longer welcome). */
 export async function removeGuardian(user: SessionUser, guardianId: string) {
-	if (!user.householdId || !isGuardian(user)) throw forbidden('Only guardians can do this');
+	if (!user.householdId || !isGuardian(user) || user.playerId) throw forbidden('Only guardians can do this');
 	if (guardianId === user.id) throw badRequest('To take yourself out, use Leave this family');
 	const g = await get<{ household_id: string | null; player_id: string | null; name: string }>('SELECT household_id, player_id, name FROM users WHERE id = ?', guardianId);
 	if (!g || g.household_id !== user.householdId || g.player_id) throw notFound('Guardian not found');
@@ -388,7 +391,7 @@ export async function leaveHousehold(user: SessionUser) {
 
 /** Unused co-guardian invite codes stop working (family links from coaches are left alone). */
 export async function cancelHouseholdInvites(user: SessionUser) {
-	if (!user.householdId || !isGuardian(user)) throw forbidden('Only guardians can do this');
+	if (!user.householdId || !isGuardian(user) || user.playerId) throw forbidden('Only guardians can do this');
 	await run("DELETE FROM invites WHERE household_id = ? AND kind = 'household' AND code NOT IN (SELECT code FROM family_links)", user.householdId);
 	return { ok: true };
 }

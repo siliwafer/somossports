@@ -6,7 +6,7 @@ import { loadUser, findUserByEmail } from '../src/lib/server/auth.ts';
 import { signup } from '../src/lib/server/accounts.ts';
 import { createTeam } from '../src/lib/server/teams.ts';
 import { createEvent } from '../src/lib/server/events.ts';
-import { createLeague, createDivision, registerTeam, decideRegistration, scheduleDivision, division } from '../src/lib/server/orgs.ts';
+import { createLeague, createDivision, registerTeam, decideRegistration, scheduleDivision, division, recordScore } from '../src/lib/server/orgs.ts';
 import { myRoles, saveRoles, addSelfAsPlayer, needsAnswer, orgToday, orgSchedule, setSubAvailability, availableSubs, signUpFreeAgent, placeFreeAgent } from '../src/lib/server/roles.ts';
 import { createTeamCharge, myPayments, startCheckout, markLine, setDivisionFee, sendPaymentReminders } from '../src/lib/server/payments.ts';
 import { addStat, setScore, gameSheet, deleteStat, setScorekeeper, teamStats, standings } from '../src/lib/server/scores.ts';
@@ -182,17 +182,30 @@ test('live score: stats add to the score, final records the league result and bu
 	assert.equal(sheet.score!.them, 0, 'removing a goal takes it off the score');
 	sheet = await setScore(dana, ev, { status: 'final' });
 	assert.match(sheet.recap!, /Goals: Mia \(2\)/);
-	const m = await get<{ status: string; home_score: number; away_score: number }>('SELECT status, home_score, away_score FROM matches WHERE id = ?', match.id);
-	assert.equal(m!.status, 'final');
+	const status = async () => (await get<{ status: string }>('SELECT status FROM matches WHERE id = ?', match.id))!.status;
+	assert.equal(await status(), 'scheduled', 'one team’s final is only a report');
+	const asked = await get<{ title: string }>("SELECT title FROM notifications WHERE user_id = ? AND kind = 'league' ORDER BY created_at DESC LIMIT 1", admin.id);
+	assert.match(asked!.title, /score to confirm/, 'the league is asked to confirm');
 	const other = (await get<{ id: string }>('SELECT id FROM events WHERE match_id = ? AND team_id = ?', match.id, rivals.id))!.id;
+	assert.equal((await gameSheet(lisa, other)).score?.status ?? null, null, 'the other team’s scorebook is left alone');
+	await setScore(lisa, other, { us: 5, them: 0, status: 'final' });
+	assert.equal(await status(), 'scheduled', 'scores that disagree wait for the league');
+	assert.deepEqual([(await gameSheet(dana, ev)).score!.us, (await gameSheet(dana, ev)).score!.them], [2, 0], 'and never overwrite the first team’s');
+	await setScore(lisa, other, { us: 0, them: 2, status: 'final' });
+	assert.equal(await status(), 'final', 'both teams agreeing makes it official');
 	const theirs = await gameSheet(lisa, other);
-	assert.deepEqual([theirs.score!.us, theirs.score!.them], [0, 2], 'the other team sees it from their side');
+	assert.deepEqual([theirs.score!.us, theirs.score!.them], [0, 2], 'the other team sees it from their side'); 
 	const table = await standings(div.id);
 	assert.equal(table[0].teamId, thunder);
 	assert.equal(table[0].pts, 3);
 	const stats = await teamStats(dana, thunder);
 	assert.equal(stats.players.find((p) => p.playerId === mia)!.totals.goal, goalsBefore + 2);
 	assert.equal(stats.record.w, 1);
+	// The league corrects it: both teams' records follow.
+	const thunderHome = match.home.teamId === thunder;
+	await recordScore(admin, match.id, thunderHome ? { homeScore: 3, awayScore: 1 } : { homeScore: 1, awayScore: 3 });
+	assert.deepEqual([(await gameSheet(dana, ev)).score!.us, (await gameSheet(dana, ev)).score!.them], [3, 1]);
+	assert.deepEqual([(await gameSheet(lisa, other)).score!.us, (await gameSheet(lisa, other)).score!.them], [1, 3]);
 });
 
 test('forms: a team waiver shows up for families, gets signed, and staff see who is missing', async () => {

@@ -97,6 +97,10 @@ export interface Team extends TeamSummary, Listing {
 	staff: { userId: string; name: string; role: 'coach' | 'manager' }[];
 	familyInviteCode: string | null;
 	staffInviteCode: string | null;
+	/** Whether the staff code makes coaches or team managers. */
+	staffInviteRole?: 'coach' | 'manager' | null;
+	/** Whether families may post clips of this team's games publicly. */
+	publicClips?: boolean;
 	/** Families brought in by an import (coaches only): how many have linked their account. */
 	families: { total: number; linked: number } | null;
 }
@@ -370,7 +374,8 @@ export interface Match {
 	address: string | null;
 	status: 'scheduled' | 'final' | 'cancelled';
 	winnerTeamId: string | null;
-	refs: { userId: string; name: string; role: string; status: string }[];
+	/** id: the assignment, for taking a ref off the game. */
+	refs: { id: string; userId: string; name: string; role: string; status: string }[];
 }
 
 export interface Division {
@@ -615,6 +620,8 @@ export interface ProfilePost {
 	eventTitle: string;
 	createdAt: string;
 	mine: boolean;
+	/** The poster, or a coach of the team whose video it's from. */
+	canRemove?: boolean;
 }
 
 export interface Profile {
@@ -749,7 +756,7 @@ export interface OrgGame {
 	homeScore: number | null;
 	awayScore: number | null;
 	status: 'scheduled' | 'final' | 'cancelled';
-	refs: { name: string; status: string }[];
+	refs: { id: string; name: string; status: string }[];
 	live: { home: number; away: number; period: string | null } | null;
 }
 

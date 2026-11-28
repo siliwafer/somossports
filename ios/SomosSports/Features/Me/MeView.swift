@@ -117,7 +117,9 @@ struct MeView: View {
                             VStack(alignment: .leading, spacing: 10) {
                                 SectionLabel(tr("Clubs"))
                                 CardStack {
+                                    // Club pages (teams, roles, payouts) are on the web for now: tap to open it there.
                                     ForEach(model.clubs) { c in
+                                        Link(destination: model.webURL("club/\(c.id)")) {
                                         HStack(spacing: 14) {
                                             IconTile(symbol: "building.2", size: 40)
                                             VStack(alignment: .leading, spacing: 2) {
@@ -125,8 +127,11 @@ struct MeView: View {
                                                 Text(c.roles.map { tr($0.capitalized) }.joined(separator: ", ")).font(.barlow(.subheadline)).foregroundStyle(Theme.muted)
                                             }
                                             Spacer(minLength: 0)
+                                            Text(tr("Manage on the web")).font(.barlow(.caption)).foregroundStyle(Theme.muted)
+                                            Image(systemName: "arrow.up.right").font(.caption).foregroundStyle(Theme.muted)
                                         }
                                         .padding(.horizontal, 16).padding(.vertical, 12)
+                                        }
                                     }
                                 }
                             }

@@ -155,6 +155,8 @@ struct FormFillView: View {
         .task { await load() }
     }
 
+    private let formDay: DateFormatter = { let d = DateFormatter(); d.calendar = Calendar(identifier: .gregorian); d.locale = Locale(identifier: "en_US_POSIX"); d.dateFormat = "yyyy-MM-dd"; return d }()
+
     private var who: String { todos.first { $0.playerId == (playerId ?? todos.first?.playerId) }?.playerName ?? "" }
 
     @ViewBuilder private func field(_ f: FormField) -> some View {
@@ -162,6 +164,14 @@ struct FormFillView: View {
         switch f.type {
         case "longtext": TextField(f.label + (f.required ? " *" : ""), text: b, axis: .vertical).lineLimit(2...5)
         case "yesno": Picker(f.label, selection: b) { Text(tr("Choose")).tag(""); Text(tr("Yes")).tag("yes"); Text(tr("No")).tag("no") }
+        case "date":
+            // Stored as YYYY-MM-DD, like the web's date field.
+            let day = Binding<Date>(get: { formDay.date(from: b.wrappedValue) ?? Date() }, set: { b.wrappedValue = formDay.string(from: $0) })
+            if b.wrappedValue.isEmpty {
+                Button(f.label + (f.required ? " *" : "")) { b.wrappedValue = formDay.string(from: Date()) }
+            } else {
+                DatePicker(f.label + (f.required ? " *" : ""), selection: day, displayedComponents: .date)
+            }
         default: TextField(f.label + (f.required ? " *" : ""), text: b)
         }
     }

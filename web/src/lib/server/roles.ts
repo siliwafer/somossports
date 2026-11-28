@@ -10,6 +10,8 @@
  * their own, and the organizer's day and field schedule.
  */
 import { tl, t } from './locale.ts';
+import { dateLocaleFor, type Locale } from '../i18n/core.ts';
+import { teamZone } from './teams.ts';
 import { all, get, run, now, id, inList, tx } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -280,7 +282,8 @@ export async function inviteSub(user: SessionUser, requestId: string, userId: un
 	if (!r) throw notFound('That sub request is closed');
 	if (!(await canManageSchedule(user, r.team_id))) throw forbidden();
 	if (typeof userId !== 'string' || !(await get('SELECT 1 FROM sub_availability WHERE user_id = ? AND available = 1', userId))) throw badRequest('They aren’t available to sub');
-	const when = new Date(r.starts_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+	const zone = await teamZone(r.team_id);
+	const when = (l: Locale) => new Date(r.starts_at).toLocaleDateString(dateLocaleFor(l), { weekday: 'short', month: 'short', day: 'numeric', timeZone: zone });
 	await notify([userId], { kind: 'sub_request', title: tl("{0} could use you", [r.team_name]), body: tl("They need a sub {0}. Open Find a team to offer.", [when]) });
 }
 
@@ -326,6 +329,8 @@ export async function signUpFreeAgent(user: SessionUser, divisionId: string, inp
 	if (!playerId || !(await canRsvpFor(user, playerId))) throw badRequest('Add yourself as a player first, or pick one of your players');
 	const p = (await get<{ birthdate: string; first_name: string }>('SELECT birthdate, first_name FROM players WHERE id = ?', playerId))!;
 	if (!(await playerEligible(divisionId, p.birthdate))) throw badRequest(`${p.first_name} isn’t in this division’s age range`);
+	const before = await get<{ status: string }>('SELECT status FROM free_agents WHERE division_id = ? AND player_id = ?', divisionId, playerId);
+	if (before?.status === 'placed') throw badRequest(`${p.first_name} is already on a team in this division`);
 	await run(
 		`INSERT INTO free_agents (id, division_id, player_id, user_id, positions, note, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'waiting', ?)
 		 ON CONFLICT (division_id, player_id) DO UPDATE SET status = 'waiting', positions = excluded.positions, note = excluded.note, team_id = NULL`,
@@ -352,7 +357,8 @@ export async function withdrawFreeAgent(user: SessionUser, faId: string) {
 export async function divisionFreeAgents(user: SessionUser, divisionId: string): Promise<FreeAgent[]> {
 	const d = await get<{ org_id: string }>('SELECT l.org_id FROM divisions d JOIN leagues l ON l.id = d.league_id WHERE d.id = ?', divisionId);
 	if (!d) throw notFound('Division not found');
-	if (!(await orgRoles(user.id, d.org_id)).length) throw forbidden();
+	// Free agents are often kids: only the people who place them see the list.
+	if (!(await orgRoles(user.id, d.org_id)).some((r) => r === 'admin' || r === 'scheduler')) throw forbidden();
 	return (await all<FaRow>(`${FA_SELECT} WHERE f.division_id = ? AND f.status != 'withdrawn' ORDER BY f.status DESC, f.created_at`, divisionId)).map((f) => toFa(user, f));
 }
 
@@ -362,6 +368,7 @@ export async function placeFreeAgent(user: SessionUser, faId: string, teamId: un
 	if (!f) throw notFound('Sign-up not found');
 	const d = (await get<{ org_id: string }>('SELECT l.org_id FROM divisions d JOIN leagues l ON l.id = d.league_id WHERE d.id = ?', f.division_id))!;
 	await requireOrg(user, d.org_id);
+	if (f.status !== 'waiting') throw badRequest(f.status === 'placed' ? 'They’re already on a team' : 'They withdrew their sign-up');
 	if (typeof teamId !== 'string' || !(await get("SELECT 1 FROM division_teams WHERE division_id = ? AND team_id = ? AND status = 'accepted'", f.division_id, teamId)))
 		throw badRequest('Pick a team that’s in this division');
 	await tx(async () => {
@@ -413,8 +420,8 @@ async function toGames(all_: MatchRow[]): Promise<OrgGame[]> {
 	const rows = all_.filter((m) => !(m.status === 'final' && (!m.home_team_id || !m.away_team_id)));
 	const ids = rows.map((r) => r.id);
 	const refs = ids.length
-		? await all<{ match_id: string; name: string; status: string }>(
-				`SELECT a.match_id, u.name, a.status FROM ref_assignments a JOIN users u ON u.id = a.ref_user_id WHERE a.match_id IN (${inList(ids)}) AND a.status IN ('requested','accepted','assigned')`,
+		? await all<{ id: string; match_id: string; name: string; status: string }>(
+				`SELECT a.id, a.match_id, u.name, a.status FROM ref_assignments a JOIN users u ON u.id = a.ref_user_id WHERE a.match_id IN (${inList(ids)}) AND a.status IN ('requested','accepted','assigned')`,
 				...ids
 			)
 		: [];
@@ -443,7 +450,7 @@ async function toGames(all_: MatchRow[]): Promise<OrgGame[]> {
 			homeScore: m.home_score === null ? null : Number(m.home_score),
 			awayScore: m.away_score === null ? null : Number(m.away_score),
 			status: m.status,
-			refs: refs.filter((r) => r.match_id === m.id).map((r) => ({ name: r.name, status: r.status })),
+			refs: refs.filter((r) => r.match_id === m.id).map((r) => ({ id: r.id, name: r.name, status: r.status })),
 			live: l ? { home: Number(fromHome ? l.us : l.them), away: Number(fromHome ? l.them : l.us), period: l.period } : null
 		};
 	});
@@ -459,6 +466,9 @@ async function requireOrgMember(user: SessionUser, orgId: string) {
 /** The organizer's day: every game on every field, scores to enter, games without a ref, and who's waiting. */
 export async function orgToday(user: SessionUser, orgId: string, range: { from?: string | null; to?: string | null }): Promise<OrgToday> {
 	const o = await requireOrgMember(user, orgId);
+	// Gate and ticketing staff get the day's games; registrations, free agents (kids) and money are for admins and schedulers.
+	const roles = await orgRoles(user.id, orgId);
+	const runsLeague = roles.some((r) => r === 'admin' || r === 'scheduler');
 	const from = range.from && !Number.isNaN(Date.parse(range.from)) ? new Date(range.from).toISOString() : new Date(new Date().setHours(0, 0, 0, 0)).toISOString();
 	const to = range.to && !Number.isNaN(Date.parse(range.to)) ? new Date(range.to).toISOString() : new Date(Date.parse(from) + 86400_000).toISOString();
 	const today = await all<MatchRow>(`${MATCH_SELECT} WHERE l.org_id = ? AND m.starts_at >= ? AND m.starts_at < ? AND m.status != 'cancelled' ORDER BY m.starts_at, m.location_name`, orgId, from, to);
@@ -474,13 +484,13 @@ export async function orgToday(user: SessionUser, orgId: string, range: { from?:
 		new Date().toISOString(),
 		new Date(Date.now() + 14 * 86400_000).toISOString()
 	);
-	const regs = await all<{ division_id: string; division_name: string; league_name: string; team_id: string; team_name: string; created_at: string }>(
+	const regs = !runsLeague ? [] : await all<{ division_id: string; division_name: string; league_name: string; team_id: string; team_name: string; created_at: string }>(
 		`SELECT d.id division_id, d.name division_name, l.name league_name, t.id team_id, t.name team_name, dt.created_at FROM division_teams dt
 		 JOIN divisions d ON d.id = dt.division_id JOIN leagues l ON l.id = d.league_id JOIN teams t ON t.id = dt.team_id
 		 WHERE l.org_id = ? AND dt.status = 'pending' ORDER BY dt.created_at`,
 		orgId
 	);
-	const fas = await all<FaRow>(`${FA_SELECT} WHERE l.org_id = ? AND f.status = 'waiting' ORDER BY f.created_at`, orgId);
+	const fas = !runsLeague ? [] : await all<FaRow>(`${FA_SELECT} WHERE l.org_id = ? AND f.status = 'waiting' ORDER BY f.created_at`, orgId);
 	const channel = await get<{ id: string }>("SELECT id FROM channels WHERE org_id = ? AND kind = 'org'", orgId);
 	return {
 		org: { id: o.id, name: o.name, slug: o.slug, public: !!o.public },
@@ -490,7 +500,7 @@ export async function orgToday(user: SessionUser, orgId: string, range: { from?:
 		needRefs: await toGames(noRef),
 		registrations: regs.map((r) => ({ divisionId: r.division_id, divisionName: r.division_name, leagueName: r.league_name, teamId: r.team_id, teamName: r.team_name, createdAt: r.created_at })),
 		freeAgents: fas.map((f) => toFa(user, f)),
-		unpaid: await orgUnpaid(orgId),
+		unpaid: runsLeague ? await orgUnpaid(orgId) : { count: 0, cents: 0 },
 		channelId: channel?.id ?? null
 	};
 }

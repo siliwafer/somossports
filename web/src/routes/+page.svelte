@@ -89,7 +89,8 @@
 				<button class:on={view === 'agenda'} onclick={() => (view = 'agenda')}>{tr("Agenda")}</button>
 				<button class:on={view === 'month'} onclick={() => (view = 'month')}>{tr("Month")}</button>
 			</div>
-			{#if staffTeams.length}<a class="btn btn-primary small" href="/events/new"><Icon name="plus" size={16} /> {tr("Event")}</a>{/if}
+			<!-- Anyone who can schedule for a team: its coaches and managers, and club directors and schedulers. -->
+			{#if data.teams.some((t) => t.canManage)}<a class="btn btn-primary small" href="/events/new"><Icon name="plus" size={16} /> {tr("Event")}</a>{/if}
 		</div>
 	</div>
 
