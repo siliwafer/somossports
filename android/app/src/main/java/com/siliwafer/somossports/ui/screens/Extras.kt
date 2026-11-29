@@ -400,7 +400,7 @@ fun OrgsScreen(vm: AppViewModel, onOrg: (String) -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit, onVenue: (String) -> Unit = {}, onTicketEvent: (String) -> Unit = {}, onForm: (String) -> Unit = {}) {
+fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit, onVenue: (String) -> Unit = {}, onTicketEvent: (String) -> Unit = {}, onForm: (String) -> Unit = {}, onNewLeagueForm: (leagueId: String, kind: String) -> Unit = { _, _ -> }) {
     var org by remember { mutableStateOf<OrgDetail?>(null) }
     var refs by remember { mutableStateOf<List<RefProfile>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -467,7 +467,8 @@ fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit, onVenue
                     if (l.canManage) {
                         TextButton(onClick = { act { vm.api.call("PATCH", "/leagues/${l.id}", body("registrationOpen" to !l.registrationOpen)) } }) { Text(if (l.registrationOpen) tr("Close") else tr("Open")) }
                         TextButton(onClick = { target = l; dialog = "division" }) { Text(tr("+ Division")) }
-                        if (o.isAdmin && l.forms.orEmpty().none { it.kind == "waiver" }) TextButton(onClick = { act { vm.api.call("POST", "/leagues/${l.id}/forms", body("kind" to "waiver", "title" to "${l.name} waiver")) } }) { Text(tr("+ Waiver")) }
+                        if (o.isAdmin && l.forms.orEmpty().none { it.kind == "waiver" }) TextButton(onClick = { onNewLeagueForm(l.id, "waiver") }) { Text(tr("+ League waiver")) }
+                        if (o.isAdmin) TextButton(onClick = { onNewLeagueForm(l.id, "custom") }) { Text(tr("+ League form")) }
                     }
                 }
                 // Who's signed each league form; tap for the list, reminders or to delete it.

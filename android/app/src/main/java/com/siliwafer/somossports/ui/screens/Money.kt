@@ -96,120 +96,11 @@ fun LineRow(l: PaymentLine, trailing: @Composable () -> Unit) {
     }
 }
 
-// ---------- Forms ----------
-
-/** Fill in and sign a form for one of your players; staff see who's done. */
-@Composable
-fun FormFillScreen(vm: AppViewModel, formId: String, initialPlayer: String?, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val ctx = LocalContext.current
-    var form by remember { mutableStateOf<TLForm?>(null) }
-    var todos by remember { mutableStateOf<List<FormTodo>>(emptyList()) }
-    var status by remember { mutableStateOf<FormStatus?>(null) }
-    var player by remember { mutableStateOf(initialPlayer) }
-    val answers = remember { mutableStateMapOf<String, String>() }
-    var signed by remember { mutableStateOf("") }
-    var done by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(formId) {
-        try {
-            form = vm.api.get("/forms/$formId")
-            todos = vm.api.get<List<FormTodo>>("/forms/todo").filter { it.form.id == formId }
-            if (player == null || todos.none { it.playerId == player }) player = todos.firstOrNull()?.playerId
-            if (form?.canManage == true) status = vm.api.get("/forms/$formId/responses")
-        } catch (e: Exception) { error = e.userMessage() }
-    }
-    Column(Modifier.fillMaxSize()) {
-        BackBar(form?.title ?: tr("Form"), onBack)
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            ErrorText(error)
-            val f = form ?: return@Column
-            Text(f.from, style = MaterialTheme.typography.bodySmall)
-            if (done) Text(tr("Signed. Thank you."), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            if (todos.isNotEmpty()) {
-                if (todos.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    todos.forEach { t -> FilterChip(player == t.playerId, { player = t.playerId }, label = { Text(t.playerName) }) }
-                }
-                f.body?.let { Text(it, Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(8.dp)).padding(12.dp)) }
-                f.fields.forEach { fld ->
-                    if (fld.type == "yesno") Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(fld.label + if (fld.required) " *" else "", Modifier.weight(1f))
-                        FilterChip(answers[fld.id] == "yes", { answers[fld.id] = "yes" }, label = { Text(tr("Yes")) })
-                        FilterChip(answers[fld.id] == "no", { answers[fld.id] = "no" }, label = { Text(tr("No")) })
-                    } else if (fld.type == "date") {
-                        // Stored as YYYY-MM-DD, like the web's date field.
-                        val picked = answers[fld.id]?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
-                        OutlinedButton(onClick = {
-                            val d = picked ?: java.time.LocalDate.now()
-                            android.app.DatePickerDialog(ctx, { _, y, m, day -> answers[fld.id] = java.time.LocalDate.of(y, m + 1, day).toString() }, d.year, d.monthValue - 1, d.dayOfMonth).show()
-                        }, Modifier.fillMaxWidth()) {
-                            Text(fld.label + (if (fld.required) " *" else "") + (picked?.let { ": " + it.format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)) } ?: ""))
-                        }
-                    } else OutlinedTextField(answers[fld.id] ?: "", { answers[fld.id] = it }, Modifier.fillMaxWidth(), label = { Text(fld.label + if (fld.required) " *" else "") }, singleLine = fld.type != "longtext", minLines = if (fld.type == "longtext") 2 else 1)
-                }
-                OutlinedTextField(signed, { signed = it }, Modifier.fillMaxWidth(), label = { Text(tr("Type your full name to sign")) }, singleLine = true)
-                Text(tr("Signing for {0}. Your name, the date and time are recorded.", todos.firstOrNull { it.playerId == player }?.playerName ?: ""), style = MaterialTheme.typography.bodySmall)
-                Button(onClick = {
-                    val pid = player ?: return@Button
-                    scope.launch {
-                        try {
-                            vm.api.call("POST", "/forms/$formId/responses", body("playerId" to pid, "signedName" to signed, "answers" to answers.toMap()))
-                            done = true; answers.clear(); todos = todos.filter { it.playerId != pid }; player = todos.firstOrNull()?.playerId; error = null
-                        } catch (e: Exception) { error = e.userMessage() }
-                    }
-                }) { Text(tr("Sign and submit")) }
-            }
-            if (status != null) {
-                // Staff: nudge everyone who hasn't signed, or share the link anywhere.
-                val ctx = androidx.compose.ui.platform.LocalContext.current
-                var alsoChat by remember { mutableStateOf(true) }
-                var reminded by remember { mutableStateOf<String?>(null) }
-                Text(tr("Remind sends a notification to every family that hasn't signed. Tapping it opens this form for their player."), style = MaterialTheme.typography.bodySmall)
-                if (f.teamId != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr("Also post in the parents chat"), Modifier.weight(1f))
-                    Switch(alsoChat, { alsoChat = it })
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = f.done < f.total, onClick = {
-                        scope.launch {
-                            try {
-                                val r: com.siliwafer.somossports.data.RemindResult = vm.api.send("POST", "/forms/$formId/remind", body("chat" to (alsoChat && f.teamId != null)))
-                                reminded = if (r.players == 0) tr("Everyone has signed.") else if (r.posted) tr("Reminded {0} families and posted in the parents chat.", r.people) else tr("Reminded {0} families.", r.people)
-                                error = null
-                            } catch (e: Exception) { error = e.userMessage() }
-                        }
-                    }) { Text(tr("Remind who hasn't signed")) }
-                    OutlinedButton(onClick = {
-                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                            .putExtra(android.content.Intent.EXTRA_SUBJECT, f.title)
-                            .putExtra(android.content.Intent.EXTRA_TEXT, tr("Please fill in and sign: {0}", f.title) + "\n" + vm.server.trimEnd('/') + "/forms/" + f.id)
-                        ctx.startActivity(android.content.Intent.createChooser(send, tr("Share link")))
-                    }) { Text(tr("Share link")) }
-                }
-                reminded?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
-            }
-            status?.let { s ->
-                SectionLabel(tr("Responses {0}/{1}", f.done, f.total))
-                s.players.forEach { row ->
-                    var open by remember { mutableStateOf(false) }
-                    Column(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 6.dp)) {
-                        Row { Text(row.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold); Text(if (row.response == null) tr("Missing") else tr("Signed"), color = if (row.response == null) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
-                        if (open) row.response?.let { r ->
-                            f.fields.forEach { fld -> r.answers[fld.id]?.let { Text("${fld.label}: $it", style = MaterialTheme.typography.bodySmall) } }
-                            Text(tr("Signed by {0}, {1}", r.signedName, dayTime(r.signedAt)), style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 // ---------- Team: dues, forms, stats ----------
 
 /** On a team page: dues and shared costs, forms, and season stats. */
 @Composable
-fun TeamExtras(vm: AppViewModel, teamId: String, staff: Boolean, onForm: (String) -> Unit) {
+fun TeamExtras(vm: AppViewModel, teamId: String, staff: Boolean, onForm: (String) -> Unit, onNewForm: (String) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var charges by remember { mutableStateOf<List<Charge>>(emptyList()) }
     var forms by remember { mutableStateOf<List<TLForm>>(emptyList()) }
@@ -260,9 +151,11 @@ fun TeamExtras(vm: AppViewModel, teamId: String, staff: Boolean, onForm: (String
         }
     }
     if (forms.isEmpty()) Text(if (staff) tr("Add a waiver or medical form; families sign it from Today.") else tr("No forms for this team."), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (staff) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { act { vm.api.call("POST", "/teams/$teamId/forms", body("kind" to "waiver")) } }) { Text(tr("+ Waiver")) }
-        OutlinedButton(onClick = { act { vm.api.call("POST", "/teams/$teamId/forms", body("kind" to "medical")) } }) { Text(tr("+ Medical form")) }
+    if (staff) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Opens the editor with the built-in text for that kind to start from.
+        OutlinedButton(onClick = { onNewForm("waiver") }) { Text(tr("+ Waiver")) }
+        OutlinedButton(onClick = { onNewForm("medical") }) { Text(tr("+ Medical form")) }
+        OutlinedButton(onClick = { onNewForm("custom") }) { Text(tr("+ Custom")) }
     }
 
     stats?.let { s ->

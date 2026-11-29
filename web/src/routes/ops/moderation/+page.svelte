@@ -8,7 +8,7 @@
 		id: string; source: 'report' | 'message'; status: string; targetKind: string; targetId: string; targetLabel: string; category: string; reason: string;
 		reporterId: string | null; reporterName: string | null; reporterFiled: number; subjectId: string | null; subjectName: string | null;
 		priorAgainstSubject: number; priorAgainstTarget: number; subjectSuspendedUntil: string | null; subjectBanned: boolean;
-		context: { id: string; sender: string | null; body: string; at: string; reported: boolean }[] | null; where: string | null; createdAt: string; resolution: string | null;
+		context: { id: string; sender: string | null; body: string; at: string; reported: boolean }[] | null; where: string | null; createdAt: string; resolution: string | null; liveNow?: boolean;
 	};
 	let items = $state<Item[]>([]);
 	let status = $state<'open' | 'closed'>('open');
@@ -55,7 +55,28 @@
 		}
 	}
 
+	async function endStream(it: Item, discard: boolean) {
+		const reason = note[it.id]?.trim();
+		if (!reason) {
+			error = 'Write why in the note first: the person streaming and the coaches will see it.';
+			return;
+		}
+		if (!confirm(discard ? 'End this stream now and throw its recording away?' : 'End this stream now? The recording is kept.')) return;
+		busy = it.id;
+		error = '';
+		try {
+			await api.post(`/ops/streams/${it.targetId}/end`, { reason, discard });
+			await api.post(`/ops/moderation/${it.id}`, { outcome: 'actioned', note: `Stream ended${discard ? ', recording discarded' : ''}: ${reason}` });
+			items = items.filter((x) => x.id !== it.id);
+		} catch (e) {
+			error = errorText(e);
+		} finally {
+			busy = '';
+		}
+	}
+
 	const targetHref = (it: Item) =>
+		it.targetKind === 'stream' ? '/ops/streams' :
 		it.targetKind === 'user' ? `/ops/accounts/${it.targetId}` : it.targetKind === 'team' || it.targetKind === 'org' ? `/ops/orgs/${it.targetKind}/${it.targetId}` : null;
 	const urgent = (c: string) => c === 'child_safety' || c === 'fraud';
 </script>
@@ -100,6 +121,11 @@
 		{#if status === 'open'}
 			<div class="row wrap">
 				<input placeholder="Note on what you did (kept for staff)" bind:value={note[it.id]} style="max-width:380px" />
+				{#if it.targetKind === 'stream' && it.liveNow}
+					<span class="badge danger">live now</span>
+					<button class="small danger" disabled={busy === it.id} onclick={() => endStream(it, false)}>End stream</button>
+					<button class="small danger" disabled={busy === it.id} onclick={() => endStream(it, true)}>End and discard recording</button>
+				{/if}
 				{#if ['message', 'post', 'clip'].includes(it.targetKind)}<button class="small danger" disabled={busy === it.id} onclick={() => remove(it)}>Remove {it.targetKind}</button>{/if}
 				{#if it.subjectId}<a class="btn small" href="/ops/accounts/{it.subjectId}">Warn, suspend or ban…</a>{/if}
 				<button class="small" disabled={busy === it.id} onclick={() => close(it, 'actioned')}>Mark handled</button>

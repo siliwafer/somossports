@@ -35,6 +35,8 @@ import type { Charge, ChargeKind, MyPayments, OrgPlayerFee, PaymentLine } from '
 const env = (k: string) => process.env[k]?.trim() || '';
 
 export function paymentProvider(): MyPayments['provider'] {
+	// Demo data is seeded in test mode (scripts/seed.ts), never charging real cards.
+	if (process.env.SOMOSSPORTS_SEEDING === 'yes') return 'test';
 	if (env('STRIPE_SECRET_KEY')) return 'stripe';
 	return process.env.NODE_ENV === 'production' ? null : 'test';
 }

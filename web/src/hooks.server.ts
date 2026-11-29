@@ -1,5 +1,6 @@
 import { sendRsvpReminders } from '#lib/server/events.ts';
 import { sendNeedsReminders } from '#lib/server/needsreminders.ts';
+import { sweepTimestamps } from '#lib/server/seal.ts';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { SESSION_COOKIE, userForToken, purgeExpired, loadUser } from '#lib/server/auth.ts';
 import { json } from '@sveltejs/kit';
@@ -25,6 +26,7 @@ export const init: ServerInit = async () => {
 	setInterval(() => void sendPaymentReminders().catch((err) => console.error('[payments]', err)), 3600_000).unref();
 	setInterval(() => void sendRsvpReminders().catch((err) => console.error('[rsvp]', err)), 3600_000).unref();
 	setInterval(() => void sendNeedsReminders().catch((err) => console.error('[needs]', err)), 3600_000).unref();
+	setInterval(() => void sweepTimestamps().catch((err) => console.error('[tsa]', err)), 3600_000).unref();
 	// Organization player registration: new players, and registrations that have lapsed.
 	setInterval(() => void syncAllOrgPlayerFees().catch((err) => console.error('[payments]', err)), 3600_000).unref();
 	// Payouts: send what teams and organizations are owed once they can take it; retry failures.

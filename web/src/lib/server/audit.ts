@@ -186,7 +186,8 @@ const LABELS: [RegExp, string][] = [
 	[/^ops\.staff/, 'Staff roles changed'],
 	[/^ops\.report/, 'Staff handled a report'],
 	[/^ops\.dispute/, 'Staff updated a dispute'],
-	[/^ops\.venue/, 'Staff changed a venue']
+	[/^ops\.venue/, 'Staff changed a venue'],
+	[/^ops\.stream_end$/, 'Staff ended a live stream']
 ];
 
 export function labelFor(action: string, status: number | null) {

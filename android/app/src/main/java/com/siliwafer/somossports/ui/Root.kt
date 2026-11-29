@@ -145,10 +145,11 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
             composable("video/{id}") { ScheduleBack(nav) { back -> GameVideoScreen(vm, it.arguments!!.getString("id")!!, back) } }
             composable("refs") { ScheduleBack(nav) { back -> RefsScreen(vm, back) } }
             composable("orgs") { ScheduleBack(nav) { back -> OrgsScreen(vm, onOrg = { id -> nav.navigate("org/$id") }, onBack = back) } }
-            composable("org/{id}") { ScheduleBack(nav) { back -> OrgDetailScreen(vm, it.arguments!!.getString("id")!!, back, onVenue = { v -> nav.navigate("venue/$v") }, onTicketEvent = { t -> nav.navigate("ticket-event/$t") }, onForm = { f -> nav.navigate("form/$f?player=") }) } }
+            composable("org/{id}") { ScheduleBack(nav) { back -> OrgDetailScreen(vm, it.arguments!!.getString("id")!!, back, onVenue = { v -> nav.navigate("venue/$v") }, onTicketEvent = { t -> nav.navigate("ticket-event/$t") }, onForm = { f -> nav.navigate("form/$f?player=") }, onNewLeagueForm = { l, k -> nav.navigate("form-new?team=&league=$l&kind=$k") }) } }
             composable("tickets") { ScheduleBack(nav) { back -> com.siliwafer.somossports.ui.screens.TicketsScreen(vm, back, onBuy = { c -> nav.navigate("buy/$c") }) } }
             composable("buy/{code}") { ScheduleBack(nav) { back -> com.siliwafer.somossports.ui.screens.BuyTicketsScreen(vm, it.arguments!!.getString("code")!!, back) } }
-            composable("ticket-event/{id}") { ScheduleBack(nav) { back -> com.siliwafer.somossports.ui.screens.TicketEventStaffScreen(vm, it.arguments!!.getString("id")!!, back, onScan = { e, t -> nav.navigate("scan/$e?title=${android.net.Uri.encode(t)}") }) } }
+            composable("ticket-event/{id}") { ScheduleBack(nav) { back -> com.siliwafer.somossports.ui.screens.TicketEventStaffScreen(vm, it.arguments!!.getString("id")!!, back, onScan = { e, t -> nav.navigate("scan/$e?title=${android.net.Uri.encode(t)}") }, onSupplies = { e -> nav.navigate("ticket-event/$e/supplies") }) } }
+            composable("ticket-event/{id}/supplies") { ScheduleBack(nav) { back -> com.siliwafer.somossports.ui.screens.SupplyRequestScreen(vm, it.arguments!!.getString("id")!!, back) } }
             composable("scan-events") { ScheduleBack(nav) { back -> com.siliwafer.somossports.ui.screens.ScanEventsScreen(vm, back) { e -> nav.navigate("scan/${e.id}?title=${android.net.Uri.encode(e.title)}") } } }
             composable("scan/{id}?title={title}") { ScheduleBack(nav) { back -> com.siliwafer.somossports.ui.screens.ScanTicketsScreen(vm, it.arguments!!.getString("id")!!, it.arguments?.getString("title") ?: "", back) } }
             composable("venue/{id}") { ScheduleBack(nav) { back -> com.siliwafer.somossports.ui.screens.VenueDetailScreen(vm, it.arguments!!.getString("id")!!, back) } }
@@ -161,7 +162,16 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
             composable("payments") { ScheduleBack(nav) { back -> PaymentsScreen(vm, back) } }
             composable("reports") { ScheduleBack(nav) { back -> ReportsScreen(vm, back) } }
             composable("welcome") { ScheduleBack(nav) { back -> WelcomeScreen(vm) { r -> if (r != null) vm.roles = r; back() } } }
-            composable("form/{id}?player={player}") { ScheduleBack(nav) { back -> FormFillScreen(vm, it.arguments!!.getString("id")!!, it.arguments?.getString("player")?.ifEmpty { null }, back) } }
+            composable("form/{id}?player={player}") { ScheduleBack(nav) { back -> FormFillScreen(vm, it.arguments!!.getString("id")!!, it.arguments?.getString("player")?.ifEmpty { null }, back, onEdit = { id -> nav.navigate("form-edit/$id") }) } }
+            // Write a form (new for a team or league, starting from the kind's built-in text) or change one nobody has signed yet.
+            composable("form-new?team={team}&league={league}&kind={kind}") {
+                ScheduleBack(nav) { back -> com.siliwafer.somossports.ui.screens.FormEditorScreen(vm, null, it.arguments?.getString("team")?.ifEmpty { null }, it.arguments?.getString("league")?.ifEmpty { null }, it.arguments?.getString("kind")?.ifEmpty { null } ?: "custom", back,
+                    onSaved = { id -> nav.navigate("form/$id?player=") { popUpTo("form-new?team={team}&league={league}&kind={kind}") { inclusive = true } } }) }
+            }
+            composable("form-edit/{id}") {
+                ScheduleBack(nav) { back -> com.siliwafer.somossports.ui.screens.FormEditorScreen(vm, it.arguments!!.getString("id")!!, null, null, "custom", back,
+                    onSaved = { id -> nav.navigate("form/$id?player=") { popUpTo("form/{id}?player={player}") { inclusive = true } } }) }
+            }
             composable("schedule") { if (vm.orgMode.isNotEmpty()) OrgScheduleScreen(vm, vm.orgMode) else ScheduleScreen(vm, onOpen = { nav.navigate("event/$it") }, onNew = { nav.navigate("event-new") }, onNotifications = { nav.navigate("notifications") }, onSearch = { nav.navigate("schedule-search") }) }
             composable("schedule-search") { ScheduleBack(nav) { back -> ScheduleSearchScreen(vm, back, onOpen = { nav.navigate("event/$it") }) } }
             composable("event/{id}") {
@@ -209,7 +219,7 @@ private fun MainNav(vm: AppViewModel, initialInvite: String?) {
                     onImports = { nav.navigate("imports") },
                 )
             }
-            composable("team/{id}") { ScheduleBack(nav) { back -> TeamDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEvent = { id -> nav.navigate("event/$id") }, onForm = { id -> nav.navigate("form/$id?player=") }, onTrip = { trip -> nav.navigate("trip-edit/${it.arguments!!.getString("id")!!}?trip=${trip.orEmpty()}&event=") }, onFamilies = { t -> nav.navigate("families/$t") }, onAddEvent = { t -> nav.navigate("event-new/$t") }) } }
+            composable("team/{id}") { ScheduleBack(nav) { back -> TeamDetailScreen(vm, it.arguments!!.getString("id")!!, back, onEvent = { id -> nav.navigate("event/$id") }, onForm = { id -> nav.navigate("form/$id?player=") }, onTrip = { trip -> nav.navigate("trip-edit/${it.arguments!!.getString("id")!!}?trip=${trip.orEmpty()}&event=") }, onFamilies = { t -> nav.navigate("families/$t") }, onAddEvent = { t -> nav.navigate("event-new/$t") }, onNewForm = { k -> nav.navigate("form-new?team=${it.arguments!!.getString("id")!!}&league=&kind=$k") }) } }
             composable("join/{code}") { ScheduleBack(nav) { back -> JoinScreen(vm, it.arguments!!.getString("code")!!, back) } }
             composable("family") { ScheduleBack(nav) { back -> FamilyScreen(vm, back, onProfile = { id -> nav.navigate("player-profile/$id") }) } }
             composable("settings") { ScheduleBack(nav) { back -> SettingsScreen(vm, back) } }

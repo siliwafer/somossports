@@ -37,6 +37,15 @@ import kotlinx.serialization.Serializable
     val sectionTiers: Map<String, String>, val seatTiers: Map<String, String?>, val sales: List<TicketSale>, val grossCents: Int,
     val orders: List<TicketOrderSummary>, val canManage: Boolean, val paymentsReady: Boolean,
     val canScan: Boolean = false, val checkedIn: Int = 0,
+    /** Wristbands and badges they've asked us to order (admins and ticketing staff only). */
+    val supplyRequests: List<SupplyRequest> = emptyList(),
+)
+
+/** Wristbands, badges, cards or lanyards an organization asked Somos Sports to order for an event. */
+@Serializable data class SupplyRequest(
+    val id: String, val kind: String, val material: String, val nfc: Boolean = false, val quantity: Int,
+    /** YYYY-MM-DD */
+    val needBy: String, val status: String, val staffNote: String? = null,
 )
 
 @Serializable data class PublicTicketSeat(val id: String, val row: String, val seat: String, val x: Double, val y: Double, val accessible: Boolean = false, val tierId: String? = null, val taken: Boolean = false)

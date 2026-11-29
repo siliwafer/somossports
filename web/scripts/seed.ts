@@ -18,18 +18,23 @@ import { requestToJoin } from '../src/lib/server/discover.ts';
 import { seedCommunity } from './community.ts';
 import { seedLeagues } from './leagues.ts';
 import { seedOps } from './ops.ts';
+import { seedShowcase } from './showcase.ts';
+import { devToolsOn } from '../src/lib/server/devtools.ts';
+import { outbox } from '../src/lib/server/email.ts';
 import { addPlayer, createPlayerLogin, createHouseholdInvite } from '../src/lib/server/households.ts';
 import { createEvent, setRsvp, offerRide, joinRide } from '../src/lib/server/events.ts';
 import { createDirect, sendMessage, listChannels } from '../src/lib/server/chat.ts';
 import { createFeed } from '../src/lib/server/calendar.ts';
 
 export const DEMO_PASSWORD = 'somossports-demo';
-const ORIGIN = 'http://localhost:5173';
+// Links in demo emails point at the server being seeded (siliwafer.dev), else local dev.
+const ORIGIN = process.env.PUBLIC_BASE_URL?.replace(/\/$/, '') || 'http://localhost:5173';
 
 async function wipe(target: ':memory:' | 'default' | 'in-place') {
 	if (target === 'in-place') {
-		// From the running dev server (the /dev page): keep the connection open so live chat keeps working.
-		if (process.env.NODE_ENV === 'production') throw new Error('Refusing to reset in production');
+		// From the running server's /dev page: keep the connection open so live chat keeps working.
+		// Deployed, only where dev tools are switched on (never somossports.com).
+		if (process.env.NODE_ENV === 'production' && !devToolsOn()) throw new Error('Refusing to reset in production');
 		await run('DROP SCHEMA public CASCADE');
 		await run('CREATE SCHEMA public');
 		return remigrate();
@@ -51,6 +56,16 @@ async function wipe(target: ':memory:' | 'default' | 'in-place') {
 
 export async function seed(target: ':memory:' | 'default' | 'in-place' = 'default') {
 	await wipe(target);
+	// Payments run in test mode while seeding: no Stripe calls, even where Stripe is set up.
+	process.env.SOMOSSPORTS_SEEDING = 'yes';
+	try {
+		return await seedAll();
+	} finally {
+		delete process.env.SOMOSSPORTS_SEEDING;
+	}
+}
+
+async function seedAll() {
 
 	const reload = async (u: SessionUser) => (await loadUser(u.id))!;
 	const yearsAgo = (y: number, m = 3, d = 14) => {
@@ -130,13 +145,15 @@ export async function seed(target: ':memory:' | 'default' | 'in-place' = 'defaul
 	await requestToJoin(await reload(kim), thunder.id, { playerIds: [lily.id], message: 'Lily played two years of rec and wants to try a club team. We just moved to San Mateo.' });
 
 	// --- Schedule, relative to today (local Pacific-ish times expressed in UTC) ---
+	// A local time in the demo teams' zone (US Pacific), `dayOffset` days from today, correct across daylight saving.
 	const at = (dayOffset: number, hour: number, minute = 0) => {
 		const d = new Date();
-		d.setUTCHours(0, 0, 0, 0);
+		d.setUTCHours(12, 0, 0, 0);
 		d.setUTCDate(d.getUTCDate() + dayOffset);
-		// 8 hours ahead of US Pacific (PST)
-		d.setUTCHours(hour + 8, minute);
-		return d.toISOString();
+		const guess = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hour, minute);
+		const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+		const offset = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute) - guess;
+		return new Date(guess - offset).toISOString();
 	};
 	const nextSaturday = ((6 - new Date().getUTCDay() + 7) % 7) || 7;
 	const nextTuesday = ((2 - new Date().getUTCDay() + 7) % 7) || 7;
@@ -215,8 +232,11 @@ export async function seed(target: ':memory:' | 'default' | 'in-place' = 'defaul
 	const ops = await seedOps({ password: DEMO_PASSWORD, signupDemo });
 	// Demo accounts skip the "what brings you here" question (a new sign-up still gets it).
 	await run('UPDATE users SET onboarded_at = ? WHERE onboarded_at IS NULL', new Date().toISOString());
+	const showcase = await seedShowcase({ password: DEMO_PASSWORD, origin: ORIGIN, signupDemo, at });
+	// The demo emails sent while seeding aren't news.
+	outbox.length = 0;
 
-	return { password: DEMO_PASSWORD, community, leagues, ops };
+	return { password: DEMO_PASSWORD, community, leagues, ops, showcase };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

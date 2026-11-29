@@ -7,10 +7,26 @@
 	let { data, form } = $props();
 	let open = $state<number | null>(null);
 	let resetting = $state(false);
+	let progress = $state<{ running: boolean; seconds: number | null; error: string | null; startedAt: string | null } | null>(null);
+
+	// The reseed runs in the background and signs everyone out: follow it here, then sign in again.
+	async function follow() {
+		resetting = true;
+		const t0 = Date.now();
+		while (true) {
+			await new Promise((r) => setTimeout(r, 2000));
+			const s = await fetch('/dev/status').then((r) => r.json()).catch(() => null);
+			if (!s) continue;
+			progress = { ...s, seconds: s.running ? Math.round((Date.now() - t0) / 1000) : s.seconds };
+			if (!s.running) break;
+		}
+		resetting = false;
+	}
 
 	// New emails and pushes show up without reloading.
 	onMount(() => {
-		const t = setInterval(() => invalidateAll(), 3000);
+		if (data.reseed.running) void follow();
+		const t = setInterval(() => !resetting && invalidateAll(), 3000);
 		return () => clearInterval(t);
 	});
 
@@ -34,7 +50,23 @@
 		['jennifer.smith', 'One of 70 more families: first.last@ for each parent'],
 		['rec.admin', 'San Mateo Parks & Rec: leagues, brackets, refs'],
 		['ref.marcus', 'Referee: basketball and soccer, games assigned'],
-		['ref.olivia', 'Referee: has a request waiting for a yes']
+		['ref.olivia', 'Referee: has a request waiting for a yes'],
+		['manager.tess', 'Team manager (not coach): Thunder U12G'],
+		['registrar', 'Club registrar: Bayside Youth Sports'],
+		['treasurer', 'Club treasurer: Bayside Youth Sports'],
+		['club.scheduler', 'Club scheduler: Bayside Youth Sports'],
+		['league.scheduler', 'League scheduler: San Mateo Parks & Rec'],
+		['refcoord', 'Ref coordinator: San Mateo Parks & Rec'],
+		['tickets', 'Ticketing staff: Parks & Rec and Aragon High'],
+		['gate', 'Gate scanner: Aragon homecoming tonight has fans already scanned in'],
+		['ad.martinez', 'Athletic director: Aragon High, ticketed home games'],
+		['nina', 'Kid login (8), Wei approved it: restricted, no chat or RSVPs'],
+		['grandma.rose', 'Grandparent: second guardian in the Okafor family'],
+		['jamal', 'Parent of a free agent waiting to be placed'],
+		['fan.alex', 'Fan: bought tickets, no team'],
+		['newbie', 'Brand-new sign-up: sees the welcome questions'],
+		['ops', 'Somos Sports staff console (/ops), admin'],
+		['support', 'Somos Sports staff console (/ops), support']
 	];
 </script>
 
@@ -43,9 +75,9 @@
 <div class="stack dev" style="gap:18px; max-width:900px; margin:0 auto; padding:16px">
 	<div class="page-head">
 		<h1>Test tools</h1>
-		<span class="badge warn">Development only</span>
+		<span class="badge warn">{data.deployed ? 'Test server · staff only' : 'Development only'}</span>
 	</div>
-	<p class="muted small">Nothing here exists on a deployed server. Emails and pushes below were not really sent: open the links from here instead.</p>
+	<p class="muted small">Not on somossports.com. Emails and pushes below were not really sent: open the links from here instead.</p>
 
 	<section class="card pad stack">
 		<h2>Demo accounts</h2>
@@ -108,23 +140,30 @@
 	</section>
 
 	<section class="card pad stack">
-		<h2>Start over</h2>
-		<p class="small muted">Puts back the demo families, teams, games and chats. Everything else is deleted, including accounts testers created, and everyone is signed out (reopen the mobile apps to sign in again).</p>
+		<h2>Reseed demo data</h2>
+		<p class="small muted">
+			Wipes everything and loads the demo data again, with every date relative to right now: this week's practices and games,
+			live games, tonight's ticketed homecoming, dues coming due. Accounts testers created are deleted and everyone is signed out
+			(reopen the mobile apps to sign in again). Takes about {data.deployed ? 'a minute or two' : '15 seconds'}.
+		</p>
 		<form
 			method="POST"
 			action="?/reset"
 			use:enhance={({ cancel }) => {
-				if (!confirm('Delete all data and reload the demo data?')) return cancel();
+				if (!confirm('Delete all data on this server and reload the demo data?')) return cancel();
 				resetting = true;
-				return async ({ update }) => {
-					await update();
-					resetting = false;
+				progress = null;
+				return async ({ result }) => {
+					if (result.type === 'success' || (result.type === 'failure' && result.status === 409)) void follow();
+					else resetting = false;
 				};
 			}}
 		>
-			<button class="danger" disabled={resetting}>{resetting ? 'Resetting…' : 'Reset demo data'}</button>
+			<button class="danger" disabled={resetting}>{resetting ? 'Reseeding…' : 'Reseed demo data'}</button>
 		</form>
-		{#if form?.reset}<p class="small"><span class="badge ok">Done</span> Demo data reloaded. <a href="/login">Sign in</a></p>{/if}
+		{#if resetting && progress?.running}<p class="small muted">Working… {progress.seconds ?? 0}s</p>{/if}
+		{#if progress && !progress.running && !progress.error}<p class="small"><span class="badge ok">Done</span> in {progress.seconds}s. <a href="/login?next=/dev">Sign in again</a> (every password is <code class="inline">{data.password}</code>).</p>{/if}
+		{#if progress?.error}<div class="error-box">Reseed failed: {progress.error}</div>{/if}
 		{#if form?.message}<div class="error-box">{form.message}</div>{/if}
 	</section>
 </div>

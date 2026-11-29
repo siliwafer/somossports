@@ -10,8 +10,10 @@
 		{ href: '/ops/trust', label: 'Orgs & teams' },
 		{ href: '/ops/disputes', label: 'Disputes' },
 		{ href: '/ops/payouts', label: 'Payouts' },
+		{ href: '/ops/streams', label: 'Livestreams' },
 		{ href: '/ops/imports', label: 'Imports' },
 		{ href: '/ops/venues', label: 'Venues' },
+		{ href: '/ops/supplies', label: 'Supplies' },
 		{ href: '/ops/consent', label: 'Consent' },
 		{ href: '/ops/staff', label: 'Staff' }
 	];

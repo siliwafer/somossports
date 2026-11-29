@@ -18,13 +18,17 @@ after(async () => {
 	await closeDb();
 });
 
-/** A team with a head coach and a family on the roster who can pay. */
+/** A team with a head coach and a family on the roster who can pay: the same one for every test. */
+let picked: { team_id: string; user_id: string } | null = null;
 async function setup() {
-	const t = (await get<{ team_id: string; user_id: string }>(
+	// No payouts yet and not in a club, so the demo data's own payments don't count here.
+	const t = (picked ??= await get<{ team_id: string; user_id: string }>(
 		`SELECT s.team_id, s.user_id FROM team_staff s WHERE s.role = 'coach'
+		 AND NOT EXISTS (SELECT 1 FROM payout_transfers x WHERE x.payee_kind = 'team' AND x.payee_id = s.team_id)
+		 AND NOT EXISTS (SELECT 1 FROM teams t WHERE t.id = s.team_id AND t.club_id IS NOT NULL)
 		 AND EXISTS (SELECT 1 FROM roster r JOIN players p ON p.id = r.player_id JOIN users u ON u.household_id = p.household_id AND u.player_id IS NULL WHERE r.team_id = s.team_id)
 		 ORDER BY s.team_id LIMIT 1`
-	))!;
+	) ?? null)!;
 	const coach = (await loadUser(t.user_id))!;
 	const guardian = (await get<{ id: string }>(
 		'SELECT u.id FROM roster r JOIN players p ON p.id = r.player_id JOIN users u ON u.household_id = p.household_id AND u.player_id IS NULL WHERE r.team_id = ? ORDER BY u.id LIMIT 1',

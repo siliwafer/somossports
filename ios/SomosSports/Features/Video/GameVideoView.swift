@@ -21,6 +21,7 @@ struct GameVideoView: View {
     @State private var sharing: URL?
     @State private var posting: Clip?
     @State private var timeObserver: Any?
+    @State private var reporting: ReportTarget?
 
     private var selected: GameStream? {
         guard let v = video else { return nil }
@@ -87,8 +88,17 @@ struct GameVideoView: View {
                             Text(s.status == "processing" ? tr("The recording is being processed. It'll be ready in a few minutes.") : tr("Waiting for video…"))
                                 .font(.barlow(.callout)).foregroundStyle(.secondary)
                         }
-                        Text(s.status == "live" ? tr("Live · {0}", s.startedBy ?? "") : tr("Recorded by {0} · {1}", s.startedBy ?? tr("a parent"), fmt(s.durationSeconds ?? 0)))
-                            .font(.barlow(.caption)).foregroundStyle(.secondary)
+                        HStack {
+                            Text(s.status == "live" ? tr("Live · {0}", s.startedBy ?? "") : tr("Recorded by {0} · {1}", s.startedBy ?? tr("a parent"), fmt(s.durationSeconds ?? 0)))
+                                .font(.barlow(.caption)).foregroundStyle(.secondary)
+                            Spacer()
+                            if !s.mine && (s.status == "live" || s.status == "ready") {
+                                Button(tr("Report"), systemImage: "flag") {
+                                    reporting = ReportTarget(kind: "stream", targetId: s.id, name: s.status == "live" ? tr("this live stream") : tr("this game video"))
+                                }
+                                .font(.barlow(.caption)).foregroundStyle(.secondary).buttonStyle(.borderless)
+                            }
+                        }
                     }
                     .listRowBackground(Theme.card)
 
@@ -158,6 +168,7 @@ struct GameVideoView: View {
         .onDisappear { player.pause(); if let o = timeObserver { player.removeTimeObserver(o) } }
         .sheet(item: Binding(get: { sharing.map(IdentifiedURL.init) }, set: { sharing = $0?.url })) { ShareSheet(items: [$0.url]) }
         .sheet(item: $posting) { c in PostClipView(clip: c) }
+        .sheet(item: $reporting) { ReportSheet(target: $0) }
         .fullScreenCover(isPresented: $editing) {
             if let s = selected, let path = s.playbackUrl, let url = model.absolute(path) {
                 ClipEditorView(url: url, duration: s.durationSeconds ?? 0, markers: s.markers, startAt: now) { start, end, title in

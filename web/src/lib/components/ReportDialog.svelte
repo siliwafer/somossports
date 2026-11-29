@@ -13,7 +13,7 @@
 		name = '',
 		open = $bindable(false),
 		button = true
-	}: { targetKind: 'user' | 'team' | 'club' | 'org' | 'post' | 'clip' | 'ticket_event' | 'message'; targetId: string; name?: string; open?: boolean; button?: boolean } = $props();
+	}: { targetKind: 'user' | 'team' | 'club' | 'org' | 'post' | 'clip' | 'ticket_event' | 'stream' | 'message'; targetId: string; name?: string; open?: boolean; button?: boolean } = $props();
 
 	let dialog = $state<HTMLDialogElement | null>(null);
 	let category = $state('abuse');

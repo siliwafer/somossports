@@ -946,8 +946,19 @@ export interface Standing {
 export interface FormField {
 	id: string;
 	label: string;
-	type: 'text' | 'longtext' | 'yesno' | 'date';
+	/** checkbox: "I agree…" ticked (answer "yes"). */
+	type: 'text' | 'longtext' | 'yesno' | 'date' | 'checkbox';
 	required: boolean;
+}
+
+/** One of your players' signed copies of a form. */
+export interface FormSigned {
+	responseId: string;
+	playerId: string;
+	playerName: string;
+	signedAt: string;
+	/** False for signatures from before sealed records. */
+	sealed: boolean;
 }
 
 export interface Form {
@@ -964,12 +975,20 @@ export interface Form {
 	done: number;
 	total: number;
 	canManage: boolean;
+	/** Goes up with each edit. */
+	version: number;
+	/** Staff can still change the text: nobody has signed it yet. */
+	editable: boolean;
+	/** On GET /forms/:id, what this family has signed (for their copies). */
+	signed?: FormSigned[];
 }
 
 export interface FormTodo {
 	form: Form;
 	playerId: string;
 	playerName: string;
+	/** What the form fills in by itself for this player (formdoc AUTO_FIELDS): full name, birthdate, team. */
+	auto?: { player: string; birthdate: string | null; team: string };
 }
 
 export interface FormResponse {
@@ -981,6 +1000,20 @@ export interface FormResponse {
 	signedName: string;
 	signedBy: string | null;
 	signedAt: string;
+	sealed: boolean;
+	/** When a public timestamp authority stamped it (null until then, or for old signatures). */
+	timestampedAt: string | null;
+}
+
+/** What the public verify page says about a signed copy. */
+export interface SignatureCheck {
+	title: string;
+	from: string;
+	signedAt: string;
+	record: number;
+	/** The record is unchanged and still in the chain. */
+	intact: boolean;
+	timestamp: { time: string; authority: string } | null;
 }
 
 export interface FormStatus {
@@ -1233,7 +1266,7 @@ export interface ScheduleRow {
 export interface FormDraft {
 	title: string;
 	body: string | null;
-	fields: { label: string; type: 'text' | 'longtext' | 'yesno' | 'date'; required: boolean }[];
+	fields: { label: string; type: 'text' | 'longtext' | 'yesno' | 'date' | 'checkbox'; required: boolean }[];
 }
 
 /** What we read out of a file, for the customer to check, edit and apply. */
@@ -1407,6 +1440,43 @@ export interface TicketOrderSummary {
 	paidAt: string | null;
 }
 
+export type SupplyKind = 'wristband' | 'badge' | 'card' | 'lanyard';
+export type SupplyStatus = 'submitted' | 'quoted' | 'ordered' | 'shipped' | 'done' | 'cancelled';
+
+/** Wristbands, badges, cards or lanyards an organization asked Somos Sports to order for an event. */
+export interface SupplyRequest {
+	id: string;
+	ticketEventId: string;
+	kind: SupplyKind;
+	/** Depends on kind, e.g. tyvek, silicone, fabric; "not_sure" lets staff suggest one. */
+	material: string;
+	nfc: boolean;
+	quantity: number;
+	/** YYYY-MM-DD */
+	needBy: string;
+	design: string;
+	shipName: string;
+	shipAddress: string;
+	contactName: string;
+	contactEmail: string;
+	contactPhone: string;
+	billing: 'payout' | 'invoice';
+	notes: string | null;
+	status: SupplyStatus;
+	/** What Somos Sports staff told them (a quote, tracking). */
+	staffNote: string | null;
+	requestedBy: string | null;
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** The staff console's view: the request plus the event and organization it's for. */
+export interface OpsSupplyRequest extends SupplyRequest {
+	orgId: string;
+	orgName: string;
+	event: { title: string; startsAt: string; venueName: string; sold: number; capacity: number | null };
+}
+
 export interface TicketEventDetail extends TicketEventSummary {
 	description: string | null;
 	maxPerOrder: number;
@@ -1428,6 +1498,8 @@ export interface TicketEventDetail extends TicketEventSummary {
 	checkedIn: number;
 	/** Whether this server can take card payments (or test ones in development). */
 	paymentsReady: boolean;
+	/** Wristbands and badges they've asked us to order (admins and ticketing staff only). */
+	supplyRequests: SupplyRequest[];
 }
 
 export interface PublicTicketSeat extends VenueSeat {

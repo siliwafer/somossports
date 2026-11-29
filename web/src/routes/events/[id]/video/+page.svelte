@@ -7,6 +7,7 @@
 	import VideoPlayer from '#lib/components/VideoPlayer.svelte';
 	import ClipEditor from '#lib/components/ClipEditor.svelte';
 	import GameScore from '#lib/components/GameScore.svelte';
+	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { time } from '#lib/format.ts';
 	import type { Clip, MarkerKind, Stream } from '#lib/types.ts';
@@ -203,7 +204,10 @@
 				{:else}
 					<div class="empty">{tr("Waiting for video…")}</div>
 				{/if}
-				<p class="small muted">{selected.status === 'live' ? tr("Live") : selected.status === 'ready' ? `Recorded by ${selected.startedBy ?? tr("a parent")} · ${fmt(selected.durationSeconds ?? 0)}` : selected.status} · {time(selected.startedAt)}</p>
+				<div class="row between wrap">
+					<p class="small muted">{selected.status === 'live' ? tr("Live") : selected.status === 'ready' ? `Recorded by ${selected.startedBy ?? tr("a parent")} · ${fmt(selected.durationSeconds ?? 0)}` : selected.status} · {time(selected.startedAt)}</p>
+					{#if !selected.mine && (selected.status === 'live' || selected.status === 'ready')}<ReportDialog targetKind="stream" targetId={selected.id} name={selected.status === 'live' ? tr('this live stream') : tr('this game video')} />{/if}
+				</div>
 			</section>
 
 			{#if selected.status === 'ready'}

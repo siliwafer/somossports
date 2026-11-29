@@ -85,6 +85,52 @@ nonisolated struct TicketEventDetail: Codable, Sendable, Hashable, Identifiable 
     var canScan: Bool? = nil
     var checkedIn: Int? = nil
     let paymentsReady: Bool
+    /// Wristbands and badges they've asked us to order (admins and ticketing staff only).
+    var supplyRequests: [SupplyRequest]? = nil
+}
+
+/// Wristbands, badges, cards or lanyards an organization asked Somos Sports to order for an event.
+nonisolated struct SupplyRequest: Codable, Sendable, Hashable, Identifiable {
+    let id: String
+    let kind: String
+    let material: String
+    let nfc: Bool
+    let quantity: Int
+    /// YYYY-MM-DD
+    let needBy: String
+    let status: String
+    let staffNote: String?
+}
+
+/// The choices on the request form, as on the web (web/src/lib/supplies.ts).
+nonisolated enum Supplies {
+    static let kinds = ["wristband", "badge", "card", "lanyard"]
+    static func kindLabel(_ k: String) -> String {
+        switch k { case "wristband": tr("Wristbands"); case "badge": tr("Badges"); case "card": tr("Cards"); case "lanyard": tr("Lanyards"); default: k }
+    }
+    static func materials(_ kind: String) -> [String] {
+        switch kind {
+        case "wristband": ["tyvek", "vinyl", "silicone", "fabric", "not_sure"]
+        case "badge": ["paper", "pvc", "not_sure"]
+        case "card": ["pvc", "paper", "not_sure"]
+        default: ["polyester", "not_sure"]
+        }
+    }
+    static func materialLabel(_ m: String) -> String {
+        switch m {
+        case "tyvek": tr("Tyvek (paper-like, single use)")
+        case "vinyl": tr("Vinyl (sturdier, single use)")
+        case "silicone": tr("Silicone (reusable)")
+        case "fabric": tr("Fabric (woven, for multi-day events)")
+        case "paper": tr("Paper or card stock")
+        case "pvc": tr("Plastic (PVC)")
+        case "polyester": tr("Polyester")
+        default: tr("Not sure: suggest one")
+        }
+    }
+    static func statusLabel(_ s: String) -> String {
+        switch s { case "submitted": tr("Submitted"); case "quoted": tr("Quoted"); case "ordered": tr("Ordered"); case "shipped": tr("Shipped"); case "done": tr("Delivered"); case "cancelled": tr("Cancelled"); default: s }
+    }
 }
 
 nonisolated struct PublicTicketSeat: Codable, Sendable, Hashable, Identifiable {

@@ -309,7 +309,7 @@ private fun cents(s: String): Int? = moneyCents(s)
 
 /** Staff view of a ticketed event: open or close sales, prices by section, sales and orders (at the organization's prices). */
 @Composable
-fun TicketEventStaffScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onScan: (String, String) -> Unit = { _, _ -> }) {
+fun TicketEventStaffScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit, onScan: (String, String) -> Unit = { _, _ -> }, onSupplies: (String) -> Unit = {}) {
     var event by remember { mutableStateOf<TicketEventDetail?>(null) }
     var tiers by remember { mutableStateOf<List<EditTier>>(emptyList()) }
     val sectionTiers = remember { mutableStateMapOf<String, String>() }
@@ -440,6 +440,22 @@ fun TicketEventStaffScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit
                     )) }
                 }) { Text(tr("Save prices")) }
                 if (dirty) TextButton(onClick = { reset(e) }) { Text(tr("Undo changes")) }
+            }
+
+            if (e.canManage) {
+                SectionLabel(tr("Wristbands, badges and NFC"))
+                Text(tr("We can order wristbands, badges, cards and lanyards for this event, printed with your design and with NFC chips if you’d like. Pay from your ticket payouts or by invoice."), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { onSupplies(e.id) }) { Text(tr("Request wristbands or badges")) }
+                e.supplyRequests.forEach { r ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${r.quantity} ${supplyKindLabel(r.kind).lowercase()}" + if (r.nfc) " · NFC" else "", fontWeight = FontWeight.SemiBold)
+                            Text(tr("needed by {0}", r.needBy), style = MaterialTheme.typography.bodySmall)
+                            r.staffNote?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                        }
+                        Text(supplyStatusLabel(r.status).uppercase(), style = MaterialTheme.typography.labelSmall, color = if (r.status == "done") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
 
             if (e.sales.isNotEmpty()) {

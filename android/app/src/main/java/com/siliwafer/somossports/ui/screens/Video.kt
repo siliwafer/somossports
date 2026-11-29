@@ -88,6 +88,8 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
     var editing by remember { mutableStateOf(false) }
     var posting by remember { mutableStateOf<Clip?>(null) }
     var cameraStatus by remember { mutableStateOf("") }
+    /** (stream id, name) being reported. */
+    var reporting by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
 
@@ -154,7 +156,13 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
             if (url != null) {
                 HlsPlayer(vm.absolute(url), seekTo, onTime = { now = it })
             } else Text(if (selected.status == "processing") tr("The recording is being processed. It'll be ready in a few minutes.") else tr("Waiting for video…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(if (selected.status == "live") tr("Live · {0}", selected.startedBy ?: "") else tr("Recorded by {0} · {1}", selected.startedBy ?: tr("a parent"), fmt(selected.durationSeconds ?: 0.0)), style = MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (selected.status == "live") tr("Live · {0}", selected.startedBy ?: "") else tr("Recorded by {0} · {1}", selected.startedBy ?: tr("a parent"), fmt(selected.durationSeconds ?: 0.0)), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                if (!selected.mine && (selected.status == "live" || selected.status == "ready")) {
+                    val what = if (selected.status == "live") tr("this live stream") else tr("this game video")
+                    TextButton(onClick = { reporting = selected.id to what }) { Text(tr("Report"), style = MaterialTheme.typography.labelMedium) }
+                }
+            }
             if (playOverride != null) TextButton(onClick = { playOverride = null }) { Text(tr("Back to full game")) }
 
             if (selected.status == "ready") {
@@ -206,6 +214,7 @@ fun GameVideoScreen(vm: AppViewModel, eventId: String, onBack: () -> Unit) {
         }
     }
     posting?.let { c -> PostClipDialog(vm, c) { posting = null } }
+    reporting?.let { (id, what) -> ReportDialog(vm, "stream", id, what) { reporting = null } }
 }
 
 @Composable

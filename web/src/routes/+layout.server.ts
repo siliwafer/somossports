@@ -7,7 +7,7 @@ import { staffRole } from '#lib/server/staff.ts';
 import type { LayoutServerLoad } from './$types';
 
 /** Pages anyone can open without signing in. */
-const PUBLIC = ['/login', '/signup', '/join', '/forgot', '/reset', '/verify', '/consent', '/privacy', '/terms', '/dev', '/l', '/r', '/link', '/t'];
+const PUBLIC = ['/login', '/signup', '/join', '/forgot', '/reset', '/verify', '/consent', '/privacy', '/terms', '/dev', '/l', '/r', '/link', '/t', '/signed'];
 
 export const load: LayoutServerLoad = async ({ locals, url }) => {
 	// The home page is public: signed-out visitors get the landing page.

@@ -9,6 +9,7 @@ struct TeamExtrasSections: View {
     @State private var forms: [TLForm] = []
     @State private var stats: TeamStats?
     @State private var asking = false
+    @State private var newForm: NewFormTarget?
     @State private var error: String?
 
     var body: some View {
@@ -44,8 +45,9 @@ struct TeamExtrasSections: View {
                 if forms.isEmpty { Text(staff ? tr("Add a waiver or medical form; families sign it from Today.") : tr("No forms for this team.")).font(.barlow(.callout)).foregroundStyle(.secondary) }
                 if staff {
                     Menu(tr("Add a form"), systemImage: "plus") {
-                        Button(tr("Waiver")) { addForm("waiver") }
-                        Button(tr("Medical form")) { addForm("medical") }
+                        Button(tr("Waiver")) { newForm = NewFormTarget(teamId: teamId, leagueId: nil, kind: "waiver") }
+                        Button(tr("Medical form")) { newForm = NewFormTarget(teamId: teamId, leagueId: nil, kind: "medical") }
+                        Button(tr("Custom")) { newForm = NewFormTarget(teamId: teamId, leagueId: nil, kind: "custom") }
                     }
                 }
             } header: { SectionHeading(tr("Forms")) }
@@ -71,6 +73,7 @@ struct TeamExtrasSections: View {
         }
         .task(id: teamId) { await load() }
         .sheet(isPresented: $asking) { AskForMoneyView(teamId: teamId) { Task { await load() } } }
+        .sheet(item: $newForm, onDismiss: { Task { await load() } }) { FormEditorSheet(mode: $0.mode) }
     }
 
     private func load() async {
@@ -80,15 +83,6 @@ struct TeamExtrasSections: View {
             async let s: TeamStats = model.api.get("/teams/\(teamId)/stats")
             (charges, forms, stats) = try await (c, f, s)
         } catch is CancellationError {} catch { self.error = error.userMessage }
-    }
-
-    private func addForm(_ kind: String) {
-        Task {
-            do {
-                try await model.api.send("POST", "/teams/\(teamId)/forms", body: ["kind": kind])
-                await load()
-            } catch { self.error = error.userMessage }
-        }
     }
 }
 

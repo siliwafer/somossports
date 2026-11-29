@@ -255,7 +255,19 @@ nonisolated struct StandingRow: Codable, Sendable, Hashable, Identifiable {
 
 // MARK: - Forms
 
-nonisolated struct FormField: Codable, Sendable, Hashable, Identifiable { let id: String; let label: String; let type: String; let required: Bool }
+/// type: text, longtext, yesno, date or checkbox ("I agree…" ticked, answer "yes").
+nonisolated struct FormField: Codable, Sendable, Hashable, Identifiable { var id: String; var label: String; var type: String; var required: Bool }
+
+/// One of your players' signed copies of a form.
+nonisolated struct FormSigned: Codable, Sendable, Hashable, Identifiable {
+    var id: String { responseId }
+    let responseId: String
+    let playerId: String
+    let playerName: String
+    let signedAt: Date
+    /// False for signatures from before sealed records.
+    let sealed: Bool?
+}
 
 /// A waiver, medical or custom form ("Form" is taken by SwiftUI).
 nonisolated struct TLForm: Codable, Sendable, Hashable, Identifiable {
@@ -270,13 +282,23 @@ nonisolated struct TLForm: Codable, Sendable, Hashable, Identifiable {
     let done: Int
     let total: Int
     let canManage: Bool
+    /// Goes up with each edit.
+    let version: Int?
+    /// Staff can still change the text: nobody has signed it yet.
+    let editable: Bool?
+    /// On GET /forms/:id, what this family has signed (for their copies).
+    let signed: [FormSigned]?
 }
+
+/// What a form fills in by itself for a player (FormDoc.autoFields).
+nonisolated struct FormAuto: Codable, Sendable, Hashable { let player: String; let birthdate: String?; let team: String }
 
 nonisolated struct FormTodo: Codable, Sendable, Hashable, Identifiable {
     var id: String { form.id + playerId }
     let form: TLForm
     let playerId: String
     let playerName: String
+    let auto: FormAuto?
 }
 
 nonisolated struct FormResponse: Codable, Sendable, Hashable {
@@ -286,6 +308,9 @@ nonisolated struct FormResponse: Codable, Sendable, Hashable {
     let signedName: String
     let signedBy: String?
     let signedAt: Date
+    let sealed: Bool?
+    /// When a public timestamp authority stamped it (nil until then, or for old signatures).
+    let timestampedAt: String?
 }
 
 nonisolated struct FormStatus: Codable, Sendable, Hashable {
@@ -293,6 +318,12 @@ nonisolated struct FormStatus: Codable, Sendable, Hashable {
     let form: TLForm
     let players: [Row]
 }
+
+/// GET /forms/templates/:kind, to start the editor from.
+nonisolated struct FormTemplate: Codable, Sendable, Hashable { let kind: String; let title: String; let body: String?; let fields: [FormField] }
+
+/// POST /forms/:id/responses answers with the form plus the new signature's id.
+nonisolated struct FormSignResult: Decodable, Sendable { let responseId: String }
 
 // MARK: - Drive times and chat safety
 

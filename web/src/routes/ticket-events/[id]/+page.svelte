@@ -8,6 +8,8 @@
 	import { money } from '#lib/money.ts';
 	import { SECTION_COLORS } from '#lib/seating.ts';
 	import type { TicketEventDetail, TicketEventStatus } from '#lib/types.ts';
+	import { page } from '$app/state';
+	import { SUPPLY_KIND_LABEL, SUPPLY_STATUS_LABEL } from '#lib/supplies.ts';
 
 	let { data } = $props();
 	let ev = $state<TicketEventDetail>(untrack(() => data.event));
@@ -191,6 +193,25 @@
 			<a class="btn small" href="/t/{ev.code}" target="_blank">{tr('Open')} ↗</a>
 			<button class="small ghost" onclick={() => navigator.clipboard?.writeText(publicUrl)}>{tr('Copy link')}</button>
 		</div>
+	{/if}
+
+	{#if ev.canManage}
+		<section class="card pad stack supplies">
+			<div class="row between wrap">
+				<span class="grow">
+					<span class="bold">{tr('Wristbands, badges and NFC')}</span><br />
+					<span class="small muted">{tr('We can order wristbands, badges, cards and lanyards for this event, printed with your design and with NFC chips if you’d like. Pay from your ticket payouts or by invoice.')}</span>
+				</span>
+				<a class="btn small" href="/ticket-events/{ev.id}/supplies">{tr('Request wristbands or badges')}</a>
+			</div>
+			{#if page.url.searchParams.get('supplies') === 'sent'}<p class="small" style="color:var(--ok)">{tr('Request sent. We’ll reply with a quote before ordering anything.')}</p>{/if}
+			{#each ev.supplyRequests as r (r.id)}
+				<div class="row wrap order">
+					<span class="grow"><span class="bold">{r.quantity.toLocaleString()} {tr(SUPPLY_KIND_LABEL[r.kind]).toLowerCase()}</span>{r.nfc ? ' · NFC' : ''} <span class="small muted">· {tr('needed by {0}', [r.needBy])}</span>{#if r.staffNote}<br /><span class="small">{r.staffNote}</span>{/if}</span>
+					<span class="badge {r.status === 'done' ? 'ok' : r.status === 'cancelled' ? 'warn' : ''}">{tr(SUPPLY_STATUS_LABEL[r.status])}</span>
+				</div>
+			{/each}
+		</section>
 	{/if}
 
 	{#if editing}

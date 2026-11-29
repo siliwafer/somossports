@@ -1,17 +1,27 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
 import { dev } from '$app/env';
+import { devToolsOn, reseedState, startReseed } from '#lib/server/devtools.ts';
+import { staffRole } from '#lib/server/staff.ts';
 import { all } from '#lib/server/db.ts';
 import { outbox } from '#lib/server/email.ts';
 import { seed, DEMO_PASSWORD } from '../../../scripts/seed.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
- * Development-only tools for testing on this machine: the emails the server
- * would have sent, the pushes it would have delivered, and a demo data reset.
- * 404 in production builds.
+ * Test tools: the emails the server would have sent, the pushes it would have delivered, and a
+ * reseed of the demo data relative to now. On this machine for anyone; on a deployed test server
+ * (SOMOSSPORTS_DEV_TOOLS=yes, never somossports.com) for signed-in Somos Sports staff only.
+ * 404 everywhere else.
  */
-export const load: PageServerLoad = async () => {
-	if (!dev) error(404, 'Not found');
+function allowed(locals: App.Locals, url: URL) {
+	if (dev) return;
+	if (!devToolsOn()) error(404, 'Not found');
+	if (!locals.user) redirect(303, `/login?next=${encodeURIComponent(url.pathname)}`);
+	if (!staffRole(locals.user)) error(404, 'Not found');
+}
+
+export const load: PageServerLoad = async ({ locals, url }) => {
+	allowed(locals, url);
 	const emails = [...outbox]
 		.reverse()
 		.slice(0, 50)
@@ -32,6 +42,8 @@ export const load: PageServerLoad = async () => {
 	);
 	return {
 		password: DEMO_PASSWORD,
+		deployed: !dev,
+		reseed: { ...reseedState },
 		emails,
 		pushes: pushes.map((p) => ({ ...p, payload: JSON.parse(p.payload) as { title: string; body: string } })),
 		devices
@@ -39,18 +51,14 @@ export const load: PageServerLoad = async () => {
 };
 
 export const actions: Actions = {
-	reset: async () => {
-		if (!dev) error(404, 'Not found');
-		try {
-			await seed('in-place');
-			outbox.length = 0;
-		} catch (e) {
-			return fail(500, { message: String(e) });
-		}
-		return { reset: true };
+	reset: async ({ locals, url }) => {
+		allowed(locals, url);
+		// In the background: the page follows it at /dev/status (everyone is signed out by it).
+		if (!startReseed(() => seed('in-place').then(() => (outbox.length = 0)))) return fail(409, { message: 'A reseed is already running.' });
+		return { started: true };
 	},
-	clearInbox: async () => {
-		if (!dev) error(404, 'Not found');
+	clearInbox: async ({ locals, url }) => {
+		allowed(locals, url);
 		outbox.length = 0;
 	}
 };

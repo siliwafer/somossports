@@ -164,7 +164,7 @@ fun JoinScreen(vm: AppViewModel, code: String, onBack: () -> Unit) {
 }
 
 @Composable
-fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEvent: (String) -> Unit, onForm: (String) -> Unit = {}, onTrip: (String?) -> Unit = {}, onFamilies: (String) -> Unit = {}, onAddEvent: (String) -> Unit = {}) {
+fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEvent: (String) -> Unit, onForm: (String) -> Unit = {}, onTrip: (String?) -> Unit = {}, onFamilies: (String) -> Unit = {}, onAddEvent: (String) -> Unit = {}, onNewForm: (String) -> Unit = {}) {
     var team by remember { mutableStateOf<Team?>(null) }
     var events by remember { mutableStateOf<List<TeamEvent>>(emptyList()) }
     var requests by remember { mutableStateOf<List<JoinRequest>>(emptyList()) }
@@ -228,7 +228,7 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
                     }
                 }
             }
-            TeamExtras(vm, t.id, t.canManage, onForm)
+            TeamExtras(vm, t.id, t.canManage, onForm, onNewForm)
             if (t.canManage) PayoutsSection(vm, "team", t.id)
             TeamTrips(vm, t.id, t.canManage, t.myPlayerIds, onTrip)
             if (t.familyInviteCode != null) RosterTools(vm, t.id, t.name)

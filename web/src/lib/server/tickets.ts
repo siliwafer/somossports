@@ -31,6 +31,7 @@ import { googleWalletUrl, type PassTicket } from './wallets.ts';
 import { sendTicketsEmail, ticketLinks, orderTickets, publicBase } from './ticketmail.ts';
 import { limit } from './ratelimit.ts';
 import { requireNotFrozen } from './trust.ts';
+import { supplyRequestsFor } from './supplies.ts';
 import type { TicketKind, OrgRole, PlacedOrder, PublicTicketEvent, PublicTicketSection, TicketEventDetail, TicketEventStatus, TicketEventSummary, TicketOrder, TicketOrderSummary, TicketTier } from '../types.ts';
 
 const clean = (s: unknown, max = 100) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
@@ -167,6 +168,14 @@ const tierDto = (t: TierRow) => ({ id: t.id, name: t.name, priceCents: Number(t.
 
 // ---------- Staff ----------
 
+/** An event as other parts of the app need it (supply requests): who runs it, when, where, how big. Checks the person can run its sales. */
+export async function ticketEventBasics(user: SessionUser, eventId: string) {
+	const e = await eventRow('id', eventId);
+	await staff(user, e.org_id, true);
+	const c = await counts(e);
+	return { id: e.id, orgId: e.org_id, orgName: e.org_name, title: e.title, startsAt: e.starts_at, venueName: e.venue_name, venueAddress: e.venue_address, sold: c.sold, capacity: c.capacity };
+}
+
 export async function listTicketEvents(user: SessionUser, orgId: string): Promise<TicketEventSummary[]> {
 	await staff(user, orgId, false);
 	const ids = await all<{ id: string }>('SELECT id FROM ticket_events WHERE org_id = ? ORDER BY starts_at DESC', orgId);
@@ -273,7 +282,8 @@ export async function ticketEventDetail(user: SessionUser, eventId: string): Pro
 		canManage: canTicket(roles),
 		canScan: canScan(roles),
 		checkedIn: Number((await get<{ n: number }>("SELECT COUNT(*) n FROM ticket_items WHERE ticket_event_id = ? AND status = 'sold' AND kind = 'admission' AND checked_in_at IS NOT NULL", e.id))!.n),
-		paymentsReady: paymentProvider() !== null
+		paymentsReady: paymentProvider() !== null,
+		supplyRequests: canTicket(roles) ? await supplyRequestsFor(e.id) : []
 	};
 }
 

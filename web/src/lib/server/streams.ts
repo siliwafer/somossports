@@ -502,3 +502,82 @@ export async function feed(viewer: SessionUser) {
 	const ids = [...new Set([viewer.id, ...teamUsers.map((t) => t.id)])];
 	return postsWhere(viewer, `p.user_id IN (${inList(ids)}) OR u.household_id = ?`, [...ids, viewer.householdId ?? '']);
 }
+
+// ---------- Somos Sports staff: every live stream, and ending one ----------
+
+export interface OpsStream {
+	id: string;
+	status: Stream['status'];
+	title: string | null;
+	eventId: string;
+	eventTitle: string;
+	teamId: string;
+	teamName: string;
+	startedById: string | null;
+	startedByName: string | null;
+	provider: string;
+	startedAt: string;
+	endedAt: string | null;
+	error: string | null;
+	/** For staff to watch before ending it (live streams only). */
+	playbackUrl: string | null;
+}
+
+/** Live now, and what ended in the last day (so staff can see what they or the system just stopped). */
+export async function opsStreams(user: SessionUser): Promise<{ live: OpsStream[]; recent: OpsStream[] }> {
+	(await import('./staff.ts')).requireStaff(user);
+	const rows = await all<StreamRow & { event_title: string; opponent: string | null; team_id: string; team_name: string; error: string | null }>(
+		`${STREAM_SELECT.replace('SELECT s.*', 'SELECT s.*, e.title event_title, e.opponent, e.team_id, t.name team_name')}
+		 JOIN events e ON e.id = s.event_id JOIN teams t ON t.id = e.team_id
+		 WHERE s.status = 'live' OR s.ended_at > ? ORDER BY s.started_at DESC LIMIT 300`,
+		new Date(Date.now() - 24 * HOUR).toISOString()
+	);
+	const out = rows.map((s) => ({
+		id: s.id,
+		status: s.status,
+		title: s.title,
+		eventId: s.event_id,
+		eventTitle: s.event_title || (s.opponent ? `vs ${s.opponent}` : 'Game'),
+		teamId: s.team_id,
+		teamName: s.team_name,
+		startedById: s.started_by,
+		startedByName: s.starter_name,
+		provider: s.provider,
+		startedAt: s.started_at,
+		endedAt: s.ended_at,
+		error: s.error,
+		playbackUrl: s.status === 'live' ? playable(s.live_playback_url, `stream:${s.id}`) : null
+	}));
+	return { live: out.filter((s) => s.status === 'live'), recent: out.filter((s) => s.status !== 'live') };
+}
+
+/**
+ * Staff end a live stream. With `discard`, the recording is thrown away too (nothing inappropriate
+ * is kept as game video); otherwise it's processed like any other. The person streaming and the
+ * team's coaches are told it was ended by Somos Sports, with the reason.
+ */
+export async function terminateStream(user: SessionUser, streamId: string, input: { reason?: unknown; discard?: unknown }) {
+	const { requireStaff } = await import('./staff.ts');
+	requireStaff(user, 'moderate');
+	const s = await get<StreamRow & { team_id: string }>(`${STREAM_SELECT.replace('SELECT s.*', 'SELECT s.*, e.team_id')} JOIN events e ON e.id = s.event_id WHERE s.id = ?`, streamId);
+	if (!s) throw notFound('Stream not found');
+	if (s.status !== 'live') throw badRequest('This stream already ended');
+	const reason = clean(input.reason, 500);
+	if (!reason) throw badRequest('Say why (the person streaming and the coaches will see it)');
+	const discard = input.discard === true;
+	await media.endLive(s.provider, s.provider_ref ?? s.id).catch((err) => console.error('endLive', err));
+	if (discard) {
+		await run("UPDATE streams SET status = 'failed', ended_at = ?, error = ? WHERE id = ? AND status = 'live'", now(), `Ended by Somos Sports: ${reason}`, s.id);
+		await media.cleanupLive(s.provider, s.provider_ref ?? s.id).catch(() => {});
+	} else {
+		await run("UPDATE streams SET status = 'processing', ended_at = ?, error = ? WHERE id = ? AND status = 'live'", now(), `Ended by Somos Sports: ${reason}`, s.id);
+	}
+	const coaches = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', s.team_id)).map((r) => r.user_id);
+	await notify([...(s.started_by ? [s.started_by] : []), ...coaches], {
+		kind: 'safety',
+		title: tl('Somos Sports ended a live stream'),
+		body: tl('{0}’s stream was ended: {1}', [s.starter_name ?? tl('Someone'), reason]),
+		eventId: s.event_id
+	});
+	await (await import('./audit.ts')).staffAudit(user, 'ops.stream_end', { kind: 'stream', id: s.id, subjectId: s.started_by }, { discard, team: s.team_id });
+}

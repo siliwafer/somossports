@@ -90,6 +90,7 @@ struct OrgDetailView: View {
     @State private var refs: [RefProfile] = []
     @State private var newLeague = false
     @State private var newDivisionFor: League?
+    @State private var newForm: NewFormTarget?
     @State private var scheduling: Division?
     @State private var scoring: LeagueMatch?
     @State private var moving: LeagueMatch?
@@ -168,7 +169,8 @@ struct OrgDetailView: View {
                             if l.canManage {
                                 Button(l.registrationOpen ? tr("Close") : tr("Open")) { act { try await model.api.send("PATCH", "/leagues/\(l.id)", body: ["registrationOpen": JSONValue.bool(!l.registrationOpen)]) } }
                                 Button(tr("+ Division")) { newDivisionFor = l }
-                                if org?.isAdmin == true && !(l.forms ?? []).contains(where: { $0.kind == "waiver" }) { Button(tr("+ Waiver")) { act { try await model.api.send("POST", "/leagues/\(l.id)/forms", body: ["kind": "waiver", "title": "\(l.name) waiver"]) } } }
+                                if org?.isAdmin == true && !(l.forms ?? []).contains(where: { $0.kind == "waiver" }) { Button(tr("+ League waiver")) { newForm = NewFormTarget(teamId: nil, leagueId: l.id, kind: "waiver") } }
+                                if org?.isAdmin == true { Button(tr("+ League form")) { newForm = NewFormTarget(teamId: nil, leagueId: l.id, kind: "custom") } }
                             }
                         }
                         .buttonStyle(.borderless).font(.barlow(.caption, .bold))
@@ -196,6 +198,7 @@ struct OrgDetailView: View {
         .refreshable { await load() }
         .sheet(isPresented: $newLeague, onDismiss: { Task { await load() } }) { NewLeagueForm(orgId: orgId) }
         .sheet(item: $newDivisionFor, onDismiss: { Task { await load() } }) { NewDivisionForm(leagueId: $0.id) }
+        .sheet(item: $newForm, onDismiss: { Task { await load() } }) { FormEditorSheet(mode: $0.mode) }
         .sheet(item: $scheduling, onDismiss: { Task { await load() } }) { ScheduleDivisionForm(division: $0) }
         .sheet(item: $scoring, onDismiss: { Task { await load() } }) { ScoreForm(match: $0) }
         .sheet(item: $moving, onDismiss: { Task { await load() } }) { MoveGameForm(match: $0) }

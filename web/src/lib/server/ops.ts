@@ -589,7 +589,8 @@ export async function opsHome(user: SessionUser) {
 			frozen: (await n("SELECT COUNT(*) n FROM organizations WHERE trust = 'frozen'")) + (await n("SELECT COUNT(*) n FROM teams WHERE trust = 'frozen'")),
 			watched: (await n("SELECT COUNT(*) n FROM organizations WHERE trust = 'watch'")) + (await n("SELECT COUNT(*) n FROM teams WHERE trust = 'watch'")),
 			consent: await n("SELECT COUNT(*) n FROM auth_tokens WHERE kind = 'consent' AND used_at IS NULL AND expires_at > ?", now()),
-			suspended: await n('SELECT COUNT(*) n FROM users WHERE suspended_until > ?', now())
+			suspended: await n('SELECT COUNT(*) n FROM users WHERE suspended_until > ?', now()),
+			liveStreams: await n("SELECT COUNT(*) n FROM streams WHERE status = 'live'")
 		},
 		health: {
 			pushBacklog: await n("SELECT COUNT(*) n FROM push_outbox WHERE status = 'pending'"),

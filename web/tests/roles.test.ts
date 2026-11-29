@@ -169,6 +169,7 @@ test('live score: stats add to the score, final records the league result and bu
 	const ev = (await get<{ id: string }>('SELECT id FROM events WHERE match_id = ? AND team_id = ?', match.id, thunder))!.id;
 	const mia = (await get<{ id: string }>("SELECT id FROM players WHERE first_name = 'Mia' AND last_name = 'Rivera'"))!.id;
 	const goalsBefore = (await teamStats(dana, thunder)).players.find((p) => p.playerId === mia)!.totals.goal ?? 0;
+	const winsBefore = (await teamStats(dana, thunder)).record.w;
 	const ana = await as('ana');
 	await assert.rejects(addStat(ana, ev, { stat: 'goal', playerId: mia }), ApiError, 'parents can’t keep score until handed the book');
 	await setScorekeeper(dana, ev, ana.id);
@@ -200,7 +201,7 @@ test('live score: stats add to the score, final records the league result and bu
 	assert.equal(table[0].pts, 3);
 	const stats = await teamStats(dana, thunder);
 	assert.equal(stats.players.find((p) => p.playerId === mia)!.totals.goal, goalsBefore + 2);
-	assert.equal(stats.record.w, 1);
+	assert.equal(stats.record.w, winsBefore + 1);
 	// The league corrects it: both teams' records follow.
 	const thunderHome = match.home.teamId === thunder;
 	await recordScore(admin, match.id, thunderHome ? { homeScore: 3, awayScore: 1 } : { homeScore: 1, awayScore: 3 });

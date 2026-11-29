@@ -10,7 +10,7 @@ import { signup } from '../src/lib/server/accounts.ts';
 /** The named demo accounts tests rely on: reports and the suspension go to community parents instead. */
 const CORE = "('ana','marco','leo','coach.dana','coach.sam','coach.riley','coach.priya','director','wei','ngozi','grace','ops','support','rec.admin')";
 
-type Signup = (input: Parameters<typeof signup>[0]) => Promise<SessionUser>;
+export type Signup = (input: Parameters<typeof signup>[0]) => Promise<SessionUser>;
 
 export async function seedOps(opts: { password: string; signupDemo: Signup }) {
 	const { signupDemo, password } = opts;

@@ -70,21 +70,6 @@
 			error = errorText(e);
 		}
 	}
-	async function addForm(kind: 'waiver' | 'medical' | 'custom') {
-		try {
-			let body: Record<string, unknown> = { kind };
-			if (kind === 'custom') {
-				const title = prompt(tr("Form title"));
-				if (!title) return;
-				const questions = prompt(tr("Questions, separated by semicolons (e.g. Jersey size; T-shirt size)")) ?? '';
-				body = { kind, title, fields: questions.split(';').map((q) => q.trim()).filter(Boolean).map((label) => ({ label, type: 'text', required: true })) };
-			}
-			await api.post(`/teams/${teamId}/forms`, body);
-			await load();
-		} catch (e) {
-			error = errorText(e);
-		}
-	}
 	onMount(load);
 
 	const statCols = $derived((stats?.kinds ?? []).filter((k) => stats!.players.some((p) => p.totals[k.id])));
@@ -152,9 +137,9 @@
 		<h2><Icon name="note" size={20} /> {tr("Forms")}</h2>
 		{#if staff}
 			<div class="row wrap">
-				<button class="small" onclick={() => addForm('waiver')}>{tr("+ Waiver")}</button>
-				<button class="small" onclick={() => addForm('medical')}>{tr("+ Medical form")}</button>
-				<button class="small" onclick={() => addForm('custom')}>{tr("+ Custom")}</button>
+				<a class="btn small" href="/forms/new?team={teamId}&kind=waiver">{tr("+ Waiver")}</a>
+				<a class="btn small" href="/forms/new?team={teamId}&kind=medical">{tr("+ Medical form")}</a>
+				<a class="btn small" href="/forms/new?team={teamId}&kind=custom">{tr("+ Custom")}</a>
 			</div>
 		{/if}
 	</div>

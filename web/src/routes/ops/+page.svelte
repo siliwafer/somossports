@@ -45,6 +45,7 @@
 			<a class="tile" href="/ops/trust"><span class="n">{data.queues.frozen}</span><span>Frozen</span><span class="small muted">{data.queues.watched} on watch</span></a>
 			<a class="tile" href="/ops/consent"><span class="n">{data.queues.consent}</span><span>Consent waiting</span></a>
 			<div class="tile"><span class="n">{data.queues.suspended}</span><span>Suspended accounts</span></div>
+			<a class="tile" href="/ops/streams"><span class="n">{data.queues.liveStreams}</span><span>Live now</span></a>
 		</div>
 	</section>
 	<section class="stack">

@@ -263,3 +263,49 @@ test('every email is logged; admins delete an account on request', async () => {
 	assert.equal(await loadUser(ngozi.id), null);
 	assert.ok((await readAudit({ staffOnly: true })).some((r) => r.action === 'ops.delete_account' && r.subjectId === ngozi.id), 'the record outlives the account');
 });
+
+test('staff see every live stream and can end one, keeping or throwing away the recording', async () => {
+	const { opsStreams, terminateStream } = await import('../src/lib/server/streams.ts');
+	const ops = await as('ops');
+	const dana = await as('coach.dana');
+	const ana = await as('ana');
+	const ev = (await get<{ id: string }>('SELECT id FROM events WHERE team_id = ? LIMIT 1', await thunderId()))!;
+	const ts = new Date().toISOString();
+	for (const sid of ['str_ops_a', 'str_ops_b'])
+		await run("INSERT INTO streams (id, event_id, started_by, provider, provider_ref, status, started_at, created_at) VALUES (?, ?, ?, 'none', ?, 'live', ?, ?)", sid, ev.id, ana.id, sid, ts, ts);
+	const { live } = await opsStreams(await as('support'));
+	assert.ok(['str_ops_a', 'str_ops_b'].every((id) => live.some((s) => s.id === id && s.startedById === ana.id)));
+	await assert.rejects(opsStreams(dana), (e: ApiError) => e.status === 404);
+	await assert.rejects(terminateStream(await as('support'), 'str_ops_a', { reason: 'x' }), (e: ApiError) => e.status === 403);
+	await assert.rejects(terminateStream(ops, 'str_ops_a', { reason: '' }), /Say why/);
+	await terminateStream(ops, 'str_ops_a', { reason: 'Filming the locker room' , discard: true });
+	await terminateStream(ops, 'str_ops_b', { reason: 'Wrong game' });
+	assert.equal((await get<{ status: string }>("SELECT status FROM streams WHERE id = 'str_ops_a'"))!.status, 'failed');
+	assert.equal((await get<{ status: string }>("SELECT status FROM streams WHERE id = 'str_ops_b'"))!.status, 'processing');
+	await assert.rejects(terminateStream(ops, 'str_ops_b', { reason: 'again' }), /already ended/);
+	assert.ok(await get("SELECT 1 FROM notifications WHERE user_id = ? AND title = 'Somos Sports ended a live stream'", ana.id));
+	assert.ok((await readAudit({ userId: ana.id })).some((r) => r.action === 'ops.stream_end'));
+	const after = await opsStreams(ops);
+	assert.ok(!after.live.some((s) => s.id === 'str_ops_a') && after.recent.some((s) => s.id === 'str_ops_a'));
+});
+
+test('people report a livestream; coaches hear about it and staff end it from the queue', async () => {
+	const { terminateStream } = await import('../src/lib/server/streams.ts');
+	const ops = await as('ops');
+	const ana = await as('ana');
+	const dana = await as('coach.dana');
+	const marco = await as('marco');
+	const ev = (await get<{ id: string }>('SELECT id FROM events WHERE team_id = ? LIMIT 1', await thunderId()))!;
+	const ts = new Date().toISOString();
+	await run("INSERT INTO streams (id, event_id, started_by, provider, provider_ref, status, started_at, created_at) VALUES ('str_rep', ?, ?, 'none', 'str_rep', 'live', ?, ?)", ev.id, marco.id, ts, ts);
+	const r = await fileReport(ana, { targetKind: 'stream', targetId: 'str_rep', category: 'child_safety', reason: 'Camera is pointed at the changing area' });
+	assert.ok(await get("SELECT 1 FROM notifications WHERE user_id = ? AND title = 'A game video was reported'", dana.id), 'the coach hears');
+	assert.ok(!(await get("SELECT 1 FROM notifications WHERE user_id = ? AND title = 'A game video was reported'", marco.id)), 'never the person streaming');
+	const item = (await moderationQueue(ops)).find((x) => x.id === r.id)!;
+	assert.equal(item.subjectId, marco.id);
+	assert.equal(item.liveNow, true);
+	assert.match(item.targetLabel, /^Live stream/);
+	await terminateStream(ops, 'str_rep', { reason: 'Reported for child safety', discard: true });
+	assert.equal((await moderationQueue(ops)).find((x) => x.id === r.id)!.liveNow, false);
+	await assert.rejects(fileReport(ana, { targetKind: 'stream', targetId: 'str_nope', reason: 'x' }), /no longer here/);
+});

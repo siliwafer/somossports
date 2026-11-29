@@ -54,10 +54,10 @@ test('needs-you reminders respect the setting and only go out at 5 pm local time
 
 test('the app icon is saved to the account and only known icons are accepted', async () => {
 	const { updatePreferences, publicUser } = await import('../src/lib/server/households.ts');
-	const ana = await as('ana');
-	assert.equal((await publicUser(ana)).appIcon, 'classic', 'everyone starts on the classic icon');
-	await updatePreferences(ana, { appIcon: 'soccer' });
-	assert.equal((await publicUser(ana)).appIcon, 'soccer');
-	await assert.rejects(updatePreferences(ana, { appIcon: '../etc/passwd' }), /Pick one of the app icons/);
-	assert.equal((await publicUser(ana)).appIcon, 'soccer');
+	const grace = await as('grace');
+	assert.equal((await publicUser(grace)).appIcon, 'classic', 'everyone starts on the classic icon');
+	await updatePreferences(grace, { appIcon: 'soccer' });
+	assert.equal((await publicUser(grace)).appIcon, 'soccer');
+	await assert.rejects(updatePreferences(grace, { appIcon: '../etc/passwd' }), /Pick one of the app icons/);
+	assert.equal((await publicUser(grace)).appIcon, 'soccer');
 });

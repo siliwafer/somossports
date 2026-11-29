@@ -342,6 +342,27 @@ struct TicketEventStaffView: View {
                 .listRowBackground(Theme.card)
                 }
 
+                if e.canManage {
+                    Section {
+                        Text(tr("We can order wristbands, badges, cards and lanyards for this event, printed with your design and with NFC chips if you’d like. Pay from your ticket payouts or by invoice.")).font(.barlow(.callout))
+                        NavigationLink { SupplyRequestForm(event: e) { Task { await load() } }.paper() } label: {
+                            Label(tr("Request wristbands or badges"), systemImage: "lanyardcard")
+                        }
+                        ForEach(e.supplyRequests ?? []) { r in
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text("\(r.quantity.formatted()) \(Supplies.kindLabel(r.kind).lowercased())\(r.nfc ? " · NFC" : "")").font(.barlow(.body, .semibold))
+                                    Spacer()
+                                    Kicker(Supplies.statusLabel(r.status), color: r.status == "done" ? Theme.going : r.status == "cancelled" ? Theme.out : .secondary, size: 10)
+                                }
+                                Text(tr("needed by {0}", r.needBy)).font(.barlow(.caption)).foregroundStyle(.secondary)
+                                if let n = r.staffNote, !n.isEmpty { Text(n).font(.barlow(.caption)) }
+                            }
+                        }
+                    } header: { SectionHeading(tr("Wristbands, badges and NFC")) }
+                    .listRowBackground(Theme.card)
+                }
+
                 if !e.sales.isEmpty {
                     Section {
                         ForEach(e.sales, id: \.name) { s in HStack { Text(s.name); Spacer(); Text(tr("{0} sold", s.sold)).foregroundStyle(.secondary); Text(money(s.priceCents)).bold() } }
@@ -889,4 +910,114 @@ struct SafariView: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
     func updateUIViewController(_ vc: SFSafariViewController, context: Context) {}
+}
+
+/// Ask Somos Sports to order wristbands, badges, cards or lanyards for an event. Every field but notes is required.
+struct SupplyRequestForm: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let event: TicketEventDetail
+    let onSent: () -> Void
+    @State private var kind = "wristband"
+    @State private var material = "not_sure"
+    @State private var nfc = false
+    @State private var quantity = ""
+    @State private var needBy = Date.now
+    @State private var design = ""
+    @State private var shipName = ""
+    @State private var shipAddress = ""
+    @State private var contactName = ""
+    @State private var contactEmail = ""
+    @State private var contactPhone = ""
+    @State private var billing = "payout"
+    @State private var notes = ""
+    @State private var busy = false
+    @State private var error: String?
+    @State private var started = false
+
+    private var ready: Bool {
+        Int(quantity).map { $0 > 0 } == true && [design, shipName, shipAddress, contactName, contactEmail, contactPhone].allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Text(tr("Tell us what you need and we’ll order it for you: printed with your design, with NFC chips if you’d like, shipped to you before the event. We’ll reply with a quote before ordering anything.")).font(.barlow(.callout))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(event.title).font(.barlow(.body, .semibold))
+                    Text("\(event.startsAt.formatted(date: .abbreviated, time: .shortened)) · \(event.venueName)").font(.barlow(.caption)).foregroundStyle(.secondary)
+                    Text(event.capacity.map { tr("{0} of {1} tickets sold", event.sold.formatted(), $0.formatted()) } ?? tr("{0} tickets sold", event.sold.formatted())).font(.barlow(.caption)).foregroundStyle(.secondary)
+                    Text(tr("These details are sent with your request.")).font(.barlow(.caption)).foregroundStyle(.secondary)
+                }
+            }
+            .listRowBackground(Theme.card)
+            Section {
+                Picker(tr("What you need"), selection: $kind) { ForEach(Supplies.kinds, id: \.self) { Text(Supplies.kindLabel($0)).tag($0) } }
+                    .onChange(of: kind) { if !Supplies.materials(kind).contains(material) { material = "not_sure" } }
+                Picker(tr("Material"), selection: $material) { ForEach(Supplies.materials(kind), id: \.self) { Text(Supplies.materialLabel($0)).tag($0) } }
+                TextField(tr("How many"), text: $quantity).keyboardType(.numberPad)
+                DatePicker(tr("Needed by"), selection: $needBy, in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                if kind != "lanyard" { Toggle(tr("NFC chip, so they can be tapped at the gate"), isOn: $nfc) }
+                TextField(tr("Colors, your logo, and any text to print, e.g. the event name and date"), text: $design, axis: .vertical).lineLimit(2...5)
+            } header: { SectionHeading(tr("What you need")) } footer: { Text(tr("We’ll ask for your logo file when we reply.")).font(.barlow(.footnote)) }
+            .listRowBackground(Theme.card)
+            Section {
+                TextField(tr("Ship to (name or organization)"), text: $shipName)
+                TextField(tr("Shipping address"), text: $shipAddress, axis: .vertical).lineLimit(2...4).textContentType(.fullStreetAddress)
+            } header: { SectionHeading(tr("Shipping")) }
+            .listRowBackground(Theme.card)
+            Section {
+                TextField(tr("Name"), text: $contactName).textContentType(.name)
+                TextField(tr("Email"), text: $contactEmail).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                TextField(tr("Phone"), text: $contactPhone).textContentType(.telephoneNumber).keyboardType(.phonePad)
+            } header: { SectionHeading(tr("Contact")) }
+            .listRowBackground(Theme.card)
+            Section {
+                Picker(tr("Paying"), selection: $billing) {
+                    Text(tr("Take it out of this event’s ticket payouts")).tag("payout")
+                    Text(tr("Send us an invoice")).tag("invoice")
+                }
+                .pickerStyle(.inline).labelsHidden()
+            } header: { SectionHeading(tr("Paying")) }
+            .listRowBackground(Theme.card)
+            Section {
+                TextField(tr("Anything else (optional)"), text: $notes, axis: .vertical).lineLimit(2...5)
+                ErrorBanner(message: error)
+                Button(tr("Send request")) { Task { await send() } }.disabled(!ready || busy)
+            }
+            .listRowBackground(Theme.card)
+        }
+        .scrollContentBackground(.hidden)
+        .navigationTitle(tr("Wristbands and badges"))
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            guard !started else { return }
+            started = true
+            quantity = (event.capacity ?? event.sold).map { $0 > 0 ? String($0) : "" } ?? ""
+            let before = Calendar.current.date(byAdding: .day, value: -3, to: event.startsAt) ?? event.startsAt
+            needBy = max(before, .now)
+            shipName = event.orgName
+            contactName = model.user?.name ?? ""
+            contactEmail = model.user?.email ?? ""
+        }
+    }
+
+    private func send() async {
+        busy = true
+        defer { busy = false }
+        let day = DateFormatter()
+        day.calendar = Calendar(identifier: .gregorian)
+        day.locale = Locale(identifier: "en_US_POSIX")
+        day.dateFormat = "yyyy-MM-dd"
+        let body: JSONBody = [
+            "kind": .string(kind), "material": .string(material), "nfc": .bool(nfc && kind != "lanyard"), "quantity": .int(Int(quantity) ?? 0),
+            "needBy": .string(day.string(from: needBy)), "design": .string(design), "shipName": .string(shipName), "shipAddress": .string(shipAddress),
+            "contactName": .string(contactName), "contactEmail": .string(contactEmail), "contactPhone": .string(contactPhone), "billing": .string(billing), "notes": .string(notes)
+        ]
+        do {
+            try await model.api.send("POST", "/ticket-events/\(event.id)/supplies", body: body)
+            onSent()
+            dismiss()
+        } catch { self.error = error.userMessage }
+    }
 }

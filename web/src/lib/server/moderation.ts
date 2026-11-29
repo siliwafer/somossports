@@ -12,12 +12,13 @@ import { all, get, run, now, id, publish } from './db.ts';
 import { destroyAllSessions, loadUser, type SessionUser } from './auth.ts';
 import { badRequest, notFound } from './errors.ts';
 import { notify } from './notify.ts';
+import { tl } from './locale.ts';
 import { sendEmail } from './email.ts';
 import { opsEmailAddresses, opsUserIds, requireStaff } from './staff.ts';
 import { staffAudit } from './audit.ts';
 import type { Trust } from './trust.ts';
 
-export const REPORT_TARGETS = ['user', 'team', 'club', 'org', 'post', 'clip', 'ticket_event'] as const;
+export const REPORT_TARGETS = ['user', 'team', 'club', 'org', 'post', 'clip', 'ticket_event', 'stream'] as const;
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 export const REPORT_CATEGORIES = ['abuse', 'child_safety', 'fraud', 'spam', 'impersonation', 'other'] as const;
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
@@ -51,6 +52,12 @@ async function describe(kind: ReportTarget, targetId: string): Promise<{ label: 
 			const r = await one<{ created_by: string | null; title: string | null }>('SELECT created_by, title FROM clips WHERE id = ?');
 			return r ? { label: `Clip${r.title ? `: ${r.title}` : ''}`, subjectId: r.created_by } : null;
 		}
+		case 'stream': {
+			const r = await one<{ started_by: string | null; name: string | null; team: string; status: string }>(
+				'SELECT s.started_by, u.name, t.name team, s.status FROM streams s JOIN events e ON e.id = s.event_id JOIN teams t ON t.id = e.team_id LEFT JOIN users u ON u.id = s.started_by WHERE s.id = ?'
+			);
+			return r ? { label: `${r.status === 'live' ? 'Live stream' : 'Game video'}: ${r.team}${r.name ? ` by ${r.name}` : ''}`, subjectId: r.started_by } : null;
+		}
 		case 'ticket_event': {
 			const r = await one<{ title: string; org: string }>('SELECT e.title, o.name org FROM ticket_events e JOIN organizations o ON o.id = e.org_id WHERE e.id = ?');
 			return r ? { label: `${r.title} (${r.org})`, subjectId: null } : null;
@@ -83,6 +90,12 @@ export async function fileReport(user: SessionUser, input: { targetKind?: unknow
 	);
 	const title = `Reported (${category.replace('_', ' ')}): ${d.label}`.slice(0, 120);
 	await notify(await opsUserIds(), { kind: 'safety', title, body: reason.slice(0, 140), path: '/ops/moderation' });
+	// A stream is also the team's business: its coaches can end it themselves (never the person streaming).
+	if (kind === 'stream') {
+		const s = (await get<{ team_id: string; event_id: string }>('SELECT e.team_id, s.event_id FROM streams s JOIN events e ON e.id = s.event_id WHERE s.id = ?', targetId))!;
+		const coaches = (await all<{ user_id: string }>('SELECT user_id FROM team_staff WHERE team_id = ?', s.team_id)).map((r) => r.user_id).filter((u) => u !== d.subjectId && u !== user.id);
+		await notify(coaches, { kind: 'safety', title: tl('A game video was reported'), body: tl('{0}: {1}', [d.label, reason.slice(0, 100)]), eventId: s.event_id });
+	}
 	if (URGENT.includes(category))
 		for (const to of await opsEmailAddresses())
 			await sendEmail({ to, subject: `Somos Sports: ${title}`, text: `A ${category.replace('_', ' ')} report needs review.\n\n${reason}\n\nOpen Moderation in the Somos Sports staff console.`, html: '' }).catch((err) =>
@@ -113,6 +126,8 @@ export interface QueueItem {
 	priorAgainstTarget: number;
 	subjectSuspendedUntil: string | null;
 	subjectBanned: boolean;
+	/** For a reported stream: whether it's still live (staff can end it from the queue). */
+	liveNow?: boolean;
 	/** For a reported message: the message, a few around it, and where it was. */
 	context: { id: string; sender: string | null; body: string; at: string; reported: boolean }[] | null;
 	where: string | null;
@@ -194,6 +209,11 @@ export async function moderationQueue(user: SessionUser, status: 'open' | 'close
 			createdAt: r.created_at,
 			resolution: r.resolution
 		});
+	}
+	const streamIds = out.filter((q) => q.targetKind === 'stream').map((q) => q.targetId);
+	if (streamIds.length) {
+		const live = new Set((await all<{ id: string }>(`SELECT id FROM streams WHERE status = 'live' AND id IN (${streamIds.map(() => '?').join(', ')})`, ...streamIds)).map((r) => r.id));
+		for (const q of out) if (q.targetKind === 'stream') q.liveNow = live.has(q.targetId);
 	}
 	// Child safety and fraud first, then oldest waiting longest.
 	const rank = (q: QueueItem) => (URGENT.includes(q.category as ReportCategory) ? 0 : 1);

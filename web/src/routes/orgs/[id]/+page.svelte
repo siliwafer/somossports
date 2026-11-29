@@ -167,7 +167,8 @@
 					{#if l.canManage}
 						<button class="small" onclick={() => run(() => api.patch(`/leagues/${l.id}`, { registrationOpen: !l.registrationOpen }))}>{l.registrationOpen ? tr("Close registration") : tr("Open registration")}</button>
 						<button class="small" onclick={() => (newDiv = { leagueId: l.id, name: '', ageGroup: '', gender: 'coed', format: 'single_elim', maxTeams: '' })}>{tr("+ Division")}</button>
-						{#if o.isAdmin && !l.forms?.some((f) => f.kind === 'waiver')}<button class="small" title={tr("Every player in this league signs it")} onclick={() => run(() => api.post(`/leagues/${l.id}/forms`, { kind: 'waiver', title: `${l.name} waiver` }))}>{tr("+ League waiver")}</button>{/if}
+						{#if o.isAdmin && !l.forms?.some((f) => f.kind === 'waiver')}<a class="btn small" title={tr("Every player in this league signs it")} href="/forms/new?league={l.id}&kind=waiver">{tr("+ League waiver")}</a>{/if}
+						{#if o.isAdmin}<a class="btn small" title={tr("Every player in this league fills it in")} href="/forms/new?league={l.id}&kind=custom">{tr("+ League form")}</a>{/if}
 					{/if}
 				</div>
 			</div>

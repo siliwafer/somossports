@@ -1397,5 +1397,86 @@ CREATE TABLE needs_reminders (
 -- The app icon someone picked; the apps switch to it and the web uses it as the favicon.
 ALTER TABLE users ADD COLUMN app_icon TEXT NOT NULL DEFAULT 'classic'
 `
+	},
+	{
+		version: 30,
+		name: 'supply_requests',
+		sql: /* sql */ `
+-- Wristbands, badges, cards and lanyards an organization asks Somos Sports to order for a ticketed
+-- event. Staff quote and order them by hand (ops/supplies) and bill from payouts or by invoice.
+CREATE TABLE supply_requests (
+  id               TEXT PRIMARY KEY,
+  ticket_event_id  TEXT NOT NULL REFERENCES ticket_events(id) ON DELETE CASCADE,
+  org_id           TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  requested_by     TEXT REFERENCES users(id) ON DELETE SET NULL,
+  kind             TEXT NOT NULL CHECK (kind IN ('wristband','badge','card','lanyard')),
+  material         TEXT NOT NULL,
+  nfc              INTEGER NOT NULL DEFAULT 0,
+  quantity         INTEGER NOT NULL,
+  need_by          TEXT NOT NULL,
+  design           TEXT NOT NULL,
+  ship_name        TEXT NOT NULL,
+  ship_address     TEXT NOT NULL,
+  contact_name     TEXT NOT NULL,
+  contact_email    TEXT NOT NULL,
+  contact_phone    TEXT NOT NULL,
+  billing          TEXT NOT NULL CHECK (billing IN ('payout','invoice')),
+  notes            TEXT,
+  -- The event as it was when they asked: title, date, venue, tickets sold, capacity.
+  event_snapshot   TEXT NOT NULL,
+  status           TEXT NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted','quoted','ordered','shipped','done','cancelled')),
+  staff_note       TEXT,
+  created_at       TEXT NOT NULL,
+  updated_at       TEXT NOT NULL
+);
+CREATE INDEX supply_requests_event ON supply_requests(ticket_event_id, created_at);
+CREATE INDEX supply_requests_status ON supply_requests(status, created_at)
+`
+	},
+	{
+		version: 31,
+		name: 'sealed_signatures',
+		sql: /* sql */ `
+-- Signed forms are sealed records. Signing again adds a new record (the old one is kept, marked
+-- superseded) instead of overwriting it. Each record keeps exactly what the signer saw and did
+-- (\`sealed\`, canonical JSON), and its hash chains to the record before it, so editing or
+-- deleting one breaks the chain. A public timestamp authority signs each hash (RFC 3161).
+-- Rows signed before this have no seal.
+ALTER TABLE form_responses DROP CONSTRAINT IF EXISTS form_responses_form_id_player_id_key;
+ALTER TABLE form_responses ADD COLUMN superseded_at TEXT;
+ALTER TABLE form_responses ADD COLUMN consent INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE form_responses ADD COLUMN ip TEXT;
+ALTER TABLE form_responses ADD COLUMN user_agent TEXT;
+ALTER TABLE form_responses ADD COLUMN seq INTEGER;
+ALTER TABLE form_responses ADD COLUMN sealed TEXT;
+ALTER TABLE form_responses ADD COLUMN prev_hash TEXT;
+ALTER TABLE form_responses ADD COLUMN record_hash TEXT;
+ALTER TABLE form_responses ADD COLUMN tsa_token TEXT;
+ALTER TABLE form_responses ADD COLUMN tsa_url TEXT;
+ALTER TABLE form_responses ADD COLUMN tsa_time TEXT;
+ALTER TABLE form_responses ADD COLUMN tsa_authority TEXT;
+ALTER TABLE form_responses ADD COLUMN tsa_tries INTEGER NOT NULL DEFAULT 0;
+CREATE UNIQUE INDEX form_responses_current ON form_responses(form_id, player_id) WHERE superseded_at IS NULL;
+CREATE UNIQUE INDEX form_responses_seq ON form_responses(seq);
+CREATE INDEX form_responses_untimed ON form_responses(tsa_tries) WHERE record_hash IS NOT NULL AND tsa_token IS NULL;
+-- The end of the chain: one row, locked while a record is added.
+CREATE TABLE seal_heads (
+  name  TEXT PRIMARY KEY,
+  seq   INTEGER NOT NULL,
+  hash  TEXT NOT NULL
+);
+INSERT INTO seal_heads (name, seq, hash) VALUES ('forms', 0, '0000000000000000000000000000000000000000000000000000000000000000');
+-- A form's text can change until someone signs it; the version goes up with each edit.
+ALTER TABLE forms ADD COLUMN version INTEGER NOT NULL DEFAULT 1
+`
+	},
+	{
+		version: 32,
+		name: 'report_streams',
+		sql: /* sql */ `
+-- Game livestreams (and their recordings) can be reported too.
+ALTER TABLE reports DROP CONSTRAINT IF EXISTS reports_target_kind_check;
+ALTER TABLE reports ADD CONSTRAINT reports_target_kind_check CHECK (target_kind IN ('user','team','club','org','post','clip','ticket_event','stream'))
+`
 	}
 ];

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Something to report: a person, team, organization, post, ticketed event or chat message.
 struct ReportTarget: Identifiable, Hashable {
-    /// user, team, org, post, ticket_event or message.
+    /// user, team, org, post, ticket_event, message or stream (a live stream or game video).
     let kind: String
     let targetId: String
     var name: String? = nil

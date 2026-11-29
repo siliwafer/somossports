@@ -92,13 +92,29 @@ fun money(cents: Int): String = if (cents % 100 == 0) "$${cents / 100}" else "$%
 
 // ---------- Forms ----------
 
+/** type: text | longtext | yesno | date | checkbox (a ticked checkbox answers "yes"). */
 @Serializable data class FormField(val id: String, val label: String, val type: String, val required: Boolean)
+/** One of your players' signed copies of a form; sealed is false for signatures from before sealed records. */
+@Serializable data class FormSigned(val responseId: String, val playerId: String, val playerName: String, val signedAt: String, val sealed: Boolean = false)
 @Serializable data class TLForm(
     val id: String, val kind: String, val title: String, val body: String? = null, val fields: List<FormField>, val teamId: String? = null,
     val leagueId: String? = null, val from: String, val done: Int, val total: Int, val canManage: Boolean,
+    /** Goes up with each edit; editable while nobody has signed it yet. */
+    val version: Int = 1, val editable: Boolean = false,
+    /** On GET /forms/:id, what this family has signed (their copies). */
+    val signed: List<FormSigned>? = null,
 )
-@Serializable data class FormTodo(val form: TLForm, val playerId: String, val playerName: String)
-@Serializable data class FormResponse(val id: String, val playerName: String, val answers: Map<String, String>, val signedName: String, val signedBy: String? = null, val signedAt: String)
+/** What the form fills in by itself for this player (FormDoc AUTO_FIELDS). */
+@Serializable data class FormAuto(val player: String, val birthdate: String? = null, val team: String)
+@Serializable data class FormTodo(val form: TLForm, val playerId: String, val playerName: String, val auto: FormAuto? = null)
+@Serializable data class FormResponse(
+    val id: String, val playerName: String, val answers: Map<String, String>, val signedName: String, val signedBy: String? = null, val signedAt: String,
+    val sealed: Boolean = false, val timestampedAt: String? = null,
+)
+/** POST /forms/:id/responses answers with the form plus the new signature's id. */
+@Serializable data class FormSignResult(val responseId: String)
+/** GET /forms/templates/:kind: the starting text for the editor. */
+@Serializable data class FormTemplate(val kind: String, val title: String, val body: String = "", val fields: List<FormField> = emptyList())
 @Serializable data class FormStatusRow(val playerId: String, val name: String, val response: FormResponse? = null)
 @Serializable data class FormStatus(val form: TLForm, val players: List<FormStatusRow>)
 

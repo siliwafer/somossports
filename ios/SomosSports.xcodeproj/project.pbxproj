@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		02059555BC4B454D8AD5449B /* TravelViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDDF0403E54E5353EA75C8B3 /* TravelViews.swift */; };
 		02F019959453D9577DDE7752 /* Barlow-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = 6E5CD10484FA746A83E35F83 /* Barlow-OFL.txt */; };
+		034F057A523F4C52841531EE /* FormEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 251D69B6345CA35757E433E5 /* FormEditorView.swift */; };
 		096967232CAD6D9C4BF25C47 /* SomosSportsApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B012A6E783F0E2B02D34DA3A /* SomosSportsApp.swift */; };
 		0B00D6416B2B991BF28D4939 /* TeamExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36AD332AD3B473E450E6DB3A /* TeamExtras.swift */; };
 		0BDC89AA0923A3DB556DD796 /* RefsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9E4594BFC1F3A381610617D /* RefsView.swift */; };
@@ -36,9 +37,11 @@
 		4F26A3DF3DADF16D17A756D8 /* LiveCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACC07276B3129EB375D37F12 /* LiveCamera.swift */; };
 		4F32A1D8B2DC5BDFEFB09852 /* EventExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CA6302281624294F971A76A /* EventExtras.swift */; };
 		5020F8D2EDE5855B82A7DE84 /* VenueModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7576536F1CA2B2E326B8C60 /* VenueModels.swift */; };
+		573EA2D070A45FA085856715 /* FormDocView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3493CE338D182C0CED65031B /* FormDocView.swift */; };
 		575F4F9283E56B3B9C31EF4A /* PaymentsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D2E6288802A6A914460933 /* PaymentsViews.swift */; };
 		5AC9C77EA0E562B663772E3A /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49A991CF3DA23BA8D89FB177 /* APIClient.swift */; };
 		6888285225442DF1365851B4 /* OrgViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DFD43C7499CF85AB606EE7F /* OrgViews.swift */; };
+		6979833276CC81F812607E00 /* FormFillView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C30376B866AE0C557E9BD9F /* FormFillView.swift */; };
 		6CA9575EEF0328D4BF1653BD /* GameVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A24013B3EAD328ACA3E5558 /* GameVideoView.swift */; };
 		6F49E8997A212249D9716BC1 /* SubbingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DADDF9F848C3357C1C4EBC26 /* SubbingView.swift */; };
 		6F7D6FE74E2D844062618D0D /* LeaveAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FB57063AFCBB87900DF9056 /* LeaveAlerts.swift */; };
@@ -54,6 +57,7 @@
 		8B48E1BE1CA3E64FBEE316A3 /* zh.json in Resources */ = {isa = PBXBuildFile; fileRef = C46A7F56A8FE7755EF66944D /* zh.json */; };
 		8C52A82B5C01ADCFA852D2B2 /* PayoutsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7D92B4A4BEC5828A89255D8 /* PayoutsViews.swift */; };
 		8C6F364263D580322411E2AA /* BarlowCondensed-BoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0C38A17EE9DEFC081677BDE7 /* BarlowCondensed-BoldItalic.ttf */; };
+		8DF946FD36DDC4DF1F86EDB7 /* FormDoc.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DEAD8B8568A2875A716EEB1 /* FormDoc.swift */; };
 		90D7F8AA0F8DDD025FFD9C28 /* ChatAttachments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2218E27C9EA2CBE87A0B262B /* ChatAttachments.swift */; };
 		91FE016B1ED6D1199D574209 /* Barlow-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 7333FE42FCE763B9228906FE /* Barlow-Regular.ttf */; };
 		9BE9D3BDFD927B2D100B6632 /* BarlowCondensed-ExtraBoldItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AFF1C63B1308C853C0361AD3 /* BarlowCondensed-ExtraBoldItalic.ttf */; };
@@ -90,8 +94,10 @@
 		1A3B5BAEC6ECDD846F5C2640 /* PastGames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PastGames.swift; sourceTree = "<group>"; };
 		1FB57063AFCBB87900DF9056 /* LeaveAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeaveAlerts.swift; sourceTree = "<group>"; };
 		2218E27C9EA2CBE87A0B262B /* ChatAttachments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatAttachments.swift; sourceTree = "<group>"; };
+		251D69B6345CA35757E433E5 /* FormEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormEditorView.swift; sourceTree = "<group>"; };
 		2BB19C86C1473EF8BE2ACE8C /* BarlowSemiCondensed-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowSemiCondensed-SemiBold.ttf"; sourceTree = "<group>"; };
 		3356EA651C195632704DFE04 /* SomosSports.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SomosSports.entitlements; sourceTree = "<group>"; };
+		3493CE338D182C0CED65031B /* FormDocView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormDocView.swift; sourceTree = "<group>"; };
 		36AD332AD3B473E450E6DB3A /* TeamExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamExtras.swift; sourceTree = "<group>"; };
 		39846A3F3A742A878974D5BD /* Sports.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sports.swift; sourceTree = "<group>"; };
 		3CFD48ACD14B1BEFDE613002 /* TeamsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TeamsView.swift; sourceTree = "<group>"; };
@@ -106,6 +112,8 @@
 		5776CD963E6809EDDE6B3029 /* BarlowSemiCondensed-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BarlowSemiCondensed-Bold.ttf"; sourceTree = "<group>"; };
 		5A24013B3EAD328ACA3E5558 /* GameVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameVideoView.swift; sourceTree = "<group>"; };
 		5B90598478C2127A1C93AA46 /* GameScoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameScoreView.swift; sourceTree = "<group>"; };
+		5C30376B866AE0C557E9BD9F /* FormFillView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormFillView.swift; sourceTree = "<group>"; };
+		5DEAD8B8568A2875A716EEB1 /* FormDoc.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FormDoc.swift; sourceTree = "<group>"; };
 		5E59DA2AF5926C83D4B3380F /* VenueViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VenueViews.swift; sourceTree = "<group>"; };
 		6CC68D662A5B9F80E483B7F7 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		6D1D6C44594E7C54C095A225 /* DiscoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverView.swift; sourceTree = "<group>"; };
@@ -251,6 +259,7 @@
 				49A991CF3DA23BA8D89FB177 /* APIClient.swift */,
 				E41308B95BDF31BDA52767AC /* AppIcons.swift */,
 				754EAEFFC5B0AC1D53351A47 /* AppModel.swift */,
+				5DEAD8B8568A2875A716EEB1 /* FormDoc.swift */,
 				EABDA73C4ACD86AC83C7DB15 /* L10n.swift */,
 				B79FFECF42425437FB98B908 /* LocalCache.swift */,
 				D7787EBEA54926BACFF04D1F /* Midnight.swift */,
@@ -289,6 +298,16 @@
 				87E1EBE6C21E1ACA5350B557 /* AppLinks.swift */,
 			);
 			path = Links;
+			sourceTree = "<group>";
+		};
+		8DB2E513F4F4E36D6172AE38 /* Forms */ = {
+			isa = PBXGroup;
+			children = (
+				3493CE338D182C0CED65031B /* FormDocView.swift */,
+				251D69B6345CA35757E433E5 /* FormEditorView.swift */,
+				5C30376B866AE0C557E9BD9F /* FormFillView.swift */,
+			);
+			path = Forms;
 			sourceTree = "<group>";
 		};
 		9240BE3AE7DEDDD693D09567 /* Today */ = {
@@ -338,6 +357,7 @@
 				E1ECF16E2FB3614477E9EE5C /* Chat */,
 				798FA7106A8FDC32F021069A /* Discover */,
 				F2E83EB70FFBF421A46B1C36 /* Family */,
+				8DB2E513F4F4E36D6172AE38 /* Forms */,
 				8D91256334518B30B0DA51B5 /* Links */,
 				DBE5E88DF2808CE5DB31729F /* Me */,
 				18642BF9565326195194CC8A /* Orgs */,
@@ -564,6 +584,10 @@
 				422C0D462A2BD2A59952AE5E /* EventFormView.swift in Sources */,
 				4A58CAA91B38121EBAC79F15 /* FamilyLinks.swift in Sources */,
 				D94B15DB30E4CF5C3DE6A89C /* FamilyView.swift in Sources */,
+				8DF946FD36DDC4DF1F86EDB7 /* FormDoc.swift in Sources */,
+				573EA2D070A45FA085856715 /* FormDocView.swift in Sources */,
+				034F057A523F4C52841531EE /* FormEditorView.swift in Sources */,
+				6979833276CC81F812607E00 /* FormFillView.swift in Sources */,
 				273350A8247CD948E782DEAE /* GameScoreView.swift in Sources */,
 				6CA9575EEF0328D4BF1653BD /* GameVideoView.swift in Sources */,
 				71B7C61EA680277C3773CB7E /* ImportViews.swift in Sources */,
