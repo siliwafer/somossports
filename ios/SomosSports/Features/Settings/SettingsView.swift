@@ -14,11 +14,34 @@ struct SettingsView: View {
                 Section {
                     Toggle(tr("Schedule changes"), isOn: binding(\.notifyChanges, key: "notifyChanges"))
                     Toggle(tr("Chat messages"), isOn: binding(\.notifyChat, key: "notifyChat"))
-                    Toggle(tr("RSVP reminders"), isOn: binding(\.notifyReminders, key: "notifyReminders"))
+                    Toggle(tr("Reminders for what needs you"), isOn: binding(\.notifyReminders, key: "notifyReminders"))
                 } header: {
                     Text(tr("Notify me about"))
                 } footer: {
                     Text(tr("Cancellations and weather alerts are always sent."))
+                }
+                Section {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 12)], spacing: 12) {
+                        ForEach(AppIcons.all, id: \.id) { icon in
+                            let on = (model.user?.appIcon ?? "classic") == icon.id
+                            Button {
+                                Task { try? await model.updatePreferences(["appIcon": .string(icon.id)]) }
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Image("IconPreview-\(icon.id)").resizable().frame(width: 56, height: 56)
+                                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(on ? Theme.cone : .clear, lineWidth: 3).padding(-4))
+                                    Text(tr(icon.label)).font(.barlow(.caption2)).foregroundStyle(.primary)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(on ? .isSelected : [])
+                        }
+                    }
+                    .padding(.vertical, 6)
+                } header: {
+                    Text(tr("App icon"))
+                } footer: {
+                    Text(tr("Your pick follows your account: the app on your other phones and the Somos Sports tab in your browser use it too."))
                 }
                 Section {
                     TextField(tr("Home address (optional)"), text: $home).textContentType(.fullStreetAddress)

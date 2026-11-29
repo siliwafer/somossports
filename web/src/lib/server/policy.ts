@@ -69,7 +69,16 @@ export function isGuardian(user: SessionUser) {
 }
 
 export function canMessage(user: SessionUser) {
-	return userTier(user) !== 'child';
+	return userTier(user) !== 'child' && !isSuspended(user);
+}
+
+/** Suspended by Somos Sports staff: no chat, posting or joining teams until it lifts. Paying what's owed still works. */
+export function isSuspended(user: SessionUser) {
+	return !!user.suspendedUntil && user.suspendedUntil > new Date().toISOString();
+}
+
+export function requireNotSuspended(user: SessionUser) {
+	if (isSuspended(user)) throw forbidden('Your account is suspended, so you can’t do this right now. You can still pay anything you owe.');
 }
 
 /** Rides are arranged by adults: guardians and staff. */

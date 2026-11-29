@@ -38,6 +38,17 @@ export async function qrPayload(itemId: string, nonce: string) {
 /** Does this look like one of our codes (before looking it up)? */
 export const looksLikeTicket = (s: string) => s.startsWith(PREFIX) && /^[\w-]{20,64}$/.test(s.slice(PREFIX.length));
 
+/**
+ * The ticket code inside what a scanner read, when it isn't just the code: an NFC
+ * wristband or card can carry it as a URI (e.g. https://…/t?c=TL1-…) or in a
+ * longer text record. Returns the text as it was when there's no code in it.
+ */
+export function ticketCodeIn(s: string) {
+	if (looksLikeTicket(s)) return s;
+	const m = /(?:^|[^\w-])(TL1-[\w-]{20,64})(?![\w-])/.exec(s);
+	return m ? m[1] : s;
+}
+
 /** Give every sold ticket in the order its code (once). Returns how many were issued now. */
 export async function issueTickets(orderId: string) {
 	const items = await all<{ id: string }>("SELECT id FROM ticket_items WHERE order_id = ? AND status = 'sold' AND qr_hash IS NULL", orderId);

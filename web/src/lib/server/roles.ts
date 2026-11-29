@@ -15,7 +15,7 @@ import { teamZone } from './teams.ts';
 import { all, get, run, now, id, inList, tx } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
-import { ageOn, canManageRoster, canManageSchedule, canRsvpFor, isGuardian, myPlayerIds, userTier, visibleTeamIds } from './policy.ts';
+import { ageOn, canManageRoster, canManageSchedule, canRsvpFor, isGuardian, myPlayerIds, requireNotSuspended, userTier, visibleTeamIds } from './policy.ts';
 import { listEvents } from './events.ts';
 import { orgRoles, requireOrg } from './orgs.ts';
 import { myPayments, orgUnpaid, syncTeamPlayerFees } from './payments.ts';
@@ -325,6 +325,7 @@ export async function signUpFreeAgent(user: SessionUser, divisionId: string, inp
 	);
 	if (!d) throw notFound('Division not found');
 	if (!d.registration_open) throw badRequest('Registration for this league is closed');
+	requireNotSuspended(user);
 	const playerId = typeof input.playerId === 'string' && input.playerId ? input.playerId : await selfPlayerId(user);
 	if (!playerId || !(await canRsvpFor(user, playerId))) throw badRequest('Add yourself as a player first, or pick one of your players');
 	const p = (await get<{ birthdate: string; first_name: string }>('SELECT birthdate, first_name FROM players WHERE id = ?', playerId))!;

@@ -319,6 +319,7 @@ struct ProfileView: View {
     @State private var player: AVPlayer?
     @State private var sharing: URL?
     @State private var error: String?
+    @State private var reporting: ReportTarget?
 
     var body: some View {
         List {
@@ -366,6 +367,8 @@ struct ProfileView: View {
         .paper()
         .navigationTitle(profile?.name ?? tr("Profile"))
         .navigationBarTitleDisplayMode(.inline)
+        .reportMenu(profile.flatMap { $0.userId == model.user?.id ? nil : ReportTarget(kind: "user", targetId: $0.userId, name: $0.name) })
+        .sheet(item: $reporting) { ReportSheet(target: $0) }
         .task { await load() }
         .sheet(item: Binding(get: { sharing.map(IdentifiedURL.init) }, set: { sharing = $0?.url })) { ShareSheet(items: [$0.url]) }
     }
@@ -375,8 +378,9 @@ struct ProfileView: View {
         if post.mine {
             Button(post.visibility == "public" ? tr("Family only") : tr("Make public")) { toggleVisibility(post) }
             Button(tr("Remove"), role: .destructive) { remove(post) }
-        } else if post.canRemove == true {
-            Button(tr("Take down"), role: .destructive) { remove(post) }
+        } else {
+            if post.canRemove == true { Button(tr("Take down"), role: .destructive) { remove(post) } }
+            Button(tr("Report"), systemImage: "flag") { reporting = ReportTarget(kind: "post", targetId: post.id) }
         }
     }
     private func toggleVisibility(_ post: ProfilePost) {

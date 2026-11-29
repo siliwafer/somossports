@@ -9,6 +9,7 @@ import {
 	clubRoles,
 	isGuardian,
 	myPlayerIds,
+	requireNotSuspended,
 	requireTeamAccess,
 	teamAccess,
 	visibleTeamIds,
@@ -193,6 +194,7 @@ export async function createTeam(
 	user: SessionUser,
 	input: { name: string; sport: string; season: string; ageGroup?: string | null; color?: string; timezone?: string; clubId?: string | null; role?: 'coach' | 'manager' } & Partial<Listing>
 ) {
+	requireNotSuspended(user);
 	if (!input.name?.trim() || !input.sport?.trim() || !input.season?.trim()) throw badRequest('name, sport and season are required');
 	if (input.clubId && !(await clubRoles(user.id, input.clubId)).some((r) => r === 'owner' || r === 'director'))
 		throw forbidden('Only club owners and directors can add teams to a club');
@@ -350,6 +352,7 @@ export async function guardianJoined(user: SessionUser, code: string, householdI
  */
 export async function acceptInvite(user: SessionUser, code: string, playerIds: string[] = []) {
 	const inv = await findInvite(code);
+	if (inv.kind !== 'household') requireNotSuspended(user);
 	if (inv.kind === 'team_staff') {
 		if (user.playerId && !isGuardian(user)) throw forbidden('Players cannot join as staff');
 		const res = await run('INSERT INTO team_staff (team_id, user_id, role) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', inv.team_id!, user.id, inv.role ?? 'coach');

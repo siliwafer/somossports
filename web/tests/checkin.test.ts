@@ -96,6 +96,19 @@ test('a scan checks a ticket in once; a second scan says when, where and by whom
 	assert.equal((await scanTicket(scanner, eventId, { code: a.qr })).result, 'admitted');
 });
 
+test('an NFC tag or phone carrying the code checks the ticket in, even inside a URI or text', async () => {
+	const order = await buy(code, 0, 3);
+	const [a, b, c] = order.items;
+	// A phone tapped over HCE sends the code itself; a wristband may hold it in a URI or a text record.
+	assert.equal((await scanTicket(scanner, eventId, { code: `https://somossports.com/t?c=${a.qr}` })).result, 'admitted');
+	assert.equal((await scanTicket(scanner, eventId, { code: `Somos Sports ticket ${b.qr}\n` })).result, 'admitted');
+	assert.equal((await scanTicket(scanner, eventId, { code: `somos:${c.qr}` })).result, 'admitted');
+	assert.equal((await scanTicket(scanner, eventId, { code: `https://somossports.com/t?c=${a.qr}` })).result, 'already_used', 'the same rules apply however it arrives');
+	// Something that only contains part of a code isn't one.
+	assert.equal((await scanTicket(scanner, eventId, { code: `x${a.qr}` })).result, 'not_found');
+	assert.equal((await scanTicket(scanner, eventId, { code: `${a.qr}x` })).result, 'not_found');
+});
+
 test('refused scans say why', async () => {
 	const order = await buy(code, 2, 0);
 	const [a, b] = order.items;

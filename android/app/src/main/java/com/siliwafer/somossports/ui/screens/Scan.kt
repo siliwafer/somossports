@@ -1,6 +1,13 @@
 package com.siliwafer.somossports.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.ContextWrapper
+import android.content.Intent
+import android.provider.Settings
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.siliwafer.somossports.nfc.TicketNfc
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -112,6 +119,11 @@ fun ScanEventsScreen(vm: AppViewModel, onBack: () -> Unit, onOpen: (ScanEvent) -
     }
 }
 
+tailrec fun Context.findActivity(): Activity? = when (this) { is Activity -> this; is ContextWrapper -> baseContext.findActivity(); else -> null }
+
+/** NFC at the gate: none (no NFC), off (turned off in Settings) or on. */
+private fun nfcState(ctx: Context) = TicketNfc.adapter(ctx).let { if (it == null) "none" else if (it.isEnabled) "on" else "off" }
+
 private fun hasCamera(ctx: Context) = ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
 /** The gate: point the camera at tickets (or type the code under the QR code). Green lets them in; red says why not. */
@@ -157,6 +169,27 @@ fun ScanTicketsScreen(vm: AppViewModel, eventId: String, title: String, onBack: 
     }
     LaunchedEffect(eventId) { refresh() }
 
+    // Taps: while this screen is in front, the phone reads ticket phones (HCE) and wristbands/cards (NDEF).
+    var nfc by remember { mutableStateOf(nfcState(ctx)) }
+    val onTap by androidx.compose.runtime.rememberUpdatedState { text: String? ->
+        if (text == null) error = tr("Couldn’t read that. Hold the phone or wristband still against the back of this phone.") else scan(text)
+    }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val activity = ctx.findActivity()
+        val main = ContextCompat.getMainExecutor(ctx)
+        val observer = LifecycleEventObserver { _, ev ->
+            if (activity == null) return@LifecycleEventObserver
+            when (ev) {
+                Lifecycle.Event.ON_RESUME -> { nfc = nfcState(ctx); if (nfc == "on") TicketNfc.startReading(activity) { text -> main.execute { onTap(text) } } }
+                Lifecycle.Event.ON_PAUSE -> TicketNfc.stopReading(activity)
+                else -> {}
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer); activity?.let { TicketNfc.stopReading(it) } }
+    }
+
     Column(Modifier.fillMaxSize()) {
         BackBar(title, onBack)
         Box(Modifier.fillMaxWidth().height(340.dp).clipToBounds().background(Color.Black)) {
@@ -194,6 +227,13 @@ fun ScanTicketsScreen(vm: AppViewModel, eventId: String, title: String, onBack: 
                     Text(if (mode == "parking") tr("of {0} cars in", log?.sold ?: 0) else tr("of {0} in", log?.sold ?: 0), style = MaterialTheme.typography.bodySmall)
                 }
                 OutlinedTextField(gate, { gate = it; prefs.edit().putString("gate", it).apply() }, label = { Text(tr("Gate (optional)")) }, singleLine = true, modifier = Modifier.width(180.dp))
+            }
+            when (nfc) {
+                "on" -> Text(tr("Tap: hold a ticket phone or NFC wristband to the back of this phone."), style = MaterialTheme.typography.bodySmall)
+                "off" -> Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(tr("NFC is off, so taps won’t be read."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { runCatching { ctx.startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) } }) { Text(tr("Turn on NFC")) }
+                }
             }
             Row {
                 OutlinedTextField(typed, { typed = it }, label = { Text(tr("Ticket code")) }, placeholder = { Text("4AFEAB90") }, singleLine = true, modifier = Modifier.weight(1f),

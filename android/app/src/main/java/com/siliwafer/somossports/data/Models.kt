@@ -22,6 +22,8 @@ import kotlinx.serialization.Serializable
     /** Chosen language (en, es, zh), or null to follow the device. */
     val locale: String? = null,
     val preferences: Preferences,
+    /** The app icon they picked ("classic", "soccer"…). */
+    val appIcon: String = "classic",
 ) {
     /** A kid's or teen's own login: joining teams, payments, subbing and leagues are for their parents. */
     val isKidLogin: Boolean get() = playerId != null && tier != "adult"

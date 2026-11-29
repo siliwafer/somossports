@@ -9,7 +9,10 @@ final class AppModel {
         didSet { UserDefaults.standard.set(serverURL.absoluteString, forKey: "serverURL") }
     }
     private(set) var token: String?
-    private(set) var user: User?
+    private(set) var user: User? {
+        // The icon follows the account: picked here, on the web or on another phone.
+        didSet { if let icon = user?.appIcon, icon != oldValue?.appIcon { AppIcons.apply(icon) } }
+    }
     private(set) var clubs: [ClubRef] = []
     var household: Household?
     var teams: [TeamSummary] = []

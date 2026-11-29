@@ -2,8 +2,9 @@
  * Checking tickets in at the gate.
  *
  *  - Admins, ticketing staff and scanners of the event's organization scan.
- *  - A scan reads the QR code (or the 8-character code printed under it, for a
- *    damaged screen) and checks the ticket in with one conditional UPDATE, so a
+ *  - A scan reads the QR code, an NFC tap carrying the same code (a phone or a
+ *    wristband), or the 8-character code printed under it (for a damaged
+ *    screen), and checks the ticket in with one conditional UPDATE, so a
  *    ticket can only get one person in even when two gates scan it at once.
  *  - Anything else is refused with the reason: already used (when, by whom, at
  *    which gate), for another event, refunded, the event was cancelled, or not
@@ -14,7 +15,7 @@ import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { orgRoles } from './orgs.ts';
 import { canScan } from './venues.ts';
-import { looksLikeTicket, sha256 } from './ticketcodes.ts';
+import { looksLikeTicket, sha256, ticketCodeIn } from './ticketcodes.ts';
 import { itemLabel } from './tickets.ts';
 import { t } from './locale.ts';
 import { limit } from './ratelimit.ts';
@@ -101,7 +102,8 @@ export async function scanTicket(user: SessionUser, eventId: string, input: { co
 	const mode: ScanMode = input.mode === 'parking' ? 'parking' : 'entry';
 	const e = await eventFor(user, eventId);
 	await limit(`scan:${user.id}`, { max: 240, window: 60 });
-	const code = clean(input.code, 200);
+	// Read by a camera, an NFC tag or phone (sometimes inside a URI), or typed.
+	const code = ticketCodeIn(clean(input.code, 200));
 	if (!code) throw badRequest('Scan a ticket or type its code');
 	const gate = clean(input.gate) || null;
 	const item = await find(eventId, code);

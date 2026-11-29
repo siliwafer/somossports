@@ -14,6 +14,8 @@ import { all, get, run, now, id, tx, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
 import { orgRoles } from './orgs.ts';
+import { isOps, requireStaff } from './staff.ts';
+import { staffAudit } from './audit.ts';
 import type { ChartPoint, OrgRole, VenueDetail, VenueSeat, VenueSection, VenueSummary } from '../types.ts';
 
 const clean = (s: unknown, max = 100) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
@@ -49,8 +51,9 @@ async function venueRow(venueId: string) {
 	return v;
 }
 
-/** Any staff role sees a venue; editing needs admin or ticketing. */
+/** Any staff role sees a venue; editing needs admin or ticketing. Somos Sports staff can do both, to help build charts. */
 async function access(user: SessionUser, orgId: string, edit: boolean) {
+	if (isOps(user)) return ['admin'] as OrgRole[];
 	const roles = await orgRoles(user.id, orgId);
 	if (edit ? !canTicket(roles) : !roles.length) throw forbidden(edit ? 'Only admins and ticketing staff can change venues' : 'Only organization staff can see this venue');
 	return roles;
@@ -386,4 +389,145 @@ export async function setSeats(user: SessionUser, sectionId: string, input: unkn
 		await touch(s.venue_id);
 	});
 	return venueDetail(user, s.venue_id);
+}
+
+// ---------- Somos Sports staff: every venue, and tools for building charts ----------
+
+export async function allVenues(user: SessionUser) {
+	requireStaff(user);
+	const rows = await all<{ id: string; org_id: string; org_name: string; name: string; image_at: string | null; sections: number; seats: number; ga: number; updated_at: string; events: number }>(
+		`SELECT v.id, v.org_id, o.name org_name, v.name, v.image_at, v.updated_at,
+		   (SELECT COUNT(*) FROM venue_sections s WHERE s.venue_id = v.id) sections,
+		   (SELECT COUNT(*) FROM venue_seats x WHERE x.venue_id = v.id) seats,
+		   (SELECT COALESCE(SUM(capacity), 0) FROM venue_sections s WHERE s.venue_id = v.id AND s.kind = 'ga') ga,
+		   (SELECT COUNT(*) FROM ticket_events e WHERE e.venue_id = v.id) events
+		 FROM venues v JOIN organizations o ON o.id = v.org_id ORDER BY v.updated_at DESC`
+	);
+	return rows.map((r) => ({
+		id: r.id,
+		orgId: r.org_id,
+		orgName: r.org_name,
+		name: r.name,
+		hasChart: !!r.image_at,
+		sectionCount: Number(r.sections),
+		seatCount: Number(r.seats),
+		capacity: Number(r.seats) + Number(r.ga),
+		eventCount: Number(r.events),
+		updatedAt: r.updated_at
+	}));
+}
+
+/** Organizations, to start a venue for one. */
+export async function venueOrgs(user: SessionUser) {
+	requireStaff(user);
+	return all<{ id: string; name: string }>('SELECT id, name FROM organizations ORDER BY name');
+}
+
+const SHIFT = (p: ChartPoint, dx: number, dy: number): ChartPoint => [Math.min(1, Math.max(0, p[0] + dx)), Math.min(1, Math.max(0, p[1] + dy))];
+
+/** A copy of a section beside it (shape and seats moved by dx, dy), named "… copy". */
+export async function duplicateSection(user: SessionUser, sectionId: string, input: { dx?: unknown; dy?: unknown; name?: unknown }) {
+	const s = await sectionRow(sectionId);
+	await access(user, s.org_id, true);
+	const src = (await get<{ name: string; kind: string; shape: string; color: string; capacity: number | null; sort: number }>('SELECT name, kind, shape, color, capacity, sort FROM venue_sections WHERE id = ?', sectionId))!;
+	const dx = Number(input.dx) || 0;
+	const dy = Number(input.dy) || 0;
+	if (Math.abs(dx) > 1 || Math.abs(dy) > 1) throw badRequest('Move it by a fraction of the chart (between -1 and 1)');
+	const seats = await all<{ row_label: string; seat_label: string; x: number; y: number; accessible: number; sort: number }>('SELECT row_label, seat_label, x, y, accessible, sort FROM venue_seats WHERE section_id = ? ORDER BY sort', sectionId);
+	const others = Number((await get<{ n: number }>('SELECT COUNT(*) n FROM venue_seats WHERE venue_id = ?', s.venue_id))!.n);
+	if (others + seats.length > MAX_SEATS_PER_VENUE) throw badRequest(`A venue can hold at most ${MAX_SEATS_PER_VENUE} seats`);
+	const nid = id('sec');
+	const ts = now();
+	await tx(async () => {
+		const shape = (JSON.parse(src.shape) as ChartPoint[]).map((p) => SHIFT(p, dx, dy));
+		await run(
+			'INSERT INTO venue_sections (id, venue_id, name, kind, shape, color, capacity, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+			nid, s.venue_id, (clean(input.name, 60) || `${src.name} copy`), src.kind, JSON.stringify(shape), src.color, src.capacity, Number(src.sort) + 1, ts, ts
+		);
+		await copySeats(s.venue_id, nid, seats, dx, dy);
+		await touch(s.venue_id);
+	});
+	return venueDetail(user, s.venue_id);
+}
+
+async function copySeats(venueId: string, sectionId: string, seats: { row_label: string; seat_label: string; x: number; y: number; accessible: number; sort: number }[], dx = 0, dy = 0) {
+	for (let i = 0; i < seats.length; i += 400) {
+		const chunk = seats.slice(i, i + 400);
+		await run(
+			`INSERT INTO venue_seats (id, venue_id, section_id, row_label, seat_label, x, y, accessible, sort) VALUES ${chunk.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(',')}`,
+			...chunk.flatMap((x) => {
+				const [nx, ny] = SHIFT([Number(x.x), Number(x.y)], dx, dy);
+				return [id('seat'), venueId, sectionId, x.row_label, x.seat_label, nx, ny, x.accessible, x.sort];
+			})
+		);
+	}
+}
+
+/**
+ * Copy another venue's chart (image, sections and seats) into this one, for a facility built like
+ * one already charted. Only into a venue with no sections yet, so nothing sold is touched.
+ */
+export async function copyLayout(user: SessionUser, venueId: string, fromVenueId: unknown) {
+	const v = await venueRow(venueId);
+	await access(user, v.org_id, true);
+	const fromId = typeof fromVenueId === 'string' ? fromVenueId : '';
+	const from = await venueRow(fromId);
+	await access(user, from.org_id, false);
+	if (from.id === v.id) throw badRequest('Choose a different venue to copy from');
+	if (await get('SELECT 1 FROM venue_sections WHERE venue_id = ?', venueId)) throw badRequest('This venue already has sections. Copy into a venue with an empty chart.');
+	const sections = await all<{ id: string; name: string; kind: string; shape: string; color: string; capacity: number | null; sort: number }>('SELECT id, name, kind, shape, color, capacity, sort FROM venue_sections WHERE venue_id = ? ORDER BY sort', fromId);
+	await tx(async () => {
+		await run('UPDATE venues SET image = (SELECT image FROM venues WHERE id = ?), image_width = ?, image_height = ?, image_at = ? WHERE id = ?', fromId, from.image_width, from.image_height, from.image_at ? now() : null, venueId);
+		const ts = now();
+		for (const s of sections) {
+			const nid = id('sec');
+			await run('INSERT INTO venue_sections (id, venue_id, name, kind, shape, color, capacity, sort, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', nid, venueId, s.name, s.kind, s.shape, s.color, s.capacity, s.sort, ts, ts);
+			await copySeats(venueId, nid, await all('SELECT row_label, seat_label, x, y, accessible, sort FROM venue_seats WHERE section_id = ? ORDER BY sort', s.id));
+		}
+		await touch(venueId);
+	});
+	if (isOps(user)) await staffAudit(user, 'ops.venue', { kind: 'venue', id: venueId }, { copiedFrom: fromId });
+	return venueDetail(user, venueId);
+}
+
+/**
+ * Seats from a spreadsheet: one per line, `row,seat,x,y[,accessible]`, with x and y as fractions
+ * (0..1) of the chart or as pixels of its image. A heading line is skipped.
+ */
+export function parseSeatCsv(text: string, image: { width: number | null; height: number | null }) {
+	const out: { row: string; seat: string; x: number; y: number; accessible: boolean }[] = [];
+	const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+	for (const [i, line] of lines.entries()) {
+		const cells = line.split(/[,\t;]/).map((c) => c.trim().replace(/^"|"$/g, ''));
+		if (i === 0 && /row/i.test(cells[0] ?? '')) continue;
+		const [row, seat, xs, ys, acc] = cells;
+		let x = Number(xs);
+		let y = Number(ys);
+		if (!row || !seat || !Number.isFinite(x) || !Number.isFinite(y)) throw badRequest(`Line ${i + 1}: expected row, seat, x, y`);
+		if (x > 1 || y > 1) {
+			if (!image.width || !image.height) throw badRequest(`Line ${i + 1}: positions in pixels need the chart image uploaded first`);
+			x /= image.width;
+			y /= image.height;
+		}
+		out.push({ row, seat, x, y, accessible: /^(1|y|yes|true|x|♿)$/i.test(acc ?? '') });
+	}
+	return out;
+}
+
+export async function importSeatCsv(user: SessionUser, sectionId: string, input: { csv?: unknown; mode?: unknown }) {
+	const s = await sectionRow(sectionId);
+	await access(user, s.org_id, true);
+	if (typeof input.csv !== 'string' || !input.csv.trim()) throw badRequest('Paste the seats, one per line: row, seat, x, y');
+	const v = await venueRow(s.venue_id);
+	const seats = parseSeatCsv(input.csv, { width: v.image_width, height: v.image_height });
+	// Add to what's there (default) or replace it.
+	const keep =
+		input.mode === 'replace'
+			? []
+			: (await all<{ row_label: string; seat_label: string; x: number; y: number; accessible: number }>('SELECT row_label, seat_label, x, y, accessible FROM venue_seats WHERE section_id = ? ORDER BY sort', sectionId)).map((x) => ({
+					row: x.row_label, seat: x.seat_label, x: Number(x.x), y: Number(x.y), accessible: !!x.accessible
+				}));
+	const merged = new Map(keep.map((x) => [`${x.row}\u0000${x.seat}`, x]));
+	for (const x of seats) merged.set(`${x.row}\u0000${x.seat}`, x);
+	return setSeats(user, sectionId, [...merged.values()]);
 }

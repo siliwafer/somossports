@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A ticket tapped at the gate: the scanner selects this AID and gets the ticket's code back
+     (see nfc/TicketNfc.kt). Only while the phone is unlocked. -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/app_name"
+    android:requireDeviceUnlock="true">
+    <aid-group android:category="other" android:description="@string/app_name">
+        <aid-filter android:name="F0534F4D4F5331" />
+    </aid-group>
+</host-apdu-service>

@@ -9,7 +9,7 @@ import { tl, t } from './locale.ts';
 import { all, get, run, now, id, tx, inList } from './db.ts';
 import { findUserByEmail, type SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
-import { teamStaffRole } from './policy.ts';
+import { requireNotSuspended, teamStaffRole } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
 import { insertEvent, subAudience, whenText } from './events.ts';
 import { sportId } from '../sports.ts';
@@ -325,6 +325,7 @@ export async function division(user: SessionUser, divisionId: string): Promise<D
 
 /** A coach enters their team into a division; the organization accepts it. */
 export async function registerTeam(user: SessionUser, divisionId: string, teamId: unknown) {
+	requireNotSuspended(user);
 	if (typeof teamId !== 'string' || !(await teamStaffRole(user.id, teamId))) throw forbidden('Only the team’s coach or manager can register it');
 	const d = await divisionRow(divisionId);
 	const l = await leagueRow(d.league_id);

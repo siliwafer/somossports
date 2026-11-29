@@ -232,6 +232,8 @@ export async function sendTransfer(transferId: string): Promise<boolean> {
 	// A cancelled event's money stays put until it's refunded.
 	if (t.source_kind === 'ticket_order' && (await get("SELECT 1 FROM ticket_orders o JOIN ticket_events e ON e.id = o.ticket_event_id WHERE o.id = ? AND e.status = 'cancelled'", t.source_id))) return false;
 	if (t.hold_until && Date.parse(t.hold_until) > Date.now()) return false;
+	// Frozen by staff (fraud review): held until they unfreeze it or refund it.
+	if (await (await import('./trust.ts')).payeeFrozen(t.payee_kind, t.payee_id)) return false;
 	const amount = Number(t.amount_cents) - Number(t.reversed_cents);
 	if (amount <= 0) {
 		await run("UPDATE payout_transfers SET status = 'reversed' WHERE id = ?", t.id);

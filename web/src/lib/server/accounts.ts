@@ -79,7 +79,7 @@ export async function sendVerification(user: SessionUser, origin: string) {
 	if (user.emailVerified) return { sent: false };
 	await revokeTokens(user.id, 'verify_email');
 	const token = await issueToken(user.id, 'verify_email', { email: user.email });
-	await sendEmail(verifyEmailTemplate(user.email, user.name, `${origin}/verify/${token}`));
+	await sendEmail(withLocale(await localeOf(user.id), () => verifyEmailTemplate(user.email, user.name, `${origin}/verify/${token}`)));
 	return { sent: true };
 }
 
@@ -105,7 +105,7 @@ export async function requestPasswordReset(email: string, origin: string) {
 	if (!row) return;
 	await revokeTokens(row.id, 'reset_password');
 	const token = await issueToken(row.id, 'reset_password');
-	await sendEmail(resetTemplate(row.email, row.name, `${origin}/reset/${token}`));
+	await sendEmail(withLocale(await localeOf(row.id), () => resetTemplate(row.email, row.name, `${origin}/reset/${token}`)));
 }
 
 export async function checkResetToken(token: string) {
@@ -222,6 +222,11 @@ export async function exportData(user: SessionUser) {
 export async function deleteAccount(user: SessionUser, password: string) {
 	const row = await get<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = ?', user.id);
 	if (!row || typeof password !== 'string' || !(await verifyPassword(password, row.password_hash))) throw forbidden('Your password is wrong');
+	await removeAccount(user);
+}
+
+/** The deletion itself: by the person (above, with their password) or by Somos Sports staff on request. */
+export async function removeAccount(user: SessionUser) {
 	await tx(async () => {
 		if (user.householdId && !user.playerId) {
 			const others = (await get<{ n: number }>(

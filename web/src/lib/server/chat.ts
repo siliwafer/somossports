@@ -11,9 +11,9 @@ import { EventEmitter } from 'node:events';
 import { all, get, run, now, id, inList, publish, listen, tx } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
-import { ageOn, canMessage, guardianIdsForPlayer, teamStaffRole, tierForAge, tierOfUserId, visibleTeamIds } from './policy.ts';
+import { ageOn, canMessage, guardianIdsForPlayer, isSuspended, teamStaffRole, tierForAge, tierOfUserId, visibleTeamIds } from './policy.ts';
 import { notify } from './notify.ts';
-import { isOps, opsUserIds } from './staff.ts';
+import { isOps, opsUserIds, opsEmailAddresses } from './staff.ts';
 import { sendEmail } from './email.ts';
 import { checkMediaToken, mediaToken } from './media.ts';
 import type { Attachment, Channel, ChannelInfo, ChannelKind, Contact, Message, MessageReport } from '../types.ts';
@@ -535,6 +535,7 @@ export async function requiredGuardianCopies(memberIds: string[]): Promise<strin
 }
 
 export async function createDirect(user: SessionUser, userIds: string[]) {
+	if (isSuspended(user)) throw forbidden('Your account is suspended, so you can’t send messages right now.');
 	if (!canMessage(user)) throw forbidden('Messaging is not available on this account');
 	if (!Array.isArray(userIds)) throw badRequest('userIds must be a list');
 	const targets = [...new Set(userIds)].filter((u) => u !== user.id);
@@ -634,6 +635,7 @@ export async function postSystemMessage(teamId: string, body: string) {
 
 export async function sendMessage(user: SessionUser, channelId: string, body: string, attachments?: unknown): Promise<Message> {
 	const c = await requireChannel(user, channelId);
+	if (isSuspended(user)) throw forbidden('Your account is suspended, so you can’t send messages right now.');
 	if (!(await canPost(user, c)))
 		throw forbidden(c.kind === 'announcements' ? 'Only coaches and managers can post announcements' : 'Messaging is not available on this account');
 	const text = typeof body === 'string' ? body.trim() : '';
@@ -757,18 +759,22 @@ async function moderatorsFor(c: ChannelRow, memberIds: string[], senderId: strin
 	return { ids: (await opsUserIds()).filter((u) => u !== senderId), escalated: true };
 }
 
-export async function reportMessage(user: SessionUser, messageId: string, reason: unknown) {
+export async function reportMessage(user: SessionUser, messageId: string, reason: unknown, category?: unknown) {
 	const m = await get<{ channel_id: string; sender_id: string | null }>('SELECT channel_id, sender_id FROM messages WHERE id = ?', messageId);
 	if (!m) throw notFound('Message not found');
 	const c = await requireChannel(user, m.channel_id);
 	const why = typeof reason === 'string' ? reason.trim().slice(0, 500) : '';
 	if (!why) throw badRequest('Say what’s wrong');
-	await run('INSERT INTO message_reports (id, message_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?, ?)', id('rpt'), messageId, user.id, why, now());
+	const cat = ['abuse', 'child_safety', 'fraud', 'spam', 'impersonation', 'other'].includes(String(category)) ? String(category) : 'other';
+	await run('INSERT INTO message_reports (id, message_id, reporter_id, reason, category, created_at) VALUES (?, ?, ?, ?, ?, ?)', id('rpt'), messageId, user.id, why, cat, now());
+	// Child safety always reaches Somos Sports staff too, whoever else reviews it.
+	if (cat === 'child_safety')
+		await notify(await opsUserIds(), { kind: 'safety', title: 'Child-safety report on a message', body: why.slice(0, 140), path: '/ops/moderation' });
 	const { ids: mods, escalated } = await moderatorsFor(c, await channelMemberIds(c), m.sender_id);
 	if (escalated) {
 		// Nobody independent of the sender can review it here: Somos Sports staff hear by email too.
 		const where = c.kind === 'direct' ? 'a private conversation' : `${c.team_name ?? ''} ${c.name}`.trim();
-		for (const to of (process.env.OPS_EMAILS ?? '').split(',').map((e) => e.trim()).filter(Boolean))
+		for (const to of await opsEmailAddresses())
 			await sendEmail({ to, subject: 'Somos Sports: a reported message needs review', text: `A message in ${where} was reported and there is no one else to review it. Open Reported messages in Somos Sports.\n\nReason: ${why}`, html: '' }).catch((err) => console.error('[reports] email failed', err));
 		if (!mods.length) console.error('[reports] no reviewer for report on message', messageId, '- set OPS_EMAILS');
 	}

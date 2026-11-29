@@ -16,6 +16,10 @@ export interface SessionUser {
 	/** Chosen language (en, es, zh), or null to follow the device. */
 	locale?: string | null;
 	deviceLocale?: string | null;
+	/** Somos Sports staff role (ops_staff), if any. OPS_EMAILS also counts: see staff.ts. */
+	staffRole?: 'support' | 'moderator' | 'finance' | 'admin' | null;
+	/** Suspended until then: no chat and no joining teams (paying what's owed still works). */
+	suspendedUntil?: string | null;
 }
 
 export interface UserRow {
@@ -27,10 +31,13 @@ export interface UserRow {
 	password_hash: string;
 	email_verified_at: string | null;
 	birthdate: string | null;
+	staff_role?: string | null;
+	suspended_until?: string | null;
+	banned_at?: string | null;
 }
 
 /** Users joined with their player's birthdate: everything a SessionUser needs. */
-export const USER_SELECT = `SELECT u.*, p.birthdate FROM users u LEFT JOIN players p ON p.id = u.player_id`;
+export const USER_SELECT = `SELECT u.*, p.birthdate, (SELECT o.role FROM ops_staff o WHERE o.user_id = u.id) staff_role FROM users u LEFT JOIN players p ON p.id = u.player_id`;
 
 const SESSION_DAYS = 60;
 export const PASSWORD_MIN = 8;
@@ -82,7 +89,9 @@ export function toSessionUser(row: Omit<UserRow, 'password_hash'>): SessionUser 
 		birthdate: row.birthdate ?? null,
 		emailVerified: !!row.email_verified_at,
 		locale: (row as { locale?: string | null }).locale ?? null,
-		deviceLocale: (row as { device_locale?: string | null }).device_locale ?? null
+		deviceLocale: (row as { device_locale?: string | null }).device_locale ?? null,
+		staffRole: (row.staff_role as SessionUser['staffRole']) ?? null,
+		suspendedUntil: row.suspended_until && row.suspended_until > new Date().toISOString() ? row.suspended_until : null
 	};
 }
 
@@ -98,7 +107,8 @@ export async function loadUser(userId: string) {
 export async function checkCredentials(email: string, password: string): Promise<SessionUser | null> {
 	const row = await findUserByEmail(email);
 	const ok = await verifyPassword(password, row?.password_hash ?? (await DUMMY_HASH()));
-	return row && ok ? toSessionUser(row) : null;
+	// A banned account can't sign back in (it reads as a wrong password: nothing to probe).
+	return row && ok && !row.banned_at ? toSessionUser(row) : null;
 }
 
 /** Creates a session and returns the raw bearer token (only its hash is stored). */
@@ -118,11 +128,11 @@ export async function createSession(userId: string, client: 'web' | 'ios' | 'and
 
 export async function userForToken(token: string): Promise<SessionUser | null> {
 	const row = await get<UserRow & { expires_at: string }>(
-		`SELECT u.*, p.birthdate, s.expires_at FROM sessions s JOIN users u ON u.id = s.user_id
+		`SELECT u.*, p.birthdate, s.expires_at, (SELECT o.role FROM ops_staff o WHERE o.user_id = u.id) staff_role FROM sessions s JOIN users u ON u.id = s.user_id
 		 LEFT JOIN players p ON p.id = u.player_id WHERE s.token_hash = ?`,
 		sha256(token)
 	);
-	if (!row) return null;
+	if (!row || row.banned_at) return null;
 	if (row.expires_at < now()) {
 		await destroySession(token);
 		return null;

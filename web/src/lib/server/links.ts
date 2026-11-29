@@ -482,3 +482,22 @@ export async function linkOnVerify(user: SessionUser) {
 	}
 	return linked;
 }
+
+/**
+ * Somos Sports staff fix a family invite sent to the wrong address: point it at the right email and
+ * send it again (from the coach who made it). A linked family stays linked; move the player instead.
+ */
+export async function staffResendLink(staff: SessionUser, linkId: string, email: unknown, origin: string) {
+	const r = await get<LinkRow>('SELECT * FROM family_links WHERE id = ?', linkId);
+	if (!r) throw notFound('Family not found');
+	if (r.status === 'linked') throw badRequest('This family is already linked. Move the player to the right family instead.');
+	if (email !== undefined) {
+		const e = cleanEmail(email);
+		if (!e) throw badRequest('Enter a valid email');
+		await run("UPDATE family_links SET guardian_email = ?, status = CASE WHEN status = 'declined' THEN 'unsent' ELSE status END, updated_at = ? WHERE id = ?", e, now(), r.id);
+	}
+	const fresh = (await get<LinkRow>('SELECT * FROM family_links WHERE id = ?', linkId))!;
+	const from = (r.created_by ? await loadUser(r.created_by) : null) ?? staff;
+	if (!(await deliver(from, fresh, origin))) throw badRequest('This family has no email to send to');
+	return fresh.guardian_email;
+}

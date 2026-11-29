@@ -1275,5 +1275,127 @@ ALTER TABLE form_responses ADD CONSTRAINT form_responses_player_id_fkey FOREIGN 
 -- Clips of a team's games show other families' kids: posting one publicly is off until the coach turns it on.
 ALTER TABLE teams ADD COLUMN public_clips INTEGER NOT NULL DEFAULT 0
 `
+	},
+	{
+		version: 27,
+		name: 'operator_tools',
+		sql: /* sql */ `
+-- Somos Sports staff and what each can do (OPS_EMAILS still lets someone in, as an admin, to bootstrap).
+CREATE TABLE ops_staff (
+  user_id     TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  role        TEXT NOT NULL CHECK (role IN ('support','moderator','finance','admin')),
+  added_by    TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at  TEXT NOT NULL
+);
+-- Everything people change in the app, and everything staff do. No foreign keys: the record
+-- outlives the accounts in it. subject_id is whose history it also shows on (a refunded family,
+-- a suspended coach); target_kind/target_id is what it was done to (a team, an organization).
+CREATE TABLE audit_log (
+  id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  actor_id     TEXT,
+  actor_name   TEXT,
+  staff        INTEGER NOT NULL DEFAULT 0,
+  action       TEXT NOT NULL,
+  target_kind  TEXT,
+  target_id    TEXT,
+  subject_id   TEXT,
+  detail       TEXT,
+  status       INTEGER,
+  ip           TEXT,
+  client       TEXT,
+  created_at   TEXT NOT NULL
+);
+CREATE INDEX audit_actor ON audit_log(actor_id, id);
+CREATE INDEX audit_subject ON audit_log(subject_id, id);
+CREATE INDEX audit_target ON audit_log(target_kind, target_id, id);
+CREATE INDEX audit_staff ON audit_log(staff, id);
+-- Reports about anyone or anything (messages keep their own reports, reviewed by the team first).
+CREATE TABLE reports (
+  id            TEXT PRIMARY KEY,
+  target_kind   TEXT NOT NULL CHECK (target_kind IN ('user','team','club','org','post','clip','ticket_event')),
+  target_id     TEXT NOT NULL,
+  target_label  TEXT NOT NULL,
+  subject_id    TEXT,
+  category      TEXT NOT NULL CHECK (category IN ('abuse','child_safety','fraud','spam','impersonation','other')),
+  reason        TEXT NOT NULL,
+  reporter_id   TEXT REFERENCES users(id) ON DELETE SET NULL,
+  status        TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','actioned','dismissed')),
+  resolved_by   TEXT REFERENCES users(id) ON DELETE SET NULL,
+  resolved_at   TEXT,
+  resolution    TEXT,
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX reports_open ON reports(status, created_at);
+CREATE INDEX reports_target ON reports(target_kind, target_id);
+CREATE INDEX reports_subject ON reports(subject_id);
+ALTER TABLE message_reports ADD COLUMN category TEXT NOT NULL DEFAULT 'other';
+ALTER TABLE message_reports ADD COLUMN resolution TEXT;
+ALTER TABLE message_reports ADD COLUMN resolved_at TEXT;
+-- Suspended: no chat and no joining teams until then (paying what's owed still works).
+-- Banned: signed out and can't sign back in.
+ALTER TABLE users ADD COLUMN suspended_until TEXT;
+ALTER TABLE users ADD COLUMN suspended_reason TEXT;
+ALTER TABLE users ADD COLUMN banned_at TEXT;
+ALTER TABLE users ADD COLUMN banned_reason TEXT;
+-- Trust for whoever collects money. watch: staff are keeping an eye on it. frozen: payouts are
+-- held and nobody can pay it (tickets, dues, registration) until staff unfreeze it.
+ALTER TABLE organizations ADD COLUMN trust TEXT NOT NULL DEFAULT 'normal' CHECK (trust IN ('normal','watch','frozen'));
+ALTER TABLE organizations ADD COLUMN trust_note TEXT;
+ALTER TABLE organizations ADD COLUMN verified_at TEXT;
+ALTER TABLE teams ADD COLUMN trust TEXT NOT NULL DEFAULT 'normal' CHECK (trust IN ('normal','watch','frozen'));
+ALTER TABLE teams ADD COLUMN trust_note TEXT;
+ALTER TABLE teams ADD COLUMN verified_at TEXT;
+-- Card disputes (chargebacks) from Stripe, with what they're about.
+CREATE TABLE disputes (
+  id                TEXT PRIMARY KEY,
+  stripe_charge_id  TEXT,
+  amount_cents      INTEGER NOT NULL,
+  reason            TEXT,
+  status            TEXT NOT NULL,
+  evidence_due_by   TEXT,
+  source_kind       TEXT,
+  source_id         TEXT,
+  payee_kind        TEXT,
+  payee_id          TEXT,
+  note              TEXT,
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL
+);
+CREATE INDEX disputes_status ON disputes(status, evidence_due_by);
+-- Every email we send (subject only, never the body), to answer "I never got it".
+CREATE TABLE email_log (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  to_email    TEXT NOT NULL,
+  subject     TEXT NOT NULL,
+  status      TEXT NOT NULL CHECK (status IN ('sent','failed','logged')),
+  error       TEXT,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX email_log_to ON email_log(lower(to_email), id);
+CREATE INDEX email_log_status ON email_log(status, id)
+`
+	},
+	{
+		version: 28,
+		name: 'needs_reminders',
+		sql: /* sql */ `
+-- What's waiting under "Needs you", per person: when it first showed up and when we last reminded them.
+CREATE TABLE needs_reminders (
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  item_id     TEXT NOT NULL,
+  first_seen  TEXT NOT NULL,
+  last_sent   TEXT,
+  sends       INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, item_id)
+)
+`
+	},
+	{
+		version: 29,
+		name: 'app_icon',
+		sql: /* sql */ `
+-- The app icon someone picked; the apps switch to it and the web uses it as the favicon.
+ALTER TABLE users ADD COLUMN app_icon TEXT NOT NULL DEFAULT 'classic'
+`
 	}
 ];

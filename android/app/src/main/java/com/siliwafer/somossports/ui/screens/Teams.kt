@@ -171,6 +171,7 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
     var editingListing by remember { mutableStateOf(false) }
     var divisions by remember { mutableStateOf<List<TeamDivision>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var reporting by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     suspend fun load() {
@@ -182,9 +183,12 @@ fun TeamDetailScreen(vm: AppViewModel, teamId: String, onBack: () -> Unit, onEve
     }
     LaunchedEffect(teamId) { try { load() } catch (e: Exception) { error = e.userMessage() } }
     Column(Modifier.fillMaxSize()) {
-        BackBar(team?.name ?: tr("Team"), onBack)
+        BackBar(team?.name ?: tr("Team"), onBack) {
+            if (team?.canManage == false) TextButton(onClick = { reporting = true }) { Text(tr("Report")) }
+        }
         ErrorText(error)
         val t = team ?: return@Column
+        if (reporting) ReportDialog(vm, "team", t.id, t.name) { reporting = false }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("${Sport.of(t.sport).emoji} ${Sport.of(t.sport).label} · ${t.season}" + (t.ageGroup?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (requests.isNotEmpty()) {

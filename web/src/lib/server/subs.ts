@@ -8,7 +8,7 @@ import { tl } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
-import { ageOn, canManageSchedule, isGuardian, myPlayerIds, teamAccess, userTier } from './policy.ts';
+import { ageOn, canManageSchedule, isGuardian, myPlayerIds, requireNotSuspended, teamAccess, userTier } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
 import { displayTitle, eventRow, titleText } from './events.ts';
 import type { SubOffer, SubRequest } from '../types.ts';
@@ -155,6 +155,7 @@ export async function offerSub(user: SessionUser, requestId: string, input: { pl
 	const r = await get<RequestRow>(`${REQUEST_SELECT} WHERE r.id = ?`, requestId);
 	if (!r || r.status !== 'open') throw badRequest('This team isn’t looking for subs any more');
 	if (userTier(user) === 'child') throw forbidden('Ask a parent to offer for you');
+	requireNotSuspended(user);
 	const mine = new Set(await myPlayerIds(user));
 	const ids = Array.isArray(input.playerIds) ? input.playerIds.filter((p): p is string => typeof p === 'string') : user.playerId ? [user.playerId] : [];
 	if (!ids.length) throw badRequest('Choose who can sub');

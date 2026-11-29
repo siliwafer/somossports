@@ -25,7 +25,27 @@ export function emailConfigured() {
 	return !!process.env.RESEND_API_KEY;
 }
 
+import { run, now } from './db.ts';
+import { t } from './locale.ts';
+
+/** Every email is logged (to whom, the subject, whether it went), so staff can answer "I never got it". */
+function logEmail(email: Email, status: 'sent' | 'failed' | 'logged', error?: string) {
+	return run('INSERT INTO email_log (to_email, subject, status, error, created_at) VALUES (?, ?, ?, ?, ?)', email.to.slice(0, 254), email.subject.slice(0, 300), status, error?.slice(0, 500) ?? null, now()).catch(
+		(err) => console.error('[email] could not log', err)
+	);
+}
+
 export async function sendEmail(email: Email) {
+	try {
+		await deliver(email);
+	} catch (err) {
+		await logEmail(email, 'failed', err instanceof Error ? err.message : String(err));
+		throw err;
+	}
+	await logEmail(email, process.env.RESEND_API_KEY ? 'sent' : 'logged');
+}
+
+async function deliver(email: Email) {
 	if (!process.env.RESEND_API_KEY) {
 		if (process.env.NODE_ENV === 'production' && !(process.env.SOMOSSPORTS_ALLOW_EMAIL_LOG || process.env.TEAMLEDGER_ALLOW_EMAIL_LOG)) { // TEAMLEDGER_ is the pre-rename name, still set on production
 			throw new Error('RESEND_API_KEY is not set: cannot send email in production');
@@ -63,35 +83,34 @@ function layout(paragraphs: string[], button?: { label: string; url: string }, f
 <div style="background:#fff;border-radius:12px;padding:28px">
 ${paragraphs.map((p) => `<p style="margin:0 0 16px;line-height:1.5">${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}
 ${button ? `<p style="margin:24px 0 8px"><a href="${esc(button.url)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600">${esc(button.label)}</a></p>
-<p style="margin:0;font-size:12px;color:#78716c;word-break:break-all">Or open this link: ${esc(button.url)}</p>` : ''}
+<p style="margin:0;font-size:12px;color:#78716c;word-break:break-all">${esc(t('Or open this link:'))} ${esc(button.url)}</p>` : ''}
 </div>
 ${footer ? `<p style="font-size:12px;color:#78716c;line-height:1.5;margin-top:20px">${esc(footer)}</p>` : ''}
 </div></body></html>`;
 	return { text, html };
 }
 
-const IGNORE = "If you didn't ask for this, you can ignore this email.";
+// Account emails are written through the catalog, in the locale they're rendered under:
+// callers wrap them in withLocale(the recipient's language), and sign-up uses the request's.
+const ignore = () => t("If you didn't ask for this, you can ignore this email.");
+const hi = (name: string) => t('Hi {0},', [name.split(' ')[0]]);
 
 export function verifyEmail(to: string, name: string, url: string): Email {
 	return {
 		to,
-		subject: 'Confirm your email for Somos Sports',
-		...layout(
-			[`Hi ${name.split(' ')[0]},`, 'Please confirm this is your email address. The link works for 3 days.'],
-			{ label: 'Confirm email', url },
-			IGNORE
-		)
+		subject: t('Confirm your email for Somos Sports'),
+		...layout([hi(name), t('Please confirm this is your email address. The link works for 3 days.')], { label: t('Confirm email'), url }, ignore())
 	};
 }
 
 export function resetPassword(to: string, name: string, url: string): Email {
 	return {
 		to,
-		subject: 'Reset your Somos Sports password',
+		subject: t('Reset your Somos Sports password'),
 		...layout(
-			[`Hi ${name.split(' ')[0]},`, 'Someone asked to reset the password for this account. The link works for 1 hour and can be used once.'],
-			{ label: 'Choose a new password', url },
-			`${IGNORE} Your password won't change.`
+			[hi(name), t('Someone asked to reset the password for this account. The link works for 1 hour and can be used once.')],
+			{ label: t('Choose a new password'), url },
+			`${ignore()} ${t("Your password won't change.")}`
 		)
 	};
 }
@@ -99,14 +118,12 @@ export function resetPassword(to: string, name: string, url: string): Email {
 export function passwordChanged(to: string, name: string, supportUrl: string): Email {
 	return {
 		to,
-		subject: 'Your Somos Sports password was changed',
-		...layout(
-			[
-				`Hi ${name.split(' ')[0]},`,
-				'The password for your Somos Sports account was just changed, and every device was signed out.',
-				`If this wasn't you, reset your password now at ${supportUrl} and contact us.`
-			]
-		)
+		subject: t('Your Somos Sports password was changed'),
+		...layout([
+			hi(name),
+			t('The password for your Somos Sports account was just changed, and every device was signed out.'),
+			t("If this wasn't you, reset your password now at {0} and contact us.", [supportUrl])
+		])
 	};
 }
 
@@ -117,22 +134,18 @@ export function passwordChanged(to: string, name: string, supportUrl: string): E
 export function consentRequest(to: string, guardian: string, child: string, childEmail: string, url: string, privacyUrl: string): Email {
 	return {
 		to,
-		subject: `Your consent is needed for ${child}'s Somos Sports login`,
+		subject: t("Your consent is needed for {0}'s Somos Sports login", [child]),
 		...layout(
 			[
-				`Hi ${guardian.split(' ')[0]},`,
-				`You asked to create a Somos Sports login for ${child}, who is under 13. US law (COPPA) requires your verified consent first.`,
-				`What we collect from ${child}: the email address ${childEmail} and a password, used only so ${child} can sign in. ` +
-					`Everything else on ${child}'s profile (name, birthday, teams) is information you entered.`,
-				`What ${child} can do: see the family schedule and their teams. ${child} cannot send or receive messages, ` +
-					`cannot RSVP, and has no public profile. We do not show ${child}'s information to anyone outside their teams, ` +
-					'and we never sell it or use it for advertising.',
-				`Your rights: you can review ${child}'s information, delete the login, or revoke consent at any time from the Family page, ` +
-					`and we will stop collecting from ${child}. Full details: ${privacyUrl}`,
-				'This link works for 7 days.'
+				hi(guardian),
+				t('You asked to create a Somos Sports login for {0}, who is under 13. US law (COPPA) requires your verified consent first.', [child]),
+				t("What we collect from {0}: the email address {1} and a password, used only so {0} can sign in. Everything else on {0}'s profile (name, birthday, teams) is information you entered.", [child, childEmail]),
+				t("What {0} can do: see the family schedule and their teams. {0} cannot send or receive messages, cannot RSVP, and has no public profile. We do not show {0}'s information to anyone outside their teams, and we never sell it or use it for advertising.", [child]),
+				t("Your rights: you can review {0}'s information, delete the login, or revoke consent at any time from the Family page, and we will stop collecting from {0}. Full details: {1}", [child, privacyUrl]),
+				t('This link works for 7 days.')
 			],
-			{ label: `I consent: create ${child}'s login`, url },
-			`If you didn't ask for this, ignore this email and no login will be created.`
+			{ label: t("I consent: create {0}'s login", [child]), url },
+			t("If you didn't ask for this, ignore this email and no login will be created.")
 		)
 	};
 }
@@ -141,14 +154,27 @@ export function consentRequest(to: string, guardian: string, child: string, chil
 export function consentConfirmed(to: string, guardian: string, child: string, revokeUrl: string): Email {
 	return {
 		to,
-		subject: `You gave consent for ${child}'s Somos Sports login`,
+		subject: t("You gave consent for {0}'s Somos Sports login", [child]),
 		...layout(
 			[
-				`Hi ${guardian.split(' ')[0]},`,
-				`This confirms that consent was given for ${child} to have a restricted Somos Sports login.`,
-				`If you didn't do this, or you change your mind, revoke consent and the login is deleted straight away.`
+				hi(guardian),
+				t('This confirms that consent was given for {0} to have a restricted Somos Sports login.', [child]),
+				t("If you didn't do this, or you change your mind, revoke consent and the login is deleted straight away.")
 			],
-			{ label: 'Revoke consent', url: revokeUrl }
+			{ label: t('Revoke consent'), url: revokeUrl }
+		)
+	};
+}
+
+/** The daily "Needs you" reminder for someone without the app on a phone. */
+export function needsReminderEmail(to: string, name: string, items: { title: string; detail: string; url: string }[], todayUrl: string, settingsUrl: string): Email {
+	return {
+		to,
+		subject: items.length === 1 ? t('Still waiting on you: {0}', [items[0].title]) : t('{0} things are waiting on you', [String(items.length)]),
+		...layout(
+			[hi(name), t('These have been waiting in Somos Sports since yesterday:'), items.map((i) => `• ${i.title}: ${i.detail}\n  ${i.url}`).join('\n')],
+			{ label: t('Open Needs you'), url: todayUrl },
+			t('You get this once a day at most. Turn off reminders in Settings: {0}', [settingsUrl])
 		)
 	};
 }
@@ -156,11 +182,11 @@ export function consentConfirmed(to: string, guardian: string, child: string, re
 export function shareLinkEmail(to: string, recipient: string, player: string, url: string, note: string | null): Email {
 	return {
 		to,
-		subject: `${player}'s player profile`,
+		subject: t("{0}'s player profile", [player]),
 		...layout(
-			[`Hi ${recipient},`, `${player}'s family shared their player profile with you on Somos Sports: school, graduation, stats and highlights.`, ...(note ? [note] : [])],
-			{ label: `View ${player}'s profile`, url },
-			'The link is just for you and stops working after 90 days.'
+			[t('Hi {0},', [recipient]), t("{0}'s family shared their player profile with you on Somos Sports: school, graduation, stats and highlights.", [player]), ...(note ? [note] : [])],
+			{ label: t("View {0}'s profile", [player]), url },
+			t('The link is just for you and stops working after 90 days.')
 		)
 	};
 }

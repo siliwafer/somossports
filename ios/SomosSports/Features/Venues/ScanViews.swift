@@ -53,6 +53,7 @@ struct ScanTicketsView: View {
     @State private var busy = false
     @State private var last: (String, Date) = ("", .distantPast)
     @State private var clearTask: Task<Void, Never>?
+    @State private var reader: NFCTicketReader?
 
     private var cameraReady: Bool { DataScannerViewController.isSupported && DataScannerViewController.isAvailable }
 
@@ -90,6 +91,9 @@ struct ScanTicketsView: View {
                         Spacer()
                         TextField(tr("Gate (optional)"), text: $gate).multilineTextAlignment(.trailing).frame(maxWidth: 160)
                     }
+                    if NFCTicketReader.isAvailable {
+                        Button { startTap() } label: { Label(tr("Tap a phone or wristband"), systemImage: "wave.3.right") }
+                    }
                     HStack {
                         TextField(tr("Code under the QR code, e.g. 4AFEAB90"), text: $typed)
                             .textInputAutocapitalization(.characters).autocorrectionDisabled()
@@ -118,6 +122,19 @@ struct ScanTicketsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await refresh() }
         .sensoryFeedback(trigger: result) { _, new in new.map { $0.ok ? .success : .error } }
+        .onDisappear { reader?.stop(); reader = nil }
+    }
+
+    /// NFC: the system sheet stays up and reads one tap after another, showing each result.
+    private func startTap() {
+        let prompt = tr("Hold the top of this iPhone to a ticket phone or NFC wristband.")
+        let r = reader ?? NFCTicketReader { text in
+            guard let text else { return tr("Couldn’t read that. Hold it still and try again.") }
+            guard let res = await scan(text) else { return error ?? prompt }
+            return "\(scanOutcomeLabel(res.result).uppercased()): \(res.message)"
+        }
+        reader = r
+        r.begin(prompt: prompt)
     }
 
     @ViewBuilder private func resultCard(_ r: ScanResult) -> some View {
@@ -143,11 +160,11 @@ struct ScanTicketsView: View {
         Task { await scan(code, typed: true) }
     }
 
-    private func scan(_ raw: String, typed: Bool = false) async {
+    @discardableResult private func scan(_ raw: String, typed: Bool = false) async -> ScanResult? {
         let code = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !code.isEmpty, !busy else { return }
+        guard !code.isEmpty, !busy else { return nil }
         // The camera sees the same code many times a second: ignore repeats for a moment.
-        if !typed, code == last.0, Date.now.timeIntervalSince(last.1) < 4 { return }
+        if !typed, code == last.0, Date.now.timeIntervalSince(last.1) < 4 { return nil }
         last = (code, .now)
         busy = true
         defer { busy = false }
@@ -160,7 +177,8 @@ struct ScanTicketsView: View {
             clearTask?.cancel()
             clearTask = Task { try? await Task.sleep(for: .seconds(r.ok ? 2.5 : 6)); if !Task.isCancelled { result = nil } }
             await refresh()
-        } catch { self.error = error.userMessage }
+            return r
+        } catch { self.error = error.userMessage; return nil }
     }
 
     private func refresh() async {

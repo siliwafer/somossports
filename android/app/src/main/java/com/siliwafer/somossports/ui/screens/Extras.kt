@@ -406,6 +406,7 @@ fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit, onVenue
     var error by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf<Any?>(null) }
+    var reporting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     suspend fun load() {
         try {
@@ -416,7 +417,10 @@ fun OrgDetailScreen(vm: AppViewModel, orgId: String, onBack: () -> Unit, onVenue
     fun act(op: suspend () -> Unit) = scope.launch { try { op(); error = null; load(); vm.refreshMe() } catch (x: Exception) { error = x.userMessage() } }
     LaunchedEffect(orgId) { load() }
     Column(Modifier.fillMaxSize()) {
-        BackBar(org?.name ?: tr("Organization"), onBack)
+        BackBar(org?.name ?: tr("Organization"), onBack) {
+            if (org?.isAdmin == false) TextButton(onClick = { reporting = true }) { Text(tr("Report")) }
+        }
+        org?.let { o -> if (reporting) ReportDialog(vm, "org", o.id, o.name) { reporting = false } }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ErrorText(error)
             val o = org ?: return@Column

@@ -5,6 +5,7 @@
 	import VideoPlayer from '#lib/components/VideoPlayer.svelte';
 	import { api, errorText } from '#lib/client/api.ts';
 	import { ago } from '#lib/format.ts';
+	import ReportDialog from '#lib/components/ReportDialog.svelte';
 
 	let { data } = $props();
 	const p = $derived(data.profile);
@@ -29,6 +30,7 @@
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:4px">
 		<h1>{p.name}</h1>
 		<p class="muted small">{familyName(p.householdName)}{p.isRef ? tr(" · Referee") : ''}</p>
+		{#if data.user && p.userId !== data.user.id}<ReportDialog targetKind="user" targetId={p.userId} name={p.name} />{/if}
 	</div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 	{#each p.posts as post (post.id)}
@@ -49,6 +51,7 @@
 				{:else if post.canRemove}
 					<button class="small ghost danger" onclick={() => confirm(tr("Take this clip down? It's from your team's video.")) && run(() => api.del(`/posts/${post.id}`))}>{tr("Take down")}</button>
 				{/if}
+				{#if !post.mine}<ReportDialog targetKind="post" targetId={post.id} />{/if}
 			</div>
 		</article>
 	{:else}

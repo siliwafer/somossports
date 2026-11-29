@@ -30,7 +30,8 @@ export type NotificationKind =
 	| 'free_agent'
 	| 'leave'
 	| 'trip'
-	| 'scout';
+	| 'scout'
+	| 'needs_reminder';
 
 /** Everyone connected to a team: staff, guardians of rostered players, player logins. */
 export async function teamAudience(teamId: string): Promise<string[]> {
@@ -68,7 +69,7 @@ export async function notify(userIds: string[], notice: Notice, opts: { except?:
 	if (!unique.length) return;
 	// Settings only decide pushes for routine updates. The in-app list always gets every notice, and
 	// anything that needs someone (a safety report, a payment, a request, a form) always pushes too.
-	const prefColumn = notice.kind === 'chat' ? 'notify_chat' : notice.kind === 'rsvp_reminder' ? 'notify_reminders' : ROUTINE.has(notice.kind) ? 'notify_changes' : null;
+	const prefColumn = notice.kind === 'chat' ? 'notify_chat' : notice.kind === 'rsvp_reminder' || notice.kind === 'needs_reminder' ? 'notify_reminders' : ROUTINE.has(notice.kind) ? 'notify_changes' : null;
 	const pushTo = new Set(
 		prefColumn ? (await all<{ id: string }>(`SELECT id FROM users WHERE id IN (${inList(unique)}) AND ${prefColumn} = 1`, ...unique)).map((r) => r.id) : unique
 	);

@@ -190,6 +190,7 @@ struct OrgDetailView: View {
         }
         .listSectionSpacing(16)
         .navigationTitle(org?.name ?? tr("Organization"))
+        .reportMenu(org.flatMap { $0.isAdmin == true ? nil : ReportTarget(kind: "org", targetId: $0.id, name: $0.name) })
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }

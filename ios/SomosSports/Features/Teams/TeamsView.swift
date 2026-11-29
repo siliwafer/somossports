@@ -524,6 +524,7 @@ struct TeamDetailView: View {
         }
         .listSectionSpacing(20)
         .navigationTitle(team?.name ?? tr("Team"))
+        .reportMenu(team.flatMap { $0.canManage ? nil : ReportTarget(kind: "team", targetId: $0.id, name: $0.name) })
         .confirmationDialog(tr("Take {0} off this team?", removingPlayer?.firstName ?? ""), isPresented: Binding(get: { removingPlayer != nil }, set: { if !$0 { removingPlayer = nil } }), titleVisibility: .visible) {
             Button(tr("Remove"), role: .destructive) {
                 if let r = removingPlayer {

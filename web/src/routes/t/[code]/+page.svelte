@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { onMount, untrack } from 'svelte';
 	import Logo from '#lib/components/Logo.svelte';
+	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import TicketChart, { type ChartSeat, type ChartSection } from '#lib/components/TicketChart.svelte';
 	import { api, errorText, ApiFailure } from '#lib/client/api.ts';
 	import { money } from '#lib/money.ts';
@@ -141,6 +142,7 @@
 			<h1>{ev.title}</h1>
 			<p>{when(ev.startsAt)} · {ev.venueName}{ev.venueAddress ? `, ${ev.venueAddress}` : ''}</p>
 			{#if ev.doorsAt}<p class="small">{tr('Doors open {0}', [new Date(ev.doorsAt).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' })])}</p>{/if}
+			{#if page.data.user}<ReportDialog targetKind="ticket_event" targetId={ev.code} name={ev.title} />{/if}
 		</div>
 	</header>
 

@@ -11,7 +11,7 @@ import { tl } from './locale.ts';
 import { all, get, run, now, id, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
-import { canManageSchedule, isGuardian, myPlayerIds, teamAccess, userTier } from './policy.ts';
+import { canManageSchedule, isGuardian, myPlayerIds, requireNotSuspended, teamAccess, userTier } from './policy.ts';
 import { notify, teamAudience } from './notify.ts';
 import { displayTitle, eventRow, guestAccess, titleText } from './events.ts';
 import * as media from './media.ts';
@@ -400,6 +400,7 @@ export async function mediaScopeFor(path: string) {
 // ---------- Profiles and posts ----------
 
 export async function createPost(user: SessionUser, input: { clipId?: unknown; caption?: unknown; visibility?: unknown }) {
+	requireNotSuspended(user);
 	const clipId = typeof input.clipId === 'string' ? input.clipId : '';
 	const c = await clipRow(clipId);
 	if (!(await teamAccess(user, c.team_id))) throw forbidden('You can post clips from your own teams');

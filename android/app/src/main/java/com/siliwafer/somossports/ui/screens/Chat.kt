@@ -313,7 +313,6 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit, 
     val scope = rememberCoroutineScope()
     val list = rememberLazyListState(initialFirstVisibleItemIndex = messages.size)
     var reporting by remember { mutableStateOf<Message?>(null) }
-    var reason by remember { mutableStateOf("") }
     val ctx = LocalContext.current
     var pending by remember { mutableStateOf<List<PendingAttachment>>(emptyList()) }
     var sending by remember { mutableStateOf(false) }
@@ -443,24 +442,7 @@ fun ConversationScreen(vm: AppViewModel, channelId: String, onBack: () -> Unit, 
         }
     }
     viewing?.let { PhotoViewer(vm, it) { viewing = null } }
-    reporting?.let { m ->
-        AlertDialog(
-            onDismissRequest = { reporting = null },
-            title = { Text(tr("Report this message")) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr("It goes to the people responsible for this conversation: the team's coaches, the league, or a player's parents."), style = MaterialTheme.typography.bodySmall)
-                    OutlinedTextField(reason, { reason = it }, label = { Text(tr("What's wrong?")) })
-                }
-            },
-            confirmButton = {
-                TextButton(enabled = reason.isNotBlank(), onClick = {
-                    scope.launch { runCatching { vm.api.call("POST", "/messages/${m.id}/report", body("reason" to reason)) }.onFailure { error = it.userMessage() }; reporting = null; reason = "" }
-                }) { Text(tr("Report")) }
-            },
-            dismissButton = { TextButton(onClick = { reporting = null }) { Text(tr("Cancel")) } },
-        )
-    }
+    reporting?.let { m -> ReportDialog(vm, "message", m.id, onDismiss = { reporting = null }) }
 }
 
 /** The first thing in every room: who can read it and who can post, so nobody has to guess. */

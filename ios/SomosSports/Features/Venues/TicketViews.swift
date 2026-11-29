@@ -619,6 +619,7 @@ struct BuyTicketsView: View {
         }
         .navigationTitle(event?.title ?? tr("Tickets"))
         .navigationBarTitleDisplayMode(.inline)
+        .reportMenu(event.flatMap { model.user == nil ? nil : ReportTarget(kind: "ticket_event", targetId: code, name: $0.title) })
         .task {
             name = model.user?.name ?? ""
             email = model.user?.email ?? ""

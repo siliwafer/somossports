@@ -533,6 +533,7 @@ fun BuyTicketsScreen(vm: AppViewModel, code: String, onBack: () -> Unit) {
     var placed by remember { mutableStateOf<PlacedOrder?>(null) }
     var awaiting by remember { mutableStateOf(false) }
     var done by remember { mutableStateOf<TicketOrder?>(null) }
+    var reporting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
 
@@ -568,7 +569,10 @@ fun BuyTicketsScreen(vm: AppViewModel, code: String, onBack: () -> Unit) {
     done?.let { o -> TicketOrderScreen(o, { done = null }, vm); return }
 
     Column(Modifier.fillMaxSize()) {
-        BackBar(event?.title ?: tr("Tickets"), onBack)
+        BackBar(event?.title ?: tr("Tickets"), onBack) {
+            if (vm.user != null && event != null) TextButton(onClick = { reporting = true }) { Text(tr("Report")) }
+        }
+        if (reporting) ReportDialog(vm, "ticket_event", code, event?.title) { reporting = false }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val e = event ?: run { ErrorText(error); return@Column }
             Text(e.orgName.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
@@ -712,6 +716,25 @@ fun TicketOrderScreen(o: TicketOrder, onBack: () -> Unit, vm: AppViewModel? = nu
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     LaunchedEffect(o.id) { vm?.let { v -> runCatching { v.api.get<TicketOrder>("/public/ticket-orders/${o.id}") }.getOrNull()?.let { order = it } } }
+    // Tap to enter: the ticket picked here is what this phone hands an NFC scanner (TicketHceService),
+    // only while this screen is in front.
+    val hce = remember { com.siliwafer.somossports.nfc.TicketNfc.hasHce(ctx) }
+    var tapping by remember { mutableStateOf<String?>(null) }
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, ev -> if (ev == Lifecycle.Event.ON_STOP) tapping = null }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    DisposableEffect(tapping) {
+        val activity = ctx.findActivity()
+        com.siliwafer.somossports.nfc.TicketNfc.armed = order.items.firstOrNull { it.id == tapping }?.qr
+        if (activity != null && tapping != null) com.siliwafer.somossports.nfc.TicketNfc.preferWhileShown(activity, true)
+        onDispose {
+            com.siliwafer.somossports.nfc.TicketNfc.armed = null
+            if (activity != null) com.siliwafer.somossports.nfc.TicketNfc.preferWhileShown(activity, false)
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         BackBar(tr("Your tickets"), onBack)
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -745,6 +768,13 @@ fun TicketOrderScreen(o: TicketOrder, onBack: () -> Unit, vm: AppViewModel? = nu
                             }
                         }
                         i.googleWalletUrl?.let { url -> Button(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text(tr("Add to Google Wallet")) } }
+                        if (hce && i.checkedInAt == null) {
+                            val on = tapping == i.id
+                            if (on) {
+                                Button(onClick = { tapping = null }, modifier = Modifier.fillMaxWidth()) { Text(tr("Ready: hold the back of your phone to the scanner")) }
+                                if (com.siliwafer.somossports.nfc.TicketNfc.adapter(ctx)?.isEnabled == false) Text(tr("NFC is off. Turn it on in Settings, or show the QR code."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            } else OutlinedButton(onClick = { tapping = i.id }, modifier = Modifier.fillMaxWidth()) { Text(tr("Tap to enter")) }
+                        }
                     }
                 }
             }

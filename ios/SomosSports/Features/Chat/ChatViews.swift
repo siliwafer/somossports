@@ -280,8 +280,7 @@ struct ConversationView: View {
     @State private var messages: [Message]
     @State private var draft = ""
     @State private var error: String?
-    @State private var reporting: Message?
-    @State private var reason = ""
+    @State private var reporting: ReportTarget?
     @State private var pending: [PendingAttachment] = []
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var pickingPhotos = false
@@ -306,15 +305,6 @@ struct ConversationView: View {
                 messages[i] = Message(id: m.id, seq: m.seq, channelId: m.channelId, senderId: m.senderId, senderName: m.senderName, body: "", system: false, createdAt: m.createdAt, deleted: true)
                 save()
             }
-        } catch { self.error = error.userMessage }
-    }
-
-    private func report() async {
-        guard let m = reporting else { return }
-        do {
-            try await model.api.send("POST", "/messages/\(m.id)/report", body: ["reason": reason])
-            reporting = nil
-            reason = ""
         } catch { self.error = error.userMessage }
     }
 
@@ -360,7 +350,7 @@ struct ConversationView: View {
                                         if channel.minors != true { Button(tr("Remove"), systemImage: "trash", role: .destructive) { Task { await remove(m) } } }
                                         else { Text(tr("Messages can't be removed where players under 18 are in the conversation.")) }
                                     } else {
-                                        Button(tr("Report"), systemImage: "exclamationmark.bubble") { reporting = m }
+                                        Button(tr("Report"), systemImage: "exclamationmark.bubble") { reporting = ReportTarget(kind: "message", targetId: m.id) }
                                     }
                                 }
                             }
@@ -413,13 +403,7 @@ struct ConversationView: View {
             }
             .padding(.horizontal).padding(.bottom, 8)
         }
-        .alert(tr("Report this message"), isPresented: Binding(get: { reporting != nil }, set: { if !$0 { reporting = nil } })) {
-            TextField(tr("What's wrong?"), text: $reason)
-            Button(tr("Report")) { Task { await report() } }
-            Button(tr("Cancel"), role: .cancel) { reporting = nil }
-        } message: {
-            Text(tr("It goes to the people responsible for this conversation: the team's coaches, the league, or a player's parents."))
-        }
+        .sheet(item: $reporting) { ReportSheet(target: $0) }
         .navigationTitle(channel.name)
         .navigationSubtitle(channel.teamName ?? tr("Private"))
         .navigationBarTitleDisplayMode(.inline)

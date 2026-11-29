@@ -22,6 +22,8 @@ export interface User {
 	/** Chosen language (en, es, zh), or null to follow the device. */
 	locale: string | null;
 	preferences: { notifyChanges: boolean; notifyChat: boolean; notifyReminders: boolean };
+	/** The app icon they picked (see lib/appicons.ts); also the web favicon once signed in. */
+	appIcon: string;
 }
 
 export interface Player {

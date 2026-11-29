@@ -330,12 +330,17 @@ fun ProfileScreen(vm: AppViewModel, userId: String, onBack: () -> Unit) {
     var profile by remember { mutableStateOf<Profile?>(null) }
     var playing by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    /** (targetKind, targetId) being reported. */
+    var reporting by remember { mutableStateOf<Pair<String, String>?>(null) }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     suspend fun load() { try { profile = vm.api.get("/profiles/$userId") } catch (e: Exception) { error = e.userMessage() } }
     LaunchedEffect(userId) { load() }
     Column(Modifier.fillMaxSize()) {
-        BackBar(profile?.name ?: tr("Profile"), onBack)
+        BackBar(profile?.name ?: tr("Profile"), onBack) {
+            profile?.let { p -> if (vm.user != null && p.userId != vm.user?.id) TextButton(onClick = { reporting = "user" to p.userId }) { Text(tr("Report")) } }
+        }
+        reporting?.let { (kind, id) -> ReportDialog(vm, kind, id, if (kind == "user") profile?.name else null) { reporting = null } }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ErrorText(error)
             val p = profile ?: return@Column
@@ -352,7 +357,10 @@ fun ProfileScreen(vm: AppViewModel, userId: String, onBack: () -> Unit) {
                                 Text(if (post.visibility == "public") tr("Share with family only") else tr("Make public"))
                             }
                             TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/posts/${post.id}") }; load() } }) { Text(tr("Remove")) }
-                        } else if (post.canRemove) TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/posts/${post.id}") }.onFailure { error = it.userMessage() }; load() } }) { Text(tr("Take down")) }
+                        } else Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (post.canRemove) TextButton(onClick = { scope.launch { runCatching { vm.api.call("DELETE", "/posts/${post.id}") }.onFailure { error = it.userMessage() }; load() } }) { Text(tr("Take down")) }
+                            if (vm.user != null) TextButton(onClick = { reporting = "post" to post.id }) { Text(tr("Report")) }
+                        }
                     }
                 }
             }

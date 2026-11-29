@@ -46,6 +46,16 @@
 	const active = (href: string, also: string[] = []) =>
 		href === '/' ? page.url.pathname === '/' : [href, ...also].some((h) => page.url.pathname.startsWith(h));
 
+	// Signed in: the browser tab shows the app icon they picked; signed out, the classic one.
+	$effect(() => {
+		const icon = data.user?.appIcon && data.user.appIcon !== 'classic' ? `/icons/${data.user.appIcon}.svg` : null;
+		for (const link of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')) {
+			link.dataset.original ??= link.getAttribute('href') ?? '';
+			link.href = icon ?? link.dataset.original;
+			if (icon) link.type = 'image/svg+xml';
+		}
+	});
+
 	async function refreshCounts() {
 		if (!data.user) return;
 		try {
@@ -66,6 +76,12 @@
 		const t = setInterval(refreshCounts, 30000);
 		return () => clearInterval(t);
 	});
+
+	async function stopViewing() {
+		const id = data.viewingAs?.id;
+		await api.del('/ops/view-as');
+		window.location.href = id ? `/ops/accounts/${id}` : '/ops';
+	}
 
 	async function logout() {
 		await api.post('/auth/logout');
@@ -102,6 +118,10 @@
 						<Icon name="club" size={20} /><span class="grow ellipsis">{club.name}</span>
 					</a>
 				{/each}
+				{#if data.ops}
+					<div class="nav-label">Somos Sports</div>
+					<a href="/ops" class:on={active("/ops")}><Icon name="shieldcheck" size={20} /><span class="grow">Staff console</span></a>
+				{/if}
 			</nav>
 			<div class="me">
 				<a href="/notifications" class:on={active('/notifications')}>
@@ -126,6 +146,12 @@
 						{#each orgs as o (o.id)}<option value={o.id}>{tr("Organizer: {0}", [o.name])}</option>{/each}
 					</select>
 				</label>
+			{/if}
+			{#if data.viewingAs}
+				<div class="viewas-banner">
+					<span class="grow">Viewing as <strong>{data.viewingAs.name}</strong>, read-only. Nothing you do here is saved.</span>
+					<button class="small" onclick={stopViewing}>Stop viewing</button>
+				</div>
 			{/if}
 			{#if modeName}
 				<div class="mode-banner"><Icon name="trophy" size={16} /> <span class="grow">{tr("Organizer mode:")} <strong>{modeName}</strong></span><button class="small ghost" onclick={() => setMode('')}>{tr("Back to my view")}</button></div>
@@ -162,6 +188,8 @@
 	.mode { display: flex; flex-direction: column; gap: 6px; padding: 0 10px; font-size: .8rem; color: var(--panel-muted); text-transform: uppercase; letter-spacing: .14em; font-family: var(--display); font-weight: 700; }
 	.mode select { background: #141923; color: var(--ink-panel-text); border-color: #1e2532; font-family: var(--font); text-transform: none; letter-spacing: 0; font-weight: 500; }
 	.mode-mobile { display: none; }
+	.viewas-banner { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--warn-soft); color: var(--warn); border: 1px solid currentColor; border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 18px; font-size: .92rem; }
+	.viewas-banner strong { color: var(--text); }
 	.mode-banner { display: flex; align-items: center; gap: 8px; background: var(--brand-soft); color: var(--text); border-radius: var(--radius-sm); padding: 8px 12px; margin-bottom: 18px; font-size: .9rem; }
 
 	/* The scoreboard: always midnight, in both themes. */

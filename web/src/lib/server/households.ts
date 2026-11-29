@@ -15,12 +15,13 @@ import { badRequest, forbidden, notFound } from './errors.ts';
 import { ageOn, isGuardian, tierForAge, userTier, canMessage, type PlayerRow } from './policy.ts';
 import { sendEmail, consentRequest, consentConfirmed } from './email.ts';
 import type { Household, Player, User } from '../types.ts';
+import { isAppIcon } from '../appicons.ts';
 
 export const KID_COLORS = ['#e11d48', '#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#4d7c0f'];
 
 export async function publicUser(user: SessionUser): Promise<User> {
-	const prefs = (await get<{ notify_changes: number; notify_chat: number; notify_reminders: number }>(
-		'SELECT notify_changes, notify_chat, notify_reminders FROM users WHERE id = ?',
+	const prefs = (await get<{ notify_changes: number; notify_chat: number; notify_reminders: number; app_icon: string }>(
+		'SELECT notify_changes, notify_chat, notify_reminders, app_icon FROM users WHERE id = ?',
 		user.id
 	))!;
 	return {
@@ -38,7 +39,8 @@ export async function publicUser(user: SessionUser): Promise<User> {
 			notifyChanges: !!prefs.notify_changes,
 			notifyChat: !!prefs.notify_chat,
 			notifyReminders: !!prefs.notify_reminders
-		}
+		},
+		appIcon: prefs.app_icon
 	};
 }
 
@@ -357,8 +359,12 @@ export async function teenActivity(user: SessionUser, playerId: string) {
 
 export async function updatePreferences(
 	user: SessionUser,
-	input: { notifyChanges?: boolean; notifyChat?: boolean; notifyReminders?: boolean; name?: string; phone?: string | null }
+	input: { notifyChanges?: boolean; notifyChat?: boolean; notifyReminders?: boolean; name?: string; phone?: string | null; appIcon?: unknown }
 ) {
+	if (input.appIcon !== undefined) {
+		if (!isAppIcon(input.appIcon)) throw badRequest('Pick one of the app icons');
+		await run('UPDATE users SET app_icon = ? WHERE id = ?', input.appIcon, user.id);
+	}
 	if (input.notifyChanges !== undefined) await run('UPDATE users SET notify_changes = ? WHERE id = ?', input.notifyChanges ? 1 : 0, user.id);
 	if (input.notifyChat !== undefined) await run('UPDATE users SET notify_chat = ? WHERE id = ?', input.notifyChat ? 1 : 0, user.id);
 	if (input.notifyReminders !== undefined) await run('UPDATE users SET notify_reminders = ? WHERE id = ?', input.notifyReminders ? 1 : 0, user.id);

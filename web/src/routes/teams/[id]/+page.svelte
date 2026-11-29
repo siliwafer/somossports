@@ -6,6 +6,7 @@
 	import PastGames from '#lib/components/PastGames.svelte';
 	import RosterTools from '#lib/components/RosterTools.svelte';
 	import Icon from '#lib/components/Icon.svelte';
+	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import { page } from '$app/state';
 	import { refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -117,6 +118,7 @@
 			{#if t.canManage}<a class="btn btn-primary small" href="/events/new?team={t.id}">{tr("+ Add event")}</a>{/if}
 			<a class="btn small" href="/chat?team={t.id}"><Icon name="chat" size={16} /> {tr("Team chat")}</a>
 			<a class="btn small" href="/calendar?team={t.id}"><Icon name="sync" size={16} /> {tr("Subscribe to this team")}</a>
+			{#if !t.canManage}<ReportDialog targetKind="team" targetId={t.id} name={t.name} />{/if}
 		</div>
 	</div>
 

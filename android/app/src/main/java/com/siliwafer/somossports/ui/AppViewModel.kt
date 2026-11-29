@@ -129,6 +129,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A language chosen on the web (or another device) applies here too.
         me.user.locale?.let { l -> if (l in listOf("en", "es", "zh") && L10n.chosen != l) { L10n.chosen = l; languageVersion++ } }
         user = me.user
+        AppIcons.apply(getApplication(), me.user.appIcon)
         viewModelScope.launch { refreshRoles() }
         viewModelScope.launch { refreshBadges() }
         viewModelScope.launch { registerPush() }
@@ -164,6 +165,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun updatePreferences(vararg pairs: Pair<String, Any?>) {
         val me: MeResponse = api.send("PATCH", "/me", body(*pairs))
         user = me.user
+        AppIcons.apply(getApplication(), me.user.appIcon)
     }
 
     suspend fun setServer(url: String) {

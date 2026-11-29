@@ -2,6 +2,7 @@
 	import { tr, LOCALES } from '#lib/i18n/index.svelte.ts';
 	import { goto, refreshAll } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
+	import { APP_ICONS } from '#lib/appicons.ts';
 
 	let { data } = $props();
 	const u = $derived(data.user!);
@@ -126,6 +127,19 @@
 	</section>
 
 	<section class="card pad stack">
+		<h2>{tr("App icon")}</h2>
+		<p class="small muted">{tr("Pick the icon for the Somos Sports app on your phone. This browser tab uses it too while you’re signed in.")}</p>
+		<div class="icons" role="radiogroup" aria-label={tr("App icon")}>
+			{#each APP_ICONS as i (i.id)}
+				<button type="button" class="pick" class:on={u.appIcon === i.id} role="radio" aria-checked={u.appIcon === i.id} onclick={() => save({ appIcon: i.id })}>
+					<img src="/icons/{i.id}.svg" alt="" width="56" height="56" />
+					<span class="small">{tr(i.label)}</span>
+				</button>
+			{/each}
+		</div>
+	</section>
+
+	<section class="card pad stack">
 		<h2>{tr("Password")}</h2>
 		<form class="stack" onsubmit={changePassword}>
 			<label class="field">{tr("Current password")} <input type="password" bind:value={pw.current} autocomplete="current-password" required /></label>
@@ -138,7 +152,7 @@
 		<h2>{tr("Notifications")}</h2>
 		<label class="row"><input type="checkbox" checked={u.preferences.notifyChanges} onchange={(e) => save({ notifyChanges: e.currentTarget.checked })} /> {tr("Schedule changes and new events")}</label>
 		<label class="row"><input type="checkbox" checked={u.preferences.notifyChat} onchange={(e) => save({ notifyChat: e.currentTarget.checked })} /> {tr("Chat messages")}</label>
-		<label class="row"><input type="checkbox" checked={u.preferences.notifyReminders} onchange={(e) => save({ notifyReminders: e.currentTarget.checked })} /> {tr("RSVP reminders")}</label>
+		<label class="row"><input type="checkbox" checked={u.preferences.notifyReminders} onchange={(e) => save({ notifyReminders: e.currentTarget.checked })} /> {tr("Reminders for what needs you")}</label>
 		<p class="small faint">{tr("Cancellations and weather alerts are always sent.")}</p>
 	</section>
 	<section class="card pad stack">
@@ -178,5 +192,9 @@
 </div>
 
 <style>
+	.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; }
+	.pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 2px solid transparent; border-radius: 14px; background: none; }
+	.pick img { border-radius: 13px; display: block; }
+	.pick.on { border-color: var(--accent); }
 	.danger-zone { border: 1px solid var(--danger); border-radius: 10px; padding: 14px; }
 </style>

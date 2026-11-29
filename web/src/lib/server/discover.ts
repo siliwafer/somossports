@@ -7,7 +7,7 @@ import { tl } from './locale.ts';
 import { all, get, run, now, id, tx, inList } from './db.ts';
 import type { SessionUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
-import { ageOn, canManageRoster, isGuardian, myPlayerIds } from './policy.ts';
+import { ageOn, canManageRoster, isGuardian, myPlayerIds, requireNotSuspended } from './policy.ts';
 import { notify } from './notify.ts';
 import { postSystemMessage } from './chat.ts';
 import { LEVELS, GENDERS, sport as sportInfo } from '../sports.ts';
@@ -110,6 +110,7 @@ export async function discoverTeams(user: SessionUser, query: DiscoverQuery) {
 /** A guardian asks for some of their players to join a listed team. */
 export async function requestToJoin(user: SessionUser, teamId: string, input: { playerIds?: unknown; message?: unknown }) {
 	if (!isGuardian(user)) throw forbidden('Ask a parent or guardian to send the request');
+	requireNotSuspended(user);
 	const team = await get<{ name: string; listed: number; recruiting: number; archived: number }>('SELECT name, listed, recruiting, archived FROM teams WHERE id = ?', teamId);
 	if (!team || !team.listed || team.archived) throw notFound('Team not found');
 	if (!team.recruiting) throw badRequest(`${team.name} isn't taking new players right now`);

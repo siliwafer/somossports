@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tr } from '#lib/i18n/index.svelte.ts';
+	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import { tick, untrack } from 'svelte';
 	import { invalidate } from '$app/navigation';
 	import { api, errorText } from '#lib/client/api.ts';
@@ -146,20 +147,17 @@
 			error = errorText(err);
 		}
 	}
-	async function report(m: Message) {
+	let reporting = $state<string | null>(null);
+	let reportOpen = $state(false);
+	function report(m: Message) {
 		menu = null;
-		const reason = prompt(tr("What’s wrong with this message? It goes to the people responsible for this conversation."));
-		if (!reason?.trim()) return;
-		try {
-			await api.post(`/messages/${m.id}/report`, { reason });
-			alert(tr("Thanks. It’s been reported."));
-		} catch (err) {
-			error = errorText(err);
-		}
+		reporting = m.id;
+		reportOpen = true;
 	}
 
 	const label = { team: tr("Everyone on the team, including players 13+"), parents: tr("Parents, guardians and staff only"), announcements: tr("Only coaches and managers can post"), direct: '', org: tr("Coaches and staff across the organization’s leagues") };
 </script>
+
 
 <div class="card convo">
 	<header class="row between">
@@ -250,6 +248,8 @@
 {#if viewing}
 	<button class="viewer" onclick={() => (viewing = null)} aria-label={tr("Close")}><img src={viewing} alt="" /></button>
 {/if}
+
+{#if reporting}<ReportDialog targetKind="message" targetId={reporting} bind:open={reportOpen} button={false} />{/if}
 
 <style>
 	.convo { display: flex; flex-direction: column; height: 100%; overflow: hidden; position: relative; }

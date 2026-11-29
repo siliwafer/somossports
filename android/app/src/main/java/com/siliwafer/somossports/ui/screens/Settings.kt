@@ -10,6 +10,10 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -87,13 +91,42 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             listOf(
                 Triple(tr("Schedule changes"), u.preferences.notifyChanges, "notifyChanges"),
                 Triple(tr("Chat messages"), u.preferences.notifyChat, "notifyChat"),
-                Triple(tr("RSVP reminders"), u.preferences.notifyReminders, "notifyReminders"),
+                Triple(tr("Reminders for what needs you"), u.preferences.notifyReminders, "notifyReminders"),
             ).forEach { (label, on, key) ->
                 ListItem(headlineContent = { Text(label) }, trailingContent = {
                     Switch(on, { v -> scope.launch { runCatching { vm.updatePreferences(key to v) } } })
                 })
             }
             Text(tr("Cancellations and weather alerts are always sent."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
+            SectionLabel(tr("App icon"))
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                com.siliwafer.somossports.ui.AppIcons.all.forEach { (id, label) ->
+                    val on = u.appIcon == id
+                    Column(
+                        Modifier.clickable { scope.launch { runCatching { vm.updatePreferences("appIcon" to id) } } }.padding(2.dp),
+                        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.size(56.dp)
+                                .border(3.dp, if (on) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                                .padding(4.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                        ) {
+                            val res = ctx.resources
+                            listOf(com.siliwafer.somossports.ui.AppIcons.background(id), com.siliwafer.somossports.ui.AppIcons.foreground(id)).forEach { name ->
+                                val rid = res.getIdentifier(name, "mipmap", ctx.packageName)
+                                if (rid != 0) androidx.compose.foundation.Image(
+                                    androidx.compose.ui.res.painterResource(rid), null,
+                                    Modifier.fillMaxSize().scale(1.5f),
+                                )
+                            }
+                        }
+                        Text(tr(label), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            Text(tr("Your pick follows your account: the app on your other phones and the Somos Sports tab in your browser use it too."), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp))
             SectionLabel(tr("Language"))
             var langOpen by remember { mutableStateOf(false) }
             val current = com.siliwafer.somossports.ui.L10n.chosen

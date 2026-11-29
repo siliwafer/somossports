@@ -29,6 +29,8 @@ nonisolated struct User: Codable, Sendable, Hashable, Identifiable {
     /// Chosen language (en, es, zh), or nil to follow the device.
     var locale: String? = nil
     var preferences: Preferences
+    /// The app icon they picked ("classic", "soccer"…).
+    var appIcon: String? = nil
 
     /// A kid's or teen's own login: joining teams, payments, subbing and leagues are for their parents.
     var isKidLogin: Bool { playerId != nil && tier != .adult }

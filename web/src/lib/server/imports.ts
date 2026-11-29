@@ -11,7 +11,7 @@
  */
 import { z } from 'zod';
 import { all, get, run, now, id, inList, tx } from './db.ts';
-import { isOps } from './staff.ts';
+import { isOps, opsEmailAddresses } from './staff.ts';
 import type { SessionUser } from './auth.ts';
 import { loadUser } from './auth.ts';
 import { badRequest, forbidden, notFound } from './errors.ts';
@@ -597,7 +597,7 @@ export async function submitImport(user: SessionUser, importId: unknown, input: 
 	if (typeof input.note === 'string' && input.note.trim()) await addMessage(user, r.id, input.note, false);
 	await run("UPDATE import_files SET status = 'queued', updated_at = ? WHERE import_id = ? AND status IN ('received', 'failed')", now(), r.id);
 	await run("UPDATE imports SET status = 'submitted', updated_at = ? WHERE id = ?", now(), r.id);
-	const ops = (process.env.OPS_EMAILS ?? '').split(',').map((e) => e.trim()).filter(Boolean);
+	const ops = await opsEmailAddresses();
 	const project = await getImport(user, r.id);
 	for (const to of ops)
 		await sendEmail({

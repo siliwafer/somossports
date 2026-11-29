@@ -30,6 +30,7 @@ import { issueTickets, orderKey, qrPayload, checkOrderKey } from './ticketcodes.
 import { googleWalletUrl, type PassTicket } from './wallets.ts';
 import { sendTicketsEmail, ticketLinks, orderTickets, publicBase } from './ticketmail.ts';
 import { limit } from './ratelimit.ts';
+import { requireNotFrozen } from './trust.ts';
 import type { TicketKind, OrgRole, PlacedOrder, PublicTicketEvent, PublicTicketSection, TicketEventDetail, TicketEventStatus, TicketEventSummary, TicketOrder, TicketOrderSummary, TicketTier } from '../types.ts';
 
 const clean = (s: unknown, max = 100) => (typeof s === 'string' ? s.trim().slice(0, max) : '');
@@ -506,6 +507,7 @@ export async function placeOrder(
 ): Promise<PlacedOrder> {
 	const e = await eventRow('code', code);
 	if (e.status !== 'on_sale' || Date.parse(e.starts_at) <= Date.now()) throw badRequest('Tickets aren’t on sale for this event');
+	await requireNotFrozen({ org_id: e.org_id });
 	const provider = paymentProvider();
 	if (!provider) throw badRequest('Payments aren’t set up on this server yet');
 	const name = clean(input.name, 80) || (user?.name ?? '');
@@ -743,7 +745,18 @@ export async function refundTicketOrder(user: SessionUser, orderId: string) {
 	if (!o) throw notFound('Order not found');
 	const e = await eventRow('id', o.ticket_event_id);
 	await staff(user, e.org_id, true);
-	if (o.status === 'refunded') return ticketEventDetail(user, e.id);
+	await refundOrderNow(o.id);
+	return ticketEventDetail(user, e.id);
+}
+
+/** The refund itself, for the organization's ticketing staff (above) or Somos Sports staff. */
+export async function refundOrderNow(orderId: string) {
+	const o = (await get<{ id: string; status: string; method: string | null; checkout_id: string | null; ticket_event_id: string; buyer_email: string; buyer_user_id: string | null }>(
+		'SELECT id, status, method, checkout_id, ticket_event_id, buyer_email, buyer_user_id FROM ticket_orders WHERE id = ?',
+		orderId
+	))!;
+	const e = await eventRow('id', o.ticket_event_id);
+	if (o.status === 'refunded') return;
 	if (o.status !== 'paid') throw badRequest('Only paid orders can be refunded');
 	if (o.method === 'card') {
 		if (!o.checkout_id) throw badRequest('This payment can’t be found in Stripe');
@@ -754,7 +767,6 @@ export async function refundTicketOrder(user: SessionUser, orderId: string) {
 		console.error('[tickets] refund email', err)
 	);
 	if (o.buyer_user_id) await notify([o.buyer_user_id], { kind: 'payment', title: tl('Refunded: {0}', [e.title]), body: tl('Your tickets were refunded.') });
-	return ticketEventDetail(user, e.id);
 }
 
 /** Every paid order for a cancelled event, refunded in one go. */

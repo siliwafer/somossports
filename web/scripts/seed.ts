@@ -17,6 +17,7 @@ import { createTeam, updateTeam, acceptInvite, createClub, addClubRole } from '.
 import { requestToJoin } from '../src/lib/server/discover.ts';
 import { seedCommunity } from './community.ts';
 import { seedLeagues } from './leagues.ts';
+import { seedOps } from './ops.ts';
 import { addPlayer, createPlayerLogin, createHouseholdInvite } from '../src/lib/server/households.ts';
 import { createEvent, setRsvp, offerRide, joinRide } from '../src/lib/server/events.ts';
 import { createDirect, sendMessage, listChannels } from '../src/lib/server/chat.ts';
@@ -211,15 +212,16 @@ export async function seed(target: ':memory:' | 'default' | 'in-place' = 'defaul
 	});
 
 	const leagues = await seedLeagues({ password: DEMO_PASSWORD, signupDemo, at });
+	const ops = await seedOps({ password: DEMO_PASSWORD, signupDemo });
 	// Demo accounts skip the "what brings you here" question (a new sign-up still gets it).
 	await run('UPDATE users SET onboarded_at = ? WHERE onboarded_at IS NULL', new Date().toISOString());
 
-	return { password: DEMO_PASSWORD, community, leagues };
+	return { password: DEMO_PASSWORD, community, leagues, ops };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
 	const started = Date.now();
-	const { community, leagues } = await seed();
+	const { community, leagues, ops } = await seed();
 	await closeDb();
 	console.log(process.env.DATABASE_URL ? 'Seeded the DATABASE_URL database' : 'Seeded data/pglite', `in ${((Date.now() - started) / 1000).toFixed(1)}s`);
 	console.log(`Demo accounts (password "${DEMO_PASSWORD}"):`);
@@ -230,4 +232,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	for (const e of community.sampleParents) console.log(`  ${e}`);
 	console.log(`${leagues.org} (organization admin): ${leagues.admin}`);
 	console.log(`Refs: ${leagues.refs.join(', ')}`);
+	console.log(`Somos Sports staff console (/ops): ${ops.staff.join(', ')}`);
 }

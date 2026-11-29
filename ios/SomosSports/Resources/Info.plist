@@ -8,6 +8,11 @@
 		<string>es</string>
 		<string>zh-Hans</string>
 	</array>
+	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+	<array>
+		<string>F0534F4D4F5331</string>
+		<string>D2760000850101</string>
+	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

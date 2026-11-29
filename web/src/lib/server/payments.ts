@@ -29,6 +29,7 @@ import { badRequest, forbidden, notFound } from './errors.ts';
 import { canManageSchedule, isGuardian, requireTeamAccess, teamStaffRole } from './policy.ts';
 import { orgRoles } from './orgs.ts';
 import { notify } from './notify.ts';
+import { requireNotFrozen } from './trust.ts';
 import type { Charge, ChargeKind, MyPayments, OrgPlayerFee, PaymentLine } from '../types.ts';
 
 const env = (k: string) => process.env[k]?.trim() || '';
@@ -409,6 +410,7 @@ export async function stripe<T>(method: string, path: string, form?: Record<stri
 export async function startCheckout(user: SessionUser, lineId: string, base: string): Promise<{ url: string }> {
 	const l = await lineRow(lineId);
 	if (!(await canPayLine(user, l))) throw forbidden(l.status === 'due' ? 'You can’t pay this one' : 'This is already paid');
+	await requireNotFrozen((await get<{ team_id: string | null; org_id: string | null }>('SELECT team_id, org_id FROM charges WHERE id = ?', l.charge_id))!);
 	const provider = paymentProvider();
 	if (!provider) throw badRequest('Payments aren’t set up on this server yet');
 	if (provider === 'test') {
@@ -487,7 +489,14 @@ export async function refundLine(user: SessionUser, lineId: string) {
 	const l = await lineRow(lineId);
 	const c = (await get<{ team_id: string | null; org_id: string | null }>('SELECT team_id, org_id FROM charges WHERE id = ?', l.charge_id))!;
 	if (!(await canManageCharge(user, c))) throw forbidden();
-	if (l.status === 'refunded') return chargeDto(user, l.charge_id);
+	await refundLineNow(lineId);
+	return chargeDto(user, l.charge_id);
+}
+
+/** The refund itself, for whoever may give it (the payee above, or Somos Sports staff). */
+export async function refundLineNow(lineId: string) {
+	const l = await lineRow(lineId);
+	if (l.status === 'refunded') return;
 	if (l.status !== 'paid' || (l.method !== 'card' && l.method !== 'test')) throw badRequest('Only card payments can be refunded. Mark it due again instead.');
 	if (l.method === 'card') {
 		if (!l.checkout_id) throw badRequest('This payment can’t be found in Stripe');
@@ -496,7 +505,6 @@ export async function refundLine(user: SessionUser, lineId: string) {
 	await markLineRefunded(lineId);
 	const to = l.household_id ? (await all<{ id: string }>('SELECT id FROM users WHERE household_id = ? AND player_id IS NULL', l.household_id)).map((r) => r.id) : [];
 	await notify(to, { kind: 'payment', title: tl('Refunded: {0}', [l.title]), body: tl('{0} is on its way back to your card.', [money(Number(l.charged_cents ?? l.amount_cents))]), path: '/payments' });
-	return chargeDto(user, l.charge_id);
 }
 
 /** Refunded (by us, or in Stripe): the line says so, and the payee's share comes back. */
@@ -521,6 +529,7 @@ export async function confirmCheckout(sessionId: string) {
  *  - checkout.session.expired puts held seats back on sale
  *  - account.updated keeps a payee's payout account current (payouts.ts)
  *  - charge.refunded takes the payee's share back (payouts.ts)
+ *  - charge.dispute.* records chargebacks for staff (disputes.ts)
  */
 export async function stripeWebhook(raw: string, signature: string | null) {
 	const secrets = [env('STRIPE_WEBHOOK_SECRET'), env('STRIPE_CONNECT_WEBHOOK_SECRET')].filter(Boolean);
@@ -536,6 +545,8 @@ export async function stripeWebhook(raw: string, signature: string | null) {
 	const event = JSON.parse(raw) as { type: string; data: { object: Record<string, any> & { id: string; client_reference_id?: string; payment_status?: string } } };
 	const o = event.data.object;
 	if (event.type === 'account.updated') return (await import('./payouts.ts')).applyStripeAccount(o as any);
+	// Chargebacks: opened, updated (evidence, status) and closed (won or lost).
+	if (event.type.startsWith('charge.dispute.')) return (await import('./disputes.ts')).applyDispute(o as any);
 	if (event.type === 'charge.refunded') {
 		await (await import('./payouts.ts')).chargeRefunded(o as any);
 		// Refunded in full (here or from the Stripe dashboard): the line or the tickets are void.

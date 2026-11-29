@@ -19,6 +19,10 @@
 	let stream: MediaStream | null = null;
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let last = { code: '', at: 0 };
+	// Web NFC (Chrome on Android only): reads wristbands and cards with the code in an NDEF record.
+	// It can't read a phone's ticket; the Somos Sports apps do that.
+	let nfc = $state<'none' | 'ready' | 'on' | 'denied'>('none');
+	let nfcStop: AbortController | null = null;
 
 	function setMode(m: ScanMode) {
 		mode = m;
@@ -29,6 +33,7 @@
 	const OUTCOME: Record<string, string> = { wrong_kind: 'Wrong entrance', admitted: 'Admitted', already_used: 'Already used', wrong_event: 'Wrong event', void: 'Not valid', event_cancelled: 'Event cancelled', not_found: 'Not a ticket', undone: 'Undone' };
 
 	onMount(() => {
+		if ('NDEFReader' in window) nfc = 'ready';
 		try {
 			gate = localStorage.getItem('tl.gate') ?? '';
 			mode = localStorage.getItem('tl.scanMode') === 'parking' ? 'parking' : 'entry';
@@ -37,7 +42,7 @@
 			/* private mode */
 		}
 	});
-	onDestroy(stop);
+	onDestroy(() => (stop(), nfcStop?.abort()));
 	$effect(() => {
 		try {
 			localStorage.setItem('tl.gate', gate);
@@ -109,6 +114,39 @@
 		};
 		requestAnimationFrame(tick);
 	}
+	type NdefRecord = { recordType: string; mediaType?: string; encoding?: string; data?: DataView };
+	type NdefReader = EventTarget & { scan: (o: { signal: AbortSignal }) => Promise<void> };
+	/** The first record we can read as text: a text record, a URL, or a text/* MIME record. */
+	function recordText(records: NdefRecord[]) {
+		for (const r of records) {
+			if (!r.data) continue;
+			if (r.recordType === 'text') return new TextDecoder(r.encoding || 'utf-8').decode(r.data);
+			if (r.recordType === 'url' || r.recordType === 'absolute-url' || (r.recordType === 'mime' && r.mediaType?.startsWith('text/'))) return new TextDecoder().decode(r.data);
+		}
+		return '';
+	}
+	async function startNfc() {
+		const Reader = (globalThis as unknown as { NDEFReader?: new () => NdefReader }).NDEFReader;
+		if (!Reader) return;
+		nfcStop = new AbortController();
+		const reader = new Reader();
+		try {
+			await reader.scan({ signal: nfcStop.signal });
+		} catch {
+			return (nfc = 'denied');
+		}
+		nfc = 'on';
+		reader.addEventListener('reading', (e) => {
+			const text = recordText((e as unknown as { message: { records: NdefRecord[] } }).message.records);
+			if (text) scan(text);
+			else error = tr('Couldn’t read that. Hold it still and try again.');
+		});
+	}
+	function stopNfc() {
+		nfcStop?.abort();
+		nfcStop = null;
+		nfc = 'ready';
+	}
 	function stop() {
 		stream?.getTracks().forEach((t) => t.stop());
 		stream = null;
@@ -157,6 +195,13 @@
 			<button class="primary" onclick={start}>{tr('Scan with the camera')}</button>
 			{#if camera === 'unsupported'}<p class="small muted">{tr('This browser can’t read QR codes. Use the Somos Sports app, or type the code under the QR code.')}</p>{/if}
 			{#if camera === 'denied'}<p class="small muted">{tr('Allow the camera for this site to scan, or type the code under the QR code.')}</p>{/if}
+		{/if}
+		{#if nfc === 'on'}
+			<p class="small">{tr('Tap: hold an NFC wristband or card to the back of this phone.')}</p>
+			<button class="small" onclick={stopNfc}>{tr('Stop reading NFC')}</button>
+		{:else if nfc !== 'none'}
+			<button class="small" onclick={startNfc}>{tr('Read NFC wristbands')}</button>
+			{#if nfc === 'denied'}<p class="small muted">{tr('Allow NFC for this site to read wristbands.')}</p>{/if}
 		{/if}
 		<form class="row" onsubmit={(e) => (e.preventDefault(), scan(typed).then(() => (typed = '')))}>
 			<input bind:value={typed} placeholder={tr('Code under the QR code, e.g. 4AFEAB90')} autocomplete="off" autocapitalize="characters" aria-label={tr('Ticket code')} />

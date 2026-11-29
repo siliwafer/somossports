@@ -2,6 +2,7 @@
 	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { invalidateAll, goto } from '$app/navigation';
 	import Icon from '#lib/components/Icon.svelte';
+	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import DivisionTools from '#lib/components/DivisionTools.svelte';
 	import OrgPlayerFee from '#lib/components/OrgPlayerFee.svelte';
 	import Payouts from '#lib/components/Payouts.svelte';
@@ -56,6 +57,7 @@
 	<div class="page-head" style="flex-direction:column; align-items:flex-start; gap:6px">
 		<h1>{o.name}</h1>
 		<p class="muted">{o.city ?? ''}{o.about ? ` · ${o.about}` : ''}</p>
+		{#if !o.isAdmin}<ReportDialog targetKind="org" targetId={o.id} name={o.name} />{/if}
 	</div>
 	{#if error}<div class="error-box">{error}</div>{/if}
 
