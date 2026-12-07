@@ -5,6 +5,9 @@
 	import Logo from './Logo.svelte';
 	import Icon, { type IconName } from './Icon.svelte';
 	import { page } from '$app/state';
+	import Seo from './Seo.svelte';
+	import { LOCALES } from '#lib/i18n/core.ts';
+	import { SITE, SITE_NAME, LOGO, HREFLANG } from '#lib/seo.ts';
 
 	// While production sign-ups are switched off, the calls to action point at sign-in instead.
 	const open = $derived(page.data.signupsOpen !== false);
@@ -45,17 +48,68 @@
 		{ icon: 'search', who: 'Scouts & recruiters', what: 'Expos, rosters and player profiles shared with permission.' },
 		{ icon: 'ticket', who: 'Venues & fans', what: 'Tickets, seating, parking and check-in for game day.' }
 	];
+
+	const faq: { q: string; a: string }[] = [
+		{ q: 'What is Somos Sports?', a: 'Somos Sports is one app for everyone in youth and amateur sports: family schedules, team chat, live scores and game video, leagues and registration, payments and tickets, on iPhone, Android and the web.' },
+		{ q: 'Is Somos Sports free?', a: 'Creating an account is free for parents, players, coaches and refs. When a team or league collects fees or sells tickets, the payer sees one total with fees included.' },
+		{ q: 'Is the team chat safe for kids?', a: 'Adults can’t message a minor privately: a guardian is always copied. Team chat is for players 13 and up, and players under 13 need a parent’s verified consent before they get a login.' },
+		{ q: 'Does it sync with Google Calendar, Apple Calendar and Outlook?', a: 'Yes. Subscribe once and every game, time change and cancellation shows up on its own, one calendar per kid, per team or for the whole family.' },
+		{ q: 'Can I run a whole league or rec department with it?', a: 'Yes. Set up divisions, brackets and round-robins, take registration, collect fees and forms, assign refs, and publish a public league page with schedules and standings.' },
+		{ q: 'Does Somos Sports work in Spanish and Chinese?', a: 'Yes. The whole app, on every platform, is in English, Español and 中文, and each person sees it in their own language.' },
+		{ q: 'Can I bring my rosters from another app?', a: 'Yes. Import teams, rosters and families from the spreadsheets and exports you already have.' }
+	];
+
+	// What search engines read about the product (JSON-LD).
+	const structured = $derived([
+		{
+			'@type': 'Organization',
+			'@id': `${SITE}/#organization`,
+			name: SITE_NAME,
+			url: `${SITE}/`,
+			logo: { '@type': 'ImageObject', url: LOGO, width: 512, height: 512 },
+			slogan: tr('Every player. Every game. One app.')
+		},
+		{
+			'@type': 'WebSite',
+			'@id': `${SITE}/#website`,
+			name: SITE_NAME,
+			alternateName: ['Somos', 'SomosSports'],
+			url: `${SITE}/`,
+			inLanguage: LOCALES.map((l) => HREFLANG[l.id]),
+			publisher: { '@id': `${SITE}/#organization` }
+		},
+		{
+			'@type': 'SoftwareApplication',
+			'@id': `${SITE}/#app`,
+			name: SITE_NAME,
+			url: `${SITE}/`,
+			applicationCategory: 'SportsApplication',
+			applicationSubCategory: tr('Youth sports team management'),
+			operatingSystem: 'iOS, Android, Web',
+			description: tr('One youth sports app for schedules, team chat, live scores, leagues, payments and tickets. Free for families, coaches and clubs on iPhone, Android and the web.'),
+			inLanguage: LOCALES.map((l) => HREFLANG[l.id]),
+			offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+			featureList: gains.map((g) => tr(g.title)),
+			audience: people.map((p) => ({ '@type': 'Audience', audienceType: tr(p.who) })),
+			screenshot: ['web-schedule', 'web-live', 'web-org', 'ios-today', 'android-chat'].map((n) => `${SITE}/landing/${n}.webp`),
+			publisher: { '@id': `${SITE}/#organization` }
+		},
+		{
+			'@type': 'FAQPage',
+			mainEntity: faq.map((f) => ({ '@type': 'Question', name: tr(f.q), acceptedAnswer: { '@type': 'Answer', text: tr(f.a) } }))
+		}
+	]);
 </script>
 
+<Seo
+	title={tr("Somos Sports · Youth sports app for families, teams and leagues")}
+	description={tr("One youth sports app for schedules, team chat, live scores, leagues, payments and tickets. Free for families, coaches and clubs on iPhone, Android and the web.")}
+	data={structured}
+/>
 <svelte:head>
-	<title>{tr("Somos Sports · Every player, every team, every game")}</title>
-	<meta name="description" content={tr("One app for everyone in youth and amateur sports: family schedules, team chat, live scores, leagues, payments and tickets. On iPhone, Android and the web.")} />
-	<link rel="canonical" href="https://somossports.com/" />
-	<meta property="og:title" content="Somos Sports" />
-	<meta property="og:description" content={tr("One app for everyone in youth and amateur sports: family schedules, team chat, live scores, leagues, payments and tickets. On iPhone, Android and the web.")} />
-	<meta property="og:url" content="https://somossports.com/" />
-	<meta property="og:image" content="https://somossports.com/brand/og-image.png" />
-	<meta name="twitter:card" content="summary_large_image" />
+	<!-- The hero headline and body text: fetch the fonts with the page, not after the CSS. -->
+	<link rel="preload" href="/fonts/BarlowCondensed-ExtraBoldItalic.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+	<link rel="preload" href="/fonts/Barlow-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
 </svelte:head>
 
 <div class="landing">
@@ -65,6 +119,7 @@
 			<nav class="links">
 				<a href="#features">{tr("Features")}</a>
 				<a href="#everyone">{tr("Who it's for")}</a>
+				<a href="#faq">{tr("FAQ")}</a>
 				{#if open}<a href="/login">{tr("Sign in")}</a>
 				<a class="btn-cta small" href="/signup">{tr("Get started")}</a>
 				{:else}<a class="btn-cta small" href="/login">{tr("Sign in")}</a>{/if}
@@ -89,7 +144,7 @@
 			<div class="hero-art" aria-hidden="true">
 				<div class="browser">
 					<div class="chrome"><span></span><span></span><span></span></div>
-					<img src="/landing/web-schedule.webp" alt="" width="1600" height="1000" loading="eager" />
+					<img src="/landing/web-schedule.webp" alt="" width="1600" height="1000" loading="eager" fetchpriority="high" />
 				</div>
 				<div class="phone p1"><img src="/landing/ios-today.webp" alt="" width="640" height="1391" loading="eager" /></div>
 				<div class="phone p2"><img src="/landing/android-schedule.webp" alt="" width="640" height="1422" loading="eager" /></div>
@@ -121,8 +176,8 @@
 				</ul>
 			</div>
 			<div class="art duo">
-				<div class="browser"><div class="chrome"><span></span><span></span><span></span></div><img src="/landing/web-schedule.webp" alt={tr("The family schedule on the web")} width="1600" height="1000" loading="lazy" /></div>
-				<div class="phone"><img src="/landing/ios-schedule.webp" alt={tr("The family schedule on iPhone")} width="640" height="1391" loading="lazy" /></div>
+				<div class="browser"><div class="chrome"><span></span><span></span><span></span></div><img src="/landing/web-schedule.webp" alt={tr("The family schedule on the web")} width="1600" height="1000" loading="lazy" decoding="async" /></div>
+				<div class="phone"><img src="/landing/ios-schedule.webp" alt={tr("The family schedule on iPhone")} width="640" height="1391" loading="lazy" decoding="async" /></div>
 			</div>
 		</div>
 	</section>
@@ -140,8 +195,8 @@
 				</ul>
 			</div>
 			<div class="art duo">
-				<div class="browser"><div class="chrome"><span></span><span></span><span></span></div><img src="/landing/web-live.webp" alt={tr("Live scoring a game")} width="1600" height="1000" loading="lazy" /></div>
-				<div class="phone"><img src="/landing/android-today.webp" alt={tr("A live game on Android")} width="640" height="1422" loading="lazy" /></div>
+				<div class="browser"><div class="chrome"><span></span><span></span><span></span></div><img src="/landing/web-live.webp" alt={tr("Live scoring a game")} width="1600" height="1000" loading="lazy" decoding="async" /></div>
+				<div class="phone"><img src="/landing/android-today.webp" alt={tr("A live game on Android")} width="640" height="1422" loading="lazy" decoding="async" /></div>
 			</div>
 		</div>
 	</section>
@@ -159,8 +214,8 @@
 				</ul>
 			</div>
 			<div class="art phones">
-				<div class="phone"><img src="/landing/ios-chat.webp" alt={tr("Team chat on iPhone")} width="640" height="1391" loading="lazy" /></div>
-				<div class="phone"><img src="/landing/android-chat.webp" alt={tr("Team chat on Android")} width="640" height="1422" loading="lazy" /></div>
+				<div class="phone"><img src="/landing/ios-chat.webp" alt={tr("Team chat on iPhone")} width="640" height="1391" loading="lazy" decoding="async" /></div>
+				<div class="phone"><img src="/landing/android-chat.webp" alt={tr("Team chat on Android")} width="640" height="1422" loading="lazy" decoding="async" /></div>
 			</div>
 		</div>
 	</section>
@@ -178,7 +233,7 @@
 				</ul>
 			</div>
 			<div class="art">
-				<div class="browser"><div class="chrome"><span></span><span></span><span></span></div><img src="/landing/web-calendar.webp" alt={tr("Calendar sync settings")} width="1600" height="1000" loading="lazy" /></div>
+				<div class="browser"><div class="chrome"><span></span><span></span><span></span></div><img src="/landing/web-calendar.webp" alt={tr("Calendar sync settings")} width="1600" height="1000" loading="lazy" decoding="async" /></div>
 			</div>
 		</div>
 	</section>
@@ -196,7 +251,7 @@
 				</ul>
 			</div>
 			<div class="art">
-				<div class="browser"><div class="chrome"><span></span><span></span><span></span></div><img src="/landing/web-org.webp" alt={tr("An organization with leagues, venues and ticket sales")} width="1600" height="1000" loading="lazy" /></div>
+				<div class="browser"><div class="chrome"><span></span><span></span><span></span></div><img src="/landing/web-org.webp" alt={tr("An organization with leagues, venues and ticket sales")} width="1600" height="1000" loading="lazy" decoding="async" /></div>
 			</div>
 		</div>
 	</section>
@@ -250,9 +305,23 @@
 				</div>
 			</div>
 			<div class="art trio" aria-hidden="true">
-				<div class="phone"><img src="/landing/android-chat.webp" alt="" width="640" height="1422" loading="lazy" /></div>
-				<div class="phone"><img src="/landing/ios-today.webp" alt="" width="640" height="1391" loading="lazy" /></div>
-				<div class="phone"><img src="/landing/android-today.webp" alt="" width="640" height="1422" loading="lazy" /></div>
+				<div class="phone"><img src="/landing/android-chat.webp" alt="" width="640" height="1422" loading="lazy" decoding="async" /></div>
+				<div class="phone"><img src="/landing/ios-today.webp" alt="" width="640" height="1391" loading="lazy" decoding="async" /></div>
+				<div class="phone"><img src="/landing/android-today.webp" alt="" width="640" height="1422" loading="lazy" decoding="async" /></div>
+			</div>
+		</div>
+	</section>
+
+	<section id="faq" class="faq">
+		<div class="wrap">
+			<h2 class="section-h">{tr("Questions, answered")}</h2>
+			<div class="faq-list">
+				{#each faq as f (f.q)}
+					<details>
+						<summary><h3>{tr(f.q)}</h3></summary>
+						<p>{tr(f.a)}</p>
+					</details>
+				{/each}
 			</div>
 		</div>
 	</section>
@@ -278,6 +347,9 @@
 				{#if open}<a href="/signup">{tr("Create an account")}</a>{/if}
 				<a href="/privacy">{tr("Privacy")}</a>
 				<a href="/terms">{tr("Terms")}</a>
+			</nav>
+			<nav class="langs" aria-label={tr("Language")}>
+				{#each LOCALES as l (l.id)}<a href="/?lang={l.id}" hreflang={HREFLANG[l.id]} lang={HREFLANG[l.id]} data-sveltekit-reload>{l.label}</a>{/each}
 			</nav>
 			<span class="faint">© {new Date().getFullYear()} Somos Sports</span>
 		</div>
@@ -403,6 +475,19 @@
 	.foot-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 	.foot nav { display: flex; gap: 20px; flex-wrap: wrap; }
 	.foot nav a { color: var(--muted); }
+	.foot .langs { gap: 14px; }
+
+	/* FAQ */
+	.faq { padding: 88px 0; }
+	.faq .section-h { text-align: center; }
+	.faq-list { max-width: 820px; margin: 36px auto 0; display: grid; gap: 10px; }
+	.faq details { background: var(--surface); border-radius: var(--radius); padding: 0 22px; }
+	.faq summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; }
+	.faq summary::-webkit-details-marker { display: none; }
+	.faq summary::after { content: '+'; font-family: var(--display); font-weight: 700; font-size: 1.6rem; line-height: 1; color: var(--brand-text); transition: transform .15s ease; }
+	.faq details[open] summary::after { transform: rotate(45deg); }
+	.faq summary h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.1; }
+	.faq details p { margin: 0 0 20px; color: var(--muted); font-size: 1.05rem; line-height: 1.55; }
 
 	@media (max-width: 1000px) {
 		.gain-grid, .people { grid-template-columns: repeat(2, 1fr); }
@@ -419,7 +504,7 @@
 		.hero-art .phone { width: 34%; }
 		.hero-art .p1 { left: 2%; bottom: 0; }
 		.hero-art .p2 { right: 2%; bottom: -10px; }
-		.feature, .pile, .gains, .everyone, .apps { padding: 56px 0; }
+		.feature, .pile, .gains, .everyone, .apps, .faq { padding: 56px 0; }
 		.art.duo .phone { right: 0; width: 34%; }
 	}
 	@media (max-width: 560px) {

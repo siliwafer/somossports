@@ -8,6 +8,8 @@
 	import { api, errorText, ApiFailure } from '#lib/client/api.ts';
 	import { money } from '#lib/money.ts';
 	import type { PlacedOrder, PublicTicketEvent } from '#lib/types.ts';
+	import Seo from '#lib/components/Seo.svelte';
+	import { SITE, SITE_NAME, OG_IMAGE } from '#lib/seo.ts';
 
 	let { data } = $props();
 	let ev = $state<PublicTicketEvent>(untrack(() => data.event));
@@ -22,7 +24,8 @@
 	let busy = $state(false);
 	let focus = $state<string | null>(null);
 
-	const when = (iso: string) => new Date(iso).toLocaleString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+	// In the event's own time zone, so the server-rendered page (UTC) and every visitor agree.
+	const when = (iso: string) => new Date(iso).toLocaleString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: ev.timeZone, timeZoneName: 'short' });
 	const tier = (id: string | null) => ev.tiers.find((t) => t.id === id);
 	const gaSections = $derived(ev.sections.filter((s) => s.kind === 'ga' && s.tierId));
 	const admissionTypes = $derived(ev.tiers.filter((t) => t.kind === 'admission'));
@@ -127,12 +130,47 @@
 			await refresh().catch(() => {});
 		}
 	});
+
+	// Search engines: the event with its prices, so it can show in event results.
+	const seoTitle = $derived(tr("{0} tickets · {1}", [ev.title, ev.venueName]));
+	const seoDescription = $derived(
+		[`${when(ev.startsAt)} · ${ev.venueName}${ev.venueAddress ? `, ${ev.venueAddress}` : ''}.`, tr("Tickets from {0}.", [ev.orgName]), ev.description ?? ''].filter(Boolean).join(' ')
+	);
+	const past = $derived(Date.parse(ev.startsAt) < Date.now());
+	const structured = $derived.by(() => {
+		const url = `${SITE}/t/${ev.code}`;
+		const availability = (left: number | null | undefined) =>
+			!ev.onSale ? 'https://schema.org/SoldOut' : left === 0 ? 'https://schema.org/SoldOut' : left != null && left < 20 ? 'https://schema.org/LimitedAvailability' : 'https://schema.org/InStock';
+		const offers = ev.tiers
+			.filter((t) => t.kind !== 'parking')
+			.map((t) => ({ '@type': 'Offer', name: t.name, price: (t.priceCents / 100).toFixed(2), priceCurrency: 'USD', availability: availability(t.kind === 'seating' ? null : t.available), url, validThrough: ev.startsAt }));
+		return [
+			{
+				'@type': 'Event',
+				name: ev.title,
+				...(ev.description ? { description: ev.description } : {}),
+				startDate: ev.startsAt,
+				...(ev.doorsAt ? { doorTime: ev.doorsAt } : {}),
+				eventStatus: ev.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
+				eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+				location: { '@type': 'Place', name: ev.venueName, address: ev.venueAddress ?? ev.venueName },
+				organizer: { '@type': 'Organization', name: ev.orgName },
+				image: [OG_IMAGE.url],
+				url,
+				...(offers.length ? { offers } : {})
+			},
+			{
+				'@type': 'BreadcrumbList',
+				itemListElement: [
+					{ '@type': 'ListItem', position: 1, name: SITE_NAME, item: `${SITE}/` },
+					{ '@type': 'ListItem', position: 2, name: ev.title, item: url }
+				]
+			}
+		];
+	});
 </script>
 
-<svelte:head>
-	<title>{tr('Tickets · {0}', [ev.title])}</title>
-	<meta name="description" content="{ev.title} · {ev.venueName} · {ev.orgName}" />
-</svelte:head>
+<Seo title={seoTitle} description={seoDescription} noindex={past} data={structured} />
 
 <div class="pub">
 	<header>
@@ -141,7 +179,7 @@
 			<span class="kicker">{ev.orgName}</span>
 			<h1>{ev.title}</h1>
 			<p>{when(ev.startsAt)} · {ev.venueName}{ev.venueAddress ? `, ${ev.venueAddress}` : ''}</p>
-			{#if ev.doorsAt}<p class="small">{tr('Doors open {0}', [new Date(ev.doorsAt).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' })])}</p>{/if}
+			{#if ev.doorsAt}<p class="small">{tr('Doors open {0}', [new Date(ev.doorsAt).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', timeZone: ev.timeZone })])}</p>{/if}
 			{#if page.data.user}<ReportDialog targetKind="ticket_event" targetId={ev.code} name={ev.title} />{/if}
 		</div>
 	</header>

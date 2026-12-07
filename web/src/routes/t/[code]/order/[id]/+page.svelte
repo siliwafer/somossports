@@ -23,7 +23,7 @@
 			sent = errorText(e);
 		}
 	}
-	const when = (iso: string) => new Date(iso).toLocaleString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+	const when = (iso: string) => new Date(iso).toLocaleString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: order.timeZone, timeZoneName: 'short' });
 
 	// Paid at Stripe but the confirmation hasn't landed yet: check again for a little while.
 	onMount(() => {

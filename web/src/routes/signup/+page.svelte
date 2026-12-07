@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from '#lib/components/Seo.svelte';
 	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -34,7 +35,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Create account · Somos Sports")}</title></svelte:head>
+<Seo title={tr("Create account · Somos Sports")} description={tr("Create your free Somos Sports account: one login for schedules, team chat, live scores, leagues, payments and tickets, as a parent, player, coach, ref or organizer.")} />
 
 {#if !page.data.signupsOpen}
 <AuthFrame title={tr("Sign-ups open soon")} subtitle={tr("We're not taking new accounts yet. If you already have one, sign in.")}>

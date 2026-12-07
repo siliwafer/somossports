@@ -1,0 +1,29 @@
+# Somos Sports
+
+> Somos Sports is one app for everyone in youth and amateur sports: family schedules, team chat, live scores and game video, leagues and registration, payments, referee assignments, and ticketing. It runs on iPhone, Android and the web, in English, Spanish (Español) and Chinese (中文).
+
+"Somos" means "we are" in Spanish. One account works for every role a person plays: parent, player, coach, referee, club director, league organizer, scout or venue.
+
+## What it does
+
+- **Family calendar**: every kid's games and practices across teams and sports in one schedule, colour-coded by kid, with overlaps flagged and games more than three hours from home marked as travel. RSVPs take one tap per kid, and carpools show who's driving and how many seats are left.
+- **Calendar sync**: subscribe once in Apple Calendar, Google Calendar or Outlook; new games, time changes and cancellations appear on their own. Instant sync on iPhone and Android.
+- **Team chat that is safe for kids**: coach-only announcements, a team chat for players 13 and up, a parents-only room and direct messages. Adults cannot message a minor privately: a guardian is always copied. Under-13 logins need verified parental consent.
+- **Live scores and video**: coaches keep score from the sideline (goals, assists, cards by player and period); families follow live, watch the stream, and share clips.
+- **Leagues, clubs and rec departments**: divisions, brackets and round-robin schedules, standings, registration, fees, forms and waivers, referee assignments, and a public league page with schedules and standings.
+- **Ticketing**: venues with seating charts, ticket and parking sales, and QR-code check-in at the gate.
+- **Import**: bring teams, rosters and families from existing spreadsheets and exports.
+
+## Who it's for
+
+Parents and guardians, players, coaches, clubs, leagues and recreation departments, referees, scouts and recruiters, venues and fans.
+
+## Links
+
+- [Home](https://somossports.com/): product overview
+- [Español](https://somossports.com/?lang=es): the overview in Spanish
+- [中文](https://somossports.com/?lang=zh): the overview in Chinese
+- [Create an account](https://somossports.com/signup)
+- [Privacy policy](https://somossports.com/privacy)
+- [Terms of service](https://somossports.com/terms)
+- [Sitemap](https://somossports.com/sitemap.xml): includes every published league page (/l/…) and ticket sale (/t/…)

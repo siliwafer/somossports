@@ -3,6 +3,10 @@
 	import Logo from '#lib/components/Logo.svelte';
 	import { sport } from '#lib/sports.ts';
 	import type { PublicDivision } from '#lib/types.ts';
+	import Seo from '#lib/components/Seo.svelte';
+	import { LOCALES } from '#lib/i18n/core.ts';
+	import { SITE, SITE_NAME, HREFLANG } from '#lib/seo.ts';
+	import { page } from '$app/state';
 
 	let { data } = $props();
 	const o = $derived(data.org);
@@ -10,7 +14,7 @@
 	const league = $derived(o.leagues.find((l) => l.id === leagueId) ?? o.leagues[0]);
 
 	const when = (iso: string | null) =>
-		iso ? new Date(iso).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'TBD';
+		iso ? new Date(iso).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: o.timeZone, timeZoneName: 'short' }) : 'TBD';
 	const rounds = (d: PublicDivision) => [...new Set(d.games.map((g) => g.round))].sort((a, b) => a - b);
 	const roundName = (d: PublicDivision, r: number) => {
 		if (d.format === 'round_robin') return tr("Week {0}", [r]);
@@ -18,12 +22,60 @@
 		return r === last ? tr("Final") : r === last - 1 ? tr("Semifinals") : r === last - 2 ? tr("Quarterfinals") : tr("Round {0}", [r]);
 	};
 	const gender = (g: string) => ({ coed: tr("Coed"), girls: tr("Girls"), boys: tr("Boys"), women: tr("Women"), men: tr("Men"), open: tr("Open") })[g] ?? g;
+
+	// Search engines: the organization, and its coming games as sports events.
+	const sports = $derived([...new Set(o.leagues.map((l) => tr(sport(l.sport).label)))]);
+	const place = $derived(o.city ? `${o.name}, ${o.city}` : o.name);
+	const seoTitle = $derived(tr("{0} · Schedules, scores and standings", [place]));
+	const seoDescription = $derived(
+		[tr("Game schedules, scores, brackets and standings for {0}.", [place]), o.leagues.map((l) => `${l.name} (${l.season})`).join(', '), o.about ?? ''].filter(Boolean).join(' ')
+	);
+	const url = $derived(`${SITE}/l/${o.slug}`);
+	const structured = $derived.by(() => {
+		const org = {
+			'@type': 'SportsOrganization',
+			'@id': `${url}#organization`,
+			name: o.name,
+			url,
+			...(o.about ? { description: o.about } : {}),
+			...(o.city ? { location: { '@type': 'Place', name: o.city, address: { '@type': 'PostalAddress', addressLocality: o.city } } } : {}),
+			sport: sports
+		};
+		const now = Date.now();
+		const games = o.leagues
+			.flatMap((l) => l.divisions.flatMap((d) => d.games.map((g) => ({ l, d, g }))))
+			.filter(({ g }) => g.startsAt && g.home && g.away && Date.parse(g.startsAt) > now - 86400_000)
+			.sort((a, b) => Date.parse(a.g.startsAt!) - Date.parse(b.g.startsAt!))
+			.slice(0, 60)
+			.map(({ l, d, g }) => ({
+				'@type': 'SportsEvent',
+				name: `${g.home} vs. ${g.away} · ${l.name} ${d.name}`,
+				startDate: g.startsAt,
+				eventStatus: g.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
+				eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+				sport: tr(sport(l.sport).label),
+				homeTeam: { '@type': 'SportsTeam', name: g.home },
+				awayTeam: { '@type': 'SportsTeam', name: g.away },
+				competitor: [{ '@type': 'SportsTeam', name: g.home }, { '@type': 'SportsTeam', name: g.away }],
+				location: { '@type': 'Place', name: g.locationName ?? place, ...(o.city ? { address: { '@type': 'PostalAddress', addressLocality: o.city } } : {}) },
+				organizer: { '@id': `${url}#organization` },
+				url
+			}));
+		return [
+			org,
+			{
+				'@type': 'BreadcrumbList',
+				itemListElement: [
+					{ '@type': 'ListItem', position: 1, name: SITE_NAME, item: `${SITE}/` },
+					{ '@type': 'ListItem', position: 2, name: o.name, item: url }
+				]
+			},
+			...games
+		];
+	});
 </script>
 
-<svelte:head>
-	<title>{tr("{0} · Schedules and standings", [o.name])}</title>
-	<meta name="description" content="Schedules, brackets and standings for {o.name}{o.city ? ` in ${o.city}` : ''}." />
-</svelte:head>
+<Seo title={seoTitle} description={seoDescription} data={structured} />
 
 <div class="pub">
 	<header>
@@ -85,7 +137,12 @@
 		{:else}
 			<p class="muted">{tr("No leagues yet.")}</p>
 		{/if}
-		<footer><Logo size={20} /> <span class="small muted">{tr("Schedules by Somos Sports")}</span></footer>
+		<footer>
+			<a href="/" class="by"><Logo size={20} /> <span class="small muted">{tr("Schedules by Somos Sports")}</span></a>
+			<nav class="langs" aria-label={tr("Language")}>
+				{#each LOCALES as l (l.id)}<a class="small" href="{page.url.pathname}?lang={l.id}" hreflang={HREFLANG[l.id]} lang={HREFLANG[l.id]} data-sveltekit-reload>{l.label}</a>{/each}
+			</nav>
+		</footer>
 	</main>
 </div>
 
@@ -117,5 +174,8 @@
 	.t { display: flex; justify-content: space-between; padding: 7px 10px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 	.t.win { font-weight: 700; }
 	.meta { font-size: .78rem; color: var(--muted); padding: 5px 10px; background: var(--surface-2); }
-	footer { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--border); padding-top: 16px; }
+	footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; border-top: 1px solid var(--border); padding-top: 16px; }
+	footer .by { display: inline-flex; align-items: center; gap: 8px; color: inherit; }
+	footer .langs { display: flex; gap: 12px; }
+	footer .langs a { color: var(--muted); }
 </style>

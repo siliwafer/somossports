@@ -28,7 +28,7 @@ import { notify } from './notify.ts';
 import { t, tl, requestLocale } from './locale.ts';
 import { issueTickets, orderKey, qrPayload, checkOrderKey } from './ticketcodes.ts';
 import { googleWalletUrl, type PassTicket } from './wallets.ts';
-import { sendTicketsEmail, ticketLinks, orderTickets, publicBase } from './ticketmail.ts';
+import { sendTicketsEmail, ticketLinks, orderTickets, publicBase, eventTimeZone } from './ticketmail.ts';
 import { limit } from './ratelimit.ts';
 import { requireNotFrozen } from './trust.ts';
 import { supplyRequestsFor } from './supplies.ts';
@@ -460,6 +460,7 @@ export async function publicTicketEvent(code: string): Promise<PublicTicketEvent
 		venueAddress: e.venue_address,
 		startsAt: e.starts_at,
 		doorsAt: e.doors_at,
+		timeZone: await eventTimeZone(e.id),
 		status: e.status,
 		maxPerOrder: e.max_per_order,
 		onSale,
@@ -830,8 +831,8 @@ export async function buyerOrder(user: SessionUser | null, orderId: string, toke
 
 async function orderDto(orderId: string): Promise<TicketOrder> {
 	await releaseExpired();
-	const o = (await get<{ id: string; status: TicketOrder['status']; buyer_name: string; buyer_email: string; charged_cents: number; hold_until: string; code: string; title: string; starts_at: string; org_name: string; venue_name: string; venue_address: string | null }>(
-		`SELECT o.id, o.status, o.buyer_name, o.buyer_email, o.charged_cents, o.hold_until, e.code, e.title, e.starts_at, g.name org_name, v.name venue_name, v.address venue_address
+	const o = (await get<{ id: string; status: TicketOrder['status']; buyer_name: string; buyer_email: string; charged_cents: number; hold_until: string; code: string; event_id: string; title: string; starts_at: string; org_name: string; venue_name: string; venue_address: string | null }>(
+		`SELECT o.id, o.status, o.buyer_name, o.buyer_email, o.charged_cents, o.hold_until, e.code, e.id event_id, e.title, e.starts_at, g.name org_name, v.name venue_name, v.address venue_address
 		 FROM ticket_orders o JOIN ticket_events e ON e.id = o.ticket_event_id JOIN organizations g ON g.id = e.org_id JOIN venues v ON v.id = e.venue_id WHERE o.id = ?`,
 		orderId
 	))!;
@@ -858,6 +859,7 @@ async function orderDto(orderId: string): Promise<TicketOrder> {
 		venueName: o.venue_name,
 		venueAddress: o.venue_address,
 		startsAt: o.starts_at,
+		timeZone: await eventTimeZone(o.event_id),
 		buyerName: o.buyer_name,
 		buyerEmail: o.buyer_email,
 		totalCents: Number(o.charged_cents),

@@ -1,9 +1,16 @@
 {
+	"id": "/",
 	"name": "Somos Sports",
 	"short_name": "Somos",
+	"description": "One app for everyone in youth and amateur sports: family schedules, team chat, live scores, leagues, payments and tickets.",
+	"lang": "en",
+	"dir": "ltr",
+	"start_url": "/",
+	"scope": "/",
+	"categories": ["sports", "lifestyle", "productivity"],
 	"icons": [
-		{ "src": "/brand/android-chrome-192.png", "sizes": "192x192", "type": "image/png" },
-		{ "src": "/brand/android-chrome-512.png", "sizes": "512x512", "type": "image/png" }
+		{"src": "/brand/android-chrome-192.png", "sizes": "192x192", "type": "image/png"},
+		{"src": "/brand/android-chrome-512.png", "sizes": "512x512", "type": "image/png"}
 	],
 	"theme_color": "#0a0d15",
 	"background_color": "#0a0d15",

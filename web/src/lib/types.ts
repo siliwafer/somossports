@@ -1056,6 +1056,8 @@ export interface PublicOrg {
 	city: string | null;
 	about: string | null;
 	slug: string;
+	/** Where the games are played (IANA): the zone most of its league teams use. */
+	timeZone: string;
 	leagues: { id: string; name: string; sport: string; season: string; registrationOpen: boolean; divisions: PublicDivision[] }[];
 }
 
@@ -1529,6 +1531,8 @@ export interface PublicTicketEvent {
 	venueAddress: string | null;
 	startsAt: string;
 	doorsAt: string | null;
+	/** Where the event happens (IANA), so times read the same for every visitor and on the server. */
+	timeZone: string;
 	status: TicketEventStatus;
 	maxPerOrder: number;
 	onSale: boolean;
@@ -1551,6 +1555,8 @@ export interface TicketOrder {
 	venueName: string;
 	venueAddress: string | null;
 	startsAt: string;
+	/** Where the event happens (IANA). */
+	timeZone: string;
 	buyerName: string;
 	buyerEmail: string;
 	totalCents: number;

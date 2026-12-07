@@ -14,6 +14,7 @@ import { sendPaymentReminders, syncAllOrgPlayerFees } from '#lib/server/payments
 import { sweepPayouts } from '#lib/server/payouts.ts';
 import { withLocale, noteDeviceLocale } from '#lib/server/locale.ts';
 import { pickLocale, isLocale } from '#lib/i18n/core.ts';
+import { SITE, SITE_HOST, indexable } from '#lib/seo.ts';
 
 export const init: ServerInit = async () => {
 	// Connects and applies any pending migrations before the first request.
@@ -43,6 +44,13 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 export const handle: Handle = async ({ event, resolve }) => {
+	// The address the visitor typed (ORIGIN pins event.url to one host, so read the header).
+	const host = (event.request.headers.get('x-forwarded-host') ?? event.request.headers.get('host') ?? event.url.host).split(',')[0].trim().toLowerCase();
+	// One address for search engines: www goes to the bare domain. The apps' link files stay put:
+	// Apple and Android fetch them from www too and don't follow redirects.
+	if (host === `www.${SITE_HOST}` && !event.url.pathname.startsWith('/.well-known/') && ['GET', 'HEAD'].includes(event.request.method))
+		return new Response(null, { status: 301, headers: { location: `${SITE}${event.url.pathname}${event.url.search}` } });
+
 	// Native apps send a bearer token; the web app uses an httpOnly cookie.
 	const header = event.request.headers.get('authorization');
 	const token = header?.startsWith('Bearer ') ? header.slice(7) : (event.cookies.get(SESSION_COOKIE) ?? null);
@@ -81,7 +89,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const u = event.locals.user;
 	// The apps show their own language (the device's), so their requests use it too.
 	const app = ['ios', 'android'].includes(event.request.headers.get('x-client') ?? '');
-	event.locals.locale = app ? device : isLocale(u?.locale) ? u.locale : isLocale(cookie) ? cookie : device;
+	// A ?lang= address (the per-language pages search engines index, and language links) wins, and is remembered.
+	const asked = event.url.searchParams.get('lang');
+	if (isLocale(asked) && !app && cookie !== asked) event.cookies.set('tl.locale', asked, { path: '/', maxAge: 365 * 86400, httpOnly: false, sameSite: 'lax' });
+	event.locals.locale = app ? device : isLocale(asked) ? asked : isLocale(u?.locale) ? u.locale : isLocale(cookie) ? cookie : device;
 	if (u && !event.locals.staffUser) void noteDeviceLocale(u.id, u.deviceLocale, device).catch(() => {});
 
 	const response = await withLocale(event.locals.locale, () =>
@@ -91,6 +102,15 @@ export const handle: Handle = async ({ event, resolve }) => {
 	for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!response.headers.has(k)) response.headers.set(k, v);
 	if (process.env.NODE_ENV === 'production') {
 		response.headers.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
+	}
+	// Search engines index the public pages on the real domain only: not the app behind sign-in,
+	// email links, the API, or the development and preview hosts.
+	if (!response.headers.has('x-robots-tag') && (host !== SITE_HOST || !indexable(path) || response.status >= 400))
+		response.headers.set('x-robots-tag', 'noindex, nofollow');
+	if ((response.headers.get('content-type') ?? '').startsWith('text/html')) {
+		response.headers.set('content-language', event.locals.locale === 'zh' ? 'zh-Hans' : event.locals.locale);
+		// Without ?lang= the language comes from the browser or the saved choice.
+		if (!isLocale(asked)) response.headers.append('vary', 'Accept-Language, Cookie');
 	}
 	// Signed-in pages and API answers are private.
 	if (event.locals.user && !response.headers.has('cache-control')) response.headers.set('cache-control', 'private, no-store');

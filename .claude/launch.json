@@ -2,10 +2,231 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "teamledger-web",
+      "name": "somossports-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "web", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev"
+      ],
       "port": 5173
+    },
+    {
+      "name": "somossports-scratch",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5175",
+        "--strictPort"
+      ],
+      "port": 5175,
+      "env": {
+        "SOMOSSPORTS_PGLITE": "/private/tmp/claude-501/-Users-chris-dev-teamledger/a0918e59-e548-4f08-b0a5-15ac0578ad3d/scratchpad/pglite"
+      }
+    },
+    {
+      "name": "somossports-midnight",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5176",
+        "--strictPort"
+      ],
+      "port": 5176,
+      "env": {
+        "SOMOSSPORTS_PGLITE": "/private/tmp/claude-501/-Users-chris-dev-teamledger/93d3422d-f059-47b3-bcc3-d8c9911da956/scratchpad/pglite"
+      }
+    },
+    {
+      "name": "somossports-tickets",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5177",
+        "--strictPort",
+        "--host",
+        "0.0.0.0"
+      ],
+      "port": 5177,
+      "env": {
+        "SOMOSSPORTS_PGLITE": "/private/tmp/claude-501/-Users-chris-dev-teamledger/6821c031-7f13-4154-9566-b2092d11c43c/scratchpad/pglite"
+      },
+      "url": "http://127.0.0.1:5177"
+    },
+    {
+      "name": "somossports-landing",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5173",
+        "--strictPort",
+        "--host",
+        "0.0.0.0"
+      ],
+      "port": 5173,
+      "env": {
+        "SOMOSSPORTS_PGLITE": "/private/tmp/claude-501/-Users-chris-dev-teamledger/62875d8d-71c7-44b3-9ae5-a5333ec71206/scratchpad/pglite"
+      }
+    },
+    {
+      "name": "sportshub-site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5190",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "sites/thesportshubutah"
+      ],
+      "port": 5190
+    },
+    {
+      "name": "somossports-sportshub",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5191",
+        "--strictPort"
+      ],
+      "port": 5191,
+      "env": {
+        "SOMOSSPORTS_PGLITE": "/private/tmp/claude-501/-Users-chris--claude-spares-spare-3clmIs/256773d2-2435-4be5-8c93-33e9a5d8f1a1/scratchpad/pglite"
+      }
+    },
+    {
+      "name": "letsplaysoccer-site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5192",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "sites/letsplaysoccer"
+      ],
+      "port": 5192
+    },
+    {
+      "name": "somossports-payouts",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5178",
+        "--strictPort"
+      ],
+      "port": 5178,
+      "env": {
+        "SOMOSSPORTS_PGLITE": "/private/tmp/claude-501/-Users-chris--claude-spares-spare-3sM5HN/6cf5e3a0-8d31-4f4e-b32d-7ddcf33bdcc9/scratchpad/pglite",
+        "OPS_EMAILS": "rec.admin@demo.somossports.com"
+      }
+    },
+    {
+      "name": "somossports-ops",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5179",
+        "--strictPort"
+      ],
+      "port": 5179,
+      "env": {
+        "SOMOSSPORTS_PGLITE": "/private/tmp/claude-501/-Users-chris--claude-spares-spare-no2WRa/58844948-06c4-4e90-be45-c733475185f4/scratchpad/pglite-2"
+      }
+    },
+    {
+      "name": "somossports-icons",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5180",
+        "--strictPort"
+      ],
+      "port": 5180,
+      "env": {
+        "SOMOSSPORTS_PGLITE": "/private/tmp/claude-501/-Users-chris-dev-teamledger/a0918e59-e548-4f08-b0a5-15ac0578ad3d/scratchpad/pglite-icons"
+      }
+    },
+    {
+      "name": "somossports-supplies",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5181",
+        "--strictPort"
+      ],
+      "port": 5181,
+      "env": {
+        "SOMOSSPORTS_PGLITE": "/private/tmp/claude-501/-Users-chris-dev-teamledger/d44f627b-8000-47da-8d74-ca2a0bc340fd/scratchpad/pglite",
+        "OPS_EMAILS": "rec.admin@demo.somossports.com"
+      }
+    },
+    {
+      "name": "somossports-signing",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "web",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5182",
+        "--strictPort"
+      ],
+      "port": 5182,
+      "env": {
+        "SOMOSSPORTS_PGLITE": "/private/tmp/claude-501/-Users-chris--claude-spares-spare-buJsKt/6969c95d-fa87-4dab-80f0-9d1d0dc0f8c7/scratchpad/pglite",
+        "TSA_URLS": "http://timestamp.digicert.com"
+      }
     }
   ]
 }

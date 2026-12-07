@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Seo from '#lib/components/Seo.svelte';
 	import { tr } from '#lib/i18n/index.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -31,7 +32,7 @@
 	}
 </script>
 
-<svelte:head><title>{tr("Sign in · Somos Sports")}</title></svelte:head>
+<Seo title={tr("Sign in · Somos Sports")} description={tr("Sign in to Somos Sports for your family's schedule, team chat, live scores, leagues and tickets.")} />
 
 <AuthFrame title={tr("Welcome back")} subtitle={tr("Every player, every team, every game, all in one place.")}>
 	<form class="stack" onsubmit={submit}>
